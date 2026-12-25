@@ -180,7 +180,7 @@ def _collector_condition(
     condition = reported or CollectorState.HEALTHY
     flags = Quality.NONE
     for o in (icmp, snmp, state.poll if state is not None else None):
-        if o is not None:
+        if o is not None and o.quality is not Quality.NONE:
             flags |= o.quality
     if condition is CollectorState.HEALTHY and Quality.COLLECTOR_DEGRADED in flags:
         return CollectorState.DEGRADED

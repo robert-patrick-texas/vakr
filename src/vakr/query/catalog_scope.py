@@ -250,6 +250,24 @@ def interface_ref(index: CatalogIndex, iface: Interface) -> InterfaceRef:
     )  # fmt: skip
 
 
+def place_key(index: CatalogIndex, iface: Interface) -> RefKey:
+    """Return the ``ref_key`` of an interface without building its reference.
+
+    Args:
+        index: The inventory.
+        iface: The interface.
+
+    Returns:
+        RefKey: Smaller sorts first.
+
+    Raises:
+        None
+    """
+    device = index.devices.get(iface.device_id)
+    name = device.name if device else str(iface.device_id)
+    return natural_key(name), natural_key(display_name(iface)), str(iface.id)
+
+
 def ref_key(ref: InterfaceRef) -> RefKey:
     """Natural order of interfaces across devices: device name, interface name, UUID.
 

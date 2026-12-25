@@ -55,7 +55,7 @@ from vakr.query.rankings import RankingQueries
 from vakr.query.service import StatusQueries
 from vakr.query.settings import QuerySettings
 from vakr.query.site_boards import SiteBoards
-from vakr.query.snapshot import read_inventory, read_telemetry
+from vakr.query.snapshot import read_telemetry
 from vakr.query.standing import Standing
 from vakr.query.views import DeviceListView, Reading
 
@@ -100,23 +100,22 @@ class OverviewQueries(StatusQueries):
         Raises:
             None
         """
-        super().__init__(metadata, telemetry, settings, clock, replication)
-        self._index = index or IndexCache(metadata, self._settings)
+        super().__init__(metadata, telemetry, settings, clock, replication, index)
         self._incidents = incidents
         self.rankings = RankingQueries(
             metadata, telemetry, self._settings, self._clock, self._index
         )
         self.catalog = CatalogQueries(metadata, telemetry, self._settings, self._clock, self._index)
         self.delays = DelayQueries(self.select, metadata, telemetry)  # E.60
-        self.boards = SiteBoards(self.select, self._dated, metadata, self._catalog)  # E.60
+        self.boards = SiteBoards(self.select, self._dated, metadata, self._hardware)  # E.60
 
-    def _judge(self, include_retired: bool = False, *, count: bool = True,
-               only: Collection[DeviceId] | None = None) -> Judged:  # fmt: skip
+    def _judge(
+        self, include_retired: bool = False, *, only: Collection[DeviceId] | None = None
+    ) -> Judged:
         """Judge every device once, with the health and truncation around the list.
 
         Args:
             include_retired: Also judge retired devices.
-            count: Also count interfaces, and read each device's last lifecycle change.
             only: Judge just these devices, as if there were no other.
 
         Returns:
@@ -126,8 +125,7 @@ class OverviewQueries(StatusQueries):
             StorageError: If the metadata store cannot be read.
         """
         now = self._clock.now_utc()
-        with self._metadata() as uow:
-            inv = read_inventory(uow, self._settings, include_retired=include_retired, count=count)
+        inv = self._index.inventory(include_retired=include_retired)
         if only is not None:
             inv = replace(inv, devices=tuple(d for d in inv.devices if d.id in only))
         snap = read_telemetry(self._telemetry, inv.collectors, now, self._settings,
@@ -152,7 +150,7 @@ class OverviewQueries(StatusQueries):
         """
         judged = self._judge()
         return Standing(
-            judged, self.delays, lambda: types_seen(self._metadata, judged.rows, self._catalog),
+            judged, self.delays, lambda: types_seen(self._metadata, judged.rows, self._hardware),
             lambda page: self._finished(page, judged.inv, judged.view.generated_at),
         )  # fmt: skip
 
@@ -195,7 +193,7 @@ class OverviewQueries(StatusQueries):
         )
 
     def select(
-        self, scope: DeviceScope | None, request: DeviceListRequest, *, count: bool = False,
+        self, scope: DeviceScope | None, request: DeviceListRequest, *,
         only: Collection[DeviceId] | None = None,
     ) -> Selection:  # fmt: skip
         """Judge every device once, and keep those that a scope and a request take.
@@ -203,7 +201,6 @@ class OverviewQueries(StatusQueries):
         Args:
             scope: The grouping filter; ``None`` takes every device.
             request: Search, buckets, freshness and collector; its sort and page are not used.
-            count: Also read what the device list alone needs (``_judge``).
             only: Judge just these devices; a scope and a request take from them.
 
         Returns:
@@ -214,8 +211,7 @@ class OverviewQueries(StatusQueries):
         """
         scope = scope or DeviceScope()
         ended = request.include_retired or scope.admin_state is AdminState.RETIRED
-        judged = self._judge(include_retired=ended or scope.hid is not None, count=count,
-                             only=only)  # fmt: skip
+        judged = self._judge(include_retired=ended or scope.hid is not None, only=only)
         index = self._index.get()
         wanted = scope.circuits()
         on_circuit = {
@@ -231,7 +227,7 @@ class OverviewQueries(StatusQueries):
             and (wanted is None or r.device_id in on_circuit)
         ]
         if scope.model is not None:
-            chosen = of_model(self._metadata, chosen, scope.model, self._catalog)
+            chosen = of_model(self._metadata, chosen, scope.model, self._hardware)
         if scope.hid is not None and not ended:  # a key may have been a retired device's before
             chosen = [r for r in chosen if r.admin_state is not AdminState.RETIRED] or chosen
         return Selection(judged, chosen)
@@ -252,7 +248,7 @@ class OverviewQueries(StatusQueries):
             StorageError: If the metadata store cannot be read.
         """
         request = request or DeviceListRequest()
-        chosen = self.select(scope, request, count=True)
+        chosen = self.select(scope, request)
         judged = chosen.judged
         listed = ordered(chosen.rows, request.sort, judged.inv.last_changes)
         page = listed[request.offset : request.offset + request.limit]

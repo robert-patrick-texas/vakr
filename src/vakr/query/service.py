@@ -27,10 +27,10 @@ from datetime import datetime
 
 from vakr.domain.ids import CollectorId
 from vakr.domain.inventory import Device
-from vakr.inventory.catalog_watch import CatalogWatch
 from vakr.ports.clock import Clock, SystemClock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry import TelemetryBackend
+from vakr.query.catalog_index import IndexCache
 from vakr.query.detail import (
     MISSING_NOTE,
     UPTIME_NOTE,
@@ -42,6 +42,7 @@ from vakr.query.detail import (
 from vakr.query.detail_views import DeviceDetailView
 from vakr.query.device_order import ordered
 from vakr.query.device_rows import Seen, device_row, shown
+from vakr.query.hardware_memory import HardwareMemory
 from vakr.query.hardware_rows import with_observed
 from vakr.query.header_health import health_view
 from vakr.query.interface_order import order_key
@@ -72,6 +73,7 @@ class StatusQueries:
         settings: QuerySettings | None = None,
         clock: Clock | None = None,
         replication: Callable[[], Reading | None] | None = None,
+        index: IndexCache | None = None,
     ) -> None:
         """Bind the service to its stores.
 
@@ -82,6 +84,7 @@ class StatusQueries:
             clock: Time source; the system clock when ``None``.
             replication: Reads replication health for the header (MPOS-006);
                 ``None`` shows none.
+            index: Shared copy of the inventory; a private one when ``None``.
 
         Returns:
             None
@@ -94,7 +97,8 @@ class StatusQueries:
         self._settings = settings or QuerySettings()
         self._clock = clock or SystemClock()
         self._replication = replication
-        self._catalog = CatalogWatch()  # one copy for every list (E.49 #1)
+        self._hardware = HardwareMemory()  # one copy for every list (E.49 #1, E.61 #23)
+        self._index = index or IndexCache(metadata, self._settings)  # and one here (E.61 #22)
 
     def device_list(self, request: DeviceListRequest | None = None) -> DeviceListView:
         """Return one page of the device list in 7.7 order (or the requested sort).
@@ -110,10 +114,7 @@ class StatusQueries:
         """
         request = request or DeviceListRequest()
         now = self._clock.now_utc()
-        with self._metadata() as uow:
-            inv = read_inventory(
-                uow, self._settings, include_retired=request.include_retired, count=True
-            )
+        inv = self._index.inventory(include_retired=request.include_retired)
         snap = read_telemetry(self._telemetry, inv.collectors, now, self._settings)
         rows = [self._row(d, inv, snap, now)[0] for d in inv.devices]
         matching = ordered((r for r in rows if matches(r, request)), request.sort,
@@ -223,7 +224,7 @@ class StatusQueries:
         Raises:
             StorageError: If the metadata store cannot be read.
         """
-        return self._dated(with_observed(self._metadata, page, self._catalog), inv, now)
+        return self._dated(with_observed(self._metadata, page, self._hardware), inv, now)
 
     def _dated(
         self, page: Sequence[DeviceRow], inv: Inventory, now: datetime

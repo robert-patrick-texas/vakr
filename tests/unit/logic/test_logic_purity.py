@@ -35,6 +35,7 @@ ALLOWED_IMPORTS = {
     "decimal",
     "enum",
     "fractions",
+    "functools",  # lru_cache: the key of a name, kept by vakr.logic.natural (E.61); no I/O
     "math",
     "re",
     "vakr.domain.enums",

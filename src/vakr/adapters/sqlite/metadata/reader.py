@@ -20,6 +20,7 @@ Example:
 
 import sqlite3
 from collections import defaultdict
+from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
@@ -99,6 +100,22 @@ class SqliteReader[E, I: UUID, F]:
             self._tx, self._spec.listing, self._spec.where(where), page
         )
         return Page(tuple(self._decode(rows)), cursor, total)
+
+    def by_keys(self, keys: Sequence[bytes]) -> dict[bytes, E]:
+        """Return the records with some IDs.
+
+        Args:
+            keys: ID blobs, no more than one query may bind.
+
+        Returns:
+            dict[bytes, E]: The records by ID blob; one that does not exist is absent.
+
+        Raises:
+            StorageError: If the database cannot be read or a row is damaged.
+        """
+        marks = ", ".join("?" * len(keys))
+        rows = self._tx.query(f"{self._select} WHERE id IN ({marks})", tuple(keys))
+        return dict(zip((bytes(r["id"]) for r in rows), self._decode(rows), strict=True))
 
     def _one(self, column: str, value: object) -> Any:
         """Return the record whose unique ``column`` equals ``value``.

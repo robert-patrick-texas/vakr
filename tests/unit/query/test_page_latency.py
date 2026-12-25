@@ -279,14 +279,15 @@ def test_e59_8_wan_circuits_stand_as_on_their_own_page() -> None:
     """
     kit = page_fleet()
     answered(kit)
-    kit.fleet.sample(kit.ports["mesa-rtr-01 Gi0/0/0"], in_bps=1_000_000.0, out_bps=0.0)
-    kit.fleet.sample(kit.ports["mesa-core-01 Gi1/0/1"], in_bps=90_000_000.0, out_bps=0.0)
+    kit.fleet.sample(kit.ports["mesa-rtr-01 Gi0/0/0"], in_bps=45_000_000.0, out_bps=0.0)
+    kit.fleet.sample(kit.ports["mesa-core-01 Gi1/0/1"], in_bps=1_000_000.0, out_bps=0.0)
     page = kit.overview().catalog.interface_list(InterfaceListRequest(
         scope=InterfaceScope(wan_only=True), sort=InterfaceSort.ATTENTION_UTILIZATION,
         collector_id=kit.collector("east")))  # fmt: skip
     view = kit.view(make_section(K.WAN_CIRCUITS, "w"))
     assert [r.ref.interface_id for r in view.interfaces] == [r.ref.interface_id for r in page.rows]
-    assert view.total == 2
+    found = [(r.ref.device, r.current.in_util.text) for r in view.interfaces]
+    assert found == [("mesa-rtr-01", "90.0%"), ("mesa-core-01", "0.1%")]
 
 
 def test_e57_the_sections_that_show_errors_have_the_drops() -> None:

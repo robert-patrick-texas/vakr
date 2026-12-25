@@ -60,7 +60,7 @@ def section_view(
         StorageError: If the metadata store cannot be read.
     """
     drawn, notes = drawn_collectors(basis, section)
-    selector = Selector(basis.index, section.devices, lambda: basis.standing.kinds)
+    selector = basis.selector(section.devices)
     found, telemetry = _found(basis, section, selector, drawn, offset)
     spec = SPECS[section.kind]
     own = basis.about is PageAbout.DEVICE and (spec.one_device or "which" in spec.has)
@@ -109,10 +109,10 @@ def _found(basis: PageBasis, section: Section, selector: Selector, drawn: list[D
             shown = drawn[0].collector_id if drawn else position
             found, telemetry = interfaces_of(basis, section, selector, shown, offset)
         case SectionKind.WAN_CIRCUITS:
-            wan = [i for i in selector.interfaces() if i.on_wan_page]
+            wan = [i for i in selector.interfaces if i.on_wan_page]
             found, telemetry = rows_of(basis, wan, limit, position, offset, FULLEST)
         case SectionKind.HIGH_PRIORITY:
-            high = [i for i in selector.interfaces() if i.interest is InterestClass.HIGH]
+            high = [i for i in selector.interfaces if i.interest is InterestClass.HIGH]
             found, telemetry = rows_of(basis, high, limit, position, offset)
         case SectionKind.ATTENTION:
             rows = [r for r in selector.rows(basis.standing.rows)

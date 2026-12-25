@@ -19,10 +19,12 @@ from collections.abc import Sequence
 from functools import cached_property
 
 from vakr.domain.dashboard_frame import PageAbout
+from vakr.domain.device_terms import DeviceTerm
 from vakr.domain.ids import CollectorId, DeviceId
 from vakr.domain.inventory import Device
 from vakr.query.catalog_index import CatalogIndex
 from vakr.query.overview import OverviewQueries
+from vakr.query.page_devices import Selector
 from vakr.query.standing import Standing
 from vakr.query.views import DeviceRow
 
@@ -58,6 +60,23 @@ class PageBasis:
         self.index: CatalogIndex = overview.catalog.inventory()
         self._overview = overview
         self._finished: dict[DeviceId, DeviceRow] = {}
+        self._selectors: dict[tuple[DeviceTerm, ...], Selector] = {}
+
+    def selector(self, terms: tuple[DeviceTerm, ...]) -> Selector:
+        """Return the devices that some terms cover; sections with the same terms share it.
+
+        Args:
+            terms: A section's terms.
+
+        Returns:
+            Selector: The devices.
+
+        Raises:
+            StorageError: If the kinds are needed and cannot be read.
+        """
+        if terms not in self._selectors:
+            self._selectors[terms] = Selector(self.index, terms, lambda: self.standing.kinds)
+        return self._selectors[terms]
 
     @cached_property
     def standing(self) -> Standing:

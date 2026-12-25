@@ -125,7 +125,8 @@ def build_device_state(
     interval = poll.effective_interval_s if poll is not None else DEFAULT_EFFECTIVE_INTERVAL_S
     quality = Quality.NONE
     for o in evidence:
-        quality |= o.quality
+        if o.quality is not Quality.NONE:
+            quality |= o.quality
     return CurrentDeviceState(
         device_id=device_id,
         collector_id=collector_id,

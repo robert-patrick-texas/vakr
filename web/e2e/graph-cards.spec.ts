@@ -62,6 +62,8 @@ async function openCard(page: Page, name: string): Promise<{ card: Locator; grap
 	// A card grows when its graph comes, and moves the ones below it. A test that measured
 	// before that would point beside the graph.
 	await settled(page);
+	// The graphs above it came meanwhile too, and can have moved it out of the window.
+	await card.scrollIntoViewIfNeeded();
 	return { card, graph };
 }
 

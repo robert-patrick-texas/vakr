@@ -211,7 +211,7 @@ class UsualReads:
                                             moves)) for p in seen)))  # fmt: skip
         return tuple(done)
 
-    def _filled(self, p: DelayPosition, mark: Mark, found: _Found, shadows: set[Mark]
+    def _filled(self, p: DelayPosition, mark: FigureKey, found: _Found, shadows: set[Mark]
                 ) -> DelayPosition:  # fmt: skip
         """Add the range and the path to one collector's view of a device.
 

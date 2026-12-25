@@ -193,11 +193,9 @@ class SeriesPoint:
         timestamp: Sample time, or bucket start for bucketed points (UTC).
         value: The metric, or ``None`` for a gap or missing value.
         quality: Quality of the underlying sample or union over the bucket.
-        minimum: Bucket minimum for bucketed points, else ``None``.
-        maximum: Bucket maximum for bucketed points, else ``None``.
-        first: When the first sample of a bucket was taken, or ``None`` without a sample. A
-            sample without a value counts. Rollups keep no times: they count from their start.
-        last: When the last sample of a bucket was taken. Rollups count to their end.
+        minimum, maximum: The bounds of a bucketed point, else ``None``.
+        first, last: When the first and the last sample of a bucket were taken, with a value or
+            without; ``None`` with no sample. A rollup counts from its start to its end.
     """
 
     timestamp: datetime
@@ -256,9 +254,8 @@ class Series:
         points: Points in strictly increasing time order, inside ``window``.
         resolutions: Contiguous spans covering ``window``, oldest first.
         truncated: ``True`` when ``max_points`` cut off later points.
-        first_sample_at: Time of the oldest sample, of a bucketed read only (E.19).
-        last_sample_at: Time of the newest sample, with or without a value (likewise).
-        last_value_at: Time of the newest sample with a value (likewise).
+        first_sample_at, last_sample_at, last_value_at: Times of the oldest sample, of the newest
+            one, and of the newest one with a value; of a bucketed read only (E.19).
     """
 
     subject_id: UUID

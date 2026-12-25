@@ -199,6 +199,9 @@ def _after(candidate: tuple[Any, ...], cursor: tuple[Any, ...]) -> bool:
     return candidate > cursor
 
 
+MAX_INTERFACES = 100_000
+"""Interfaces that one process holds, counts and ranks, and one read names (E.29)."""
+
 MAX_OFFSET = 1_000_000
 """Largest position an offset cursor may name; far beyond any bounded list (E.29)."""
 _OFFSET_TAG = "o"

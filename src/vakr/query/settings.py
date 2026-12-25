@@ -31,7 +31,7 @@ from vakr.config import project
 from vakr.config.loader import ConfigError, EffectiveConfig, load_effective_config
 from vakr.domain.enums import ReachabilityStrategy
 from vakr.domain.errors import ValidationError
-from vakr.domain.paging import DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT
+from vakr.domain.paging import DEFAULT_PAGE_LIMIT, MAX_INTERFACES, MAX_PAGE_LIMIT
 from vakr.domain.state import DEFAULT_FRESHNESS, FreshnessRule
 from vakr.lifecycle.configmerge import known_zone, parse_duration
 from vakr.logic.icmp import DEFAULT_POLICY, IcmpPolicy
@@ -69,7 +69,7 @@ class QueryLimits:
     page_max: int = MAX_PAGE_LIMIT
     max_devices: int = 5_000
     max_sites: int = 10_000
-    max_interfaces_counted: int = 20_000
+    max_interfaces_counted: int = MAX_INTERFACES
     max_device_interfaces: int = 2_000
     restart_history: int = 500
 

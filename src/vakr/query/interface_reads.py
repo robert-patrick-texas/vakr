@@ -2,8 +2,9 @@
 
 An order that looks at current values reads many interfaces before it knows
 which ones the page shows. What it read is kept, the page reads only what is
-still missing, and a row is built only when it is shown or its values are
-compared. What the reads say of the telemetry is kept too: a list that is empty
+still missing, and a row is built only when it is shown. An order by a measured
+value compares the samples alone, and reads the states of its page (E.64). What
+the reads say of the telemetry is kept too: a list that is empty
 because nothing could be read must say so, and not look as if every port were
 well (UI-014, invariant 2).
 
@@ -23,6 +24,7 @@ from typing import Protocol
 
 from vakr.domain.ids import InterfaceId
 from vakr.domain.interfaces import Interface
+from vakr.domain.state import CurrentInterfaceState
 from vakr.query.catalog_index import CatalogIndex
 from vakr.query.catalog_views import InterfaceListRow
 from vakr.query.detail_views import LinkView
@@ -30,7 +32,22 @@ from vakr.query.views import Reading
 
 
 class PortsRead(Protocol):
-    """What one read holds of some ports."""
+    """What one read holds of some ports; the states are worked out when they are asked for."""
+
+    @property
+    def samples(self) -> Mapping[InterfaceId, CurrentInterfaceState]:
+        """The newest samples, by ID.
+
+        Args:
+            None
+
+        Returns:
+            Mapping[InterfaceId, CurrentInterfaceState]: A port without a sample is left out.
+
+        Raises:
+            None
+        """
+        ...
 
     @property
     def links(self) -> Mapping[InterfaceId, LinkView]:
@@ -100,12 +117,46 @@ class RowsRead:
         """
         missing = [i for i in interfaces if i.id not in self._ports]
         if missing:
-            ports, telemetry = self._read(self._index, missing)
-            self._ports |= dict.fromkeys((i.id for i in missing), ports)
-            # Trouble that one read met stays: a later read that needed nothing is no cure.
-            if self._telemetry is None or self._telemetry.value == "ok":
-                self._telemetry = telemetry
+            self._ports |= dict.fromkeys((i.id for i in missing), self._fetch(missing))
         return {i.id: self._ports[i.id].links[i.id] for i in interfaces}
+
+    def samples(self, interfaces: Sequence[Interface]) -> dict[InterfaceId, CurrentInterfaceState]:
+        """Return the newest samples of ports, without the states that only a row shows (E.64).
+
+        Args:
+            interfaces: The ports.
+
+        Returns:
+            dict[InterfaceId, CurrentInterfaceState]: By ID; one without a sample is left out.
+
+        Raises:
+            None
+        """
+        found: dict[InterfaceId, CurrentInterfaceState] = {}
+        missing = [i for i in interfaces if i.id not in self._ports]
+        for ports in {id(p): p for p in self._ports.values()}.values():
+            found.update(ports.samples)
+        if missing:
+            found.update(self._fetch(missing).samples)
+        return found
+
+    def _fetch(self, interfaces: Sequence[Interface]) -> PortsRead:
+        """Read ports, and keep what the read says of the telemetry.
+
+        Args:
+            interfaces: The ports.
+
+        Returns:
+            PortsRead: What was read.
+
+        Raises:
+            None
+        """
+        ports, telemetry = self._read(self._index, interfaces)
+        # Trouble that one read met stays: a later read that needed nothing is no cure.
+        if self._telemetry is None or self._telemetry.value == "ok":
+            self._telemetry = telemetry
+        return ports
 
     def of(self, interfaces: Sequence[Interface]) -> list[InterfaceListRow]:
         """Return rows, and read the ports that are still missing.

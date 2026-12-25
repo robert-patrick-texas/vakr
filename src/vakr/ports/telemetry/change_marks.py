@@ -35,10 +35,11 @@ from typing import NamedTuple
 from vakr.domain.enums import ObservationType
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import DeviceId, InterfaceId
+from vakr.domain.paging import MAX_INTERFACES
 from vakr.domain.quality import Quality
 from vakr.ports.telemetry.acceptance import StatusMark
 
-MAX_SUBJECTS = 20_000
+MAX_SUBJECTS = MAX_INTERFACES
 """Ports or devices one call may name: every interface that one index holds (E.29)."""
 
 SAYS_NOTHING = Quality.NOT_ATTEMPTED | Quality.COLLECTOR_DEGRADED

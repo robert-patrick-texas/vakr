@@ -4411,7 +4411,7 @@ These are the bounds and choices of the M4 read services in `vakr.query`: `Histo
 | Ranking window end | UTC, aligned down to 1 min (15 min, 1 h) or 5 min (6 h, 24 h) | constant |
 | Ranking scans kept per service | 8 | constant |
 | Rows per ranking | 10 by default | 1 to 100 |
-| Interfaces one ranking read returns | 20,000 | 1 to 20,000 |
+| Interfaces one ranking read returns | 100,000 (E.64 #1) | 1 to 100,000 |
 | Excluded interfaces listed per ranking | 100; the rest are counted | constant |
 | Ranking projection kept | The last 25 h: 100 quarter-hours and the hours they make up, never before the native horizon | constant |
 | Ranking projector pass | Every 15 min with the staging move; the complete quarter-hours of the last 25 h (E.10's rule), newest first; at most 100 and no new one after 60 s; the whole projection is rebuilt at each collector start | constant |
@@ -4456,7 +4456,7 @@ Decisions taken with the M4 query services:
 | Device-list page size, default / maximum | 100 / 500 (E.19) | 1 – 500 |
 | Devices one list reads | 5,000 | constant; more are reported as truncated |
 | Sites, and regions, one list or index reads | 10,000 of each (E.26, E.41) | constant; more are reported as truncated |
-| Interfaces counted for the list's active/total column | 20,000 | constant; more show "—, too many interfaces to count" |
+| Interfaces that one process holds, and counts for the list's active/total column | 100,000 (E.64 #1) | constant; more show "—, too many interfaces to count" |
 | Interfaces one device view reads | 2,000 | constant; more are reported as truncated |
 | SNMP observations read to find a restart within `status.recent_restart_window` | 500 per device | constant |
 | Search text | 256 characters | constant |
@@ -6111,7 +6111,7 @@ This round makes a lost link readable in one word, says when a device or a port 
 | Body of a change of the order | 128 KiB, or `api.max_body_bytes` where that is more | 1,000 numbers with the 1,000 seen are 98 KB at most (#18) |
 | Window of the feeds "down and back" | 24 h | As for telemetry loss (E.28) and rediscoveries (E.32) (#8, #10) |
 | Rows of each feed on the overview | `EVENTS_SHOWN` of E.28, with the total | One bound for every feed |
-| Ports or devices that one read names | 20,000 | Every interface that one index holds (E.29) (#12) |
+| Ports or devices that one read names | 100,000 (E.64 #1) | Every interface that one index holds (E.29) (#12) |
 
 **The state of a port** (#1 to #7; UI-011, UI-014, 12.5).
 
@@ -6383,9 +6383,9 @@ This round lets operators make pages from every section of the standard pages (A
 | Circuits of stacked bands | 1 to 4 | The owner, 2026-12-24: "four circuits at one site" (#12) |
 | A note | 1 to 2,000 characters | Plain text; about one window (#4) |
 | Choices that the editor's search gives | 20 | 1 to 50 (#20) |
-| What the next page of a section may pass over | 0 to 20,000 | Every interface that one index holds (E.29) (#13) |
+| What the next page of a section may pass over | 0 to 100,000 (E.64 #1) | Every interface that one index holds (E.29) (#13) |
 | The body that saves a page | `api.max_body_bytes`, 64 KiB | A larger one is 413 (SEC-019). A page with the most of everything does not fit; one with 24 sections of 10 terms each takes about 23 KiB |
-| The inventory that a process holds | E.29's 5,000 devices and 20,000 interfaces, one copy | The bounds of one list (#22) |
+| The inventory that a process holds | E.29's 5,000 devices and 100,000 interfaces, one copy | The bounds of one list (#22) |
 | Devices whose recognized hardware a process holds | 5,000 (E.29) | About 1.5 KB each (#23) |
 | Names whose sort key is held (`_KEPT` in `logic/natural.py`) | 16,384, the ones asked for last | More than the device names and port names of the largest inventory; 7 MB when full (#24) |
 | The part of staging that a read looks at first (`RECENT_US` in `staged.py`) | the last 3 minutes, a constant | Three polls of 60 s: a port that is up has a sample there (#25) |
@@ -6477,7 +6477,7 @@ With 30 day tables behind staging `attention` takes 0.8 s, because each port tha
 
 **The memory it costs.** The copy of the inventory was there before: 30 MB for these 18,200 interfaces. New are the counts (0.4 MB), what is recognized of 2,600 devices (4 MB) and the kept keys (1 MB): about 5 MB. With every bound of the table above reached it is about 20 MB.
 
-**More interfaces than the copy holds.** With 30 ports for each of the 2,600 devices, 78,000 in all, the overview takes 1.4 s and the rest as long as above. But vakr then holds and counts the first 20,000 (E.29). The device list says "too many interfaces to count" for the other devices, and the interface lists, the WAN circuits and the rankings lack their ports and say `truncated`. The bound is unchanged here. In a trial with a bound of 100,000 and the results in day tables, the copy took 114 MB, the first read 3.2 s, and the overview 2.2 s.
+**More interfaces than the copy holds.** With 30 ports for each of the 2,600 devices, 78,000 in all, the overview takes 1.4 s and the rest as long as above. But vakr then held and counted the first 20,000 (*replaced by E.64: 100,000*). The device list says "too many interfaces to count" for the other devices, and the interface lists, the WAN circuits and the rankings lack their ports and say `truncated`. The bound is unchanged here. In a trial with a bound of 100,000 and the results in day tables, the copy took 114 MB, the first read 3.2 s, and the overview 2.2 s.
 
 ### E.62 The overview, one site, and values changed in place
 
@@ -6641,3 +6641,31 @@ This round gives custom pages (ADR-041, E.61) their pages in the web UI: every k
 30. **One place asks before a page is left** (amends E.58 #18 and E.62 #24). A form asks: "Leave this page? What you typed is not saved." The page editor, the forms of a device and of an interface, and a state that is chosen and not saved are such forms. A box that is changed in place saves first, as E.62 #24 has it. The app holds a navigation at one place for both, so a page with both asks once. A yes is for the whole page: nothing asks again. Another range or another view of the same page keeps a form and asks nothing. Another device on a page for any device takes the form away, so it asks.
 31. **Squares, names and strips are the components of the standard pages,** so they look and act the same everywhere. **Squares** are the board of E.62 #4 to #6. The answer has the sites of the chosen devices, each at a glance as `GET /site-summaries` has them (`selection.board`), and the names, so no tile asks for more. A device beyond the first 500 is counted as "and N more". Where the chosen devices are at 12 sites or fewer, each site has a tile, also one with no trouble. So a reader sees every device of a short choice. **Needs attention** has two drawings. `names`, for a new page and for a copy, is the list by name of E.62 #2 and #3, by site, with the lines that many devices share; it names at most 12 devices of a site. `list` has one line for each device, with its next pages, so every device is in reach. A stored section from before this choice opens as `list`: a page keeps what its readers had. The pages of the releases up to schema 3 have no such section, and their **Devices by filters** stay one line for each device. This adds two words to widget schema 4, which no release has yet. **The table with strips** has the rows of that list, over the page's window and for the chosen collectors, with a step of 15 minutes for a day, as E.62 #3 has it. In the full width the strips take the room and each has the name of its collector. In half the width the site stands under the device's name, since when is left out, and the key stands above the table. On a wall display nothing opens and nothing is held.
 32. **The name of a site leads to its page, and the name of a device to its own,** in every table and every plot. In a plot the arrow keys go through the marks first, and then through the names of the sites. A name beside a mark is a link for the pointer alone, because the mark is the same link. Where an answer has no ID of the site, the page finds it by its name and its region (META-015); until then the name is plain text. Two links of one cell, one above the other, are each 24 px high and take the room of the row's edges, so a row grows by a few pixels at most. On a wall display no name is a link (#26).
+
+### E.64 More interfaces
+
+The owner, 2026-12-25: "raise the 20,000 interface limit". A network of 2,600 devices with 30 ports each has 78,000 interfaces, and vakr held and counted the first 20,000. The lists, the WAN circuits and the rankings lacked the rest and said `truncated`. Collection never had this bound. It adds no option, no table and no migration.
+
+| Setting or bound | Value | Why |
+|---|---|---|
+| Interfaces that one process holds, counts and ranks, that one read names, and that a section can be paged over (`MAX_INTERFACES` in `domain/paging.py`) | 100,000, a constant | 78,000 is the largest network in view, with a quarter more (#1) |
+| Interface annotations in one inventory file, one import and one export; circuits in a bundle | 20,000, unchanged (E.26, E.43) | An export lists what a person set, and the file has 4 MiB (#3) |
+
+1. **One constant holds the bound.** The copy of the inventory (E.29), a ranking (E.28), a read by subject (E.56) and the paging of a section (E.61) had 20,000 each, in four places. They now take one value, so no page can lack ports that another page has. Above it vakr says `truncated`, as before.
+2. **An order by traffic or by use compares samples, and builds only the rows of its page** (UI-006, 12.5). It built a row for every port in scope and looked up the state of each, to show 50. It now compares the same numbers, taken from the samples, and reads the states of the page alone. A port without a value is still last, never 0. `attention_utilization` still needs every state in its scope, for its first groups. The nearest rank of a percentile depends only on how many samples there are, so it is worked out once for each count.
+3. **The bound of an import and an export stays.** An export lists the interfaces with something set, so a large network can stay under it. An export that also lists the interfaces with nothing set is refused above 20,000 rows, and says so.
+
+**Times** (2026-12-25; 2,600 devices at 86 sites, two collectors, 17 minutes of results in staging, on a host that other work shared; median of 1 to 2 runs after a warm one):
+
+| Answer | 18,200 interfaces, before | 18,200, now | 78,000, now |
+|---|---|---|---|
+| Interface list by priority, by attention | 0.1 s, 0.7 s | 0.1 s, 0.4 s | 0.3 s, 0.9 s |
+| By traffic, by use | 1.8 s, 1.8 s | 0.6 s, 0.6 s | 2.7 s, 3.1 s (6.9 s and 7.0 s with the bound alone) |
+| WAN circuits | 0.1 s | 0.1 s | 0.1 s |
+| A ranking, no scan kept | 0.9 s | 0.7 s | 3.0 s |
+| Overview, scans kept | 1.1 s | 0.9 s | 2.1 s; 5.2 s when it scans first |
+| Custom page: 1,200 rows; 22 tables | 1.4 s; 2.1 s | 1.4 s; 2.0 s | 2.9 s; 6.4 s |
+
+The first read after a start takes 2.7 s at 78,000, and the copy 117 MB. With the eight scans that a process keeps, it holds 534 MB, under the 1 GB of `vakr-api.service`. Every answer at 18,200 interfaces is the same, byte for byte, as before: each order, WAN circuits, both rankings, the standard pages and 11 custom pages.
+
+**Gaps.** At 78,000 interfaces the orders by traffic and by use, the fullest custom pages and the overview take more than the 2 s of 12.9. A ranking is scanned again for each new minute, so the first overview of a minute waits for it. Not measured: 30 days of day tables, the web UI in a browser, and more than 78,000 interfaces.

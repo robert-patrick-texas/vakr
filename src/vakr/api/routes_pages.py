@@ -43,6 +43,7 @@ from vakr.dashboards.templates import StandardPage, template
 from vakr.domain.dashboard_codec import widgets_to_json
 from vakr.domain.dashboards import MAX_WIDGETS
 from vakr.domain.ids import DashboardId, DeviceId, SiteId
+from vakr.domain.paging import MAX_INTERFACES
 from vakr.query.dashboard_views import DashboardView
 from vakr.query.dashboards import DashboardQueries, SectionPage
 from vakr.query.device_choices import (
@@ -55,7 +56,7 @@ from vakr.query.history_limits import SEARCH_TEXT_MAX
 from vakr.query.section_views import SectionView
 
 router = APIRouter(tags=["dashboards"])
-MAX_OFFSET = 20_000
+MAX_OFFSET = MAX_INTERFACES
 """As many interfaces as one index holds (E.29); an offset past the end answers no row."""
 Context = Annotated[ApiContext, Depends(get_context)]
 Text = Annotated[

@@ -48,12 +48,13 @@ from typing import Protocol
 
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import CollectorId, InterfaceId
+from vakr.domain.paging import MAX_INTERFACES
 from vakr.domain.series import TimeWindow
 
 MAX_RANKING_WINDOW = timedelta(days=1)
 """Longest window a ranking summarises (E.28)."""
 
-MAX_RANKED_INTERFACES = 20_000
+MAX_RANKED_INTERFACES = MAX_INTERFACES
 """Most interfaces one ranking read returns (E.28, the E.29 interface bound)."""
 
 

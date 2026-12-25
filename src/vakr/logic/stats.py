@@ -37,6 +37,7 @@ Example:
 
 from collections.abc import Iterable, Sequence
 from fractions import Fraction
+from functools import lru_cache
 from math import ceil, isfinite, isqrt
 
 
@@ -136,6 +137,26 @@ def percent_one_decimal(part: int, whole: int) -> float:
     return float(round(Fraction(100 * part, whole), 1))
 
 
+@lru_cache(maxsize=4096)
+def _rank(percent: float, count: int) -> int:
+    """Return the nearest rank, ``ceil(p/100 * n)``, in exact arithmetic.
+
+    A ranking asks for it twice for each port, nearly always with the same count, so the
+    answers of late are kept (Appendix E.64).
+
+    Args:
+        percent: Percentile in (0, 100].
+        count: How many samples there are, at least one.
+
+    Returns:
+        int: The rank, from 1.
+
+    Raises:
+        None
+    """
+    return ceil(Fraction(str(percent)) * count / 100)
+
+
 def nearest_rank[T: (int, float)](values: Sequence[T], percent: float) -> T:
     """Return the nearest-rank percentile: the sample at rank ``ceil(p/100 * n)``.
 
@@ -153,8 +174,7 @@ def nearest_rank[T: (int, float)](values: Sequence[T], percent: float) -> T:
     _require(values, 1)
     if not 0 < percent <= 100:
         raise ValueError("percent must be in (0, 100]")
-    rank = ceil(Fraction(str(percent)) * len(values) / 100)
-    return sorted(values)[rank - 1]
+    return sorted(values)[_rank(percent, len(values)) - 1]
 
 
 def p95[T: (int, float)](values: Sequence[T]) -> T:

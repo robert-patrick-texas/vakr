@@ -139,11 +139,13 @@ def _reader(fleet: Fleet, asked: list[int], links: dict[str, LinkView]) -> RowRe
                 None
             """
             r = ports.row(interface)
-            use = USE.get(r.ref.name)
-            out = r.current.out_util if use is None else Reading(f"{use}%", use)
-            return replace(r, current=replace(r.current, link=links[r.ref.name], out_util=out))
+            return replace(r, current=replace(r.current, link=links[r.ref.name]))
 
-        return Mock(links={i.id: links[i.if_name] for i in interfaces}, row=row), telemetry
+        # Every port has 1 Gb/s, so one percent of it is 10 Mb/s.
+        samples = {i.id: Mock(observation=Mock(in_bps=None, out_bps=USE[i.if_name] * 1e7))
+                   for i in interfaces if i.if_name in USE}  # fmt: skip
+        states = {i.id: links[i.if_name] for i in interfaces}
+        return Mock(samples=samples, links=states, row=row), telemetry
 
     return read
 

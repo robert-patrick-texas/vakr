@@ -15454,7 +15454,7 @@
             "schema": {
               "default": 0,
               "description": "Rows, graphs, sites or devices to pass over.",
-              "maximum": 20000,
+              "maximum": 100000,
               "minimum": 0,
               "title": "Offset",
               "type": "integer"

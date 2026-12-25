@@ -139,6 +139,22 @@ def capacity_reading(capacity: Capacity | None, no_capacity: str) -> Reading:
     return Reading(f"{bits_per_second(capacity.bps)} ({capacity.label})", capacity.bps)
 
 
+def use_percent(bps: float | None, capacity: Capacity | None) -> float | None:
+    """Return a rate as percent of a capacity (RATE-010).
+
+    Args:
+        bps: The rate, if derivable.
+        capacity: The capacity in the same direction, if known.
+
+    Returns:
+        float | None: The percentage; ``None`` without both, never 0.
+
+    Raises:
+        None
+    """
+    return None if bps is None or capacity is None else 100.0 * bps / capacity.bps
+
+
 def utilization(
     bps: float | None, capacity: Capacity | None, reason: str = "", no_capacity: str = UNKNOWN_SPEED
 ) -> Reading:
@@ -158,7 +174,7 @@ def utilization(
     """
     if capacity is None:
         return missing(no_capacity)
-    if bps is None:
+    value = use_percent(bps, capacity)
+    if value is None:
         return missing(reason or "rate not available")
-    value = 100.0 * bps / capacity.bps
     return Reading(percent(value), value)

@@ -20,9 +20,10 @@ Example:
     ('priority', 'utilization')
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import cached_property, partial
 
 from vakr.domain.catalog import Collector
 from vakr.domain.checks import require_int
@@ -36,6 +37,7 @@ from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.catalog_index import CatalogIndex
 from vakr.query.catalog_scope import InterfaceScope, interface_ref
 from vakr.query.catalog_views import InterfaceListRow
+from vakr.query.detail_views import LinkView
 from vakr.query.history_limits import SEARCH_TEXT_MAX
 from vakr.query.interface_page import PageRead, PortPage
 from vakr.query.interface_reads import RowReader
@@ -50,12 +52,14 @@ OK = Reading("ok", "ok")
 class _Ports:
     """The ports of one read, with the names that a list of many devices shows."""
 
-    def __init__(self, index: CatalogIndex, page: PortPage) -> None:
+    def __init__(self, index: CatalogIndex, samples: Mapping[InterfaceId, CurrentInterfaceState],
+                 page: Callable[[], PortPage]) -> None:  # fmt: skip
         """Bind the read.
 
         Args:
             index: The inventory.
-            page: What was read.
+            samples: The newest samples.
+            page: Reads what the states and the rows need beside them; called once at most.
 
         Returns:
             None
@@ -63,7 +67,37 @@ class _Ports:
         Raises:
             None
         """
-        self._index, self._page, self.links = index, page, page.links
+        self._index, self.samples, self._open = index, samples, page
+
+    @cached_property
+    def _page(self) -> PortPage:
+        """The states of the ports, read when first asked for.
+
+        Args:
+            None
+
+        Returns:
+            PortPage: The states.
+
+        Raises:
+            None
+        """
+        return self._open()
+
+    @property
+    def links(self) -> Mapping[InterfaceId, LinkView]:
+        """The state of each port now, by ID.
+
+        Args:
+            None
+
+        Returns:
+            Mapping[InterfaceId, LinkView]: One for each port that was read.
+
+        Raises:
+            None
+        """
+        return self._page.links
 
     def row(self, interface: Interface) -> InterfaceListRow:
         """Build the row of one port.
@@ -128,7 +162,8 @@ def list_rows(
             found, problem = known.read(telemetry, interfaces, collector.id, now, most)
             states.update(found)
         page = PageRead(telemetry, collector, now, settings, problem, index.collectors)
-        ports = _Ports(index, PortPage(page, interfaces, index.devices, states))
+        ports = _Ports(index, states,
+                       partial(PortPage, page, interfaces, index.devices, states))  # fmt: skip
         return ports, OK if problem is None else Reading(
             f"unavailable: {problem}", "unavailable", problem
         )

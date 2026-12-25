@@ -6,6 +6,7 @@ decides it reads current values for the page alone. ``attention`` puts the
 watched ports that are down first, so it reads those a person watches, and
 then what the page still lacks. The measured orders, by traffic and by use,
 and the choice of one state read every interface in scope;
+but only their samples: rows and states are for the page (E.64).
 ``attention_utilization`` is the order by use under the circuits that are down
 and those whose device gives no answer. A measured order looks at the higher
 direction, or at one direction alone, and puts an interface without a value
@@ -30,11 +31,13 @@ from enum import StrEnum
 from typing import NamedTuple
 
 from vakr.domain.interfaces import Interface
+from vakr.domain.state import CurrentInterfaceState
 from vakr.logic.link_state import LinkLevel, LinkWord
 from vakr.query.catalog_index import CatalogIndex
-from vakr.query.catalog_scope import place_key, ref_key
+from vakr.query.catalog_scope import place_key
 from vakr.query.catalog_views import InterfaceListRow
 from vakr.query.detail_views import LinkView
+from vakr.query.interface_capacity import capacity_of, use_percent
 from vakr.query.interface_links import silent, watched
 from vakr.query.interface_order import OrderKey, order_key
 from vakr.query.interface_reads import RowReader, RowsRead
@@ -62,15 +65,15 @@ class InterfaceSort(StrEnum):
 
 
 _MEASURED = {
-    InterfaceSort.TRAFFIC: ("in_rate", "out_rate"),
-    InterfaceSort.TRAFFIC_IN: ("in_rate",),
-    InterfaceSort.TRAFFIC_OUT: ("out_rate",),
-    InterfaceSort.UTILIZATION: ("in_util", "out_util"),
-    InterfaceSort.UTILIZATION_IN: ("in_util",),
-    InterfaceSort.UTILIZATION_OUT: ("out_util",),
-    InterfaceSort.ATTENTION_UTILIZATION: ("in_util", "out_util"),
+    InterfaceSort.TRAFFIC: (False, True, True),
+    InterfaceSort.TRAFFIC_IN: (False, True, False),
+    InterfaceSort.TRAFFIC_OUT: (False, False, True),
+    InterfaceSort.UTILIZATION: (True, True, True),
+    InterfaceSort.UTILIZATION_IN: (True, True, False),
+    InterfaceSort.UTILIZATION_OUT: (True, False, True),
+    InterfaceSort.ATTENTION_UTILIZATION: (True, True, True),
 }
-"""The readings that each measured order compares; the higher one counts."""
+"""What each measured order compares: the use, not the rate; inbound; outbound."""
 
 CONCERNS = frozenset({LinkLevel.ERROR, LinkLevel.WARNING, LinkLevel.ATTENTION})
 """The levels of a watched port that is down and carried traffic lately (E.56 #2)."""
@@ -129,11 +132,17 @@ def priority_key(index: CatalogIndex, iface: Interface) -> OrderKey:
     return key
 
 
-def _largest(row: InterfaceListRow, sort: InterfaceSort) -> tuple:
+def _largest(
+    index: CatalogIndex, iface: Interface, sample: CurrentInterfaceState | None, sort: InterfaceSort
+) -> tuple:
     """Sort key of a measured order: largest first, missing last.
 
+    It compares the numbers that the row shows (``interface_rows``), without building the row.
+
     Args:
-        row: A row with current values.
+        index: The inventory.
+        iface: The interface.
+        sample: Its newest sample, if any.
         sort: An order of ``_MEASURED``.
 
     Returns:
@@ -142,10 +151,16 @@ def _largest(row: InterfaceListRow, sort: InterfaceSort) -> tuple:
     Raises:
         None
     """
-    readings: list[Reading] = [getattr(row.current, name) for name in _MEASURED[sort]]
-    values = [float(r.value) for r in readings if isinstance(r.value, int | float)]
-    top = max(values) if values else None
-    return top is None, -(top or 0.0), ref_key(row.ref)
+    use, *directions = _MEASURED[sort]
+    o = sample.observation if sample else None
+    rates = (o.in_bps, o.out_bps) if o else (None, None)
+    if use:
+        cap = capacity_of(iface)
+        caps = (cap.inbound, cap.outbound) if cap else (None, None)
+        rates = tuple(use_percent(bps, c) for bps, c in zip(rates, caps, strict=True))
+    top = max((v for v, on in zip(rates, directions, strict=True) if on and v is not None),
+              default=None)  # fmt: skip
+    return top is None, -(top or 0.0), place_key(index, iface)
 
 
 def _concern(link: LinkView) -> float:
@@ -206,8 +221,8 @@ def _in_order(
     if sort is InterfaceSort.NAME:
         return sorted(chosen, key=lambda i: place_key(index, i))
     if sort in _MEASURED:
-        measured = {r.ref.interface_id: r for r in rows.of(chosen)}
-        in_order = sorted(chosen, key=lambda i: _largest(measured[i.id], sort))
+        samples = rows.samples(chosen)
+        in_order = sorted(chosen, key=lambda i: _largest(index, i, samples.get(i.id), sort))
         if sort is InterfaceSort.ATTENTION_UTILIZATION:
             links = rows.links(chosen)
             in_order.sort(key=lambda i: _lost_first(links[i.id]))  # stable: the rest by use

@@ -110,7 +110,7 @@ On SQLite a ranking first reads the **ranking projection** (E.28 decision 1, [AD
 
 ## Lists and search
 
-`CatalogQueries` works over a bounded in-memory index of the inventory: at most 5,000 devices, 20,000 interfaces, 10,000 sites, and 10,000 regions (E.29). Collectors are reread every time, because no stamp covers them.
+`CatalogQueries` works over a bounded in-memory index of the inventory: at most 5,000 devices, 100,000 interfaces, 10,000 sites, and 10,000 regions (E.29). Collectors are reread every time, because no stamp covers them.
 
 **One copy of the inventory** (E.61 #22). `IndexCache` holds that index, and one process shares one. `IndexCache.inventory()` gives the device list, the overview, the sites, the latency and the custom pages their devices, sites and tags from the same copy, with the interface counts and the last lifecycle changes. With each answer it asks the store for a stamp (`InventoryCopyReader.stamp`). When the stamp moved, it reads the devices and the places again, and decodes only the interfaces whose version moved. The store adds up the counts itself (`interface_counts`). `tests/unit/query/test_inventory_copy.py` compares each answer with one that reads everything anew, after a long line of changes.
 

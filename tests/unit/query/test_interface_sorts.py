@@ -34,7 +34,7 @@ from vakr.query.catalog_views import InterfaceListRow
 from vakr.query.detail_views import LinkView
 from vakr.query.interface_links import NEVER_ANSWERED, NO_ANSWER
 from vakr.query.interface_links import unknown as nobody_knows
-from vakr.query.interface_reads import RowReader
+from vakr.query.interface_reads import PortsRead, RowReader
 from vakr.query.interface_sorts import Cut, InterfaceSort, ordered
 from vakr.query.views import Reading
 
@@ -110,30 +110,40 @@ def _reader(fleet: Fleet, asked: list[int], links: dict[str, LinkView]) -> RowRe
     """
     real = list_rows(None, fleet.collectors["east"], NOW, UTC_SETTINGS)
 
-    def read(
-        index: CatalogIndex, interfaces: Sequence[Interface]
-    ) -> tuple[list[InterfaceListRow], Reading]:
-        """Read rows, each with its state from ``links`` and its use from ``USE``.
+    def read(index: CatalogIndex, interfaces: Sequence[Interface]) -> tuple[PortsRead, Reading]:
+        """Read ports, each with its state from ``links`` and its use from ``USE``.
 
         Args:
             index: The inventory.
             interfaces: The interfaces.
 
         Returns:
-            tuple: The rows, and the telemetry reading.
+            tuple: The ports, and the telemetry reading.
 
         Raises:
             None
         """
         asked.append(len(interfaces))
-        rows, telemetry = real(index, interfaces)
-        found = []
-        for r in rows:
+        ports, telemetry = real(index, interfaces)
+
+        def row(interface: Interface) -> InterfaceListRow:
+            """Build one row.
+
+            Args:
+                interface: The port.
+
+            Returns:
+                InterfaceListRow: Its row.
+
+            Raises:
+                None
+            """
+            r = ports.row(interface)
             use = USE.get(r.ref.name)
             out = r.current.out_util if use is None else Reading(f"{use}%", use)
-            current = replace(r.current, link=links[r.ref.name], out_util=out)
-            found.append(replace(r, current=current))
-        return found, telemetry
+            return replace(r, current=replace(r.current, link=links[r.ref.name], out_util=out))
+
+        return Mock(links={i.id: links[i.if_name] for i in interfaces}, row=row), telemetry
 
     return read
 
@@ -177,8 +187,11 @@ def test_e59_a_watched_port_that_is_down_comes_first_newest_traffic_first() -> N
     names, total = _names(Cut(InterfaceSort.ATTENTION, 0, 100), asked)
     concerns, rest = ["Gi0/0/3", "Gi0/0/5", "Gi0/0/2"], ["Gi0/0/1", "Gi0/0/4", "Gi1/0/1", "Gi1/0/2"]
     assert (names, total) == (concerns + rest, 7)
-    # It reads the watched ports to order them, and then what the page still lacks.
-    assert asked == [5, 2]
+    # One read has the watched ports, which it orders by, and what else the page can show.
+    assert asked == [7]
+    asked.clear()
+    assert _names(Cut(InterfaceSort.ATTENTION, 1, 1), asked)[0] == ["Gi0/0/5"]
+    assert asked == [5]
     assert _names(Cut(InterfaceSort.ATTENTION, 2, 2)) == (["Gi0/0/2", "Gi0/0/1"], 7)
     assert _names(Cut(InterfaceSort.PRIORITY, 0, 100))[0] == sorted(LINKS)
 
@@ -351,7 +364,7 @@ def test_e59_lost_telemetry_never_looks_like_no_port_is_down(store: str) -> None
 
 
 def test_e59_a_request_reads_no_port_and_no_device_twice() -> None:
-    """E.59 #7, E.29, 12.9: one read of each device, whatever the order and the state.
+    """E.59 #7, E.61 #25, 12.9: one read of all ports, whatever the order and the state.
 
     Args:
         None
@@ -362,7 +375,7 @@ def test_e59_a_request_reads_no_port_and_no_device_twice() -> None:
     Raises:
         None
     """
-    for state, reads in ((None, [5, 2]), (LinkWord.DOWN, [7])):
+    for state, reads in ((None, [7]), (LinkWord.DOWN, [7])):
         asked: list[int] = []
         _names(Cut(InterfaceSort.ATTENTION, 0, 100, state), asked)
         assert asked == reads, state
@@ -371,9 +384,9 @@ def test_e59_a_request_reads_no_port_and_no_device_twice() -> None:
     assert asked == [7]
     fleet = _fleet()
     opened = Mock(side_effect=fleet.telemetry)
-    states = Mock(wraps=fleet.telemetry().current.interface_states)
+    states = Mock(wraps=fleet.telemetry().current.interface_states_of)
     service = CatalogQueries(fleet.uow, opened, UTC_SETTINGS, fleet.clock)
-    with patch.object(type(fleet.telemetry().current), "interface_states", states):
+    with patch.object(type(fleet.telemetry().current), "interface_states_of", states):
         service.interface_list(InterfaceListRequest(sort=InterfaceSort.ATTENTION))
     assert states.call_count == 1
 

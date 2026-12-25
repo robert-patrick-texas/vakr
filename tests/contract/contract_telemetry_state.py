@@ -214,6 +214,48 @@ class TelemetryStateContract:
         with pytest.raises(ValidationError):
             current.all_device_states(east, now=now.replace(tzinfo=None), limit=9)
 
+    def test_e61_25_the_ports_of_many_devices_are_the_states_one_by_one(
+        self, telemetry_factory: TelemetryBackendFactory
+    ) -> None:
+        """E.61 #25, STATE-001, STATE-004, DB-005: ties, skipped polls, intervals, and the bound.
+
+        Args:
+            telemetry_factory: Opens views of one telemetry store.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        east, west, now = new_id(CollectorId), new_id(CollectorId), s.T0 + 10 * s.MINUTE
+        one, two, idle = (s.device().id for _ in range(3))
+        tied, late, old, seen_west = sorted((new_id(InterfaceId) for _ in range(4)), key=str)
+        other, skipped, lost = (new_id(InterfaceId) for _ in range(3))
+        slow = s.poll(one, east, s.T0, effective_interval_s=300)
+        before = s.poll(one, east, s.T0 - timedelta(days=2), effective_interval_s=120)
+        rows: list[Observation] = [s.sample(one, tied, east, s.T0) for _ in range(4)]
+        rows += [slow, before, s.sample(one, late, east, s.T0, poll_id=slow.poll_id),
+                 s.sample(one, late, east, s.T0 + s.MINUTE, quality=Quality.NOT_ATTEMPTED),
+                 s.sample(one, old, east, before.timestamp, poll_id=before.poll_id),
+                 s.sample(one, seen_west, west, s.T0), s.sample(two, other, east, s.T0),
+                 s.sample(two, skipped, east, s.T0, quality=Quality.NOT_ATTEMPTED)]  # fmt: skip
+        telemetry_factory().writer.write_batch(new_id(BatchId), rows)
+        current = telemetry_factory().current
+        ports = {one: [seen_west, old, tied, late, lost], two: [skipped, other], idle: [lost]}
+        for col, having in ((east, {tied, late, old, other}), (west, {seen_west})):
+            found = current.interface_states_of(ports, col, now=now, most=100)
+            assert found == {i: current.interface_state(i, col, now=now) for i in having}
+        found = current.interface_states_of(ports, east, now=now, most=100)
+        assert (found[late].effective_interval_s, found[old].effective_interval_s) == (300, 120)
+        # A bound counts every port of the device that has a state, asked for or not.
+        assert set(current.interface_states_of({one: [late, old]}, east, now=now, most=2)) == {late}
+        assert current.interface_states_of({two: [tied]}, east, now=now, most=9) == {}
+        assert current.interface_states_of({}, east, now=now, most=9) == {}
+        assert current.interface_states_of(ports, new_id(CollectorId), now=now, most=9) == {}
+        with pytest.raises(ValidationError):
+            current.interface_states_of(ports, east, now=now.replace(tzinfo=None), most=9)
+
     def test_obs001_collector_health_latest(
         self, telemetry_factory: TelemetryBackendFactory
     ) -> None:

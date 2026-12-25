@@ -80,8 +80,8 @@ class SqliteChangeQuery(SqliteReachQuery):
             ports = keys_of(conn, self._store.keys, "obs_iface", interfaces)
             hosts = keys_of(conn, self._store.keys, "obs_snmp", devices)
             status = _newest_status(conn, ports, col, bounds)
-            answered = newest_values(conn, "obs_snmp", hosts, col, bounds, _CARRIED)
-            every = newest_values(conn, "obs_poll", hosts, col, bounds, "1 = 1",
+            answered = newest_values(conn, "obs_snmp", hosts, [col], bounds, _CARRIED)
+            every = newest_values(conn, "obs_poll", hosts, [col], bounds, "1 = 1",
                                   "effective_interval_s")  # fmt: skip
         return LinkMarks({ports[k]: mark for k, mark in status.items()},
                          {hosts[k]: at for k, at in answered.items()},
@@ -105,18 +105,15 @@ class SqliteChangeQuery(SqliteReachQuery):
             ValidationError: For too many subjects.
         """
         check_subjects(interfaces)
-        out: dict[InterfaceId, int] = {}
         with self._store.reading() as conn:
             bounds = self._bounds(conn, window)
             ports = keys_of(conn, self._store.keys, "obs_iface", interfaces)
-            for collector in collectors:
-                col = find_key(conn, self._store.keys, "collector", collector)
-                if col is None or not ports:
-                    continue
-                found = newest_values(conn, "obs_iface", ports, col, bounds, _TRAFFIC)
-                for key, at in found.items():
-                    out[ports[key]] = max(out.get(ports[key], at), at)
-        return out
+            every = (find_key(conn, self._store.keys, "collector", c) for c in collectors)
+            cols = [key for key in dict.fromkeys(every) if key is not None]
+            if not ports or not cols:
+                return {}
+            found = newest_values(conn, "obs_iface", ports, cols, bounds, _TRAFFIC)
+        return {ports[key]: at for key, at in found.items()}
 
     def status_log(
         self, collector_id: CollectorId, interfaces: Sequence[InterfaceId], window: TimeWindow

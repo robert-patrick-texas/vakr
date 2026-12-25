@@ -34,35 +34,19 @@ from vakr.adapters.sqlite.telemetry.latest import (
     poll_interval,
     with_evidence,
 )
+from vakr.adapters.sqlite.telemetry.port_states import SqlitePortStates
 from vakr.adapters.sqlite.telemetry.reads import decoder
 from vakr.adapters.sqlite.telemetry.store import SqliteTelemetryStore
 from vakr.domain.ids import CollectorId, DeviceId, InterfaceId
-from vakr.domain.observations import (
-    CollectorHealthObservation,
-    InterfaceObservation,
-)
+from vakr.domain.observations import CollectorHealthObservation, InterfaceObservation
 from vakr.domain.paging import Page, PageRequest
 from vakr.domain.projections import build_interface_state
 from vakr.domain.state import CurrentDeviceState, CurrentInterfaceState
 from vakr.domain.timestamps import require_utc
 
 
-class SqliteCurrentStateQuery:
+class SqliteCurrentStateQuery(SqlitePortStates):
     """Latest valid evidence per subject and collector."""
-
-    def __init__(self, store: SqliteTelemetryStore) -> None:
-        """Bind the query.
-
-        Args:
-            store: The open store.
-
-        Returns:
-            None
-
-        Raises:
-            None
-        """
-        self._store = store
 
     def device_state(
         self, device_id: DeviceId, collector_id: CollectorId, *, now: datetime

@@ -3,8 +3,8 @@
 ``InterfaceListRequest`` bounds a list request: offset paging, 1 to 500
 rows, search text of at most 256 characters (SEC-019). The orders are in
 ``vakr.query.interface_sorts``.
-``list_rows`` reads one position's current samples device by device and
-builds rows with ``interface_page.page_rows``, so the global list says
+``list_rows`` reads one position's current samples in one read and
+builds rows with ``interface_page.PortPage``, so the global list says
 exactly what the device screen says about an interface.
 
 Dependencies:
@@ -27,7 +27,7 @@ from datetime import datetime
 from vakr.domain.catalog import Collector
 from vakr.domain.checks import require_int
 from vakr.domain.errors import ValidationError
-from vakr.domain.ids import CollectorId, DeviceId, InterfaceId
+from vakr.domain.ids import CollectorId, InterfaceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.paging import DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT
 from vakr.domain.state import CurrentInterfaceState
@@ -36,20 +36,50 @@ from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.catalog_index import CatalogIndex
 from vakr.query.catalog_scope import InterfaceScope, interface_ref
 from vakr.query.catalog_views import InterfaceListRow
-from vakr.query.detail import read_interface_states
 from vakr.query.history_limits import SEARCH_TEXT_MAX
-from vakr.query.interface_page import PageRead, page_rows
+from vakr.query.interface_page import PageRead, PortPage
 from vakr.query.interface_reads import RowReader
 from vakr.query.interface_sorts import InterfaceSort
+from vakr.query.port_samples import SeenPorts
 from vakr.query.settings import QuerySettings
 from vakr.query.views import Reading
 
 OK = Reading("ok", "ok")
 
-type SeenStates = dict[
-    tuple[CollectorId, DeviceId], tuple[dict[InterfaceId, CurrentInterfaceState], str | None]
-]
-"""The current samples of some devices from some positions, or why they can't be read."""
+
+class _Ports:
+    """The ports of one read, with the names that a list of many devices shows."""
+
+    def __init__(self, index: CatalogIndex, page: PortPage) -> None:
+        """Bind the read.
+
+        Args:
+            index: The inventory.
+            page: What was read.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        self._index, self._page, self.links = index, page, page.links
+
+    def row(self, interface: Interface) -> InterfaceListRow:
+        """Build the row of one port.
+
+        Args:
+            interface: One of the ports that were read.
+
+        Returns:
+            InterfaceListRow: Its row.
+
+        Raises:
+            KeyError: If the port was not read.
+        """
+        i = interface
+        return InterfaceListRow(interface_ref(self._index, i), self._page.row(i), i.addresses,
+                                i.if_index, i.annotation.display_rank)  # fmt: skip
 
 
 def list_rows(
@@ -57,7 +87,7 @@ def list_rows(
     collector: Collector | None,
     now: datetime,
     settings: QuerySettings,
-    seen: SeenStates | None = None,
+    seen: SeenPorts | None = None,
 ) -> RowReader:
     """Return a reader of list rows with one position's current values, for one request.
 
@@ -66,7 +96,7 @@ def list_rows(
         collector: The position, or ``None`` when none exists.
         now: Reference time (UTC).
         settings: Bounds.
-        seen: What one answer has read already, so that its lists read each device once.
+        seen: What one answer has read already, so that its lists read each port once.
 
     Returns:
         RowReader: Builds rows for given interfaces, plus the telemetry reading.
@@ -74,45 +104,32 @@ def list_rows(
     Raises:
         None
     """
-    # A read takes a whole device, so a request that reads again keeps what it has (E.59 #7),
-    # and the lists of one answer share it (E.61 #13).
-    known = {} if seen is None else seen
+    # A request that reads again keeps what it has (E.59 #7), and the lists of one answer
+    # share it (E.61 #13).
+    known = SeenPorts() if seen is None else seen
     states: dict[InterfaceId, CurrentInterfaceState] = {}
 
-    def read(
-        index: CatalogIndex, interfaces: Sequence[Interface]
-    ) -> tuple[list[InterfaceListRow], Reading]:
-        """Read current values for the interfaces' devices and build rows.
+    def read(index: CatalogIndex, interfaces: Sequence[Interface]) -> tuple[_Ports, Reading]:
+        """Read the current values of some interfaces.
 
         Args:
             index: The inventory.
             interfaces: The interfaces, in output order.
 
         Returns:
-            tuple: Rows in the same order, and ``ok`` or why values are missing.
+            tuple: What was read of them, and ``ok`` or why values are missing.
 
         Raises:
             None
         """
         problem = None if collector else "no collector has been registered yet"
-        for device_id in dict.fromkeys(i.device_id for i in interfaces):
-            if problem or collector is None:
-                break
-            key = (collector.id, device_id)
-            if key not in known:
-                known[key] = read_interface_states(
-                    telemetry, device_id, collector.id, now, settings.limits.max_device_interfaces
-                )
-            found, problem = known[key]
+        if collector is not None:
+            most = settings.limits.max_device_interfaces
+            found, problem = known.read(telemetry, interfaces, collector.id, now, most)
             states.update(found)
         page = PageRead(telemetry, collector, now, settings, problem, index.collectors)
-        current = page_rows(page, interfaces, index.devices, states)
-        rows = [
-            InterfaceListRow(interface_ref(index, i), row, i.addresses, i.if_index,
-                             i.annotation.display_rank)
-            for i, row in zip(interfaces, current, strict=True)
-        ]  # fmt: skip
-        return rows, OK if problem is None else Reading(
+        ports = _Ports(index, PortPage(page, interfaces, index.devices, states))
+        return ports, OK if problem is None else Reading(
             f"unavailable: {problem}", "unavailable", problem
         )
 

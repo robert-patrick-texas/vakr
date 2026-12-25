@@ -137,7 +137,7 @@ def poll_interval(
     for table in sources(conn, "obs_poll", lo, hi):
         row = conn.execute(
             f"SELECT effective_interval_s FROM {table} WHERE series_key = ? AND collector_key = ? "
-            "AND ts_us >= ? AND ts_us < ? AND poll_uuid = ? LIMIT 1",
+            "AND ts_us >= ? AND ts_us < ? AND poll_uuid = ? ORDER BY ts_us DESC LIMIT 1",
             (device, collector, lo, hi, poll_uuid),
         ).fetchone()
         if row is not None:

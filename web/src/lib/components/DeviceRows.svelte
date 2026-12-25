@@ -21,6 +21,7 @@ Example: `<DeviceRows {groups} {chosen} {params} onChoose={pick} isOpen={…} on
 	import DeviceGlance from './DeviceGlance.svelte';
 	import DeviceLine, { pingedOf } from './DeviceLine.svelte';
 	import GroupLine from './GroupLine.svelte';
+	import MiddleCut from './MiddleCut.svelte';
 
 	const COLUMNS = 5;
 
@@ -80,13 +81,12 @@ Example: `<DeviceRows {groups} {chosen} {params} onChoose={pick} isOpen={…} on
 			<button
 				type="button"
 				class="name"
-				title={r.name}
 				aria-expanded={open}
 				onclick={() => onChoose(open ? null : r.device_id)}
 			>
 				<span aria-hidden="true">{open ? '▾' : '▸'}{r.key_device ? ' ★' : ''}</span>
 				{#if r.key_device}<span class="sr-only">Key device</span>{/if}
-				{r.name}
+				<MiddleCut text={r.name} />
 			</button>
 		{/snippet}
 	</DeviceLine>
@@ -148,16 +148,15 @@ Example: `<DeviceRows {groups} {chosen} {params} onChoose={pick} isOpen={…} on
 	}
 	/* One line, whole up to about 45 characters, as a device's name in every list (E.59 #4). */
 	.name {
+		display: flex;
+		gap: 0.3em;
 		max-width: 26em;
 		min-height: 24px;
 		padding: 0;
-		overflow: hidden;
 		border: 0;
 		background: none;
 		color: var(--ink-link);
 		text-align: left;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 	.inside > td {
 		padding: 0.5rem 0.8rem 0.8rem;

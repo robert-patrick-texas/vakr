@@ -28,6 +28,8 @@ Example: `<DayStrip view={answer.devices[0]} patterns={id} />`
 		names?: boolean;
 		/** The time ends now: a state that lasts is "since", and not "from … to". */
 		live?: boolean;
+		/** Since when the device is down (UTC), where the row says so: one outage has one start time. */
+		down?: string | null | undefined;
 	}
 
 	const {
@@ -36,14 +38,16 @@ Example: `<DayStrip view={answer.devices[0]} patterns={id} />`
 		time = '24 hours',
 		fill = false,
 		names = false,
-		live = true
+		live = true,
+		down = null
 	}: Props = $props();
 	const span = $derived(timeSpan(view.window));
 	const zone = $derived(knownZone(view.window.timezone) ? view.window.timezone : 'UTC');
 	const bars = $derived(
 		view.positions.filter(hasReading).map((p) => {
 			const stretches = pingStretches(p.loss, view.window);
-			const input = { loss: p.loss, stretches, zone, end: span[1], live };
+			const since = down ? Date.parse(down) / 1000 : null;
+			const input = { loss: p.loss, stretches, zone, end: span[1], live, down: since };
 			return {
 				key: p.collector_id,
 				name: p.position,

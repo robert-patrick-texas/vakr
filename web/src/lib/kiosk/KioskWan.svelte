@@ -3,8 +3,8 @@
 WAN circuits on a kiosk display (DASH-002, UI-008, UI-013).
 
 The first page of circuits with carrier, carrier circuit ID, capacity, and
-current use, from the same table as the WAN page. One request per refresh
-(DASH-T06).
+current use, from the same table as the WAN page: as many as fit on the screen, those that are down first,
+and how many more there are (E.62 #30). One request per refresh (DASH-T06).
 
 Example: `<KioskWan settings={{ refreshMs: null, window: '15m' }} />`
 -->
@@ -17,6 +17,8 @@ Example: `<KioskWan settings={{ refreshMs: null, window: '15m' }} />`
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import WanTable from '#lib/components/WanTable.svelte';
 	import KioskHeader from './KioskHeader.svelte';
+	import WallList from './WallList.svelte';
+	import WallScreen from './WallScreen.svelte';
 
 	interface Props {
 		settings: BoardSettings;
@@ -33,23 +35,30 @@ Example: `<KioskWan settings={{ refreshMs: null, window: '15m' }} />`
 			partial: (d) => [
 				...(d.telemetry.value === 'ok'
 					? []
-					: [`Current values unavailable: ${d.telemetry.reason ?? d.telemetry.text}.`]),
-				...(d.page.next_cursor ? [`Showing the first ${d.rows.length} of ${d.page.total}.`] : [])
+					: [`Current values unavailable: ${d.telemetry.reason ?? d.telemetry.text}.`])
 			]
 		})
 	);
 </script>
 
-<KioskHeader
-	title={BOARD_TITLES.wan}
-	updatedAt={query.dataUpdatedAt}
-	refreshMs={wanRead(settings).refetchInterval}
-	{position}
-	{paused}
-	{onPause}
-/>
-<PageStatus state={shown} label="WAN circuits" emptyText="No interface is marked as a WAN circuit.">
-	{#snippet children(d)}
-		<WanTable rows={d.rows} position={d.position} sort={WAN_SORT} />
-	{/snippet}
-</PageStatus>
+<WallScreen>
+	<KioskHeader
+		title={BOARD_TITLES.wan}
+		updatedAt={query.dataUpdatedAt}
+		refreshMs={wanRead(settings).refetchInterval}
+		{position}
+		{paused}
+		{onPause}
+	/>
+	<PageStatus
+		state={shown}
+		label="WAN circuits"
+		emptyText="No interface is marked as a WAN circuit."
+	>
+		{#snippet children(d)}
+			<WallList noun="circuit" more={(d.page.total ?? d.rows.length) - d.rows.length}>
+				<WanTable rows={d.rows} position={d.position} sort={WAN_SORT} />
+			</WallList>
+		{/snippet}
+	</PageStatus>
+</WallScreen>

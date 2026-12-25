@@ -171,6 +171,21 @@ export async function leaveFor(next: () => void): Promise<void> {
 }
 
 /**
+ * Leave every page, as **Sign out** does: a form asks, and an open box is saved first. Nothing can be saved
+ * once the session has ended.
+ *
+ * @param next - Ends the session.
+ */
+export function leaveAll(next: () => void): void {
+	if (![...forms].some((form) => form.unsaved())) {
+		void leaveFor(next);
+	} else if (confirm(LEAVE)) {
+		stay(next, 'asking');
+		leaveNow();
+	}
+}
+
+/**
  * Find the forms that a navigation would take away with something unsaved.
  *
  * @param going - The navigation.

@@ -3,7 +3,8 @@
  *
  * Nobody scrolls a wall. The block has the height that the screen gives it, and a row marked `data-fit`
  * that would not be whole in it is hidden. One marked `data-fit="quiet"` is hidden too but not counted,
- * for what it says stands in the block already. A row that stands for many has `data-count`. The rows are measured again when they or the block change.
+ * for what it says stands in the block already. A row that stands for many has `data-count`. The rows are
+ * measured again when they or the block change.
  *
  * @example
  * ```svelte
@@ -21,11 +22,16 @@
  */
 export function fitRows(tell: (hidden: number) => void): (block: HTMLElement) => () => void {
 	return (block) => {
-		let last = -1;
+		let told = -1;
 		const settle = () => {
 			const rows = [...block.querySelectorAll<HTMLElement>('[data-fit]')];
 			for (const row of rows) row.hidden = false;
-			const end = block.getBoundingClientRect().bottom;
+			// What stands under the rows, such as the key of the marks, keeps its room.
+			const all = document.createRange();
+			all.selectNodeContents(block);
+			const last = rows.at(-1)?.getBoundingClientRect().bottom ?? 0;
+			const under = Math.max(0, all.getBoundingClientRect().bottom - last);
+			const end = block.getBoundingClientRect().bottom - under;
 			// The first row that does not fit ends the list: a smaller one below it would jump the queue.
 			const first = rows.findIndex((row) => row.getBoundingClientRect().bottom > end + 0.5);
 			const cut = first < 0 ? [] : rows.slice(first);
@@ -33,7 +39,7 @@ export function fitRows(tell: (hidden: number) => void): (block: HTMLElement) =>
 			const hidden = cut
 				.filter((row) => row.dataset['fit'] !== 'quiet')
 				.reduce((n, row) => n + Number(row.dataset['count'] ?? 1), 0);
-			if (hidden !== last) tell((last = hidden));
+			if (hidden !== told) tell((told = hidden));
 		};
 		const size = new ResizeObserver(settle);
 		const content = new MutationObserver(settle);

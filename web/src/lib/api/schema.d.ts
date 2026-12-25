@@ -4712,6 +4712,8 @@ export interface components {
          *         position: Position whose values are shown.
          *         telemetry: ``ok``, or why current values are unavailable.
          *         generated_at: When the answer was computed.
+         *         links_lost: How often the port lost its link in the last 24 hours, seen from any
+         *             position; ``None`` when nobody can tell (E.62 #28).
          */
         InterfaceDetail: {
             current: components["schemas"]["InterfaceListRow"] | null;
@@ -4721,6 +4723,8 @@ export interface components {
              */
             generated_at: string;
             interface: components["schemas"]["InterfaceOut"];
+            /** Links Lost */
+            links_lost?: number | null;
             /** Position */
             position: string;
             telemetry: components["schemas"]["Reading"];

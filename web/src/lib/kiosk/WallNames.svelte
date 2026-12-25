@@ -57,7 +57,10 @@ Example: `<WallNames view={answer} />`
 						{/if}
 					</td>
 					<td class="cut">
-						<MiddleCut text={line.kind === 'unknown' ? `at ${line.sites} sites` : line.site.name} />
+						<MiddleCut
+							text={line.kind === 'unknown' ? `at ${line.sites} sites` : line.site.name}
+							of="site"
+						/>
 					</td>
 					<td class="whole">{sinceWords(lineSince(line), masterZone(), now) ?? ''}</td>
 				</tr>

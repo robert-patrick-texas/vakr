@@ -32,6 +32,7 @@ Example:
 
 from collections.abc import Callable
 from dataclasses import replace
+from typing import cast
 
 from vakr.domain.errors import StorageError
 from vakr.domain.ids import DeviceId, InterfaceId
@@ -39,6 +40,7 @@ from vakr.domain.series import TimeWindow
 from vakr.ports.clock import Clock, SystemClock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry import TelemetryBackend
+from vakr.ports.telemetry.changes import ChangeBackend
 from vakr.query.graph_build import interface_graph_view, unavailable_graph
 from vakr.query.health_perf import HealthQueries
 from vakr.query.history_context import (
@@ -54,6 +56,7 @@ from vakr.query.history_sets import SetHistory
 from vakr.query.history_views import GraphView
 from vakr.query.latency import latency_positions, notes_for
 from vakr.query.latency_views import LatencyView, TimelineView
+from vakr.query.link_events import links_lost
 from vakr.query.settings import QuerySettings
 from vakr.query.timeline import read_timeline
 from vakr.query.units import MICROSECONDS, PERCENT, fixed
@@ -258,6 +261,27 @@ class HistoryQueries:
             return replace(
                 base, collector_id=chosen[0].id, position=chosen[0].position, reason=_trouble(exc)
             )
+
+    def links_lost(self, interface_id: InterfaceId) -> int | None:
+        """Count how often an interface lost its link in the last 24 hours (E.62 #28).
+
+        Args:
+            interface_id: The interface.
+
+        Returns:
+            int | None: ``None`` for an unknown interface, and when telemetry can't be read.
+
+        Raises:
+            StorageError: If the metadata store cannot be read.
+        """
+        if (subject := self._subject(interface_id, None)) is None:
+            return None
+        try:
+            changes = cast(ChangeBackend, self._backend()).changes
+            collectors = [c.id for c in subject.collectors]
+            return links_lost(changes, collectors, interface_id, self._clock.now_utc())
+        except StorageError:
+            return None
 
 
 def _trouble(exc: StorageError) -> str:

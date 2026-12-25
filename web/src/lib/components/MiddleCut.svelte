@@ -1,43 +1,48 @@
 <!--
 @component
-A name that is cut in its middle where it has no room, so that both of its ends show (UI-011; Appendix E.62
-#14 and #26).
+A name in a narrow place, cut where it does not tell two of them apart (UI-011; Appendix E.62 #14 and #26).
 
-Names of one site often begin the same, and what tells them apart stands at the end:
-"depot-building-07-access-sw…tch-0123". The beginning gives way first. Where there is less room still, the end is
-cut too. The whole name stays in the title, and a screen reader hears it whole.
+The domain that all the names on the page share is left out: it tells nothing here, and in one column every row
+reads alike. Where the rest has no room, the part that is like other names gives way to "…", in the middle or
+at the end: "hou-dc1-distri…witch-01". The letters by which the name differs from the others on the page are
+never cut. The whole name stays in the title, and a screen reader hears it whole.
 
 Example: `<MiddleCut text={row.name} />`
 -->
 <script lang="ts">
-	/** Letters at the end that give way last; half of a short name. */
-	const TAIL = 8;
+	import { shownNames, type NameKind } from '#lib/state/names-shown.svelte.ts';
 
 	interface Props {
 		text: string;
+		/** What it is the name of. */
+		of?: NameKind;
 	}
 
-	const { text }: Props = $props();
-	const letters = $derived([...text]);
-	const at = $derived(Math.max(letters.length - TAIL, Math.ceil(letters.length / 2)));
-	const head = $derived(letters.slice(0, at).join(''));
-	const tail = $derived(letters.slice(at).join(''));
+	const { text, of = 'device' }: Props = $props();
+	const parts = $derived(shownNames[of].partsOf(text));
+	const whole = $derived(parts.middle === '' && parts.domain === '');
+
+	$effect(() => shownNames[of].note(text));
 </script>
 
-<!-- The parts are for the eye alone: a screen reader would say a space between them. -->
 <span class="cut" title={text}>
-	<span class="sr-only">{text}</span>
-	<span class="eye" aria-hidden="true">
-		<span class="head">{head}</span><span class="tail">{tail}</span>
-	</span>
+	{#if whole}{text}{:else}
+		<!-- The parts are for the eye alone: a screen reader would say a space between them. -->
+		<span class="sr-only">{text}</span>
+		<span class="eye" aria-hidden="true">
+			{#if parts.front}<span class="kept">{parts.front}</span>{/if}
+			{#if parts.middle}<span class="middle">{parts.middle}</span>{/if}
+			{#if parts.end}<span class="kept">{parts.end}</span>{/if}
+		</span>
+	{/if}
 </span>
 
 <style>
-	/* As wide as its cell: the parts share that room, and not the width of the name. */
 	.cut {
 		display: block;
 		flex: 1 1 auto;
 		min-width: 0;
+		white-space: nowrap;
 	}
 	/* Selected with its row, the name is copied once. */
 	.sr-only {
@@ -45,20 +50,20 @@ Example: `<MiddleCut text={row.name} />`
 	}
 	.eye {
 		display: flex;
+		overflow: hidden;
+	}
+	/* A space at the end of a part is a letter as any other. */
+	.eye > * {
 		white-space: pre;
 	}
-	.head,
-	.tail {
+	.kept {
+		flex: none;
+	}
+	/* Room for a letter and its "…" is left, so that no letter goes away without a sign. */
+	.middle {
+		flex: 0 1 auto;
+		min-width: 1.6em;
 		overflow: hidden;
 		text-overflow: ellipsis;
-	}
-	/* The beginning gives way alone, until it has room for one letter and its "…". */
-	.head {
-		flex: 0 1 auto;
-		min-width: 0;
-	}
-	.tail {
-		flex: none;
-		max-width: calc(100% - 2.2em);
 	}
 </style>

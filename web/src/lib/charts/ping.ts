@@ -183,6 +183,27 @@ export interface StripInput {
 	end: number;
 	/** The window ends now, so a stretch that reaches its end still lasts. */
 	live: boolean;
+	/** Since when the device is down, in Unix seconds, where the page says so already. */
+	down?: number | null | undefined;
+}
+
+/**
+ * Give an outage that still lasts one start time on a page. The state of the device knows the poll that found
+ * it down, and a strip knows only the step of that poll, which begins up to one step before or after it.
+ *
+ * @param stretches - The strip's stretches.
+ * @param down - Since when the device is down, in Unix seconds.
+ * @param step - The length of a step, in seconds.
+ * @returns The stretches for the words: "no answer" that lasts begins when the device went down.
+ */
+export function fromOutage(
+	stretches: readonly Stretch[],
+	down: number | null | undefined,
+	step: number
+): readonly Stretch[] {
+	const last = stretches.at(-1);
+	if (!down || last?.state !== 'none' || Math.abs(last.start - down) > 2 * step) return stretches;
+	return [...stretches.slice(0, -1), { ...last, start: down }];
 }
 
 /** The order in which a strip tells of its steps, the worst first. */
@@ -229,12 +250,13 @@ function stepPhrases(input: StripInput, step: string, timed: boolean): string[] 
  */
 export function stripWords(input: StripInput, room: 'whole' | 'line' | 'first'): string {
 	const whole = room === 'whole';
-	const { loss, stretches, zone, end, live } = input;
+	const { loss, zone, end, live } = input;
+	const stretches = live ? fromOutage(input.stretches, input.down, stepOf(loss)) : input.stretches;
 	const step = stepText(loss);
 	const plain = pingWords(stretches, zone, end, whole ? 5 : 1, live);
 	if (step === null || !stretches.some((s) => s.state !== 'answered')) return plain;
 	if (stretches.every((s) => s.state === 'unmeasured')) return plain;
-	const [first = '', ...rest] = stepPhrases(input, step, whole);
+	const [first = '', ...rest] = stepPhrases({ ...input, stretches }, step, whole);
 	// The line has room for lost probes beside no answer, and says the length of a step once.
 	const again = (phrase: string) =>
 		first.endsWith(` of ${step}`) ? phrase.replace(` of ${step}`, '') : phrase;

@@ -15,6 +15,7 @@ Example: `<AppNav current="/devices" />`
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { session, isAdmin, signOut } from '#lib/api/session.svelte.ts';
+	import { leaveAll } from '#lib/state/leaving.svelte.ts';
 
 	interface Props {
 		/** The current path, for `aria-current`. */
@@ -63,7 +64,7 @@ Example: `<AppNav current="/devices" />`
 	}
 
 	/**
-	 * Sign out; the layout returns to the sign-in page.
+	 * Sign out, once nothing that was typed is lost; the layout returns to the sign-in page.
 	 */
 	async function leave(): Promise<void> {
 		signingOut = true;
@@ -107,7 +108,9 @@ Example: `<AppNav current="/devices" />`
 		{#if session.info}
 			<span>{session.info.name} <span class="muted">({session.info.role})</span></span>
 			{#if session.info.kind === 'user'}
-				<button type="button" onclick={leave} disabled={signingOut}>Sign out</button>
+				<button type="button" onclick={() => leaveAll(leave)} disabled={signingOut}>
+					Sign out
+				</button>
 			{/if}
 		{/if}
 		{#if node}<span class="muted version">{node}</span>{/if}

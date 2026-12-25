@@ -173,6 +173,8 @@ CI runs the suite on the runner itself (`VAKR_E2E_CONTAINER=0`): nothing else st
 | `leaving-once.spec.ts` | A form and a box on one page ask once; the next device of a custom page waits for the save; a chosen state asks (E.63 #30) |
 | `arrange.spec.ts`, `arrange-drag.spec.ts` | Our order by hand: buttons, a place, the keys, a drag past an end and at the edge of the window, somebody else's change, and Clear our order (E.62 #15 to #18) |
 | `overview.spec.ts`, `overview-held.spec.ts`, `site.spec.ts`, `site-names.spec.ts` | The two views of the overview and the page of a site: the counts and their lists agree, nothing moves under the pointer, and long names are told apart (E.62 #1 to #14) |
+| `real-names.spec.ts` | Names of 30 to 45 characters, circuit IDs of 22 and ports with a sub-interface: a use stands on the line of its direction, the wall is one screen and breaks no word, and no two devices read the same (E.62 #7, #14, #26, #29, #30). `real-names.ts` rewrites the API's answers |
+| `own-words.spec.ts` | One start time for an outage, how often a port lost its link, a warning that names its box, and Sign out that asks (E.62 #24, #28, #31, #32) |
 | `telemetry-lost.spec.ts` | Lost telemetry is said once, whole, and in few words in each row, in a small graph, and in the line under the name of an interface (E.59 #17) |
 | `operator-notes.spec.ts` | An operator writes the comment and the tags of a device and an interface, and finds no other field (E.56 #15) |
 | `narrow.spec.ts` | No list page and no form scrolls sideways at 320 and 375 px (UI-011, WCAG 1.4.10), nor the device and interface pages at 375 px, where a wide table scrolls in its own box; a name of 255 characters fits |

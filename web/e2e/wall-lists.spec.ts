@@ -9,6 +9,7 @@
 import { newDashboard } from './dashboards-support.ts';
 import { newToken, setUp, shown } from './kiosk-support.ts';
 import { LAPTOPS, sideways } from './laptop-support.ts';
+import { seen } from './real-names.ts';
 import { expect, settled, signIn, test } from './support.ts';
 import { LONG, LONGER, WORDS, listWidgets, longNames } from './wide-rows.ts';
 
@@ -33,12 +34,12 @@ test('E.59 #13: no board of the wall scrolls sideways, whatever its ports do', a
 				wide.push(`${board}, ${word}, at ${window.width}: ${line}`);
 		}
 	}
-	// A name of 45 characters is whole on a wall, where nobody can ask for its title.
+	// A name of 45 characters is whole on a wall, but for the domain that every name on it has.
 	await longNames(page, 'Admin down', LONG);
 	await page.goto('/kiosk/high-priority');
 	await shown(page);
-	const name = page.getByText(LONG, { exact: true }).first();
-	expect(await name.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+	const names = await seen(page.locator(`.cut[title="${LONG}"]`));
+	expect(new Set(names)).toEqual(new Set([LONG.replace('.example.net', '')]));
 	await request.delete(`/api/v1/dashboards/${made.id}`, { headers: made.csrf });
 	expect(wide).toEqual([]);
 });

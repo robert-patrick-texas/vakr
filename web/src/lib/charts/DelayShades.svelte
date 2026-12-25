@@ -5,13 +5,16 @@ Appendix E.58 #6).
 
 The key names both ends of the scale in ms. A cell with no reading is hatched, and one whose polls
 nobody answered is crossed, as on the ping strip above it. The value under
-the page's cursor stands beside the key, in words, so the colour is never the only sign.
+the page's cursor stands beside the key, in words, so the colour is never the only sign. With no
+moment marked it is the newest measured one, with its time when it is an old one (E.58 #19).
 
-Example: `<DelayShades positions={measured} rtt={view.rtt_unit} window={view.window} />`
+Example: `<DelayShades positions={measured} rtt={view.rtt_unit} window={view.window} now={view.generated_at} />`
 -->
 <script lang="ts">
 	import type { PositionLatency, Unit, WindowView } from '#lib/api/types.ts';
 	import { pageCursor } from '#lib/state/page-cursor.svelte.ts';
+	import { knownZone } from '#lib/format/time.ts';
+	import { newestText, oldText } from './newest.ts';
 	import { placeOf, timeSpan } from './plot-area.ts';
 	import { formatValue } from './series.ts';
 	import { SHADES, delayCells, shadeOf, shadeScale, type Cell } from './shades.ts';
@@ -23,16 +26,20 @@ Example: `<DelayShades positions={measured} rtt={view.rtt_unit} window={view.win
 		positions: PositionLatency[];
 		rtt: Unit;
 		window: WindowView;
+		/** When the answer was made (UTC ISO 8601). */
+		now: string;
 	}
 
-	const { positions, rtt, window }: Props = $props();
+	const { positions, rtt, window, now }: Props = $props();
 	const id = $props.id();
 	const cursor = pageCursor();
 	const span = $derived(timeSpan(window));
+	const zone = $derived(knownZone(window.timezone) ? window.timezone : 'UTC');
 	const rows = $derived(
 		positions.map((p) => ({
 			key: p.collector_id,
 			name: p.position,
+			median: p.median,
 			cells: delayCells(p, rtt, span)
 		}))
 	);
@@ -50,14 +57,29 @@ Example: `<DelayShades positions={measured} rtt={view.rtt_unit} window={view.win
 	}
 
 	/**
+	 * Say what the last cell holds, and the newest measured delay where it holds none.
+	 *
+	 * @param row - The collector's row.
+	 * @returns Such as `1.22 ms`, or `no answer, 1.36 ms at 16:46`.
+	 */
+	function newest(row: (typeof rows)[number]): string {
+		const { cells, median } = row;
+		const cell = cells.at(-1);
+		if (cell?.value != null) return `${held(cell)}${oldText(median, now, zone)}`;
+		const last = newestText(median, rtt, now, zone);
+		return last === null ? held(cell) : `${held(cell)}, ${last}`;
+	}
+
+	/**
 	 * Say each collector's delay in the cell of a moment.
 	 *
-	 * @param at - Unix seconds.
+	 * @param at - Unix seconds; null for the newest measured delay.
 	 * @returns Such as `from east 1.22 ms; from west not measured`.
 	 */
-	function words(at: number): string {
+	function words(at: number | null): string {
 		return rows
 			.map((r) => {
+				if (at === null) return `from ${r.name} ${newest(r)}`;
 				return `from ${r.name} ${held(r.cells.find((c) => at < c.end) ?? r.cells.at(-1))}`;
 			})
 			.join('; ');
@@ -77,7 +99,7 @@ Example: `<DelayShades positions={measured} rtt={view.rtt_unit} window={view.win
 <div class="shades" data-testid="delay-shades">
 	<p>
 		<span data-testid="shade-now">
-			{words(cursor?.at ?? span[1])}
+			{words(cursor?.at ?? null)}
 		</span>
 		{#if scale}
 			<span class="key">

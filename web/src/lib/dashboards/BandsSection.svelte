@@ -109,6 +109,7 @@ Example: `<BandsSection {view} number={0} />`
 					name={FLOW_WORDS[flow]}
 					{top}
 					unit={rateUnit(top)}
+					now={views[0]?.generated_at ?? page().moment}
 					{span}
 					zone={page().zone}
 					height={GRAPH_HEIGHT[view.height]}

@@ -52,10 +52,10 @@ from vakr.adapters.sqlite.telemetry.rollup_reads import stored_slots
 from vakr.adapters.sqlite.telemetry.store import SqliteTelemetryStore
 from vakr.domain.downsampling import (
     Cell,
-    bucket_points,
     downsample_spans,
+    downsampled,
     ladder_width,
-    span_width,
+    slot_times,
 )
 from vakr.domain.enums import SeriesSource
 from vakr.domain.errors import ValidationError
@@ -65,11 +65,10 @@ from vakr.domain.series import (
     MAX_SERIES_POINTS,
     Metric,
     Series,
-    SeriesPoint,
     SeriesResolution,
     TimeWindow,
 )
-from vakr.domain.timestamps import from_epoch_us, to_epoch_us
+from vakr.domain.timestamps import from_epoch_us
 
 __all__ = ["downsampled_series", "ladder_width"]
 
@@ -100,24 +99,29 @@ def downsampled_series(
     """
     if not 1 <= max_points <= MAX_SERIES_POINTS:
         raise ValidationError("max_points is out of range", field="max_points")
-    width = ladder_width(window.duration.total_seconds(), max_points)
-    points: list[SeriesPoint] = []
-    shown: list[SeriesResolution] = []
     with store.reading() as conn:
         cut = horizon(conn)
         spans = downsample_spans(window, None if cut is None else from_epoch_us(cut),
                                  rollups=True, source=source)  # fmt: skip
-        for span in spans:
-            bounds = (to_epoch_us(span.start), to_epoch_us(span.end))
-            w = span_width(span.source, width)
-            if span.source is SeriesSource.ROLLUP:
-                cells = _rollup_cells(store, conn, subject, collector, metric, bounds, w)
-            else:
-                cells = _native_cells(store, conn, subject, collector, metric, bounds, w)
-            points.extend(bucket_points(cells, bounds, w, max_points + 1 - len(points)))
-            shown.append(SeriesResolution(span.source, span.start, span.end, w))
-    return Series(subject, collector, metric, window, tuple(points[:max_points]), tuple(shown),
-                  len(points) > max_points)  # fmt: skip
+
+        def read(span: SeriesResolution, bounds: tuple[int, int], width: int) -> dict[int, Cell]:
+            """Fold one span from its own source.
+
+            Args:
+                span: The span.
+                bounds: ``(start_us, end_us)`` of it.
+                width: Its bucket width in seconds.
+
+            Returns:
+                dict[int, Cell]: Bucket index to its merged aggregates.
+
+            Raises:
+                StorageError: If a stored payload is damaged.
+            """
+            cells = _rollup_cells if span.source is SeriesSource.ROLLUP else _native_cells
+            return cells(store, conn, subject, collector, metric, bounds, width)
+
+        return downsampled(subject, collector, metric, window, max_points, spans, read)
 
 
 def _native_cells(
@@ -154,12 +158,13 @@ def _native_cells(
                         sources(conn, family, start, bounds[1]), where)  # fmt: skip
     rows = conn.execute(
         f"SELECT ts_us / {int(width) * _US}, quality_flags, count(*), count(v), min(v), max(v), "
-        f"total(v), min(ts_us), max(ts_us) FROM ({arms}) GROUP BY 1, 2",
+        "total(v), min(ts_us), max(ts_us), max(CASE WHEN v IS NOT NULL THEN ts_us END) "
+        f"FROM ({arms}) GROUP BY 1, 2",
         {"s": s, "c": c, "a": start, "b": bounds[1]},
     )
-    for bucket, flags, count, valid, low, high, total, first, last in rows:
+    for bucket, flags, count, valid, low, high, total, *times in rows:
         lo, hi = (None, None) if low is None else (float(low), float(high))
-        cells[bucket].add(count, valid, lo, hi, float(total), flags, (first, last))
+        cells[bucket].add(count, valid, lo, hi, float(total), flags, tuple(times))
     return cells
 
 
@@ -190,5 +195,5 @@ def _rollup_cells(
                                            ROLLUP_BUCKET_SECONDS):  # fmt: skip
         cells[start // (width * _US)].add(a.sample_count, a.valid_count, a.minimum, a.maximum,
                                           (a.mean or 0.0) * a.valid_count, a.quality,
-                                          (start, start))  # fmt: skip
+                                          slot_times(start, a.valid_count))  # fmt: skip
     return cells

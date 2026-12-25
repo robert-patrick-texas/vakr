@@ -134,7 +134,8 @@ when, and when it last answered.
 					onChoose={(next) => navigate(null, next)}
 				/>
 			</div>
-			<DeviceInterfaces deviceId={id} {view} range={params} />
+			<!-- Ticks and typed numbers are of one device: another device starts with none (E.59 #14). -->
+			{#key id}<DeviceInterfaces deviceId={id} {view} range={params} />{/key}
 		</section>
 
 		<div class="parts">

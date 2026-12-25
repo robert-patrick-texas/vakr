@@ -26,13 +26,7 @@ from uuid import UUID
 
 from vakr.adapters.memory.telemetry_store import MemoryTelemetryStore
 from vakr.domain.checks import require_int
-from vakr.domain.downsampling import (
-    Cell,
-    bucket_points,
-    downsample_spans,
-    ladder_width,
-    span_width,
-)
+from vakr.domain.downsampling import Cell, downsample_spans, downsampled, slot_times
 from vakr.domain.enums import ObservationType, SeriesSource
 from vakr.domain.ids import CollectorId, InterfaceId
 from vakr.domain.observations import IcmpObservation, InterfaceObservation, observation_subject
@@ -42,7 +36,6 @@ from vakr.domain.series import (
     MAX_SERIES_POINTS,
     Metric,
     Series,
-    SeriesPoint,
     SeriesResolution,
     TimeWindow,
     metric_value,
@@ -101,22 +94,28 @@ class MemoryHistoryQuery:
         """
         require_int(max_points, "max_points", minimum=1, maximum=MAX_SERIES_POINTS)
         store = self._store
-        width = ladder_width(window.duration.total_seconds(), max_points)
         spans = downsample_spans(window, store.horizon, rollups=store.capabilities.rollups,
                                  source=source)  # fmt: skip
-        points: list[SeriesPoint] = []
-        shown: list[SeriesResolution] = []
-        for span in spans:
-            bounds = (to_epoch_us(span.start), to_epoch_us(span.end))
-            w = span_width(span.source, width)
-            if span.source is SeriesSource.ROLLUP:
-                cells = self._rollup_cells(subject_id, collector_id, metric, bounds, w)
-            else:
-                cells = self._native_cells(subject_id, collector_id, metric, bounds, w)
-            points.extend(bucket_points(cells, bounds, w, max_points + 1 - len(points)))
-            shown.append(SeriesResolution(span.source, span.start, span.end, w))
-        return Series(subject_id, collector_id, metric, window, tuple(points[:max_points]),
-                      tuple(shown), len(points) > max_points)  # fmt: skip
+
+        def read(span: SeriesResolution, bounds: tuple[int, int], width: int) -> dict[int, Cell]:
+            """Fold one span from its own source.
+
+            Args:
+                span: The span.
+                bounds: ``(start_us, end_us)`` of it.
+                width: Its bucket width in seconds.
+
+            Returns:
+                dict[int, Cell]: Bucket index to its folded aggregates.
+
+            Raises:
+                None
+            """
+            rollup = span.source is SeriesSource.ROLLUP
+            cells = self._rollup_cells if rollup else self._native_cells
+            return cells(subject_id, collector_id, metric, bounds, width)
+
+        return downsampled(subject_id, collector_id, metric, window, max_points, spans, read)
 
     def _native_cells(
         self, subject: UUID, collector: UUID, metric: Metric, bounds: tuple[int, int], width: int
@@ -146,7 +145,7 @@ class MemoryHistoryQuery:
             if observation_subject(o) != subject or not bounds[0] <= ts < bounds[1]:
                 continue
             cells[ts // (width * _US)].add(1, v is not None, v, v, v or 0.0, int(o.quality),
-                                           (ts, ts))  # fmt: skip
+                                          (ts, ts, None if v is None else ts))  # fmt: skip
         return cells
 
     def _rollup_cells(
@@ -174,9 +173,9 @@ class MemoryHistoryQuery:
                 continue
             if b.bucket_seconds != ROLLUP_BUCKET_SECONDS or not bounds[0] <= start < bounds[1]:
                 continue
+            total, times = (b.mean or 0.0) * b.valid_count, slot_times(start, b.valid_count)
             cells[start // (width * _US)].add(b.sample_count, b.valid_count, b.minimum,
-                                              b.maximum, (b.mean or 0.0) * b.valid_count,
-                                              int(b.quality), (start, start))  # fmt: skip
+                                              b.maximum, total, int(b.quality), times)  # fmt: skip
         return cells
 
     def window_summaries(

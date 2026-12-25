@@ -72,3 +72,19 @@ export function orderChange(
 	}
 	return { body, invalid };
 }
+
+/**
+ * Count the numbers that would be lost with the page: those that differ from what it showed, and
+ * those that are not valid.
+ *
+ * @param typed - Interface UUID to what its box holds, for each box a person changed.
+ * @param seen - Interface UUID to the number the page showed when the typing began.
+ * @returns How many; 0 when each box holds its old number again.
+ */
+export function unsavedNumbers(
+	typed: Record<string, string>,
+	seen: Record<string, number | null>
+): number {
+	const { body, invalid } = orderChange(typed, seen);
+	return Object.keys(body).length + invalid.length;
+}

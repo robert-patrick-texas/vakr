@@ -8,6 +8,8 @@
  * @packageDocumentation
  */
 import type { GraphView } from '#lib/api/types.ts';
+import { oldTime, sharedTime } from './newest.ts';
+import { clock } from './ping.ts';
 import { epoch } from './series.ts';
 
 /** Which traffic a stack counts. */
@@ -132,6 +134,31 @@ function gapsOf(
 		.slice(1)
 		.map((x, i): [number, number] => [edges[i] ?? x, x])
 		.filter(([from, to]) => to - from > step * 2.5);
+}
+
+/**
+ * The time of the newest sum, when it is not the current one (E.58 #19).
+ *
+ * @param stack - The stack.
+ * @param now - When the answer was made (UTC ISO 8601).
+ * @param zone - The display zone.
+ * @returns Such as `17:14`; nothing while each circuit has a value of its last poll.
+ */
+export function stackTime(stack: Stack, now: string, zone: string): string {
+	const series = stack.circuits.flatMap(({ view }) => view?.series ?? []);
+	if (series.every((s) => oldTime(s, now, zone) === '')) return '';
+	const last = stack.xs[newestSum(stack)];
+	return sharedTime(series, now, zone) || (last === undefined ? '' : clock(last, zone, epoch(now)));
+}
+
+/**
+ * Find the newest sum.
+ *
+ * @param stack - The stack.
+ * @returns Its index on the time axis; -1 without any.
+ */
+export function newestSum(stack: Stack): number {
+	return (stack.tops.at(-1) ?? []).findLastIndex((v) => v !== null);
 }
 
 /** A unit for a scale of rates. */

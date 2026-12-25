@@ -7,7 +7,7 @@
 import type { Page } from '@playwright/test';
 import { change, make } from './edit-support.ts';
 import { adminCsrf } from './kiosk-support.ts';
-import { expect, fixtures, openForm, settled, signIn, test } from './support.ts';
+import { OPERATOR, expect, fixtures, openForm, settled, signIn, test } from './support.ts';
 
 const LEAVE = 'Leave this page? What you typed is not saved.';
 
@@ -122,4 +122,95 @@ test('E.58 #18: text that was changed back or saved asks nothing', async ({ page
 	await page.getByRole('button', { name: /^Yes, retire/ }).click();
 	await expect(page).toHaveURL(new RegExp(`/devices/${device.id}$`));
 	expect(said.asked).toEqual([LEAVE]);
+});
+
+test('E.58 #18, E.59 #14: numbers typed under Order ask before the page is left', async ({
+	page
+}) => {
+	await signIn(page, OPERATOR);
+	const said = answers(page);
+	const path = `/devices/${fixtures().devices['core1']}`;
+	await page.goto(path);
+	await settled(page);
+	const devices = page.getByRole('link', { name: 'Devices', exact: true });
+	const order = page.getByRole('button', { name: /^Order( |$)/ });
+	const box = page.getByLabel('Order of core1 Te1/0/2', { exact: true });
+	await order.click();
+	await box.fill('7');
+	// Another range keeps the page and its numbers; closing the boxes does not save them.
+	await page.getByRole('button', { name: '6h', exact: true }).click();
+	await expect(page).toHaveURL(/range=6h/);
+	await order.click();
+	await expect(order).toHaveText(/Order \(1 not saved\)/);
+	expect(said.asked).toEqual([]);
+	await devices.click();
+	await expect.poll(() => said.asked).toEqual([LEAVE]);
+	await order.click();
+	await expect(box).toHaveValue('7'); // the answer was to stay
+	await page.evaluate(() => location.reload());
+	await expect.poll(() => said.asked).toEqual([LEAVE, 'the browser']);
+	// Typed back to what it was: nothing would be lost, so nothing is asked.
+	await box.fill('');
+	await devices.click();
+	await expect(page).toHaveURL(/\/devices$/);
+	expect(said.asked).toEqual([LEAVE, 'the browser']);
+});
+
+test('E.58 #18, E.59 #14: a number that is not valid asks too, and a saved order does not', async ({
+	page
+}) => {
+	await signIn(page, OPERATOR);
+	const said = answers(page);
+	const path = `/devices/${fixtures().devices['core1']}`;
+	const devices = page.getByRole('link', { name: 'Devices', exact: true });
+	const order = page.getByRole('button', { name: /^Order( |$)/ });
+	const box = page.getByLabel('Order of core1 Te1/0/2', { exact: true });
+	await page.goto(path);
+	await settled(page);
+	await order.click();
+	await box.fill('seven');
+	said.leave = true;
+	await devices.click();
+	await expect(page).toHaveURL(/\/devices$/);
+	expect(said.asked).toEqual([LEAVE]);
+	await page.goto(path);
+	await settled(page);
+	await order.click();
+	await box.fill('7');
+	await page.getByRole('button', { name: 'Save order' }).click();
+	await expect(page.getByTestId('order-status')).toHaveText('0 changed. Saved 1.');
+	await box.fill('');
+	await page.getByRole('button', { name: 'Save order' }).click();
+	await expect(page.getByTestId('order-status')).toHaveText('0 changed. Saved 1.');
+	await devices.click();
+	await expect(page).toHaveURL(/\/devices$/);
+	expect(said.asked).toEqual([LEAVE]);
+});
+
+test('E.59 #14: numbers that a person left do not follow to the page of another device', async ({
+	page
+}) => {
+	await signIn(page, OPERATOR);
+	const said = answers(page);
+	const devices = page.getByRole('link', { name: 'Devices', exact: true });
+	const order = page.getByRole('button', { name: /^Order( |$)/ });
+	const open = async (name: string) => {
+		await devices.click();
+		await page.getByRole('link', { name, exact: true }).click();
+		await expect(page.getByRole('heading', { level: 1 })).toContainText(name);
+		await settled(page);
+	};
+	await page.goto('/devices');
+	await open('dist1');
+	await open('core1');
+	await order.click();
+	await page.getByLabel('Order of core1 Te1/0/2', { exact: true }).fill('7');
+	await order.click();
+	await expect(order).toHaveText(/Order \(1 not saved\)/);
+	// Two steps back in one go: from one device straight to the other, which is still in memory.
+	said.leave = true;
+	await page.evaluate(() => history.go(-2));
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('dist1');
+	expect(said.asked).toEqual([LEAVE]);
+	await expect(order).toHaveText('Order');
 });

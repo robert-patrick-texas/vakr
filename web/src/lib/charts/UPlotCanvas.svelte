@@ -9,22 +9,18 @@ flash and the cursor stays (UI-013); `liveOptions` draws it with the
 current options. New series or a new theme's colours build the chart
 again, with the cursor where it was and the lines that a person has
 switched off in the legend still off. The canvas has a text alternative
-(`label`). A native range control under it moves the cursor point by
-point; its value text says the time and every value at that point, so
-keyboard and screen-reader users get the cursor time and values (12.6,
-12.8). Mouse users can hover as usual.
+(`label`). A native range control under it moves the cursor point by point; its value text says the
+time and every value there, for the keyboard and a screen reader (12.6, 12.8).
 
-On a page with one cursor for all its graphs (`PageCursor`, E.58 #13), a
-full chart follows that cursor, moves it while the pointer is over the
-chart, and gives its words to the page's slider instead of having one of its
-own. With no moment marked, its legend shows the newest values. `headed`
-puts the legend above the drawing, beside the graph's heading.
+On a page with one cursor for all its graphs (`PageCursor`, E.58 #13), a full chart follows that
+cursor, moves it while the pointer is over the chart, and gives its words to the page's slider. With
+no moment marked, a legend shows the newest measured values (E.58 #19). `headed` puts it above the
+drawing, beside the graph's heading.
 
-A compact chart has no legend. Its owner shows the values itself: `onpoint`
-says which moment the cursor is on, and null once the pointer or the slider
-leaves. The line under the slider then names that moment (`moment`). A list
-row's recent graph (`spark`, DASH-001) has no slider: its text alternative
-gives its words, and its row links to the full graph.
+A compact chart has no legend. Its owner shows the values itself: `onpoint` says which moment the
+cursor is on, and null once the pointer or the slider leaves. The line under the slider then names
+that moment (`moment`). A list row's recent graph (`spark`, DASH-001) has no slider: its title gives
+its words, and its row links to the full graph.
 
 Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout={fmt} />`
 -->
@@ -34,7 +30,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	import 'uplot/dist/uPlot.min.css';
 	import { nearest, pageCursor } from '#lib/state/page-cursor.svelte.ts';
 	import { backgroundOf, openPictureMenu, paintBackground } from './picture-menu.ts';
-	import { markMoment, watchPointer } from './page-graph.ts';
+	import { markMoment, showNewest, watchPointer } from './page-graph.ts';
 	import PointSlider from './PointSlider.svelte';
 	import { layoutOf, liveOptions, type ChartOptions } from './uplot-options.ts';
 
@@ -46,6 +42,8 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		label: string;
 		/** Words for the values at data index `i`, without the time. */
 		readout: (i: number) => string;
+		/** Words for the newest measured values. */
+		newest: string;
 		/** The time at data index `i`, in words. */
 		time: (i: number) => string;
 		/** The graph's name on the page's slider, such as `Traffic`. */
@@ -69,6 +67,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		data,
 		label,
 		readout,
+		newest,
 		time,
 		name = '',
 		heading,
@@ -144,16 +143,15 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	}
 
 	/**
-	 * Mark the page's moment in this chart, unless the pointer is here and this chart leads.
+	 * Mark the page's moment in this chart, unless the pointer is here and this chart leads. A chart
+	 * with a cursor of its own shows the newest values while nothing is marked.
 	 *
 	 * @param u - The chart, drawn at least once.
 	 */
 	function follow(u: uPlot): void {
-		if (shared && !pointing)
-			markMoment(
-				u,
-				untrack(() => shared.at)
-			);
+		const at = untrack(() => shared?.at ?? null);
+		if (shared && !pointing) markMoment(u, at);
+		if (!shared && !compact && !spark && u.cursor.idx == null) showNewest(u);
 	}
 
 	/**
@@ -201,6 +199,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 
 	$effect(() =>
 		shared?.tell(name || label, (at) => {
+			if (at === null) return newest;
 			const i = nearest(data[0], at);
 			return i < 0 ? 'no data' : readout(i);
 		})
@@ -229,6 +228,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	style:--heading="{(heading?.length ?? 0) + 2}ch"
 	role="img"
 	aria-label={label}
+	title={spark ? label : null}
 	bind:this={host}
 ></div>
 {#if count > 0 && !spark && !shared}
@@ -257,7 +257,9 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		text-align: left;
 		background: none;
 	}
-	/* A series that another one speaks for, such as the upper edge of a band. */
+	/* A series that another one speaks for, and a time that the newest values do not need. */
+	.canvas :global(.u-spare:has(.u-value:empty)),
+	.canvas :global(.u-spare .u-marker),
 	.canvas :global(.u-quiet) {
 		display: none;
 	}

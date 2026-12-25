@@ -10,10 +10,10 @@
  * @packageDocumentation
  */
 import uPlot from 'uplot';
-import type { PositionLatency, Unit } from '#lib/api/types.ts';
-import { formatInstant } from '#lib/format/time.ts';
+import type { PositionLatency, Series, Unit } from '#lib/api/types.ts';
 import { latencyData } from './latency.ts';
-import { pageGraph } from './page-graph.ts';
+import { newestText, oldText, sharedTime } from './newest.ts';
+import { atNewest, pageGraph } from './page-graph.ts';
 import { PLOT_LEFT } from './plot-area.ts';
 import { epoch, formatValue, shadedBands } from './series.ts';
 import {
@@ -37,6 +37,7 @@ export interface PingData {
 	loss: Column;
 }
 
+const PERCENT: Unit = { base: '%', display: '%', divisor: 1 };
 /** Height of the foot that has the loss, and the space over it, in CSS pixels. */
 const FOOT = 22;
 const SPACE = 8;
@@ -87,6 +88,8 @@ export interface PingInput {
 	zone: string;
 	palette: Palette;
 	height: number;
+	/** When the answer was made (UTC ISO 8601). */
+	now: string;
 	span: [number, number];
 	/** Room at the right of the plot. */
 	right: number;
@@ -105,6 +108,25 @@ export function delayWords(data: PingData, i: number, unit: string): string {
 	const text = formatValue(delay, unit);
 	if (delay == null || low == null || high == null || low === high) return text;
 	return `${text}, ${formatValue(low, '').trim()} to ${formatValue(high, '').trim()}`;
+}
+
+/**
+ * Say the newest measured values, with the time of those that are old (E.58 #19).
+ *
+ * @param input - The answer, its unit, when it was made and the display zone.
+ * @returns Such as `delay 1.22 ms, jitter 0.200 ms, loss 0 %`, or `delay 1.22 ms at 17:14, …`.
+ */
+export function newestWords(input: Pick<PingInput, 'position' | 'rtt' | 'now' | 'zone'>): string {
+	const { position, rtt, now, zone } = input;
+	const loss = newestText(position.loss, PERCENT, now, zone);
+	if (loss === null) return 'not measured';
+	const delay = newestText(position.median, rtt, now, zone);
+	const jitter = newestText(position.jitter, rtt, now, zone);
+	return [
+		`delay ${delay ?? 'not known'}`,
+		...(jitter ? [`jitter ${jitter}`] : []),
+		`loss ${loss}`
+	].join(', ');
 }
 
 /**
@@ -157,13 +179,29 @@ function footHook(palette: Palette): (u: uPlot) => void {
 }
 
 /**
+ * The times that the newest values need: one for values of one old poll, else one for each old value.
+ *
+ * @param input - The chart's inputs.
+ * @returns The time that all share, and what stands after one value of a series.
+ */
+function timesOf(input: PingInput) {
+	const { position, now, zone } = input;
+	const once = sharedTime([position.median, position.jitter, position.loss], now, zone);
+	const timed = (u: uPlot, v: number | null, series: Series) =>
+		v == null || once || !atNewest(u) ? '' : oldText(series, now, zone);
+	return { once, timed };
+}
+
+/**
  * The series: time, delay, the two edges of its spread, jitter, and loss.
  *
  * @param input - The chart's inputs.
  * @returns uPlot series options, in the order of `pingColumns`.
  */
 function pingSeries(input: PingInput): uPlot.Series[] {
-	const { data, palette, rtt, zone } = input;
+	const { data, palette, rtt, position } = input;
+	const { median, jitter: shaken, loss } = position;
+	const { once, timed } = timesOf(input);
 	const delay = palette.delay[0] ?? palette.muted;
 	const jitter = palette.delay[1] ?? palette.muted;
 	const edge: uPlot.Series = {
@@ -174,19 +212,16 @@ function pingSeries(input: PingInput): uPlot.Series[] {
 		points: { show: false }
 	};
 	return [
-		{
-			class: 'u-quiet',
-			value: (_u, v) => (v == null ? '—' : formatInstant(new Date(v * 1000), zone))
-		},
+		{ label: 'At', class: 'u-spare', value: (u) => (atNewest(u) ? once : '') },
 		{
 			label: 'Delay',
 			stroke: delay,
 			width: 2,
 			spanGaps: false,
 			value: (u, v, _s, i) =>
-				i === null || u.width < ROOM_FOR_SPREAD
+				(i === null || u.width < ROOM_FOR_SPREAD
 					? formatValue(v, rtt.display)
-					: delayWords(data, i, rtt.display)
+					: delayWords(data, i, rtt.display)) + timed(u, v, median)
 		},
 		{ ...edge, label: 'Lowest' },
 		{ ...edge, label: 'Highest' },
@@ -196,7 +231,7 @@ function pingSeries(input: PingInput): uPlot.Series[] {
 			dash: [2, 3],
 			width: 2,
 			spanGaps: false,
-			value: (_u, v) => formatValue(v, rtt.display)
+			value: (u, v) => formatValue(v, rtt.display) + timed(u, v, shaken)
 		},
 		{
 			label: 'Loss',
@@ -207,7 +242,7 @@ function pingSeries(input: PingInput): uPlot.Series[] {
 			width: 0,
 			paths: uPlot.paths.bars?.({ size: [0.9, 10, 2] }),
 			points: { show: false },
-			value: (_u, v) => formatValue(v, '%')
+			value: (u, v) => formatValue(v, '%') + timed(u, v, loss)
 		}
 	];
 }

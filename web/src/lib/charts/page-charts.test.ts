@@ -8,8 +8,15 @@ import type uPlot from 'uplot';
 import { describe, expect, it } from 'vitest';
 import type { GraphView, PositionLatency, Series } from '#lib/api/types.ts';
 import { byteSize, unmeasured } from '#lib/format/volume.ts';
-import { isMeasured, rateUnit, stackOf } from './bands.ts';
-import { delayRange, delayWords, lossRange, pingData, pingOptions } from './ping-graph.ts';
+import { isMeasured, rateUnit, stackOf, stackTime } from './bands.ts';
+import {
+	delayRange,
+	delayWords,
+	lossRange,
+	newestWords,
+	pingData,
+	pingOptions
+} from './ping-graph.ts';
 import { epoch } from './series.ts';
 import type { Palette } from './uplot-options.ts';
 import { useGraph } from './use-graph.ts';
@@ -55,12 +62,13 @@ function traffic(
 		series: [series('in_bps', into), series('out_bps', out)], generated_at: at(10), notes: [] }; // prettier-ignore
 }
 
-describe('the ping graph (E.63 #21)', () => {
-	const position = { collector_id: 'e', position: 'east', smoke_mode: 'median_envelope', probes: [],
-		probes_truncated: false, median: series('rtt', [2000, null, 4000], 500), loss: series('loss_pct', [0, null, 40]),
-		jitter: series('jitter', [100, null, 300]),
-		polls: { measured: 2, with_loss: 1, unanswered: 0, counted_from: null, reason: null } } as PositionLatency; // prettier-ignore
+/** One collector with a poll that is missing. */
+const position = { collector_id: 'e', position: 'east', smoke_mode: 'median_envelope', probes: [],
+	probes_truncated: false, median: series('rtt', [2000, null, 4000], 500), loss: series('loss_pct', [0, null, 40]),
+	jitter: series('jitter', [100, null, 300]),
+	polls: { measured: 2, with_loss: 1, unanswered: 0, counted_from: null, reason: null } } as PositionLatency; // prettier-ignore
 
+describe('the ping graph (E.63 #21)', () => {
 	it('has the delay with its spread, the jitter and the loss on one time axis', () => {
 		const data = pingData(position, MS);
 		expect(data.delay).toEqual([2, null, 4]);
@@ -69,19 +77,6 @@ describe('the ping graph (E.63 #21)', () => {
 		expect(data.loss).toEqual([0, null, 40]);
 		expect(delayWords(data, 0, 'ms')).toBe('2.00 ms, 1.50 to 2.50');
 		expect(delayWords(data, 1, 'ms')).toBe('—');
-	});
-	it('leaves the spread out of the numbers beside a narrow graph, so they keep to one line', () => {
-		const hues = {
-			delay: ['#111111', '#222222'],
-			muted: '#333333',
-			grid: '#444444',
-			loss: '#555555'
-		};
-		const options = pingOptions({ position, data: pingData(position, MS), rtt: MS, zone: 'UTC',
-			palette: hues as unknown as Palette, height: 110, span: [T(0), T(10)], right: 10 }); // prettier-ignore
-		const value = options.series[1]?.value as (u: uPlot, v: number, s: number, i: number) => string;
-		const beside = (width: number) => value({ width } as uPlot, 2, 1, 0);
-		expect([beside(620), beside(900)]).toEqual(['2.00 ms', '2.00 ms, 1.50 to 2.50']);
 	});
 	it('takes the spread from the single probes where the answer has them', () => {
 		const probes = [
@@ -96,6 +91,34 @@ describe('the ping graph (E.63 #21)', () => {
 			const [, whole] = lossRange(height);
 			expect(-low / (top - low)).toBeGreaterThan(100 / whole);
 		}
+	});
+});
+
+describe('the numbers beside a ping graph (E.63 #21, E.58 #19)', () => {
+	it('leaves the spread out of the numbers beside a narrow graph, so they keep to one line', () => {
+		const hues = {
+			delay: ['#111111', '#222222'],
+			muted: '#333333',
+			grid: '#444444',
+			loss: '#555555'
+		};
+		const options = pingOptions({ position, data: pingData(position, MS), rtt: MS, zone: 'UTC',
+			palette: hues as unknown as Palette, height: 110, now: at(3), span: [T(0), T(10)], right: 10 }); // prettier-ignore
+		const value = options.series[1]?.value as (u: uPlot, v: number, s: number, i: number) => string;
+		const beside = (width: number) => value({ width, cursor: { idx: 0 } } as uPlot, 2, 1, 0);
+		expect([beside(620), beside(900)]).toEqual(['2.00 ms', '2.00 ms, 1.50 to 2.50']);
+	});
+	it('says the newest measured values, with their time once they are old (E.58 #19)', () => {
+		const said = (now: string, seconds: number) => {
+			const series = { interval_seconds: seconds };
+			const { median, jitter, loss } = position;
+			const all = { median: { ...median, ...series }, jitter: { ...jitter, ...series }, loss: { ...loss, ...series } };
+			return newestWords({ position: { ...position, ...all }, rtt: MS, now, zone: 'UTC' });
+		}; // prettier-ignore
+		expect(said(at(3), 60)).toBe('delay 4.00 ms, jitter 0.300 ms, loss 40.0 %');
+		expect(said(at(9), 60)).toBe(
+			'delay 4.00 ms at 10:02, jitter 0.300 ms at 10:02, loss 40.0 % at 10:02'
+		);
 	});
 });
 
@@ -129,6 +152,13 @@ describe('stacked bands (E.63 #23)', () => {
 	it('names the stretches without a sum', () => {
 		const late = circuit('l', traffic([null, null, null, null, 9, 9], [1, 1, 1, 1, 1, 1]));
 		expect(stackOf([late], 'in', SPAN).gaps).toEqual([[T(0), T(4)]]);
+	});
+	it('says the time of the newest sum once a circuit has no value of its last poll (E.58 #19)', () => {
+		const polled = (c: typeof a) => ({ ...c, view: { ...c.view,
+			series: c.view.series.map((s) => ({ ...s, interval_seconds: 60 })) } }); // prettier-ignore
+		const stack = stackOf([polled(a), polled(b)], 'in', SPAN);
+		expect(stackTime(stack, at(3), 'UTC')).toBe('');
+		expect(stackTime(stack, at(8), 'UTC')).toBe('10:02');
 	});
 	it('chooses a unit that reads well', () => {
 		expect([rateUnit(2e9), rateUnit(3e6), rateUnit(10)].map((u) => u.display)).toEqual([

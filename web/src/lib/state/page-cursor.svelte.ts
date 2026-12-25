@@ -25,8 +25,8 @@ const KEY = Symbol('vakr.page-cursor');
 /** Graphs whose values the slider says: nobody follows more by ear (Appendix E.63 #6). */
 const SAID = 6;
 
-/** Says what one graph shows at a moment. */
-export type Teller = (at: number) => string;
+/** Says what one graph shows at a moment; null asks for its newest measured values. */
+export type Teller = (at: number | null) => string;
 
 /** The moment that every graph of a page marks. */
 export class PageCursor {
@@ -85,10 +85,10 @@ export class PageCursor {
 	/**
 	 * Say what the graphs show at a moment: the first six, and how many more there are.
 	 *
-	 * @param at - Unix seconds.
+	 * @param at - Unix seconds; null for the newest measured values.
 	 * @returns Such as `Traffic: Inbound (east) 131 Mbit/s. Errors: none`.
 	 */
-	words(at: number): string {
+	words(at: number | null): string {
 		const said = [...this.#tellers]
 			.slice(0, SAID)
 			.map(([name, teller]) => `${name}: ${teller(at)}`);

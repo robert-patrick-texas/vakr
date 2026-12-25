@@ -6,12 +6,12 @@ foot of its own (Appendix E.63 #21; ICMP-009, MPOS-008, WEB-T09).
 The three differ by colour and by shape. The legend beside the heading gives the values at the
 page's mark, or the newest ones. A poll that is missing is a gap, never 0.
 
-Example: `<PingGraph position={p} rtt={view.rtt_unit} window={view.window} name="Ping from east" />`
+Example: `<PingGraph position={p} rtt={view.rtt_unit} window={view.window} now={view.generated_at} name="Ping from east" />`
 -->
 <script lang="ts">
 	import type { PositionLatency, Unit, WindowView } from '#lib/api/types.ts';
 	import { formatInstant, knownZone } from '#lib/format/time.ts';
-	import { delayWords, pingColumns, pingData, pingOptions } from './ping-graph.ts';
+	import { delayWords, newestWords, pingColumns, pingData, pingOptions } from './ping-graph.ts';
 	import { timeSpan } from './plot-area.ts';
 	import { plotRoom } from './plot-room.ts';
 	import { formatValue } from './series.ts';
@@ -22,6 +22,8 @@ Example: `<PingGraph position={p} rtt={view.rtt_unit} window={view.window} name=
 		position: PositionLatency;
 		rtt: Unit;
 		window: WindowView;
+		/** When the answer was made (UTC ISO 8601). */
+		now: string;
 		/** Names the graph on the page's slider, and in its heading. */
 		name: string;
 		/** What the slider says, where the heading alone would not name the subject. */
@@ -29,7 +31,7 @@ Example: `<PingGraph position={p} rtt={view.rtt_unit} window={view.window} name=
 		height?: number;
 	}
 
-	const { position, rtt, window, name, subject = '', height = 170 }: Props = $props();
+	const { position, rtt, window, now, name, subject = '', height = 170 }: Props = $props();
 	const room = plotRoom();
 	const zone = $derived(knownZone(window.timezone) ? window.timezone : 'UTC');
 	const data = $derived(pingData(position, rtt));
@@ -42,6 +44,7 @@ Example: `<PingGraph position={p} rtt={view.rtt_unit} window={view.window} name=
 			zone,
 			palette: readPalette(),
 			height,
+			now,
 			span: timeSpan(window),
 			right: room()
 		})
@@ -81,6 +84,7 @@ Example: `<PingGraph position={p} rtt={view.rtt_unit} window={view.window} name=
 		name={full}
 		heading="{name}, {rtt.display}"
 		{readout}
+		newest={newestWords({ position, rtt, now, zone })}
 		{time}
 	/>
 </section>

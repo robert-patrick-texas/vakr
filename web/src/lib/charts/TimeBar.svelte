@@ -5,7 +5,8 @@ Appendix E.58 #13).
 
 The slider goes over the points of the page's first graph. It pins the page's cursor, so every
 graph marks that moment. Its words give the time and the value of each graph, for a person who
-hears the page. **Now** lets the moment go. `children` stands at the right end of the bar.
+hears the page. With no moment marked they are the newest measured values, and an old one has its
+time (E.58 #19). **Now** lets the moment go. `children` stands at the right end of the bar.
 
 Example: `<TimeBar {range} {zone} {times} onChange={setRange} />`
 -->
@@ -44,11 +45,12 @@ Example: `<TimeBar {range} {zone} {times} onChange={setRange} />`
 		if (pinned < first || pinned > end) cursor?.pin(null);
 	});
 	const time = $derived(moment === undefined ? '—' : formatInstant(new Date(moment * 1000), zone));
+	const shown = $derived(at === null ? 'Newest values' : time);
 </script>
 
 <div class="time-bar" data-testid="time-bar">
 	<RangePicker {range} zone={named} {onChange}>
-		<span class="mark muted" data-testid="moment">{at === null ? 'Newest values' : time}</span>
+		<span class="mark muted" data-testid="moment">{shown}</span>
 		{#if pinned !== null}
 			<!-- The button goes with the moment, so the keyboard goes to the slider (UI-011). -->
 			<button
@@ -74,7 +76,7 @@ Example: `<TimeBar {range} {zone} {times} onChange={setRange} />`
 				step="1"
 				value={index}
 				oninput={(e) => cursor?.pin(times[Number(e.currentTarget.value)] ?? null)}
-				aria-valuetext="{time}: {cursor?.words(moment ?? 0) ?? ''}"
+				aria-valuetext="{shown}: {cursor?.words(at === null ? null : (moment ?? 0)) ?? ''}"
 			/>
 		</div>
 	{/if}

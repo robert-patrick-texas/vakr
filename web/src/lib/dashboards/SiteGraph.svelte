@@ -88,6 +88,7 @@ Example: `<SiteGraph {site} who={['…']} pings={ids} circuits={groups} wan … 
 							position={p}
 							rtt={view.rtt_unit}
 							window={view.window}
+							now={view.generated_at}
 							name="Ping from {p.position}"
 							subject={site.site}
 							{height}

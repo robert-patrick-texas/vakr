@@ -11,8 +11,8 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 <script lang="ts">
 	import type uPlot from 'uplot';
 	import { formatInstant } from '#lib/format/time.ts';
-	import type { RateUnit, Stack } from './bands.ts';
-	import { pageGraph } from './page-graph.ts';
+	import { newestSum, stackTime, type RateUnit, type Stack } from './bands.ts';
+	import { atNewest, pageGraph } from './page-graph.ts';
 	import { PLOT_LEFT } from './plot-area.ts';
 	import { plotRoom } from './plot-room.ts';
 	import { formatValue } from './series.ts';
@@ -34,13 +34,15 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 		/** The highest rate of the scale, which several graphs may share. */
 		top: number;
 		unit: RateUnit;
+		/** When the answer was made (UTC ISO 8601). */
+		now: string;
 		/** The window, in Unix seconds. */
 		span: [number, number];
 		zone: string;
 		height?: number;
 	}
 
-	const { stack, name, top, unit, span, zone, height = 170 }: Props = $props();
+	const { stack, name, top, unit, now, span, zone, height = 170 }: Props = $props();
 	const room = plotRoom();
 	/** One colour for each place in the stack (E.63 #23). */
 	const COLOURS = ['--series-3', '--series-4', '--series-6', '--series-5'];
@@ -51,6 +53,12 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 	const sum = $derived(tops.at(-1) ?? []);
 	const data = $derived([stack.xs, ...tops, sum] as uPlot.AlignedData);
 
+	/** The time of the newest values, once they are old. */
+	const old = $derived(stackTime(stack, now, zone));
+	const newest = $derived.by(() => {
+		const last = newestSum(stack);
+		return last < 0 ? 'not measured' : `${readout(last)}${old && ` at ${old}`}`;
+	});
 	const shaded = $derived(
 		stack.gaps.map(([start, end]) => ({ start, end, kind: 'gap' as const, text: '', series: '' }))
 	);
@@ -76,7 +84,7 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 				{ stroke: palette.muted, grid: { stroke: palette.grid, width: 1 }, size: PLOT_LEFT }
 			],
 			series: [
-				{ class: 'u-quiet' },
+				{ label: 'At', class: 'u-spare', value: (u) => (atNewest(u) ? old : '') },
 				...stack.circuits.map((c, k): uPlot.Series => {
 					const colour = colours[k % colours.length] ?? palette.muted;
 					return {
@@ -140,6 +148,7 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 		{name}
 		heading="{name}, {unit.display}"
 		{readout}
+		{newest}
 		{time}
 	/>
 </section>

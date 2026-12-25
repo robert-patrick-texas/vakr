@@ -12,7 +12,8 @@ the cursor is on, because a card has no legend. `spark` draws a list row's
 recent graph (DASH-001): no axes, no cursor, no slider, with words for its
 text alternative (`sparkText`). On a page with one cursor the chart takes
 the page's plot area and window (`pageGraph`, E.58 #13), and its heading
-names the unit.
+names the unit. With no moment marked, the key shows the newest measured values,
+with their time once they are older than one poll interval (E.58 #19).
 
 Example: `<TimeSeriesChart view={graph} height={260} />`
 -->
@@ -21,7 +22,8 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	import type { GraphView, Series } from '#lib/api/types.ts';
 	import { formatInstant, knownZone } from '#lib/format/time.ts';
 	import { pageCursor } from '#lib/state/page-cursor.svelte.ts';
-	import { nearestSample, pageGraph } from './page-graph.ts';
+	import { newestText, oldText, sharedTime } from './newest.ts';
+	import { atNewest, nearestSample, pageGraph } from './page-graph.ts';
 	import { PLOT_LEFT, timeSpan } from './plot-area.ts';
 	import { plotRoom } from './plot-room.ts';
 	import UPlotCanvas from './UPlotCanvas.svelte';
@@ -74,9 +76,30 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	const aligned = $derived(alignSeries(view.series, view.unit, axis));
 	const positions = $derived([...new Set(view.series.map((s) => s.position))]);
 	const units = $derived([...new Set(view.series.map((s) => unitOf(s, view.unit).display))]);
+	/** Says the time of old values once: the heading has the unit, so the key keeps its width. */
+	const once = $derived(
+		onPage && units.length === 1 ? sharedTime(view.series, view.generated_at, zone) : ''
+	);
 	const refs = $derived(
 		showReferences ? view.references.map((r) => ({ ...r, value: r.value / view.unit.divisor })) : []
 	);
+
+	/**
+	 * Style one series, with its words in the key: its newest value has its time once it is old.
+	 *
+	 * @param s - The series.
+	 * @param i - Its index.
+	 * @returns The uPlot series.
+	 */
+	function keyed(s: Series, i: number): uPlot.Series {
+		const { display } = unitOf(s, view.unit);
+		const old = oldText(s, view.generated_at, zone);
+		const value = (u: uPlot, v: number | null) => {
+			if (v == null || !atNewest(u)) return formatValue(v, display);
+			return once ? formatValue(v, '').trim() : `${formatValue(v, display)}${old}`;
+		};
+		return { ...seriesStyle(s, i, positions, palette), value };
+	}
 
 	const options = $derived.by((): Omit<uPlot.Options, 'width'> => {
 		const top = refs.length > 0 ? Math.max(...refs.map((r) => r.value)) * 1.05 : null;
@@ -108,21 +131,30 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 						}
 					],
 			series: [
-				{
-					value: (_u, v) => (v == null ? '—' : formatInstant(new Date(v * 1000), zone)),
-					// The page's slider names the moment, once for all graphs.
-					...(onPage ? { class: 'u-quiet' } : {})
-				},
-				...view.series.map((s, i) => seriesStyle(s, i, positions, palette, unitOf(s, view.unit)))
+				// The page's slider names a marked moment, once for all graphs.
+				onPage
+					? { label: 'At', class: 'u-spare', value: (u) => (atNewest(u) ? once : '') }
+					: { value: (_u, v) => (v == null ? '—' : formatInstant(new Date(v * 1000), zone)) },
+				...view.series.map(keyed)
 			],
 			hooks: {
-				drawClear: [bandHook(shadedBands(view.series), palette)],
+				drawClear: [bandHook(shadedBands(view.series), palette, !spark)],
 				draw: refs.length > 0 ? [referenceHook(refs, palette)] : []
 			}
 		};
 	});
 
 	const data = $derived([aligned.xs, ...aligned.ys] as uPlot.AlignedData);
+
+	/** The newest measured value of every series, in words. */
+	const newest = $derived(
+		view.series
+			.map((s) => {
+				const text = newestText(s, unitOf(s, view.unit), view.generated_at, zone);
+				return `${s.label} ${text ?? 'no data'}`;
+			})
+			.join(', ')
+	);
 
 	/**
 	 * Say every series' value at one point.
@@ -164,6 +196,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	{data}
 	label={spark ? sparkText(view) : `${view.kind} graph of ${view.subject}`}
 	{readout}
+	{newest}
 	{time}
 	name={[subject, name].filter(Boolean).join(', ')}
 	heading={onPage ? `${name}, ${units.join(', ')}` : undefined}

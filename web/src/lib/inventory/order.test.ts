@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from 'vitest';
-import { ORDER_RANGE, numbersSeen, orderChange, readNumber } from './order.ts';
+import { ORDER_RANGE, numbersSeen, orderChange, readNumber, unsavedNumbers } from './order.ts';
 
 describe('E.49 #13: a typed number', () => {
 	it('takes 0 to 1,000,000, and an empty box clears it', () => {
@@ -50,5 +50,14 @@ describe('E.59 #14: the numbers that the page showed', () => {
 			b: null,
 			c: 3
 		});
+	});
+});
+
+describe('E.58 #18: how many numbers would be lost with the page', () => {
+	it('counts what differs and what is not valid, and nothing that was typed back', () => {
+		const seen = { a: null, b: 3, c: 7 };
+		expect(unsavedNumbers({}, {})).toBe(0);
+		expect(unsavedNumbers({ a: '10', b: '3', c: 'x' }, seen)).toBe(2);
+		expect(unsavedNumbers({ a: '', c: '7' }, seen)).toBe(0);
 	});
 });

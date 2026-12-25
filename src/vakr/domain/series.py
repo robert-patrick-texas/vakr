@@ -196,8 +196,8 @@ class SeriesPoint:
         minimum: Bucket minimum for bucketed points, else ``None``.
         maximum: Bucket maximum for bucketed points, else ``None``.
         first: When the first sample of a bucket was taken, or ``None`` without a sample. A
-            sample without a value counts. From rollups it is the start of their 15 minutes.
-        last: When the last sample of a bucket was taken, in the same way.
+            sample without a value counts. Rollups keep no times: they count from their start.
+        last: When the last sample of a bucket was taken. Rollups count to their end.
     """
 
     timestamp: datetime
@@ -256,6 +256,9 @@ class Series:
         points: Points in strictly increasing time order, inside ``window``.
         resolutions: Contiguous spans covering ``window``, oldest first.
         truncated: ``True`` when ``max_points`` cut off later points.
+        first_sample_at: Time of the oldest sample, of a bucketed read only (E.19).
+        last_sample_at: Time of the newest sample, with or without a value (likewise).
+        last_value_at: Time of the newest sample with a value (likewise).
     """
 
     subject_id: UUID
@@ -265,6 +268,9 @@ class Series:
     points: tuple[SeriesPoint, ...]
     resolutions: tuple[SeriesResolution, ...]
     truncated: bool
+    first_sample_at: datetime | None = None
+    last_sample_at: datetime | None = None
+    last_value_at: datetime | None = None
 
     def __post_init__(self) -> None:
         """Validate ordering, uniqueness, and span coverage.

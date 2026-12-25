@@ -2,10 +2,11 @@
 
 ``read_series`` follows a ``Plan``: a raw read (``ObservationQuery``, one
 point per observation, E.19 gap points inserted inside native spans) or a
-bucketed read (``HistoryQuery.downsampled_series``, every bucket present,
-min/max envelope). Either way the result is one collector's evidence for
-one metric (MPOS-008), with its resolution spans, truncation, gap count,
-and markers. ``scale`` turns bits per second into percent of capacity for
+bucketed read (``HistoryQuery.downsampled_series``, every bucket present but
+an edge in which no poll was due yet, min/max envelope). Either way the
+result is one collector's evidence for one metric (MPOS-008), with its
+resolution spans, truncation, gap count, markers, and when its newest value
+was measured. ``scale`` turns bits per second into percent of capacity for
 utilization graphs; ``None`` stays ``None``.
 
 Dependencies:
@@ -24,6 +25,7 @@ Example:
 """
 
 from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
 from typing import cast
 from uuid import UUID
 
@@ -36,6 +38,7 @@ from vakr.domain.series import Metric, Series, SeriesPoint, TimeWindow
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.ports.telemetry.history import HistoryQuery
 from vakr.query.history_grid import without_false_gaps
+from vakr.query.history_limits import GAP_FACTOR, ROLLUP_LATE
 from vakr.query.history_markers import (
     DROP_GAP_TEXT,
     GAP_TEXT,
@@ -43,6 +46,7 @@ from vakr.query.history_markers import (
     insert_gaps,
     markers,
     point_view,
+    without_edges,
 )
 from vakr.query.history_requests import Plan
 from vakr.query.history_views import ResolutionView, SeriesView
@@ -176,6 +180,25 @@ def _drop_gap(points: list[SeriesPoint]) -> str:
     return NO_DROP_COUNTER_TEXT if unsupported and not counted else DROP_GAP_TEXT
 
 
+def _newest(series: Series, points: list[SeriesPoint]) -> datetime | None:
+    """Tell when the last value among the points was measured (UI-010, invariant 2).
+
+    Args:
+        series: The series as it was read.
+        points: Its points as they are shown.
+
+    Returns:
+        datetime | None: The time of the sample; the start of the value's bucket when the point
+        cap cut the newest samples off; ``None`` without a value.
+
+    Raises:
+        None
+    """
+    if series.last_value_at is not None and not series.truncated:
+        return series.last_value_at
+    return next((p.timestamp for p in reversed(points) if p.value is not None), None)
+
+
 def read_series(
     backend: TelemetryBackend, ask: SeriesAsk, window: TimeWindow, how: Plan, cap: int
 ) -> SeriesView:
@@ -195,6 +218,8 @@ def read_series(
         StorageError: If the store cannot be read.
         ValidationError: If the store refuses the request (bad cap, no rollups).
     """
+    interval = timedelta(seconds=ask.interval_s)
+    late = GAP_FACTOR * interval
     if how.raw:
         series = _raw(backend, ask, window, cap)
         points = _with_gaps(series, ask.interval_s)
@@ -204,7 +229,9 @@ def read_series(
         series = history_of(backend).downsampled_series(
             ask.subject, ask.collector.id, ask.metric, window, max_points=cap, source=how.source
         )
-        points, truncated = list(series.points), series.truncated
+        if series.resolutions[-1].source is SeriesSource.ROLLUP:
+            late = ROLLUP_LATE
+        points, truncated = without_edges(series, late), series.truncated
         if how.step_s is not None:
             points = without_false_gaps(points, window, ask.interval_s)
     drops = ask.metric in DROP_METRICS
@@ -212,7 +239,7 @@ def read_series(
     spans = tuple(
         ResolutionView(s.source.value, s.start, s.end, s.bucket_seconds) for s in series.resolutions
     )
-    step = max([ask.interval_s, *(s.bucket_seconds or 0 for s in series.resolutions)])
+    bucket = timedelta(seconds=max(s.bucket_seconds or 0 for s in series.resolutions))
     return SeriesView(
         metric=ask.metric.value,
         label=f"{ask.label} ({ask.collector.position})",
@@ -222,6 +249,14 @@ def read_series(
         resolutions=spans,
         truncated=truncated,
         gaps=sum(1 for p in points if p.value is None),
-        markers=markers(points, window, step, _drop_gap(points) if drops else GAP_TEXT),
+        markers=markers(
+            points,
+            window,
+            max(interval, bucket),
+            late + bucket,
+            _drop_gap(points) if drops else GAP_TEXT,
+        ),
         unit=DROPS if drops else None,
+        newest_at=_newest(series, points),
+        interval_seconds=round(ask.interval_s),
     )

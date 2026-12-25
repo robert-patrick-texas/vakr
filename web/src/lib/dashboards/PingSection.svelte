@@ -80,6 +80,7 @@ Example: `<PingSection {view} number={2} deviceId={device.device_id} />`
 					position={p}
 					rtt={all.rtt_unit}
 					window={all.window}
+					now={all.generated_at}
 					name="Ping from {p.position}"
 					{height}
 				/>
@@ -88,12 +89,18 @@ Example: `<PingSection {view} number={2} deviceId={device.device_id} />`
 			<section class="delay" aria-label="Delay" data-graph="delay">
 				<h3>Delay, {all.rtt_unit.display}</h3>
 				{#if view.look === 'color'}
-					<DelayShades positions={measured} rtt={all.rtt_unit} window={all.window} />
+					<DelayShades
+						positions={measured}
+						rtt={all.rtt_unit}
+						window={all.window}
+						now={all.generated_at}
+					/>
 				{:else}
 					<LatencyChart
 						positions={measured}
 						rtt={all.rtt_unit}
 						window={all.window}
+						now={all.generated_at}
 						drawing={view.look === 'range' ? 'range' : 'line'}
 						{height}
 					/>

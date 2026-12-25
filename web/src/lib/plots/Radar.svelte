@@ -17,6 +17,7 @@ Example: `<Radar rows={rows} who={['…']} {order} size={480} shadow="shadow" />
 	import Mark from './Mark.svelte';
 	import { byPlace, markState, namedRows, placed, views } from './marks.ts';
 	import Name from './Name.svelte';
+	import { noteNames, plotName } from './plot-names.svelte.ts';
 	import PlotFrame from './PlotFrame.svelte';
 	import { delayScale, placeLabels, polar, type Label } from './scale.ts';
 	import Shadow from './Shadow.svelte';
@@ -32,6 +33,7 @@ Example: `<Radar rows={rows} who={['…']} {order} size={480} shadow="shadow" />
 	}
 
 	const { rows, who, order, size, shadow }: Props = $props();
+	noteNames(() => rows.map((r) => r.name));
 	/** Names that a radar writes beside its marks (E.63). */
 	const NAMES = 7;
 	/** Room at both sides for the names of the regions, which stand outside the circle. */
@@ -96,7 +98,8 @@ Example: `<Radar rows={rows} who={['…']} {order} size={480} shadow="shadow" />
 					key: row.device_id,
 					x: m.x + (left ? -10 : 10),
 					y: m.y + 4,
-					text: row.name,
+					text: plotName(row.name),
+					whole: row.name,
 					anchor: left ? 'end' : 'start',
 					at: m.x
 				}
@@ -157,7 +160,7 @@ Example: `<Radar rows={rows} who={['…']} {order} size={480} shadow="shadow" />
 		{/each}
 	{/each}
 	{#each labels as l (l.key)}
-		<Name href={deviceHref(l.key)}>
+		<Name href={deviceHref(l.key)} title={l.whole}>
 			<text class="name" x={l.x} y={l.y} text-anchor={l.anchor}>{l.text}</text>
 		</Name>
 	{/each}

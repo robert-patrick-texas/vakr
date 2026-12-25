@@ -77,7 +77,7 @@ test('E.59 #6: a port that is down takes two lines, as a port that is up does', 
 		expect(await down.count()).toBeGreaterThan(10);
 		const rows = await down.evaluateAll((all) =>
 			all.map((row) => ({
-				text: row.textContent?.replace(/\s+/g, ' ').trim().slice(0, 90) ?? '',
+				text: row.textContent?.replace(/\s+/g, ' ').trim().slice(0, 250) ?? '',
 				row: row.getBoundingClientRect().height,
 				state: row.querySelector('td > div:has([data-link])')?.getBoundingClientRect().height ?? 999
 			}))

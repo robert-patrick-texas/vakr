@@ -134,3 +134,13 @@ export function portTimes(link: LinkView, zone: string, now: Date): string | nul
 	const words = [sinceWords(link.since, zone, now), last, why].filter(Boolean);
 	return words.length > 0 ? words.join('; ') : null;
 }
+
+/**
+ * Say that a port lost its link several times in the last 24 hours (E.62 #28). The word of its state says only
+ * how it is now: "Up", also a minute after the fourth loss.
+ *
+ * @param times - How often it lost its link; null when nobody can tell.
+ * @returns Such as `lost its link 4 times in the last 24 h`; null for one loss, which "since" and the timeline tell.
+ */
+export const lossesText = (times: number | null | undefined): string | null =>
+	times && times > 1 ? `lost its link ${times} times in the last 24 h` : null;

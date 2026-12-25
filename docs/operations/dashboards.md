@@ -135,7 +135,7 @@ Every plot shows the delay as the median of the last three polls, against the us
 | Squares | The state of each device, by site, as on the [overview](web-ui.md#the-overview). At 12 sites or fewer, each site has a tile. With more, a site with no trouble is one square |
 | Table with strips | The rows of the overview's list: state, site, loss, delay and since when, with the ping over the time range as a strip |
 
-**A name is a link.** The name of a site opens its page, and a mark or the name of a device opens that device. With the keyboard, the arrow keys go through the marks and then through the names of the sites.
+**A name is a link.** The name of a site opens its page, and a mark or the name of a device opens that device. A device's name stands without the domain that all names on the page share, as in the [lists](web-ui.md#the-lists); the words of its mark have the whole name. With the keyboard, the arrow keys go through the marks and then through the names of the sites.
 
 **The two scatter plots draw at most 40 devices, those that stand out.** A line under them says how many are within their usual, and how many have no reading. **Draw them too** adds the others. "Within their usual" counts only devices that vakr could compare. A device without a reading, or without a usual figure yet, is counted apart and has no mark there. When telemetry cannot be read, the plot says that and nothing else.
 

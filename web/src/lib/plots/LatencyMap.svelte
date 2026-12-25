@@ -17,6 +17,7 @@ Example: `<LatencyMap rows={rows} collector="…" place={0} size={520} shadow="s
 	import Mark from './Mark.svelte';
 	import { markState, placed, views } from './marks.ts';
 	import Name from './Name.svelte';
+	import { noteNames, plotName } from './plot-names.svelte.ts';
 	import PlotFrame from './PlotFrame.svelte';
 	import { delayScale, placeLabels, pointsText, polar, type Label } from './scale.ts';
 	import Shadow from './Shadow.svelte';
@@ -47,6 +48,7 @@ Example: `<LatencyMap rows={rows} collector="…" place={0} size={520} shadow="s
 		alone = false,
 		trouble = new Map()
 	}: Props = $props();
+	noteNames(() => rows.map((r) => r.name));
 	/**
 	 * Say in words how many devices of a site need attention.
 	 *
@@ -86,7 +88,7 @@ Example: `<LatencyMap rows={rows} collector="…" place={0} size={520} shadow="s
 			const m = s.marks.find((one) => one.p.stands_out) ?? s.marks[0];
 			if (!m) return [];
 			const right = m.x > centre;
-			return [{ key: s.key, x: m.x + (right ? 10 : -10), y: m.y + 4, text: s.name, hot: s.hot, quiet: !s.hot,
+			return [{ key: s.key, x: m.x + (right ? 10 : -10), y: m.y + 4, text: alone ? plotName(s.name) : s.name, whole: s.name, hot: s.hot, quiet: !s.hot,
 				anchor: right ? 'start' : 'end', at: m.x }]; // prettier-ignore
 		});
 		// What stands out has the first call on the room.
@@ -143,6 +145,7 @@ Example: `<LatencyMap rows={rows} collector="…" place={0} size={520} shadow="s
 			<Name
 				href={site ? siteHref(l.key) : deviceHref(l.key)}
 				site={site ? inWords(l.text) : undefined}
+				title={site ? undefined : l.whole}
 			>
 				{@render text()}
 			</Name>

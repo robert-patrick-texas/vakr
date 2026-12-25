@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { LinkView } from '#lib/api/types.ts';
-import { pairWords, portTimes, portWords } from './ports.ts';
+import { lossesText, pairWords, portTimes, portWords } from './ports.ts';
 import { shortInstant } from './time.ts';
 
 const ZONE = 'America/Chicago';
@@ -143,4 +143,11 @@ describe('E.59 #17: lost telemetry is one trouble, and not one of each port', ()
 		expect(portWords(unread(reason), ZONE, NOW).note).toBe(reason);
 		expect(portTimes(unread(reason), ZONE, NOW)).toBe(reason);
 	});
+});
+
+it('says how often a port lost its link, from twice up (E.62 #28)', () => {
+	expect(lossesText(4)).toBe('lost its link 4 times in the last 24 h');
+	expect([lossesText(1), lossesText(0), lossesText(null), lossesText(undefined)]).toEqual([
+		...[null, null, null, null]
+	]);
 });

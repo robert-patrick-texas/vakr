@@ -9,10 +9,10 @@ Example: `<RankedColumns ranks={ranked(rows, who, true)} {who} {order} end={200}
 -->
 <script lang="ts">
 	import Bar from './Bar.svelte';
-	import { fit } from './letters.ts';
 	import Mark from './Mark.svelte';
 	import { markState, placed } from './marks.ts';
 	import Name from './Name.svelte';
+	import { noteNames, plotName } from './plot-names.svelte.ts';
 	import PlotFrame from './PlotFrame.svelte';
 	import { lineText, QUARTERS, type Rank } from './ranks.ts';
 
@@ -28,6 +28,8 @@ Example: `<RankedColumns ranks={ranked(rows, who, true)} {who} {order} end={200}
 	}
 
 	const { ranks, who, order, end, width, most }: Props = $props();
+	noteNames(() => ranks.filter((r) => !r.ofSite).map((r) => r.name));
+	noteNames(() => ranks.filter((r) => r.ofSite).map((r) => r.name), 'site');
 	/** The left edge has room for "1500 ms" in a wide font. */
 	const [H, LEFT, FOOT, TOP] = [320, 68, 96, 10];
 	const wide = $derived((width - LEFT - 8) / most);
@@ -35,6 +37,8 @@ Example: `<RankedColumns ranks={ranked(rows, who, true)} {who} {order} end={200}
 	const y = $derived((ms: number) => TOP + (1 - Math.min(ms, end) / end) * (H - TOP - FOOT));
 	/** A name goes down and to the left: it ends over the foot, and the first one before the left edge. */
 	const ROOM = 116;
+	/** What the signs before the name take of it: none, one or two. */
+	const SIGNS = [0, 16, 32] as const;
 </script>
 
 {#snippet name(r: Rank, left: number)}
@@ -43,7 +47,13 @@ Example: `<RankedColumns ranks={ranked(rows, who, true)} {who} {order} end={200}
 		transform="translate({left + wide / 2 + 4} {H - FOOT + 14}) rotate(-40)"
 		text-anchor="end"
 	>
-		{fit(`${r.signs} ${r.name}`.trim(), ROOM, r.signs !== '')}
+		{r.signs}
+		{plotName(
+			r.name,
+			ROOM - SIGNS[r.signs === '' ? 0 : r.signs.length > 1 ? 2 : 1],
+			r.signs !== '',
+			r.ofSite ? 'site' : 'device'
+		)}
 	</text>
 {/snippet}
 

@@ -12,6 +12,7 @@ Example: `<BulkAdded answer={added} />`
 	import type { DeviceBatchOut } from '#lib/api/types.ts';
 	import { deviceHref } from '#lib/links.ts';
 	import { some } from '#lib/format/counts.ts';
+	import Warnings from './Warnings.svelte';
 
 	interface Props {
 		answer: DeviceBatchOut;
@@ -31,7 +32,7 @@ Example: `<BulkAdded answer={added} />`
 	bind:this={box}
 >
 	<p>Added {some(answer.added, 'device')}. Collectors discover them within a minute.</p>
-	{#each answer.warnings as w (w.field)}<p><strong>Warning:</strong> {w.message}</p>{/each}
+	<Warnings notes={answer.warnings} />
 	<ul class="added">
 		{#each answer.devices as d (d.id)}
 			{#if d.id}<li><a href={deviceHref(d.id)}>{d.name}</a></li>{/if}

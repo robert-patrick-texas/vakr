@@ -1,7 +1,8 @@
 """One interface's identity, metadata, and current values, for ``GET /interfaces/{uuid}`` (12.5).
 
 The query services list interfaces; none answers for a single one. This
-reads the interface record through the metadata port and finds its list
+reads the interface record through the metadata port, counts how often the port
+lost its link, and finds its list
 row (current rates, utilization, age from one position) through
 ``CatalogQueries.interface_list``, narrowed by the interface's own name so
 the search touches a handful of rows, at most ``MAX_SCAN`` (E.29: the
@@ -19,8 +20,11 @@ Example:
     2000
 """
 
+from dataclasses import dataclass
+from datetime import datetime
+
 from vakr.api.context import ApiContext
-from vakr.api.schemas import InterfaceDetail, InterfaceOut
+from vakr.api.schemas import InterfaceOut
 from vakr.domain.circuits import mbps_number
 from vakr.domain.enums import InterestClass
 from vakr.domain.ids import CollectorId, InterfaceId
@@ -29,9 +33,32 @@ from vakr.domain.paging import MAX_PAGE_LIMIT
 from vakr.query import InterfaceListRequest, InterfaceScope, InterfaceSort
 from vakr.query.catalog_views import InterfaceListRow, InterfaceListView
 from vakr.query.history_limits import SEARCH_TEXT_MAX
+from vakr.query.views import Reading
 
 MAX_SCAN = 2000
 """Rows read at most to find one interface's current values (E.29)."""
+
+
+@dataclass(frozen=True, slots=True)
+class InterfaceDetail:
+    """``GET /api/v1/interfaces/{uuid}``: identity plus current values from one position.
+
+    Attributes:
+        interface: Identity and metadata.
+        current: The list row with current values, or ``None`` when not found in the index.
+        position: Position whose values are shown.
+        telemetry: ``ok``, or why current values are unavailable.
+        generated_at: When the answer was computed.
+        links_lost: How often the port lost its link in the last 24 hours, seen from any
+            position; ``None`` when nobody can tell (E.62 #28).
+    """
+
+    interface: InterfaceOut
+    current: InterfaceListRow | None
+    position: str
+    telemetry: Reading
+    generated_at: datetime
+    links_lost: int | None = None
 
 
 def interface_out(iface: Interface) -> InterfaceOut:
@@ -116,4 +143,4 @@ def interface_detail(
         return None
     row, view = _find_row(context, iface, collector)
     return InterfaceDetail(interface_out(iface), row, view.position, view.telemetry,
-                           view.generated_at)  # fmt: skip
+                           view.generated_at, context.history.links_lost(interface_id))  # fmt: skip

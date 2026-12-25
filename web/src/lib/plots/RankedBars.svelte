@@ -11,10 +11,10 @@ Example: `<RankedBars ranks={ranked(rows, who, true)} {who} {order} />`
 -->
 <script lang="ts">
 	import Bar from './Bar.svelte';
-	import { fit } from './letters.ts';
 	import Mark from './Mark.svelte';
 	import { markState, placed } from './marks.ts';
 	import Name from './Name.svelte';
+	import { noteNames, plotName } from './plot-names.svelte.ts';
 	import PlotFrame from './PlotFrame.svelte';
 	import { lineText, QUARTERS, rankEnd, type Rank } from './ranks.ts';
 
@@ -25,6 +25,8 @@ Example: `<RankedBars ranks={ranked(rows, who, true)} {who} {order} />`
 	}
 
 	const { ranks, who, order }: Props = $props();
+	noteNames(() => ranks.filter((r) => !r.ofSite).map((r) => r.name));
+	noteNames(() => ranks.filter((r) => r.ofSite).map((r) => r.name), 'site');
 	const [W, LEFT, RIGHT] = [620, 168, 126];
 	const one = $derived(who.length < 2);
 	const line = $derived(one ? 19 : 8 + who.length * 10);
@@ -36,7 +38,7 @@ Example: `<RankedBars ranks={ranked(rows, who, true)} {who} {order} />`
 
 {#snippet name(r: Rank, top: number)}
 	<text class={r.signs ? 'name' : 'quiet'} x={LEFT - 8} y={top + line / 2 + 4} text-anchor="end">
-		{fit(r.name, LEFT - 10, r.signs !== '')}
+		{plotName(r.name, LEFT - 10, r.signs !== '', r.ofSite ? 'site' : 'device')}
 	</text>
 {/snippet}
 

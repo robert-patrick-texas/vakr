@@ -13,6 +13,7 @@ Example: `<PlaceSaved record={saved} added="Devices can name it now." />`
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { PlaceRecord } from './place-forms.ts';
+	import Warnings from './Warnings.svelte';
 
 	interface Props {
 		record: PlaceRecord;
@@ -44,6 +45,6 @@ Example: `<PlaceSaved record={saved} added="Devices can name it now." />`
 	bind:this={box}
 >
 	<p>{said}</p>
-	{#each record.warnings as w (w.field)}<p><strong>Warning:</strong> {w.message}</p>{/each}
+	<Warnings notes={record.warnings} />
 	<p><a href="/sites">Back to sites</a></p>
 </div>

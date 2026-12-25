@@ -11,6 +11,7 @@ Example: `<Drawing look="radar" rows={rows} {who} size={480} full … />`
 	import { createQuery } from '@tanstack/svelte-query';
 	import type { DelayRow, Moves } from '#lib/api/types.ts';
 	import Link from '#lib/components/Link.svelte';
+	import DeviceName from '#lib/components/DeviceName.svelte';
 	import { frameOf } from '#lib/dashboards/page-frame.ts';
 	import { remembered } from '#lib/dashboards/page-memory.ts';
 	import { siteTroubleQuery } from '#lib/query/reads-page.ts';
@@ -65,9 +66,14 @@ Example: `<Drawing look="radar" rows={rows} {who} size={480} full … />`
 </script>
 
 {#snippet names(list: Rank[])}
-	{#each list.slice(0, NAMED) as r, i (r.row.device_id)}{i > 0 ? ', ' : ''}<Link href={r.href}>
-			{r.name}
-		</Link>{/each}{list.length > NAMED ? ` and ${list.length - NAMED} more` : ''}
+	{#each list.slice(0, NAMED) as r, i (r.row.device_id)}{i > 0 ? ', ' : ''}{#if r.ofSite}<Link
+				href={r.href}
+			>
+				{r.name}
+			</Link>{:else}<DeviceName id={r.row.device_id} name={r.name} />{/if}{/each}{list.length >
+	NAMED
+		? ` and ${list.length - NAMED} more`
+		: ''}
 {/snippet}
 
 {#if look === 'radar'}

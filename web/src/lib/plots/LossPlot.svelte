@@ -18,6 +18,7 @@ Example: `<LossPlot rows={drawn} {who} {order} />`
 	import Mark from './Mark.svelte';
 	import { hasPlace, markState, placed, views } from './marks.ts';
 	import Name from './Name.svelte';
+	import { noteNames, plotName } from './plot-names.svelte.ts';
 	import PlotFrame from './PlotFrame.svelte';
 	import { delayScale } from './scale.ts';
 
@@ -28,6 +29,7 @@ Example: `<LossPlot rows={drawn} {who} {order} />`
 	}
 
 	const { rows, who, order }: Props = $props();
+	noteNames(() => rows.map((r) => r.name));
 	const [W, H, LEFT, RIGHT, TOP, FOOT] = [620, 430, 60, 30, 20, 34];
 	/** Where the bottom quarter starts, and the most times that it shows. */
 	const QUARTER = TOP + (H - TOP - FOOT) * 0.74;
@@ -80,7 +82,7 @@ Example: `<LossPlot rows={drawn} {who} {order} />`
 				})
 		)
 	);
-	const labels = $derived(nameMarks(marks, W, 13));
+	const labels = $derived(nameMarks(marks, W, 13, (name) => plotName(name)));
 </script>
 
 <PlotFrame
@@ -114,7 +116,7 @@ Example: `<LossPlot rows={drawn} {who} {order} />`
 		<Mark row={m.row} {who} collector={m.collector} state={m.state} x={m.x} y={m.y} />
 	{/each}
 	{#each labels as l (l.key)}
-		<Name href={deviceHref(l.key)}>
+		<Name href={deviceHref(l.key)} title={l.whole}>
 			<text class="name" x={l.x} y={l.y} text-anchor={l.anchor}>{l.text}</text>
 		</Name>
 	{/each}

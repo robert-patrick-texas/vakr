@@ -22,6 +22,7 @@ import {
 	downWithLongAlias,
 	expectBand,
 	longFacts,
+	oldReadings,
 	sideways,
 	twoCollectors,
 	type Band
@@ -42,6 +43,22 @@ interface LaptopPage {
 	scrolls?: string[];
 	/** Opens more of the page before it is checked, or checks more. */
 	then?: (page: Page) => Promise<void>;
+}
+
+/**
+ * Check that the keys of the errors and of the drops have their second line, where the page is narrow: only
+ * then do the graphs below it say anything.
+ *
+ * @param page - The open page.
+ */
+async function secondLines(page: Page): Promise<void> {
+	const keys = page.locator('[data-graph="errors"] .u-legend');
+	await expect(keys).toHaveCount(2);
+	await expect(keys.first()).toContainText(' at ');
+	if ((page.viewportSize()?.width ?? 0) > 1300) return;
+	await expect
+		.poll(async () => (await keys.first().boundingBox())?.height ?? 0)
+		.toBeGreaterThan(30);
 }
 
 const at = (testid: string) => (page: Page) => page.getByTestId(testid);
@@ -209,6 +226,17 @@ const PAGES: LaptopPage[] = [
 		path: () =>
 			`/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}?view=three&from=%2Finterfaces`,
 		bands: [{ what: 'the drops graph', find: graph('drops'), to: 640 }]
+	},
+	{
+		name: 'an interface opened from a list, with a reading that is 80 seconds old',
+		path: () =>
+			`/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}?view=three&from=%2Finterfaces`,
+		before: oldReadings,
+		bands: [
+			{ what: 'the errors graph', find: graph('errors'), to: 640 },
+			{ what: 'the drops graph', find: graph('drops'), to: 640 }
+		],
+		then: secondLines
 	},
 	{
 		name: 'an interface with one graph',

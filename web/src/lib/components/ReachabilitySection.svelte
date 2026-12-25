@@ -26,9 +26,11 @@ Example: `<ReachabilitySection deviceId={id} params={{ range: '24h' }} drawing="
 		params: GraphParams;
 		/** The median alone, with its range, or steps of colour. */
 		drawing: DelayDrawing | 'colour';
+		/** Since when the device is down (UTC), as the page says it. */
+		down?: string | null | undefined;
 	}
 
-	const { deviceId, params, drawing }: Props = $props();
+	const { deviceId, params, drawing, down = null }: Props = $props();
 	const query = createQuery(() => reachabilityQuery(deviceId, params));
 	const shown = $derived(
 		pageState(query, {
@@ -53,7 +55,7 @@ Example: `<ReachabilitySection deviceId={id} params={{ range: '24h' }} drawing="
 			now: view.generated_at
 		})}
 		{#if measured.length > 0}
-			<PingStrips {view} {zone} />
+			<PingStrips {view} {zone} {down} />
 			<section class="delay" aria-labelledby="delay-h" data-graph="delay">
 				<h3 id="delay-h">Delay, {view.rtt_unit.display}</h3>
 				{#if drawing === 'colour'}

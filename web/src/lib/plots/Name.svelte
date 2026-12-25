@@ -5,6 +5,7 @@ A name that a plot writes, as a link to the page of what it names (12.1, UI-011,
 
 The name of a site is a stop of the arrow keys, because its marks open the devices. The name of a device
 is for the pointer alone: its mark is the same link, and has the words. On a wall display a name is no link.
+`title` is the whole name, where the plot writes a part of it (E.62 #14).
 
 Example: `<Name href={siteHref(id)} site="Houston"><text x="4" y="12">Houston</text></Name>`
 -->
@@ -18,15 +19,19 @@ Example: `<Name href={siteHref(id)} site="Houston"><text x="4" y="12">Houston</t
 		href: string;
 		/** The whole name of the site, where the link opens the page of a site. */
 		site?: string | undefined;
+		title?: string | undefined;
 		children: Snippet;
 	}
 
-	const { href, site, children }: Props = $props();
+	const { href, site, title = site, children }: Props = $props();
 	const kiosk = inKiosk();
 </script>
 
 {#if kiosk}
-	<g aria-hidden="true">{@render children()}</g>
+	<g aria-hidden="true">
+		{#if title}<title>{title}</title>{/if}
+		{@render children()}
+	</g>
 {:else}
 	<!-- Svelte takes an `a` for a link of HTML: the namespace makes it one of the drawing. -->
 	<svelte:element
@@ -39,6 +44,7 @@ Example: `<Name href={siteHref(id)} site="Houston"><text x="4" y="12">Houston</t
 		aria-label={site && `Site ${site}`}
 		aria-hidden={site ? undefined : 'true'}
 	>
+		{#if title}<title>{title}</title>{/if}
 		{@render children()}
 	</svelte:element>
 {/if}

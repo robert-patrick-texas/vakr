@@ -54,7 +54,12 @@ Example: `<WallRanking kind="errors" view={o.top_errors} />`
 		<tbody>
 			{#each rows as { ref, first, second } (ref.interface_id)}
 				<tr data-fit>
-					<td class="cut"><MiddleCut text="{ref.device} {ref.name}" /></td>
+					<td class="cut">
+						<div class="both">
+							<MiddleCut text={ref.device} />
+							<span class="port">{ref.name}</span>
+						</div>
+					</td>
 					<td class="num">{first}</td>
 					<td class="num">{second}</td>
 				</tr>
@@ -70,6 +75,18 @@ Example: `<WallRanking kind="errors" view={o.top_errors} />`
 	.cut {
 		width: 100%;
 		max-width: 0;
+	}
+	/* The port is whole. It stands beside its device, and under a long name. */
+	.both {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 0.4em;
+	}
+	.both > :global(.cut) {
+		flex: 0 1 auto;
+	}
+	.port {
+		flex: none;
 	}
 	.num {
 		white-space: nowrap;

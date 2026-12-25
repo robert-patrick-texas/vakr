@@ -13,6 +13,7 @@ Example: `<InterfaceGraphs {view} number={4} />`
 <script lang="ts">
 	import type { InterfaceListRow, SectionView } from '#lib/api/types.ts';
 	import Link from '#lib/components/Link.svelte';
+	import PortLabel from '#lib/components/PortLabel.svelte';
 	import { interfaceHref } from '#lib/links.ts';
 	import { perRequest } from '#lib/query/reads-sections.ts';
 	import { groupsOf } from '#lib/query/recent-graphs.svelte.ts';
@@ -65,7 +66,12 @@ Example: `<InterfaceGraphs {view} number={4} />`
 	{const id = $derived(r.ref.interface_id)}
 	<article class="one">
 		<p class="about">
-			<Link href={interfaceHref(id)}>{nameOf(r)}</Link>
+			<Link href={interfaceHref(id)}>
+				{#if page().device}{r.ref.name}{:else}<PortLabel
+						device={r.ref.device}
+						port={r.ref.name}
+					/>{/if}
+			</Link>
 			{#if r.ref.alias}<span class="muted">{r.ref.alias}</span>{/if}
 		</p>
 		<Near height={rooms[view.look] ?? height + 26}>

@@ -14,6 +14,7 @@ Example: `<SavedNotice record={saved} created={false} />`
 	import { onMount } from 'svelte';
 	import type { DeviceRecordOut } from '#lib/api/types.ts';
 	import { deviceHref } from '#lib/links.ts';
+	import Warnings from './Warnings.svelte';
 
 	interface Props {
 		record: DeviceRecordOut;
@@ -42,6 +43,6 @@ Example: `<SavedNotice record={saved} created={false} />`
 	bind:this={box}
 >
 	<p>{said}</p>
-	{#each record.warnings as w (w.field)}<p><strong>Warning:</strong> {w.message}</p>{/each}
+	<Warnings notes={record.warnings} />
 	<p><a href={deviceHref(record.id)}>Open the device page</a></p>
 </div>

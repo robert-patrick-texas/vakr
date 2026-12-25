@@ -21,12 +21,14 @@ The four built-in dashboards of the [web UI](web-ui.md), without the navigation 
 |---|---|---|
 | Overview, on one screen: devices by state, those in trouble by name or every site as squares, WAN circuits, high-priority interfaces, top utilization and errors, events, vakr's health | `/kiosk/overview` | 2 |
 | High-priority interfaces (the first 100) | `/kiosk/high-priority` | 1 |
-| WAN circuits: those that are down, then the fullest | `/kiosk/wan` | 1 |
+| WAN circuits: those that are down, then the fullest, and how many more there are | `/kiosk/wan` | 1 |
 | Top utilization and top errors, 10 rows each | `/kiosk/rankings` | 2 |
 
 Nobody scrolls a wall, so its tables have fewer columns than the pages and fit a screen 1265 pixels wide ([E.59](../../tool-blueprint.md#e59-lists-of-devices-interfaces-and-circuits)). The interface tables leave out packets, addresses and `ifIndex`. The devices leave out collector and interval. The WAN circuits leave out the small graph. The pages show all of them.
 
-**The overview is one screen** from 1366 × 768 up, and never scrolls. Each block shows as many rows as fit, the worst first, and its heading says how many more devices, sites or ports there are. Where a name is too long for its place, its middle is cut; the state and the use are always whole. The other dashboards have the whole lists, so a rotation of the four shows everything.
+**The overview is one screen** from 1366 × 768 up, and never scrolls. Each block shows as many rows as fit, the worst first, and its heading says how many more devices, sites or ports there are. **The other dashboards are one screen too.** WAN circuits and High-priority interfaces show as many rows as fit and say how many more there are. The rankings show all 10 rows of both, without the number of samples and the source of a capacity.
+
+Names are shown without the domain that all of them share. Where one is still too long, a part that is like other names is cut; the letters that tell two devices apart, the state and the use are always whole.
 
 Each dashboard says when its data arrived, in the master time zone, and how often it refreshes: "Data as of 14:05:09 EST · refreshes every 30 s". A refresh updates the rows in place; nothing flashes or reloads. After `time.timezone` changes, reload each display: it keeps the old zone until then.
 

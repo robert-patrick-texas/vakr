@@ -7,13 +7,15 @@ Both graphs draw one answer, have the same width, and cover the same times, so
 a moment stands at one place in both, and the page's cursor marks it in both. Each has a scale of
 its own: a queue that throws away thousands of packets never makes a small error rate read as 0. The
 times stand once, under the lower graph. A window with no count of drops has the reason in words,
-and no empty graph; the errors then have the room and the times.
+and no empty graph; the errors then have the room and the times. The height is that of the keys as well: one
+that takes a second line has it from the drawings.
 
 Example: `<ErrorsChart view={graph} height={176} />`
 -->
 <script lang="ts">
 	import type { GraphView } from '#lib/api/types.ts';
 	import TimeSeriesChart from './TimeSeriesChart.svelte';
+	import { legendLines } from './legend-lines.ts';
 	import { splitDrops } from './series.ts';
 
 	interface Props {
@@ -32,34 +34,41 @@ Example: `<ErrorsChart view={graph} height={176} />`
 	const TIMES = 22;
 	const parts = $derived(splitDrops(view));
 	const both = $derived(parts.drops !== null && parts.noDrops === null);
-	const plot = $derived((height - HEADING - TIMES) / 2);
-	const upper = $derived(both ? plot : height - (parts.drops ? HEADING : 0));
+	/** What the keys take beyond one line each, once an old value has its time beside it. */
+	let extra = $state(0);
+	/** A drawing of fewer pixels says nothing. */
+	const LEAST = 36;
+	const room = $derived(height - extra);
+	const plot = $derived(Math.max(LEAST, (room - HEADING - TIMES) / 2));
+	const upper = $derived(both ? plot : room - (parts.drops ? HEADING : 0));
 </script>
 
-<TimeSeriesChart
-	view={parts.errors}
-	height={upper}
-	axis={view.series}
-	name="Errors"
-	timesBelow={both}
-	{subject}
-/>
-{#if parts.drops}
-	<div data-graph="drops">
-		{#if parts.noDrops === null}
-			<h4>{DROPS}, {parts.drops.unit.display}</h4>
-			<TimeSeriesChart
-				view={parts.drops}
-				height={plot + TIMES}
-				axis={view.series}
-				name={DROPS}
-				{subject}
-			/>
-		{:else}
-			<p><b>{DROPS}:</b> no count in this window: {parts.noDrops}.</p>
-		{/if}
-	</div>
-{/if}
+<div {@attach legendLines((px) => (extra = px))}>
+	<TimeSeriesChart
+		view={parts.errors}
+		height={upper}
+		axis={view.series}
+		name="Errors"
+		timesBelow={both}
+		{subject}
+	/>
+	{#if parts.drops}
+		<div data-graph="drops">
+			{#if parts.noDrops === null}
+				<h4>{DROPS}, {parts.drops.unit.display}</h4>
+				<TimeSeriesChart
+					view={parts.drops}
+					height={plot + TIMES}
+					axis={view.series}
+					name={DROPS}
+					{subject}
+				/>
+			{:else}
+				<p><b>{DROPS}:</b> no count in this window: {parts.noDrops}.</p>
+			{/if}
+		</div>
+	{/if}
+</div>
 
 <style>
 	/* The chart puts its legend beside the heading, as in GraphPanel. */

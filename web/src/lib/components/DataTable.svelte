@@ -162,7 +162,8 @@ Example:
 		</thead>
 		<tbody>
 			{#each table.getRowModel().rows as row (row.id)}
-				<tr class={{ 't-selected': selected.includes(row.id) }}>
+				<!-- On a wall a row that does not fit is hidden and counted (E.62 #30). -->
+				<tr class={{ 't-selected': selected.includes(row.id) }} data-fit={kiosk ? '' : undefined}>
 					{#if more}
 						<td>
 							<button

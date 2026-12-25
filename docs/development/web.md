@@ -173,6 +173,8 @@ CI runs the suite on the runner itself (`VAKR_E2E_CONTAINER=0`): nothing else st
 | `leaving-once.spec.ts` | A form and a box on one page ask once; the next device of a custom page waits for the save; a chosen state asks (E.63 #30) |
 | `arrange.spec.ts`, `arrange-drag.spec.ts` | Our order by hand: buttons, a place, the keys, a drag past an end and at the edge of the window, somebody else's change, and Clear our order (E.62 #15 to #18) |
 | `overview.spec.ts`, `overview-held.spec.ts`, `site.spec.ts`, `site-names.spec.ts` | The two views of the overview and the page of a site: the counts and their lists agree, nothing moves under the pointer, and long names are told apart (E.62 #1 to #14) |
+| `real-names.spec.ts` | Names of 30 to 45 characters, circuit IDs of 22 and ports with a sub-interface: a use stands on the line of its direction, the wall is one screen and breaks no word, and no two devices read the same (E.62 #7, #14, #26, #29, #30). `real-names.ts` rewrites the API's answers |
+| `own-words.spec.ts` | One start time for an outage, how often a port lost its link, a warning that names its box, and Sign out that asks (E.62 #24, #28, #31, #32) |
 | `telemetry-lost.spec.ts` | Lost telemetry is said once, whole, and in few words in each row, in a small graph, and in the line under the name of an interface (E.59 #17) |
 | `operator-notes.spec.ts` | An operator writes the comment and the tags of a device and an interface, and finds no other field (E.56 #15) |
 | `narrow.spec.ts` | No list page and no form scrolls sideways at 320 and 375 px (UI-011, WCAG 1.4.10), nor the device and interface pages at 375 px, where a wide table scrolls in its own box; a name of 255 characters fits |
@@ -188,6 +190,7 @@ CI runs the suite on the runner itself (`VAKR_E2E_CONTAINER=0`): nothing else st
 | `page-editor.spec.ts` | The editor on the page (E.63 #9 to #13): adding, moving by pointer, key and button, copying, removing and Undo, the preview, a version clash, copies of the standard pages |
 | `page-shared.spec.ts` | A custom page has the squares and the names of the overview, one by one; the names of sites and devices lead to their pages; the copies of the overview and of a site (E.63 #13, #31, #32) |
 | `page-claims.spec.ts` | A custom page claims nothing that is not so: squares with every device, what Enter takes, steps of 15 minutes, whole names at an edge, the same number of sites on both pages, whose gap the grey is (E.62 #3, #4, E.63 #4, #9, #16, #23, #31) |
+| `page-names.spec.ts` | A custom page and its plots with names of real length, on the page and the wall: no shared domain, no two that read alike, the whole name in the title and for a screen reader (E.62 #14, E.63 #16) |
 | `page-plots.spec.ts` | Each plot of devices (E.63 #14 to #20): what it draws and leaves out, the marks from the keyboard, its table |
 | `page-plots-words.spec.ts` | What a plot says is known (E.63 #14 to #18, #28): no reading and no usual figure are never "usual", lost telemetry, the counts of one collector, the names, the wide spread, and the axis at half the width |
 | `page-editor-safely.spec.ts` | The editor loses nothing without a word (E.63 #9, #12): Back, an early Enter, more than four circuits, a changed rule or drawing, a page that someone deleted |

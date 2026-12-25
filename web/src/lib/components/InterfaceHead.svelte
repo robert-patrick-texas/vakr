@@ -18,7 +18,7 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 	import { canAnnotate, canEditPages } from '#lib/api/session.svelte.ts';
 	import type { InterfaceDetail, InterfaceRow } from '#lib/api/types.ts';
 	import PinToDashboard from '#lib/dashboards/PinToDashboard.svelte';
-	import { portTimes, portWords } from '#lib/format/ports.ts';
+	import { lossesText, portTimes, portWords } from '#lib/format/ports.ts';
 	import { TIERS, markerWord } from '#lib/format/tiers.ts';
 	import AnnotationPanel from '#lib/inventory/AnnotationPanel.svelte';
 	import NoteInPlace from '#lib/inventory/NoteInPlace.svelte';
@@ -66,6 +66,7 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 	const tags = $derived(noteOf(pageState(annotation), (a) => a.tags.join(', ') || '—'));
 	const times = $derived(portTimes(current.link, zone, new Date(detail.generated_at)));
 	const whole = $derived(portWords(current.link, zone).title);
+	const losses = $derived(lossesText(detail.links_lost));
 	let open = $state<'edit' | 'pin' | null>(null);
 	/** Once opened, a box stays on the page, and closing only hides it. */
 	const seen = $state({ edit: false, pin: false });
@@ -130,6 +131,7 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 	<p class="second" data-testid="interface-line">
 		{#if back}<a href={back}>← Back to the list</a>{/if}
 		{#if times}<b class="times" data-testid="port-times" title={whole}>{times}</b>{/if}
+		{#if losses}<b class="times losses" data-testid="port-losses">{losses}</b>{/if}
 		{#if i.carrier || i.carrier_circuit_id}
 			<span>
 				{#if i.carrier}<a href={interfacesHref({ carrier: i.carrier })}>{i.carrier}</a>{/if}

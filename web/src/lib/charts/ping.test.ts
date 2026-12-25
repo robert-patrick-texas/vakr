@@ -141,6 +141,17 @@ describe('E.58 #4: a step of many polls never says more than it knows', () => {
 		expect(stepsOf([0, 0, 0, 0, 50, 0, 0, 0, 0, 0])).toBe('Lost probes in 1 step of 1 min.');
 	});
 
+	it('gives an outage that lasts the start time that the page has (E.62 #31)', () => {
+		const series = loss([0, 20, 0, 0, 0, 0, 0, 0, 100, 100], 0, 60);
+		const stretches = pingStretches(series, HOUR);
+		const words = (down: number | null, live = true) =>
+			stripWords({ loss: series, stretches, zone: 'UTC', end: S(10), live, down }, 'first');
+		expect(words(null)).toBe('No answer since 12:08.');
+		expect(words(S(7))).toBe('No answer since 12:07.'); // the poll that found it down
+		expect(words(S(2))).toBe('No answer since 12:08.'); // another outage: the strip knows better
+		expect(words(S(7), false)).not.toContain('12:07'); // a window that ended says what it saw
+	});
+
 	it('puts steps with no answer first, and says since when one lasts', () => {
 		expect(stepsOf([0, 20, 0, 100, 0, 50, 0, 0, 0, 0])).toBe(
 			'No answer in 1 step of 1 min; lost probes in 2 steps.'

@@ -16,15 +16,18 @@ Example:
 """
 
 from collections.abc import Iterable, Sequence
+from datetime import datetime, timedelta
 
 from vakr.domain.enums import AdminState, IfAdminStatus, IfOperStatus, InterestClass
+from vakr.domain.ids import CollectorId, InterfaceId
 from vakr.domain.inventory import Device
+from vakr.domain.series import TimeWindow
 from vakr.domain.timestamps import from_epoch_us, to_epoch_us
 from vakr.logic.link_state import LinkWord, word_of
 from vakr.ports.telemetry.acceptance import StatusMark
 from vakr.ports.telemetry.change_marks import StatusLog
 from vakr.ports.telemetry.changes import ChangeQuery
-from vakr.query.event_read import EventRead, change_of, turn_text
+from vakr.query.event_read import EVENT_WINDOW, EventRead, change_of, turn_text
 from vakr.query.interface_links import watched
 from vakr.query.interface_order import display_name
 from vakr.query.interface_status import int_status
@@ -85,6 +88,32 @@ def link_turns(logs: Iterable[StatusLog]) -> list[tuple[Turn, LinkWord]]:
         if not planned:  # as it went down: a return is told when its outage was
             found.append((Turn(at, state, None if state else since, (), how), word))
     return found
+
+
+def links_lost(changes: ChangeQuery, collectors: Sequence[CollectorId],
+               interface_id: InterfaceId, now: datetime) -> int:  # fmt: skip
+    """Count how often a port lost its link in the last 24 hours, for its own page (E.62 #28).
+
+    The rule is that of the events. A port that a person shut did not lose its link, and two
+    collectors that saw the same loss count it once.
+
+    Args:
+        changes: The store's reads.
+        collectors: The collectors.
+        interface_id: The port, watched or not.
+        now: The time of the view (UTC).
+
+    Returns:
+        int: How often.
+
+    Raises:
+        StorageError: If the store cannot be read.
+    """
+    window = TimeWindow(now - EVENT_WINDOW, now + timedelta(seconds=1))
+    logs = [changes.status_log(c, [interface_id], window).get(interface_id) for c in collectors]
+    start = to_epoch_us(window.start)
+    return sum(turn.down and word is LinkWord.DOWN and turn.at_us >= start
+               for turn, word in link_turns(log for log in logs if log is not None))  # fmt: skip
 
 
 def link_events(read: EventRead, changes: ChangeQuery, devices: Sequence[Device]) -> list[EventRow]:

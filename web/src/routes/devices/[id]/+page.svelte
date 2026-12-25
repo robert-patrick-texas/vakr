@@ -123,7 +123,12 @@ when, and when it last answered.
 						}}
 					/>
 				</TimeBar>
-				<ReachabilitySection deviceId={id} {params} {drawing} />
+				<ReachabilitySection
+					deviceId={id}
+					{params}
+					{drawing}
+					down={d.row.status.color === 'red' ? d.row.status_since : null}
+				/>
 			</section>
 
 			<section class="interfaces" aria-labelledby="ifaces-h">

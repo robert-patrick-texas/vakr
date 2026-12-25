@@ -21,6 +21,7 @@ Example: `<BandsSection {view} number={0} />`
 	} from '#lib/charts/bands.ts';
 	import StackedBands from '#lib/charts/StackedBands.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
+	import { noteNames, plotName } from '#lib/plots/plot-names.svelte.ts';
 	import { keepEach } from '#lib/query/keep.ts';
 	import { perRequest, trafficsQuery } from '#lib/query/reads-sections.ts';
 	import { pageState } from '#lib/state/page-state.ts';
@@ -51,6 +52,7 @@ Example: `<BandsSection {view} number={0} />`
 	);
 	const rows = $derived(view.interfaces);
 	const ids = $derived(rows.map((r) => r.ref.interface_id));
+	noteNames(() => rows.map((r) => r.ref.device));
 	const collector = $derived(choice.who[0] ?? null);
 	const read = createQueries(() => ({
 		queries: groupsOf(ids, perRequest(page().window)).map((g) =>
@@ -81,17 +83,20 @@ Example: `<BandsSection {view} number={0} />`
 	 * Name a circuit so that no two of a stack read the same.
 	 *
 	 * @param r - Its row.
+	 * @param whole - With the whole name of the device, for its title and for a screen reader.
 	 * @returns The carrier with its circuit ID, else the interface.
 	 */
-	function nameOf(r: InterfaceListRow): string {
+	function nameOf(r: InterfaceListRow, whole = false): string {
 		const circuit = [r.ref.carrier, r.ref.carrier_circuit_id].filter(Boolean).join(' ');
-		return circuit || `${r.ref.device} ${r.ref.name}`;
+		const device = whole ? r.ref.device : plotName(r.ref.device);
+		return circuit || `${device} ${r.ref.name}`;
 	}
 
 	const circuits = $derived(
 		rows.map((r) => ({
 			id: r.ref.interface_id,
 			name: nameOf(r),
+			whole: nameOf(r, true),
 			view: views.find((v) => v.subject_id === r.ref.interface_id)
 		}))
 	);
@@ -145,7 +150,10 @@ Example: `<BandsSection {view} number={0} />`
 		{/if}
 	</PageStatus>
 	{#if isCounted(page().window)}
-		<BandsVolume circuits={circuits.map(({ id, name }) => ({ id, name }))} {collector} />
+		<BandsVolume
+			circuits={circuits.map(({ id, name, whole }) => ({ id, name, whole }))}
+			{collector}
+		/>
 	{:else}
 		<p class="muted">The volume is counted for at most 90 days.</p>
 	{/if}

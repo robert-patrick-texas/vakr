@@ -59,6 +59,7 @@ const WIDEST: Record<string, string> = {
 	out_util: '320.4%',
 	in_pps: '88.8 kpps',
 	out_pps: '88.8 kpps',
+	errors: '120/30',
 	discards: '0/120000',
 	age: '23 h 59 min'
 };
@@ -75,7 +76,8 @@ function wideValues(current: Record<string, object>, word: Word): void {
 		if (name.endsWith('_capacity')) continue; // the inventory's, and never old
 		const reading = part as Reading | null;
 		if (typeof reading?.text !== 'string' || reading.value === null) continue;
-		const text = WIDEST[name] ?? reading.text;
+		// Once: the seed has old samples of its own.
+		const text = WIDEST[name] ?? reading.text.replace(' (stale)', '');
 		const value = name.endsWith('_util') ? 320.4 : reading.value;
 		current[name] = { ...reading, text: `${text} (stale)`, value, stale: true };
 	}

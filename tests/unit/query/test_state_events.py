@@ -26,10 +26,12 @@ from vakr.domain.enums import (
     SnmpState,
 )
 from vakr.domain.errors import StorageError
+from vakr.domain.ids import InterfaceId, new_id
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.domain.inventory import Device
 from vakr.domain.quality import Quality
 from vakr.ports.telemetry.change_marks import ReachRun
+from vakr.query.history import HistoryQueries
 from vakr.query.outages import Seen, Turn, turns
 from vakr.query.overview import OverviewQueries
 from vakr.query.overview_views import EventFeed
@@ -508,6 +510,37 @@ def test_e56_10_watched_ports_went_down_and_came_back() -> None:
                            ("core1 Gi1", 30, "went down: it lost its link")]  # fmt: skip
     assert [(r.interface_id, r.change) for r in found.rows] == [
         (shut.id, "down"), (wan.id, "up"), (wan.id, "down")]  # fmt: skip
+
+
+def test_e62_28_a_port_says_how_often_it_lost_its_link() -> None:
+    """E.62 #28: losses in 24 hours, once for two collectors; no person's hand, no telemetry.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet(("east", "west"))
+    core = fleet.device("core1")
+    flaps, shut = fleet.interface(core, "Gi1"), fleet.interface(core, "Gi2")  # nobody watches them
+    for port in (flaps, shut):
+        record(fleet, port, 3000, IfOperStatus.UP, baseline=True)
+    record(fleet, flaps, 2000, IfOperStatus.DOWN)  # longer ago than a day
+    record(fleet, flaps, 1990, IfOperStatus.UP)
+    for lost in (95, 70, 45, 20):
+        for position, late in (("east", 0.0), ("west", 0.5)):
+            record(fleet, flaps, lost - late, IfOperStatus.DOWN, position)
+            record(fleet, flaps, lost - 3 - late, IfOperStatus.UP, position)
+    record(fleet, shut, 30, IfOperStatus.DOWN, admin_status=IfAdminStatus.DOWN)
+    history = HistoryQueries(fleet.uow, fleet.telemetry, clock=fleet.clock)
+    assert history.links_lost(flaps.id) == 4
+    assert history.links_lost(shut.id) == 0
+    assert history.links_lost(new_id(InterfaceId)) is None
+    assert HistoryQueries(fleet.uow, None, clock=fleet.clock).links_lost(flaps.id) is None
 
 
 def test_ui014_a_feed_that_cannot_be_read_says_so(monkeypatch: pytest.MonkeyPatch) -> None:

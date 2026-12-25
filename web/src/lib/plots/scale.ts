@@ -81,6 +81,8 @@ export interface Label {
 	anchor: 'start' | 'end' | 'middle';
 	/** The mark's own x: the name may then stand at its other side, over it or under it. */
 	at?: number;
+	/** The whole name, where the text is a part of it. */
+	whole?: string;
 	/** Not in bold letters. */
 	quiet?: boolean;
 }

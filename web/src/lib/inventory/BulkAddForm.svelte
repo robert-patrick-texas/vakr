@@ -33,6 +33,7 @@ Example: `<BulkAddForm onAdded={(answer) => (added = answer)} />`
 	import { some } from '#lib/format/counts.ts';
 	import DeviceFields from './DeviceFields.svelte';
 	import { emptyDevice, refusalOf } from './edit-forms.ts';
+	import Warnings from './Warnings.svelte';
 
 	interface Props {
 		/** What the API added; the page shows it. */
@@ -55,7 +56,7 @@ Example: `<BulkAddForm onAdded={(answer) => (added = answer)} />`
 		refused: boolean;
 		lines: BoxLine[];
 		placed: Placed;
-		warnings: string[];
+		warnings: readonly Named[];
 	}
 
 	const { onAdded }: Props = $props();
@@ -113,7 +114,7 @@ Example: `<BulkAddForm onAdded={(answer) => (added = answer)} />`
 			refused: !at.body.check_only,
 			lines: at.lines,
 			placed: placeProblems(named, at.sent),
-			warnings: warnings.map((w) => w.message)
+			warnings
 		};
 		const n = count(checked);
 		announce(
@@ -216,7 +217,7 @@ Example: `<BulkAddForm onAdded={(answer) => (added = answer)} />`
 				<p>{checked.lines.length} ready to add.</p>
 			{/if}
 			{#each checked.placed.other as message (message)}<p>{message}</p>{/each}
-			{#each checked.warnings as message (message)}<p><strong>Warning:</strong> {message}</p>{/each}
+			<Warnings notes={checked.warnings} />
 		</div>
 		{#if checked.lines.length}
 			<div class="card t-panel">

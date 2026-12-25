@@ -10,10 +10,10 @@ Example: `<DotLines ranks={ranked(rows, who, false)} {who} {order} />`
 -->
 <script lang="ts">
 	import { some } from '#lib/format/counts.ts';
-	import { fit } from './letters.ts';
 	import Mark from './Mark.svelte';
 	import { markState, placed } from './marks.ts';
 	import Name from './Name.svelte';
+	import { noteNames, plotName } from './plot-names.svelte.ts';
 	import PlotFrame from './PlotFrame.svelte';
 	import type { Rank } from './ranks.ts';
 	import { delayScale } from './scale.ts';
@@ -25,6 +25,8 @@ Example: `<DotLines ranks={ranked(rows, who, false)} {who} {order} />`
 	}
 
 	const { ranks, who, order }: Props = $props();
+	noteNames(() => ranks.filter((r) => !r.ofSite).map((r) => r.name));
+	noteNames(() => ranks.filter((r) => r.ofSite).map((r) => r.name), 'site');
 	const [W, LEFT, RIGHT, LINE] = [620, 190, 130, 20];
 	const height = $derived(ranks.length * LINE + 24);
 	const scale = $derived(delayScale(ranks.flatMap((r) => r.views.map((p) => placed(p) ?? 0))));
@@ -47,9 +49,9 @@ Example: `<DotLines ranks={ranked(rows, who, false)} {who} {order} />`
 	{#each ranks as r, i (r.row.device_id)}
 		{const y = $derived(i * LINE + 11)}
 		{const spots = $derived(r.views.map((p) => at(placed(p))))}
-		<Name href={r.href} site={r.ofSite ? r.name : undefined}>
+		<Name href={r.href} site={r.ofSite ? r.name : undefined} title={r.name}>
 			<text class={r.signs ? 'name' : 'quiet'} x={LEFT - 14} y={y + 4} text-anchor="end">
-				{fit(r.name, LEFT - 16, r.signs !== '')}
+				{plotName(r.name, LEFT - 16, r.signs !== '', r.ofSite ? 'site' : 'device')}
 			</text>
 		</Name>
 		{#if spots.length > 1}

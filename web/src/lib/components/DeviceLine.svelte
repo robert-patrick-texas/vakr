@@ -121,7 +121,15 @@ Example: `<DeviceLine id={r.device_id} name={r.name} status={r.status} since={nu
 	{#if !brief}<td><SinceText at={since} down={status?.color === 'red'} {now} /></td>{/if}
 	<td class={{ wide, brief }}>
 		{#if ping}
-			<DayStrip view={ping} {patterns} {time} fill={wide || brief} names={wide} {live} />
+			<DayStrip
+				view={ping}
+				{patterns}
+				{time}
+				fill={wide || brief}
+				names={wide}
+				{live}
+				down={status?.color === 'red' ? since : null}
+			/>
 		{:else}
 			<span class="muted small" data-state={pinged === 'failed' ? 'failed' : null}>
 				{{ loading: 'loading', failed: 'could not be read', read: 'not measured' }[pinged]}

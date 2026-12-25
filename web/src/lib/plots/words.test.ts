@@ -9,6 +9,7 @@ import type { DelayCounts } from '#lib/api/types.ts';
 import { drawnRows, hasPlace, namedRows, spreadWords, viewWords } from './marks.ts';
 import { ranked, rankEnd } from './ranks.ts';
 import { fit } from './letters.ts';
+import { plotName } from './plot-names.svelte.ts';
 import { placeLabels } from './scale.ts';
 import { AMBER, device, down, GRAY, seen, slow } from './testkit.ts';
 import { countsFor, countWords, noneWords, restWords, type Scatter } from './words.ts';
@@ -113,6 +114,14 @@ describe('names go to the devices that moved (E.63 #15)', () => {
 		expect(placeLabels([{ ...label, quiet: true }], 471, [], [], wide)[0]?.anchor).toBe('start');
 		expect(fit('mesa-rtr-01', 90, true, wide)).toBe('mesa-rt…');
 		expect(fit('mesa', 44, true, wide)).toBe('mesa');
+	});
+	it('writes a name without its domain, and never cuts what tells two of them apart (E.62 #14)', () => {
+		const wide = (text: string) => [...text].length * 10;
+		const name = 'hou-dc1-distribution-sw-01.net.example.com';
+		expect(plotName(name)).toBe('hou-dc1-distribution-sw-01');
+		const short = plotName(name, 180, true, 'device', wide);
+		expect(short).toMatch(/^hou-dc1.*….*sw-01$/);
+		expect(wide(short)).toBeLessThanOrEqual(180);
 	});
 	it('keeps a name at the edge inside the drawing', () => {
 		const label = { key: 'f', x: 460, y: 200, text: 'Frankfurt 1/12', anchor: 'start' as const, at: 450 }; // prettier-ignore

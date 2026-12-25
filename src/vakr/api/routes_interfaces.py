@@ -42,7 +42,7 @@ from fastapi.responses import JSONResponse
 
 from vakr.api.context import ApiContext, call, get_context
 from vakr.api.errors import ApiError, ErrorEnvelope, Responses
-from vakr.api.interface_detail import interface_detail
+from vakr.api.interface_detail import InterfaceDetail, interface_detail
 from vakr.api.paging import offset_of
 from vakr.api.params import (
     DEFAULT_LIMIT,
@@ -56,7 +56,7 @@ from vakr.api.params import (
 )
 from vakr.api.principals import Viewer
 from vakr.api.responses import paged, view_response
-from vakr.api.schemas import InterfaceDetail, InterfaceListPage
+from vakr.api.schemas import InterfaceListPage
 from vakr.domain.ids import InterfaceId
 from vakr.logic.link_state import LinkWord
 from vakr.query import GraphKind, GraphRequest, InterfaceListRequest, InterfaceScope, InterfaceSort

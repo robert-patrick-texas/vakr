@@ -6,6 +6,7 @@
 import { asEnterprise } from './enterprise.ts';
 import { newToken, setUp, shown } from './kiosk-support.ts';
 import { sideways } from './laptop-support.ts';
+import { seen } from './real-names.ts';
 import { expect, test } from './support.ts';
 import { LONGER, WORDS, longNames } from './wide-rows.ts';
 
@@ -112,17 +113,18 @@ test('E.62 #26, S-5: with long names and ports down, the names give way and no s
 	}
 	expect([...new Set(cut)]).toEqual([]);
 	// A short name has the room that it needs, and is whole.
-	const short = page.getByTestId('wall-devices').locator('.cut[title="branch3"]');
-	expect(await short.locator('.head').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
-	expect(await short.locator('.tail').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
-	// What is left of a name is still a name: both of its ends.
+	expect(await seen(page.getByTestId('wall-devices').locator('.cut[title="branch3"]'))).toEqual([
+		'branch3'
+	]);
+	// What is left of a long name is still a name: its beginning and its end, without the shared domain.
 	await page.setViewportSize({ width: 1366, height: 768 });
 	const names = page.locator('section', { hasText: 'High-priority interfaces' }).locator('td.both');
 	const box = await names.first().boundingBox();
 	expect(box?.width).toBeGreaterThan(110);
-	const tail = names.first().locator('.tail');
-	await expect(tail).toHaveText(LONGER.slice(-8));
-	expect(await tail.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+	const [name = ''] = await seen(names.first().locator('.cut'));
+	const stem = LONGER.replace('.example.net', '');
+	expect(stem.startsWith(name.slice(0, 3))).toBe(true);
+	expect(name.endsWith(stem.slice(-8))).toBe(true);
 });
 
 test('E.62 #26, S-9: the heading counts the devices that did not fit, not the lines', async ({

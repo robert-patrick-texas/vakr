@@ -22,7 +22,8 @@ Example: `<BandsVolume circuits={[{ id: '…', name: 'Example ISP' }]} collector
 	import { frameOf } from './page-frame.ts';
 
 	interface Props {
-		circuits: { id: string; name: string }[];
+		/** `whole` is the name with nothing left out, for the title and a screen reader (E.62 #14). */
+		circuits: { id: string; name: string; whole: string }[];
 		collector: string | null;
 	}
 
@@ -48,14 +49,14 @@ Example: `<BandsVolume circuits={[{ id: '…', name: 'Example ISP' }]} collector
 	 * @returns A line for each circuit.
 	 */
 	function lines(views: readonly VolumeView[]) {
-		return circuits.map(({ id, name }) => {
+		return circuits.map(({ id, name, whole }) => {
 			const p = views.find((v) => v.interface_id === id)?.positions[0];
 			const [into, out] = [p?.inbound.octets ?? null, p?.outbound.octets ?? null];
 			const missing = Math.max(
 				p?.inbound.unmeasured_minutes ?? 0,
 				p?.outbound.unmeasured_minutes ?? 0
 			);
-			return { id, name, into, out, both: into === null || out === null ? null : into + out, whole: into !== null && out !== null,
+			return { id, name, title: whole, into, out, both: into === null || out === null ? null : into + out, whole: into !== null && out !== null,
 				missing: p ? unmeasured(missing) : 'all of it' }; // prettier-ignore
 		});
 	}
@@ -99,7 +100,14 @@ Example: `<BandsVolume circuits={[{ id: '…', name: 'Example ISP' }]} collector
 				<tbody>
 					{#each each as l (l.id)}
 						<tr>
-							<th scope="row"><Link href={interfaceHref(l.id)}>{l.name}</Link></th>
+							<th scope="row">
+								<Link href={interfaceHref(l.id)}>
+									{#if l.title === l.name}{l.name}{:else}
+										<span aria-hidden="true" title={l.title}>{l.name}</span>
+										<span class="sr-only">{l.title}</span>
+									{/if}
+								</Link>
+							</th>
 							<td class="num">{byteSize(l.into)}</td>
 							<td class="num">{byteSize(l.out)}</td>
 							<td class="num">{byteSize(l.both)}</td>

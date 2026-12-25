@@ -19,6 +19,7 @@ Example: `<PinnedTable title="Uplinks" entries={widget.entries} />`
 	import DeviceName from '#lib/components/DeviceName.svelte';
 	import ErrorsCell from '#lib/components/ErrorsCell.svelte';
 	import Link from '#lib/components/Link.svelte';
+	import PortLabel from '#lib/components/PortLabel.svelte';
 	import MarksKey from '#lib/components/MarksKey.svelte';
 	import PortCell from '#lib/components/PortCell.svelte';
 	import UsePercent from '#lib/components/UsePercent.svelte';
@@ -68,7 +69,7 @@ Example: `<PinnedTable title="Uplinks" entries={widget.entries} />`
 						<td class="num"><AgeCell reading={r.current.age} /></td>
 					{:else}
 						<th scope="row">
-							{#if e.ref}{e.ref.device} {e.ref.name}{:else}Interface
+							{#if e.ref}<PortLabel device={e.ref.device} port={e.ref.name} />{:else}Interface
 								<span class="mono small">{e.interface_id.slice(0, 8)}</span>{/if}
 						</th>
 						<td colspan="6" class="muted">

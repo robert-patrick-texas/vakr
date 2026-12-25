@@ -89,6 +89,27 @@ export async function allCollectorsWell(page: Page): Promise<void> {
 	});
 }
 
+/**
+ * Answer as a fleet whose last poll of one direction is 80 seconds old does: the value of that direction has its
+ * time beside it, and the key of a narrow graph takes a second line (E.58 #19).
+ *
+ * @param page - The page, before it opens.
+ */
+export async function oldReadings(page: Page): Promise<void> {
+	type Answer = {
+		generated_at: string;
+		series: { metric: string; newest_at: string; interval_seconds: number }[];
+	};
+	await rewrite(page, /\/interfaces\/[^/]+\/history\/errors$/, (json: Answer) => {
+		const before = (s: number) => new Date(Date.parse(json.generated_at) - s * 1000).toISOString();
+		for (const s of json.series)
+			Object.assign(s, {
+				interval_seconds: 60,
+				newest_at: before(s.metric.startsWith('in_') ? 80 : 5)
+			});
+	});
+}
+
 /** A series of an answer, as far as `twoCollectors` changes it. */
 interface Told {
 	label: string;

@@ -56,8 +56,8 @@ Example: `<WallPorts title="WAN circuits, fullest first" rows={o.wan.rows} total
 			{#each rows as row (row.ref.interface_id)}
 				<tr data-fit>
 					{#if circuits}
-						<td class="cut wide"><MiddleCut text={row.ref.device} /></td>
-						<td class="cut"><MiddleCut text={nameOf(row)} /></td>
+						<td class="cut"><MiddleCut text={row.ref.device} /></td>
+						<td class="cut"><MiddleCut text={nameOf(row)} of="circuit" /></td>
 					{:else}
 						<td class="cut both">
 							<div>
@@ -78,13 +78,10 @@ Example: `<WallPorts title="WAN circuits, fullest first" rows={o.wan.rows} total
 <style>
 	/* The names share what the state and the use leave, and give way first: they are cut, never those. */
 	.cut {
-		width: 40%;
+		width: 50%;
 		max-width: 0;
 		overflow: hidden;
 		white-space: nowrap;
-	}
-	.wide {
-		width: 60%;
 	}
 	.both {
 		width: 100%;

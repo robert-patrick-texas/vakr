@@ -29,9 +29,15 @@ const NEXT = 6;
  * @param marks - The marks, the most important first.
  * @param width - The width of the drawing.
  * @param gap - The space between a mark and its name.
+ * @param short - Writes a name without what all of them share.
  * @returns The names that cover no other one.
  */
-export function nameMarks(marks: readonly Named[], width: number, gap: number): Label[] {
+export function nameMarks(
+	marks: readonly Named[],
+	width: number,
+	gap: number,
+	short: (name: string) => string = (name) => name
+): Label[] {
 	const seen = new Set<string>();
 	const at = new Map<string, Label & { others: number }>();
 	for (const { row, x, y, named } of marks) {
@@ -48,7 +54,8 @@ export function nameMarks(marks: readonly Named[], width: number, gap: number): 
 			key: row.device_id,
 			x: x + (left ? -gap : gap),
 			y: y + 4,
-			text: row.name,
+			text: short(row.name),
+			whole: row.name,
 			anchor: left ? 'end' : 'start',
 			at: x,
 			others: 0

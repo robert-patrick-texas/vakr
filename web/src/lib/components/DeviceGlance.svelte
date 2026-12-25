@@ -73,7 +73,12 @@ Example: `<DeviceGlance {row} {params} />`
 			{:else}{noteOf(pageState(record), () => '')}{/if}
 		</span>
 	</p>
-	<ReachabilitySection deviceId={row.device_id} {params} drawing="line" />
+	<ReachabilitySection
+		deviceId={row.device_id}
+		{params}
+		drawing="line"
+		down={row.status.color === 'red' ? row.status_since : null}
+	/>
 	<PageStatus state={shown} label="Interfaces" emptyText="vakr knows no interface of this device.">
 		{#snippet children(d)}
 			<InterfaceTable

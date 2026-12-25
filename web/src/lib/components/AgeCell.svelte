@@ -20,12 +20,16 @@ Example: `<AgeCell reading={row.current.age} lifecycle={row.current.lifecycle} /
 
 	const { reading, lifecycle }: Props = $props();
 	const parts = $derived(parted(reading.text));
+	/** A number and its unit never part: "23 h 59 min" breaks between the two pairs alone. */
+	const pairs = $derived((parts[0] ?? '').split(/ (?=[0-9])/));
 </script>
 
 {#if reading.value === null}
 	<ValueText {reading} />
 {:else}
-	<div class={{ muted: reading.stale, line: lifecycle }}>{parts[0]}</div>
+	<div class={{ muted: reading.stale, line: lifecycle }}>
+		{#each pairs as pair, i (i)}{i > 0 ? ' ' : ''}<span class="line">{pair}</span>{/each}
+	</div>
 {/if}
 {#if parts[1] || lifecycle}
 	<div class="small line">

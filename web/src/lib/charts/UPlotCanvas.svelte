@@ -96,9 +96,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		return `${time(i)}: ${readout(i)}`;
 	});
 
-	/**
-	 * Take the chart away, with what listens to it.
-	 */
+	/** Take the chart away, with what listens to it. */
 	function destroy(): void {
 		listening.abort();
 		listening = new AbortController();
@@ -106,9 +104,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		plot = null;
 	}
 
-	/**
-	 * Create (or recreate) the chart at the container's width.
-	 */
+	/** Create (or recreate) the chart at the container's width. */
 	function build(): void {
 		const { left = -10, top = -10 } = plot?.cursor ?? {};
 		const off = new Set(plot?.series.filter((s) => s.show === false).map((s) => s.label));
@@ -142,6 +138,13 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		if (left >= 0 && !shared) plot.setCursor({ left, top });
 	}
 
+	/** Give the chart the width of its place and the height that its owner says. */
+	function fill(): void {
+		const size = { width: Math.max(host.clientWidth, narrowest), height: options.height };
+		if (plot && (Math.abs(plot.width - size.width) > 2 || plot.height !== size.height))
+			plot.setSize(size);
+	}
+
 	/**
 	 * Mark the page's moment in this chart, unless the pointer is here and this chart leads. A chart
 	 * with a cursor of its own shows the newest values while nothing is marked.
@@ -170,11 +173,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 
 	onMount(() => {
 		build();
-		const resize = new ResizeObserver(() => {
-			if (plot && Math.abs(plot.width - host.clientWidth) > 2) {
-				plot.setSize({ width: Math.max(host.clientWidth, narrowest), height: options.height });
-			}
-		});
+		const resize = new ResizeObserver(fill);
 		resize.observe(host);
 		return () => {
 			resize.disconnect();
@@ -187,6 +186,9 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		if (layoutOf(options) === signature) plot.setData(data);
 		else build();
 	});
+
+	// A graph gives the second line of its key up from its drawing (`legend-lines.ts`).
+	$effect(fill);
 
 	$effect(() => {
 		const at = shared?.at ?? null;
@@ -205,9 +207,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		)
 	);
 
-	/**
-	 * Put the chart's cursor on the point the range control chose.
-	 */
+	/** Put the chart's cursor on the point the range control chose. */
 	function move(): void {
 		touched = true;
 		const x = data[0][index];
@@ -215,9 +215,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		plot.setCursor({ left: plot.valToPos(x, 'x'), top: plot.bbox.height / devicePixelRatio / 2 });
 	}
 
-	/**
-	 * Take a card's cursor away once the slider is left, so the card shows the latest reading.
-	 */
+	/** Take a card's cursor away once the slider is left, so the card shows the latest reading. */
 	function leave(): void {
 		if (compact) plot?.setCursor({ left: -10, top: -10 });
 	}

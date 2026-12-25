@@ -30,16 +30,19 @@ Example: `<PingStrips view={answer} {zone} />`
 	interface Props {
 		view: LatencyView;
 		zone: string;
+		/** Since when the device is down (UTC), where the page says so: one outage has one start time. */
+		down?: string | null | undefined;
 	}
 
-	const { view, zone }: Props = $props();
+	const { view, zone, down = null }: Props = $props();
 	const id = $props.id();
 	const span = $derived(timeSpan(view.window));
 	const live = $derived(view.window.preset !== null);
 	const strips = $derived(
 		view.positions.map((p) => {
 			const stretches = pingStretches(p.loss, view.window);
-			const input = { loss: p.loss, stretches, zone, end: span[1], live };
+			const since = down ? Date.parse(down) / 1000 : null;
+			const input = { loss: p.loss, stretches, zone, end: span[1], live, down: since };
 			return {
 				key: p.collector_id,
 				name: p.position,

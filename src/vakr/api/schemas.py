@@ -31,8 +31,8 @@ from uuid import UUID
 from vakr.api.paging import PageInfo
 from vakr.domain.enums import InterestClass
 from vakr.query import DeviceListView
-from vakr.query.catalog_views import InterfaceListRow, InterfaceListView
-from vakr.query.views import CollectorHealthView, Reading
+from vakr.query.catalog_views import InterfaceListView
+from vakr.query.views import CollectorHealthView
 
 
 @dataclass(frozen=True, slots=True)
@@ -279,22 +279,3 @@ class InterfaceOut:
     comment: str
     created_at: datetime
     updated_at: datetime
-
-
-@dataclass(frozen=True, slots=True)
-class InterfaceDetail:
-    """``GET /api/v1/interfaces/{uuid}``: identity plus current values from one position.
-
-    Attributes:
-        interface: Identity and metadata.
-        current: The list row with current values, or ``None`` when not found in the index.
-        position: Position whose values are shown.
-        telemetry: ``ok``, or why current values are unavailable.
-        generated_at: When the answer was computed.
-    """
-
-    interface: InterfaceOut
-    current: InterfaceListRow | None
-    position: str
-    telemetry: Reading
-    generated_at: datetime

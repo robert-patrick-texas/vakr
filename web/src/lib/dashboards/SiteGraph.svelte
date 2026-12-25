@@ -14,9 +14,11 @@ Example: `<SiteGraph {site} who={['…']} pings={ids} circuits={groups} wan … 
 	import { hasReading } from '#lib/charts/latency.ts';
 	import PingGraph from '#lib/charts/PingGraph.svelte';
 	import Link from '#lib/components/Link.svelte';
+	import DeviceName from '#lib/components/DeviceName.svelte';
+	import PortLabel from '#lib/components/PortLabel.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
-	import { deviceHref, interfaceHref, siteHref } from '#lib/links.ts';
+	import { interfaceHref, siteHref } from '#lib/links.ts';
 	import { pingsQuery } from '#lib/query/reads-sections.ts';
 	import { completenessNotes, pageState } from '#lib/state/page-state.ts';
 	import { frameOf } from './page-frame.ts';
@@ -51,9 +53,15 @@ Example: `<SiteGraph {site} who={['…']} pings={ids} circuits={groups} wan … 
 	);
 	/** Traffic is counted by each collector: the one that is drawn, or the page's own. */
 	const counter = $derived(who.length === 1 ? (who[0] ?? null) : page().collector);
-	const circuitName = (r: InterfaceListRow) =>
-		[r.ref.carrier, r.ref.carrier_circuit_id].filter(Boolean).join(', ') ||
-		`${r.ref.device} ${r.ref.name}`;
+	/**
+	 * Name a circuit by its carrier.
+	 *
+	 * @param r - Its row.
+	 * @returns The carrier with its circuit ID; empty for a circuit that nobody named.
+	 */
+	const carried = (r: InterfaceListRow) =>
+		[r.ref.carrier, r.ref.carrier_circuit_id].filter(Boolean).join(', ');
+	const circuitName = (r: InterfaceListRow) => carried(r) || `${r.ref.device} ${r.ref.name}`;
 	const groupOf = (one: string) => circuits.find((g) => g.includes(one)) ?? [one];
 </script>
 
@@ -70,9 +78,10 @@ Example: `<SiteGraph {site} who={['…']} pings={ids} circuits={groups} wan … 
 				label={site.worst.status.label}
 			/>
 			<span>
-				<Link href={deviceHref(site.worst.device.device_id)}>
-					{site.worst.device.name}
-				</Link>{`, ${site.trouble} of ${site.devices} need attention`}
+				<DeviceName
+					id={site.worst.device.device_id}
+					name={site.worst.device.name}
+				/>{`, ${site.trouble} of ${site.devices} need attention`}
 			</span>
 		{:else}
 			<span class="muted">
@@ -80,7 +89,7 @@ Example: `<SiteGraph {site} who={['…']} pings={ids} circuits={groups} wan … 
 				{site.devices === 1 ? 'device' : 'devices'}, no trouble
 			</span>
 		{/if}
-		<span class="to">ping to <Link href={deviceHref(id)}>{site.device.name}</Link></span>
+		<span class="to">ping to <DeviceName {id} name={site.device.name} /></span>
 	</p>
 	<PageStatus state={shown} label="Ping" emptyText="Not measured in this window.">
 		{#snippet children(answer)}
@@ -105,8 +114,14 @@ Example: `<SiteGraph {site} who={['…']} pings={ids} circuits={groups} wan … 
 	{#if wan}
 		{#each site.circuits as r (r.ref.interface_id)}
 			<p class="circuit">
-				<Link href={interfaceHref(r.ref.interface_id)}>{circuitName(r)}</Link>
-				<span class="muted">{r.ref.device} {r.ref.name}</span>
+				{#if carried(r)}
+					<Link href={interfaceHref(r.ref.interface_id)}>{carried(r)}</Link>
+					<span class="muted"><PortLabel device={r.ref.device} port={r.ref.name} /></span>
+				{:else}
+					<Link href={interfaceHref(r.ref.interface_id)}>
+						<PortLabel device={r.ref.device} port={r.ref.name} />
+					</Link>
+				{/if}
 			</p>
 			<TrafficGraph
 				id={r.ref.interface_id}

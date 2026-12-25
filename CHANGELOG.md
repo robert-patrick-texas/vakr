@@ -4,7 +4,7 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
-## Unreleased
+## 0.21.0 - 2026-12-24
 
 The overview shows the devices in trouble by name or every site as squares, each site has a page, and operators build pages of their own from every part of the standard pages. vakr compares the latency of each device with its usual, and it stores and shows the packets that a port dropped. The page of a device or an interface opens with its state, its figures and its graphs, and every list fits a laptop's window.
 
@@ -42,6 +42,7 @@ The overview shows the devices in trouble by name or every site as squares, each
 - **The state "Latency" reads "High latency"** (Appendix E.59 decision 5) in the web UI, `vakr status` and `vakr tui`. In those two commands the column Adm/Oper is now State, with new columns for how long a port is down and for its last traffic.
 - **"Polls with loss" counts polls** (RET-008, Appendix E.56 decision 14). It counted the steps of the graph, and one step can hold many polls.
 - **Pages with many devices answer much faster** (STATE-001, UI-008, DASH-010, Appendix E.60 decision 18, Appendix E.61 decisions 13, 16 and 22 to 25). With 2,600 devices at two collectors the device list took more than 6 s in a test, and takes 0.5 s now. With 19,200 interfaces the first page of them took 7 s, and takes 0.6 s; in the order by traffic it took more than 2 minutes, and takes 2 s. The largest custom dashboard took 2.2 s, and takes about 0.4 s. With 100 devices the overview takes 0.2 s. `vakr-api` uses about 5 MB more memory for this, and at most 20 MB.
+- **Updates** (TOOLS-002): TanStack Svelte Table 9.3.8 (9.3.7) in the web UI. For the build, lint and tests: httpx2 2.18.2 (2.18.1), hypothesis 6.179.0 (6.177.3), Vite 8.4.6 (8.4.5) and eslint-plugin-jsdoc 65.10.0 (65.9.2).
 
 ### Fixed
 
@@ -67,6 +68,7 @@ The overview shows the devices in trouble by name or every site as squares, each
 - **Two positions:** a node on the older release goes on copying from an updated one (MPOS-004, Appendix E.57 decision 12). What it copies before its own update has no drops in its copy.
 - **A poll asks for two more objects of each port that is up** (Appendix E.57 decision 5). A device that reports `ifCounterDiscontinuityTime` gets as many requests as before. One without it gets up to half as many again in the second stage of a poll.
 - **The default spool holds about 36 hours of a database outage** at the reference workload, before 40 (Appendix E.57 decision 5), because each interface sample is a little longer.
+- **TypeScript 7.1.2 is held back; the web UI stays on TypeScript 6.0.3** (TOOLS-004, first recorded 2026-10-27, last tested 2026-12-22). With 7.1.2, vakr's lint and the generation of its API types fail. It is tested again when TypeScript publishes its next release, or when one of the tools behind them moves.
 
 ## 0.20.0 - 2026-12-22
 

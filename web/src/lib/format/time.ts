@@ -105,18 +105,23 @@ export function formatZoned(iso: string | Date | null | undefined, zone: string)
 }
 
 const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+/** Each clock time comes once in this long, so a time needs no day beside it. */
+const DAY_NAMED_AFTER_MS = 86_400_000;
 /** A day this long ago says its year: "Dec 21" would read as the last one. */
 const YEAR_NAMED_AFTER_MS = 300 * 86_400_000;
 
 /**
- * Format an instant for a narrow cell: its time today, else its day.
+ * Format an instant for a narrow cell: its time in the last 24 hours, else its day.
+ *
+ * A list read just after midnight then has the times of the evening, and not one day over and over.
  *
  * @param iso - UTC ISO 8601 time.
  * @param zone - The master time zone.
  * @param now - The present; tests pass their own.
- * @param clock - Give the time of another day too, where there is room for it.
- * @returns `09:18` for a time of today, `Dec 21` for another day (`Dec 21 09:18` with its
- *   time), `2025-12-21` for one of long ago; `—` for a missing time.
+ * @param clock - Where there is room: give the day of any time that is not of today, with the time.
+ * @returns `09:18` for a time less than 24 hours ago, else `Dec 21`; with `clock`, `09:18` for
+ *   today and `Dec 21 09:18` for another day. `2025-12-21` for one of long ago; `—` for a
+ *   missing time.
  */
 export function shortInstant(
 	iso: string | null,
@@ -126,8 +131,10 @@ export function shortInstant(
 ): string {
 	const [day = '—', time = ''] = formatInstant(iso, zone).split(' ');
 	if (iso === null || day === '—') return '—';
-	if (day === formatInstant(now, zone).split(' ')[0]) return time.slice(0, 5);
-	const old = now.getTime() - Date.parse(iso) > YEAR_NAMED_AFTER_MS;
+	const ago = now.getTime() - Date.parse(iso);
+	const today = day === formatInstant(now, zone).split(' ')[0];
+	if (today || (!clock && ago < DAY_NAMED_AFTER_MS)) return time.slice(0, 5);
+	const old = ago > YEAR_NAMED_AFTER_MS;
 	const date = old ? day : `${MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}`;
 	return clock ? `${date} ${time.slice(0, 5)}` : date;
 }

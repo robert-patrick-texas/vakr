@@ -164,5 +164,7 @@ test('WEB-T05, ICMP-009: the smoke and loss match the source data', async ({ pag
 		part.locator('table.summary tr', { hasText: 'Loss (east)' }).locator('td').nth(4)
 	).toHaveText('100 %');
 	// The strip above the graph says the same in words.
-	await expect(page.getByTestId('ping-words')).toContainText(/east:\s*No answer \d\d:\d\d to/);
+	await expect(page.getByTestId('ping-words')).toContainText(
+		/east:\s*No answer (\d\d-\d\d )?\d\d:\d\d to/
+	);
 });

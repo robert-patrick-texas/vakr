@@ -93,11 +93,11 @@ for (const [seconds, what] of [
 		const key = page.locator('[data-graph="traffic"] .u-legend');
 		// The values are from one sample, so the key says the time once, and no key gets a second line.
 		const old =
-			/^At\s*\d\d:\d\d\s*In\w+[ \w]* \(east\)\s*[\d.]+\s*Out\w+[ \w]* \(east\)\s*[\d.]+\s*$/;
+			/^At\s*(\d\d-\d\d )?\d\d:\d\d\s*In\w+[ \w]* \(east\)\s*[\d.]+\s*Out\w+[ \w]* \(east\)\s*[\d.]+\s*$/;
 		await expect(key).toHaveText(old);
 		const texts = await said(page);
 		for (const text of texts.slice(0, -1)) expect(text.trim()).toMatch(old);
-		expect(texts.at(-1)).toMatch(/Inbound \(east\) [\d.]+ Mbit\/s at \d\d:\d\d, /);
+		expect(texts.at(-1)).toMatch(/Inbound \(east\) [\d.]+ Mbit\/s at (\d\d-\d\d )?\d\d:\d\d, /);
 		expect(texts.at(-1)).not.toMatch(/—|no data/);
 		const heights = page.locator('.u-legend');
 		for (const legend of await heights.all())
@@ -116,7 +116,7 @@ test('E.58 #19, UI-013: a refresh takes the time of an old value away', async ({
 	await setClock(page, clock);
 	await page.goto(`/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}?range=6h`);
 	const key = page.locator('[data-graph="traffic"] .u-legend');
-	await expect(key).toContainText(/^At\s*\d\d:\d\d/);
+	await expect(key).toContainText(/^At\s*(\d\d-\d\d )?\d\d:\d\d/);
 	clock.seconds = 5;
 	await page.clock.fastForward('01:01');
 	await expect(key).not.toContainText(/\d\d:\d\d/);
@@ -127,11 +127,12 @@ test('E.58 #19: a device that is down keeps its last delay, with its time', asyn
 	await page.goto(`/devices/${fixtures().devices['branch3']}?range=1h`);
 	await settled(page);
 	const key = page.locator('[data-graph="delay"] .u-legend');
-	await expect(key).toContainText(/Median \(east\)\s*[\d.]+ ms at \d\d:\d\d/);
+	// Just after midnight the last delay is of the day before, and says so.
+	await expect(key).toContainText(/Median \(east\)\s*[\d.]+ ms at (\d\d-\d\d )?\d\d:\d\d/);
 	await expect(key).toContainText(/Loss \(east\)\s*100 %/);
 	await expect(page.getByRole('slider')).toHaveAttribute(
 		'aria-valuetext',
-		/^Newest values: Delay: from east median [\d.]+ ms at \d\d:\d\d, loss 100 %/
+		/^Newest values: Delay: from east median [\d.]+ ms at (\d\d-\d\d )?\d\d:\d\d, loss 100 %/
 	);
 });
 
@@ -152,7 +153,7 @@ test('E.59 #18: the small graph of a row says in its title what is shaded', asyn
 	await graph.scrollIntoViewIfNeeded();
 	await expect(graph).toHaveAttribute(
 		'title',
-		/^Traffic of core1 Gi0\/0\/1 over 24 h: last .*; shaded: .*\d\d:\d\d to \d\d:\d\d /
+		/^Traffic of core1 Gi0\/0\/1 over 24 h: last .*; shaded: .*\d\d:\d\d to (\d\d-\d\d )?\d\d:\d\d /
 	);
 	await expect(graph).toHaveAttribute(
 		'aria-label',

@@ -242,7 +242,7 @@ The lists of devices, interfaces and WAN circuits fit a laptop's window ([E.59](
 | Admin down | A person shut the port | Grey |
 | Unknown | The device gives no answer, or there is no fresh reading; the reason is under the word | Grey |
 
-When vakr can't read its telemetry, each port is Unknown, "telemetry unavailable", and the notice over the list says why. Beside **Down** you see since when, and under it when the last traffic passed: the time if it was today, else the day. "Last traffic not known" means that vakr no longer stores a sample with traffic. A port that lost its link more than once says so on its own page, such as "lost its link 4 times in the last 24 h". The device's own two states, such as "up/down", stand beside the word. Only a High priority, Primary, sticky or WAN port gets a colour when it is down. On any other port it is plain text, because nobody watches it.
+When vakr can't read its telemetry, each port is Unknown, "telemetry unavailable", and the notice over the list says why. Beside **Down** you see since when, and under it when the last traffic passed: the time if it was less than 24 hours ago, else the day. "Last traffic not known" means that vakr no longer stores a sample with traffic. A port that lost its link more than once says so on its own page, such as "lost its link 4 times in the last 24 h". The device's own two states, such as "up/down", stand beside the word. Only a High priority, Primary, sticky or WAN port gets a colour when it is down. On any other port it is plain text, because nobody watches it.
 
 With one **State** chosen, the list also says how many ports are Unknown. Any of them may be in that state too, so an empty list for **Down** does not mean that no port is down.
 

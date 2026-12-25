@@ -155,6 +155,6 @@ test('UI-010, E.63 #23: the grey of stacked bands names the circuit that has no 
 	await page.goto(`${campus.url}/dashboards/${made.id}`);
 	const whose = sectionOf(page, 'Bands').getByTestId('whose-gaps');
 	await expect(whose).toHaveText(
-		/^Grey: no sum, because a circuit was not measured\. ACME ACME-7001 (\d\d-\d\d )?\d\d:\d\d to \d\d:\d\d\.$/
+		/^Grey: no sum, because a circuit was not measured\. ACME ACME-7001 (\d\d-\d\d )?\d\d:\d\d to (\d\d-\d\d )?\d\d:\d\d\.$/
 	);
 });

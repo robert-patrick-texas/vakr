@@ -89,9 +89,12 @@ describe('E.59 #6: ports that are no fault', () => {
 		});
 	});
 
-	it('shortens a time to its minute today, to its day before, and names a year gone by', () => {
+	it('shortens a time to its minute for 24 hours, to its day before, and names a year gone by', () => {
 		expect(shortInstant('2026-12-24T06:00:00Z', ZONE, NOW)).toBe('00:00');
-		expect(shortInstant('2026-12-24T05:59:59Z', ZONE, NOW)).toBe('Dec 23');
+		// 23:59 of the evening before: at 10:00 no other 23:59 can be meant.
+		expect(shortInstant('2026-12-24T05:59:59Z', ZONE, NOW)).toBe('23:59');
+		expect(shortInstant('2026-12-23T16:00:01Z', ZONE, NOW)).toBe('10:00');
+		expect(shortInstant('2026-12-23T16:00:00Z', ZONE, NOW)).toBe('Dec 23');
 		expect(shortInstant('2026-03-05T18:00:00Z', ZONE, NOW)).toBe('Mar 5');
 		expect(shortInstant('2025-12-24T18:00:00Z', ZONE, NOW)).toBe('2025-12-24');
 		expect(shortInstant(null, ZONE, NOW)).toBe('—');

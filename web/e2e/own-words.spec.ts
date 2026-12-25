@@ -33,10 +33,12 @@ test('E.62 #31: one outage has one start time on a page', async ({ page }) => {
 		await page.goto(path);
 		await settled(page);
 		const strip = page.getByTestId('ping-words');
-		await expect(strip).toContainText(/No answer since \d\d:\d\d/);
-		const [, told] = /No answer since (\d\d:\d\d)/.exec((await strip.textContent()) ?? '') ?? [];
+		// An outage that began before midnight has its day too: "12-24 23:39", "Dec 24 23:39".
+		const words = /No answer since (?:\d\d-\d\d )?(\d\d:\d\d)/;
+		await expect(strip).toContainText(words);
+		const [, told] = words.exec((await strip.textContent()) ?? '') ?? [];
 		const head = page.locator('[data-testid="status-since"], [data-glance] .row').first();
-		await expect(head).toContainText(`since ${told}`);
+		await expect(head).toContainText(new RegExp(`since ([A-Z][a-z]{2} \\d+ )?${told}`));
 	}
 });
 

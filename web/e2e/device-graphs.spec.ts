@@ -36,7 +36,7 @@ test('E.58 #6: the delay is drawn as a line, a line and its range, or colour', a
 	).toBeVisible();
 	// The seed's samples are as old as the test run: an old value has its time (E.58 #19).
 	await expect(shades.getByTestId('shade-now')).toHaveText(
-		/^\s*from east [\d.]+ ms( at \d\d:\d\d)?\s*$/
+		/^\s*from east [\d.]+ ms( at (\d\d-\d\d )?\d\d:\d\d)?\s*$/
 	);
 	await page.reload();
 	await settled(page);
@@ -54,7 +54,7 @@ test('E.58 #6: a cell whose polls nobody answered says so, as the strip above it
 	await expect(page.getByTestId('ping-words')).toContainText(/east:\s*No answer since/);
 	// What nobody answers has no delay, so the last measured one stands beside it, with its time.
 	await expect(page.getByTestId('shade-now')).toHaveText(
-		/^\s*from east no answer, [\d.]+ ms at \d\d:\d\d\s*$/
+		/^\s*from east no answer, [\d.]+ ms at (\d\d-\d\d )?\d\d:\d\d\s*$/
 	);
 	await expect(page.getByRole('img', { name: /^Delay from east\. From / })).toBeVisible();
 	const slider = page.getByRole('slider');
@@ -124,7 +124,9 @@ test('E.58 #7: a device that is down says since when and its last answer, or tha
 	await settled(page);
 	const words = page.getByTestId('status-since');
 	await expect(words).toHaveText(/^since (.* )?\d\d:\d\d, 2\d min; last answer (.* )?\d\d:\d\d$/);
-	await expect(page.getByTestId('ping-words')).toContainText(/No answer since \d\d:\d\d\./);
+	await expect(page.getByTestId('ping-words')).toContainText(
+		/No answer since (\d\d-\d\d )?\d\d:\d\d\./
+	);
 	type Answer = { row: { status_since: string | null } };
 	await rewrite(page, new RegExp(`/devices/${id}$`), (json: Answer) => {
 		json.row.status_since = null;

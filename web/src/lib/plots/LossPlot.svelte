@@ -94,11 +94,11 @@ Example: `<LossPlot rows={drawn} {who} {order} />`
 	</text>
 	{#each [20, 40, 60, 80, 100] as percent (percent)}
 		<line class="gridline" x1={LEFT} x2={W - RIGHT} y1={lost(percent)} y2={lost(percent)} />
-		<text x={LEFT - 6} y={lost(percent) + 4} text-anchor="end">{percent}%</text>
+		<text x={LEFT - 10} y={lost(percent) + 4} text-anchor="end">{percent}%</text>
 	{/each}
 	{#each [2, 4, 8] as n (n)}
 		<line class="gridline" x1={LEFT} x2={W - RIGHT} y1={times(n)} y2={times(n)} />
-		<text x={LEFT - 6} y={times(n) + 4} text-anchor="end">{n} times</text>
+		<text x={LEFT - 10} y={times(n) + 4} text-anchor="end">{n} times</text>
 	{/each}
 	{#each scale.lines.filter((l) => l !== 2) as ms (ms)}
 		<text x={x(ms)} y={H - FOOT + 15} text-anchor="middle">{ms} ms</text>

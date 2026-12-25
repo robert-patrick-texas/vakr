@@ -33,7 +33,7 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 </script>
 
 {#snippet coverage(c: { valid: number; expected: number })}
-	{c.valid} of {c.expected}
+	<span class="value">{c.valid} of {c.expected}</span>
 	{#if c.valid < c.expected}<strong class="partial"> (partial) </strong>{/if}
 {/snippet}
 

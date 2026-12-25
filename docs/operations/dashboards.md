@@ -61,8 +61,11 @@ Every create, change, and delete is recorded in the audit log with the person's 
 A copy is a new page. The first one never changes, and nothing is stored before you save the copy.
 
 - **A custom page:** open it and select **Copy page**.
+- **The overview, or the page of a site:** select **Copy to a custom page** at its top.
 - **The page of a device:** select **Copy to a custom page** at its foot.
-- **The overview, or the page of a site:** **Dashboards** → **Start from a standard page**.
+- **From the list of pages:** **Dashboards** → **Start from a standard page** has all three.
+
+Operators and admins see these buttons.
 
 A copy of a standard page has every section of that page. In the API, `GET /api/v1/dashboards/templates/overview`, `/device`, or `/site?site=<uuid>` answers the body to `POST`, with a name that is free, such as "Overview, copy". For a custom page, read its definition with `GET /api/v1/dashboards/{uuid}` and `POST` it under another name.
 
@@ -98,7 +101,7 @@ Every section has a title, a drawing (`look`), a width (full or half), and a hei
 | Devices on a plot | `devices` | The chosen devices | `radar`, `usual` (against usual), `delay_loss`, `map` (latency map), `bars`, `columns`, `dots`, `squares`, `strips`; devices; for each site `one`, `two` (the best and the worst two) or `all`; collector |
 | A graph for each site | `site_graphs` | One device's ping for each site, the site with the worst device first | `ping`, or `ping_wan` for the ping over the use of the site's WAN circuits; devices; 1 to 100 sites, 24 by default; collector |
 | Stacked bands | `bands` | The traffic of 1 to 4 circuits, one on the other | `inbound`, `outbound`, `together`, or `three` graphs; collector |
-| Needs attention | `attention` | Devices in trouble, the worst first | Devices; 1 to 100 rows |
+| Needs attention | `attention` | Devices in trouble by name, the worst first, as on the [overview](web-ui.md#the-overview) | Devices; 1 to 100 rows |
 | Counts | `counts` | Devices by state | Devices |
 | WAN circuits, High priority | `wan_circuits`, `high_priority` | Those interfaces, of the chosen devices and sites | Devices; 1 to 100 rows |
 | Events, health, browse | `events`, `health`, `browse` | The same parts of the overview | None |
@@ -129,8 +132,10 @@ Every plot shows the delay as the median of the last three polls, against the us
 | Delay and loss | Loss upward. The bottom quarter is for devices that lose nothing but are slow or shaky: there the height is how many times the usual. A square around a mark means jitter. |
 | Ranked bars, ranked columns | The highest delay first. The thick mark is the usual delay, the thin line goes from the lowest to the highest of 24 hours. Amber with ▲ is far from usual now. A bracket with ↕ is a wide spread in the last 5 hours: the delay was far from usual for 45 minutes or more, or the jitter is far above usual. The delay may be back by now. |
 | Dots on lines | A line for each device, with a mark for each collector |
-| Squares | The state of each device, by site |
-| Table with strips | State, delay and loss, with the ping over the time range as a strip |
+| Squares | The state of each device, by site, as on the [overview](web-ui.md#the-overview). At 12 sites or fewer, each site has a tile. With more, a site with no trouble is one square |
+| Table with strips | The rows of the overview's list: state, site, loss, delay and since when, with the ping over the time range as a strip |
+
+**A name is a link.** The name of a site opens its page, and a mark or the name of a device opens that device. With the keyboard, the arrow keys go through the marks and then through the names of the sites.
 
 **The two scatter plots draw at most 40 devices, those that stand out.** A line under them says how many are within their usual, and how many have no reading. **Draw them too** adds the others. "Within their usual" counts only devices that vakr could compare. A device without a reading, or without a usual figure yet, is counted apart and has no mark there. When telemetry cannot be read, the plot says that and nothing else.
 

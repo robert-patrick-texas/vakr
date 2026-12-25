@@ -62,9 +62,9 @@ Example: `<WanTable rows={page.rows} position={page.position} sort={WAN_SORT} />
 	{#if r.ref.region}<div class="small muted">{r.ref.region}</div>{/if}
 {/snippet}
 {#snippet port(r: Circuit)}
-	<div class="link"><DeviceName id={r.ref.device_id} name={r.ref.device} /></div>
-	<div class="link">
-		<Link href={interfaceHref(r.ref.interface_id, { from: '/wan' })}>{r.ref.name}</Link>
+	<div class="stacked">
+		<div><DeviceName id={r.ref.device_id} name={r.ref.device} /></div>
+		<div><Link href={interfaceHref(r.ref.interface_id, { from: '/wan' })}>{r.ref.name}</Link></div>
 	</div>
 {/snippet}
 {#snippet state(r: Circuit)}<PortCell current={r.current} />{/snippet}
@@ -127,10 +127,5 @@ Example: `<WanTable rows={page.rows} position={page.position} sort={WAN_SORT} />
 <style>
 	.small {
 		font-size: 0.85em;
-	}
-	/* Two links, one above the other: each is at least 24 px high (WCAG 2.5.8). */
-	.link :global(a) {
-		display: inline-block;
-		min-height: 24px;
 	}
 </style>

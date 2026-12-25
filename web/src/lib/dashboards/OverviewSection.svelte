@@ -62,3 +62,10 @@ Example: `<OverviewSection {view} />`
 		{/snippet}
 	</PageStatus>
 {/if}
+
+<style>
+	p {
+		margin: 0 0 0.3rem;
+		font-size: 0.87rem;
+	}
+</style>

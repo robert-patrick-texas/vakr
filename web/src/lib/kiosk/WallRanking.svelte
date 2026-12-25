@@ -9,6 +9,7 @@ Example: `<WallRanking kind="errors" view={o.top_errors} />`
 	import type { ErrorRanking, UtilizationRanking } from '#lib/api/types.ts';
 	import { dropsText } from '#lib/format/drops.ts';
 	import { count, percent } from '#lib/format/units.ts';
+	import MiddleCut from '#lib/components/MiddleCut.svelte';
 	import WallBlock from './WallBlock.svelte';
 
 	type Props =
@@ -30,7 +31,7 @@ Example: `<WallRanking kind="errors" view={o.top_errors} />`
 	);
 	const title = $derived(
 		props.kind === 'utilization'
-			? `Top use (p95), ${props.view.window_name}`
+			? `Top use p95, ${props.view.window_name}`
 			: `Top errors, ${props.view.window_name}`
 	);
 </script>
@@ -53,7 +54,7 @@ Example: `<WallRanking kind="errors" view={o.top_errors} />`
 		<tbody>
 			{#each rows as { ref, first, second } (ref.interface_id)}
 				<tr data-fit>
-					<td class="cut" title="{ref.device} {ref.name}">{ref.device} {ref.name}</td>
+					<td class="cut"><MiddleCut text="{ref.device} {ref.name}" /></td>
 					<td class="num">{first}</td>
 					<td class="num">{second}</td>
 				</tr>
@@ -69,9 +70,6 @@ Example: `<WallRanking kind="errors" view={o.top_errors} />`
 	.cut {
 		width: 100%;
 		max-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 	.num {
 		white-space: nowrap;

@@ -36,7 +36,7 @@ test('E.62 #26: the whole overview stands on one screen, by name and as squares'
 				view === 'names' ? 'Needs attention' : 'Devices by site',
 				'WAN circuits, fullest first',
 				'High-priority interfaces',
-				'Top use (p95), 15m',
+				'Top use p95, 15m',
 				'Top errors, 15m',
 				'Recent events'
 			])

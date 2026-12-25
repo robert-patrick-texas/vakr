@@ -4,7 +4,7 @@ A device's pings in a list, over the last 24 hours or a page's window: one bar f
 joined (MPOS-008, UI-010, WEB-T09; Appendix E.62 #3, E.63 #31).
 
 The states, their shapes and their words are those of the strips on a device's page. What a bar shows
-is said in its text alternative and in its title. With `wide` the bars fill their cell and have names.
+is said in its text alternative and in its title. With `fill` the bars take the room of their cell, and with `names` they say whose they are.
 
 Example: `<DayStrip view={answer.devices[0]} patterns={id} />`
 -->
@@ -22,13 +22,22 @@ Example: `<DayStrip view={answer.devices[0]} patterns={id} />`
 		patterns: string;
 		/** The time that the bars cover, in words. */
 		time?: string;
-		/** Fill the cell, for a table that is there for its strips. */
-		wide?: boolean;
+		/** Take the room of the cell. */
+		fill?: boolean;
+		/** Write the collector before its bar, where there are several. */
+		names?: boolean;
 		/** The time ends now: a state that lasts is "since", and not "from … to". */
 		live?: boolean;
 	}
 
-	const { view, patterns, time = '24 hours', wide = false, live = true }: Props = $props();
+	const {
+		view,
+		patterns,
+		time = '24 hours',
+		fill = false,
+		names = false,
+		live = true
+	}: Props = $props();
 	const span = $derived(timeSpan(view.window));
 	const zone = $derived(knownZone(view.window.timezone) ? view.window.timezone : 'UTC');
 	const bars = $derived(
@@ -49,10 +58,11 @@ Example: `<DayStrip view={answer.devices[0]} patterns={id} />`
 </script>
 
 {#each bars as bar (bar.key)}
-	<div class={{ named: wide && bars.length > 1 }}>
-		{#if wide && bars.length > 1}<span class="muted" aria-hidden="true">{bar.name}</span>{/if}
+	{const named = $derived(names && bars.length > 1)}
+	<div class={{ named }}>
+		{#if named}<span class="muted" aria-hidden="true">{bar.name}</span>{/if}
 		<svg
-			class={{ wide }}
+			class={{ fill }}
 			{height}
 			role="img"
 			aria-label="Ping from {bar.name}, {time}. {bar.words}"
@@ -80,7 +90,7 @@ Example: `<DayStrip view={answer.devices[0]} patterns={id} />`
 		max-width: 100%;
 		overflow: hidden;
 	}
-	.wide {
+	.fill {
 		width: 100%;
 	}
 	.named {

@@ -63,6 +63,18 @@ test('12.1, UI-017: a search hit says which field matched, in the words of the p
 	await expect(page.locator('ul.hits li')).toHaveCount(1); // the whole UUID names one record
 });
 
+/**
+ * Read the use of the fuller direction in each row. The seed's traffic goes up and down with the hour, and so
+ * does which circuit is the fullest.
+ *
+ * @param rows - The rows of circuits.
+ * @returns Percent, in the order of the rows.
+ */
+const mostUsed = (rows: Element[]): number[] =>
+	rows.map((r) =>
+		Math.max(...[...(r.textContent ?? '').matchAll(/([\d.]+)%/g)].map((m) => Number(m[1])))
+	);
+
 test('UI-008, 12.2: the overview has every panel the API supports', async ({ page }) => {
 	await signIn(page);
 	await page.goto('/');
@@ -96,7 +108,9 @@ test('UI-008, 12.2: the overview has every panel the API supports', async ({ pag
 	await expect(stale).toHaveAttribute('href', '/devices?freshness=stale');
 	// The WAN circuits are in the order of their own page (E.62 #7).
 	const wan = page.locator('table:has(caption:text("WAN circuits")) tbody tr');
-	await expect(wan.first()).toContainText('GLX-77');
+	await expect(wan).toHaveCount(3);
+	const uses = await wan.evaluateAll(mostUsed);
+	expect(uses).toEqual([...uses].sort((a, b) => b - a));
 	const browse = await openPart(page, 'Browse');
 	for (const heading of ['Carriers', 'Regions', 'Sites', 'Tags', 'Groups'])
 		await expect(browse.getByRole('heading', { name: heading })).toBeVisible();

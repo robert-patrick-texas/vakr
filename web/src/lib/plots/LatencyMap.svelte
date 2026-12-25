@@ -105,7 +105,10 @@ Example: `<LatencyMap rows={rows} collector="…" place={0} size={520} shadow="s
 >
 	{#each scale.lines as ms (ms)}
 		<circle class="gridline" cx={centre} cy={centre} r={scale.share(ms) * radius} />
-		<text x={centre + 3} y={centre - scale.share(ms) * radius + 12}>{ms} ms</text>
+		{#if ms !== 2}
+			<!-- The first circle has no room for its number: the names of the nearest sites stand there. -->
+			<text x={centre + 3} y={centre - scale.share(ms) * radius + 12}>{ms} ms</text>
+		{/if}
 	{/each}
 	{#each sites as s (s.key)}
 		{#if s.marks.length > 1}

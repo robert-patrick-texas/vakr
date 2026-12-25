@@ -89,6 +89,7 @@ Device states use the colours of blueprint 12.8: red for confirmed trouble (✖ 
   - A site in trouble has a tile, the one with the most devices Down first. With up to 60 devices, each device is a square: large in trouble, small for the others. With more, a bar shows the whole site, and each kind of device in trouble has a line.
   - Every square has a sign beside its colour: ✖ Down, ▲ degraded, ? Unknown, ✔ OK, ○ not polled. The line above the squares names the one under the pointer or the keyboard.
   - **Tab** goes from tile to tile, and the arrow keys from square to square. **Enter** opens the device or the site.
+- **Copy to a custom page** (operators and admins) makes a [page of your own](dashboards.md#copying-a-page) that starts with every part of this one. The page of a site and the page of a device have the same button.
 - **Nothing moves under your pointer.** While you are in the names or on the squares, the states change where they stand. A line below says that a new order waits.
 
 ## The page of one site
@@ -128,7 +129,7 @@ On the page of a device or an interface, and beside a site's list, operators and
 
 If vakr refuses the text, the box stays open with the reason and with what you typed. If somebody else changed the record meanwhile, the page shows their value. Press Enter to save yours in its place, or Escape to keep theirs. **Edit** still opens the whole form.
 
-**Nothing that you typed is lost without a word.** If you press a link or choose another device, vakr saves the text first and then goes on. If the text can't be saved, the page stays and says why. Then correct it, or press **Leave without saving**. The browser's **Back** saves nothing: the page asks you first.
+**Nothing that you typed is lost without a word.** If you press a link or choose another device, vakr saves the text first and then goes on. If the text can't be saved, the page stays and says why. Then correct it, or press **Leave without saving**. The browser's **Back** saves nothing: the page asks you first. A state that you chose and did not save asks too. A page asks once, whatever is open on it.
 
 ## The page of one device
 

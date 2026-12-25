@@ -30,7 +30,7 @@ filtered to it. `SiteList` shows the sites, with the admins' controls.
 
 <SiteList />
 
-<div class="grid">
+<div class="grid more">
 	{#each [['Tags', 'tag', tags], ['Groups', 'group', groups]] as const as [title, key, q] (key)}
 		<section class="card t-panel" aria-label={title}>
 			<h2>{title}</h2>
@@ -77,6 +77,9 @@ filtered to it. `SiteList` shows the sites, with the admins' controls.
 </div>
 
 <style>
+	.more {
+		margin-top: var(--gap);
+	}
 	/* Links stacked in a list need 24 px between centres (WCAG 2.2 target size, UI-011). */
 	ul {
 		line-height: 1.8;

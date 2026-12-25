@@ -164,7 +164,21 @@ th {
 /* Links of one cell, one above the other: each is at least 24 px high (WCAG 2.5.8). */
 .stacked a {
 	display: inline-block;
+	box-sizing: border-box;
 	min-height: 24px;
+	padding-top: var(--edge);
+}
+/* They take the room of the row's edges, so two of them make a row hardly higher than two lines of text do. */
+.stacked:has(a) {
+	--edge: 0.35rem;
+	margin-block: calc(-1 * var(--edge));
+}
+.density-compact .stacked:has(a) {
+	--edge: 0.15rem;
+}
+:is(td, th).stacked:has(a) {
+	margin: 0;
+	padding-block: 0;
 }
 .table-wrap {
 	overflow-x: auto;

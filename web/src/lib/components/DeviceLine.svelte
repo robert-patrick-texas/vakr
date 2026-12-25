@@ -119,9 +119,9 @@ Example: `<DeviceLine id={r.device_id} name={r.name} status={r.status} since={nu
 		<div class="small line">{words.delay}<span class="sr-only">{`, ${words.from}`}</span></div>
 	</td>
 	{#if !brief}<td><SinceText at={since} down={status?.color === 'red'} {now} /></td>{/if}
-	<td class={{ wide }}>
+	<td class={{ wide, brief }}>
 		{#if ping}
-			<DayStrip view={ping} {patterns} {time} {wide} {live} />
+			<DayStrip view={ping} {patterns} {time} fill={wide || brief} names={wide} {live} />
 		{:else}
 			<span class="muted small" data-state={pinged === 'failed' ? 'failed' : null}>
 				{{ loading: 'loading', failed: 'could not be read', read: 'not measured' }[pinged]}
@@ -139,6 +139,10 @@ Example: `<DeviceLine id={r.device_id} name={r.name} status={r.status} since={nu
 	}
 	td.wide {
 		width: 45%;
+	}
+	td.brief {
+		width: 30%;
+		min-width: 7rem;
 	}
 	.gone {
 		opacity: 0.6;

@@ -131,7 +131,7 @@ Example: `<KioskOverview settings={{ refreshMs: null, window: '15m', view: 'name
 		grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
 	}
 	.lower {
-		grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.05fr) minmax(0, 1.05fr) minmax(0, 1.15fr);
+		grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.07fr) minmax(0, 1.13fr) minmax(0, 1.05fr);
 	}
 	.upper > :global(*),
 	.lower > :global(*) {

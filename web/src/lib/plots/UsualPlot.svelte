@@ -84,7 +84,7 @@ Example: `<UsualPlot rows={drawn} {who} {order} moves="large" />`
 		<line class="gridline" x1={x(ms)} x2={x(ms)} y1={TOP} y2={H - FOOT} />
 		<line class="gridline" x1={LEFT} x2={W - RIGHT} y1={y(ms)} y2={y(ms)} />
 		<text x={x(ms)} y={H - FOOT + 15} text-anchor="middle">{ms} ms</text>
-		<text x={LEFT - 6} y={y(ms) + 4} text-anchor="end">{ms} ms</text>
+		<text x={LEFT - 10} y={y(ms) + 4} text-anchor="end">{ms} ms</text>
 	{/each}
 	<text x={x(40)} y={y(40) + 4} text-anchor="middle">usual</text>
 	<text x={W - RIGHT} y={H - 4} text-anchor="end">usual delay (median of 14 days)</text>

@@ -100,6 +100,7 @@ Example: `<SiteHead {site} rows={devices.rows} />`
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		gap: 0.2rem 0.9rem;
 		margin-left: auto;
 		font-size: 0.93rem;

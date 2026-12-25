@@ -71,7 +71,8 @@ export function referenceHook(refs: ReferenceLine[], palette: Palette): (u: uPlo
 			ctx.moveTo(left, y);
 			ctx.lineTo(left + width, y);
 			ctx.stroke();
-			ctx.fillText(ref.label, left + 4 * devicePixelRatio, baselines[i] ?? y);
+			// Beside the letter of a gap that starts at the edge, and never on it.
+			ctx.fillText(ref.label, left + 16 * devicePixelRatio, baselines[i] ?? y);
 		});
 		ctx.restore();
 	};

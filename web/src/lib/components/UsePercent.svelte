@@ -45,12 +45,15 @@ Example: `<UsePercent reading={row.current.in_util} side="in" />`
 			<rect class="fill" width={share * 0.4} height="6" rx="1" />
 		</svg>
 	{/if}
-	<!-- No space here: the sign never parts from its number. -->
-	{#if level}<span aria-hidden="true">{level === 'high' ? '▲' : '■'}&nbsp;</span>{/if}<ValueText
-		{reading}
-		{side}
-		{agedRow}
-	/>{#if level}<span class="sr-only">{`, ${WORDS[level]}`}</span>{/if}
+	<span class={{ beside: bar }}>
+		<!-- No space here: the sign never parts from its number. -->{#if level}<span
+				aria-hidden="true"
+			>
+				{level === 'high' ? '▲' : '■'}&nbsp;
+			</span>{/if}<ValueText {reading} {side} {agedRow} />{#if level}<span class="sr-only">
+				{`, ${WORDS[level]}`}
+			</span>{/if}
+	</span>
 </span>
 
 <style>
@@ -59,6 +62,12 @@ Example: `<UsePercent reading={row.current.in_util} side="in" />`
 	}
 	.bar {
 		vertical-align: middle;
+	}
+	/* The room of "■ 263.2%": the bars of a column stand under each other whatever the number is. */
+	.beside {
+		display: inline-block;
+		min-width: 5.3em;
+		text-align: right;
 	}
 	.track {
 		fill: color-mix(in srgb, currentColor 16%, transparent);

@@ -92,7 +92,7 @@ so while it waits. Exports are the API's bounded CSV and JSON files.
 <svelte:head><title>Rankings · vakr</title></svelte:head>
 
 <h1>Rankings</h1>
-<div class="row">
+<div class="row choices">
 	<div class="row" role="group" aria-label="Window">
 		{#each WINDOWS as w (w)}
 			<button type="button" aria-pressed={w === window} onclick={() => apply({ window: w })}>
@@ -145,6 +145,9 @@ so while it waits. Exports are the API's bounded CSV and JSON files.
 <style>
 	.wide {
 		grid-template-columns: repeat(auto-fill, minmax(min(34rem, 100%), 1fr));
+	}
+	.choices {
+		margin-bottom: 0.4rem;
 	}
 	.exports {
 		font-size: 0.85rem;

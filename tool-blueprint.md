@@ -6654,7 +6654,7 @@ The owner, 2026-12-25: "raise the 20,000 interface limit". A network of 2,600 de
 
 1. **One constant holds the bound.** The copy of the inventory (E.29), a ranking (E.28), a read by subject (E.56) and the paging of a section (E.61) had 20,000 each, in four places. They now take one value, so no page can lack ports that another page has. Above it vakr says `truncated`, as before.
 2. **An order by traffic or by use compares samples, and builds only the rows of its page** (UI-006, 12.5). It built a row for every port in scope and looked up the state of each, to show 50. It now compares the same numbers, taken from the samples, and reads the states of the page alone. A port without a value is still last, never 0. `attention_utilization` still needs every state in its scope, for its first groups. The nearest rank of a percentile depends only on how many samples there are, so it is worked out once for each count.
-3. **The bound of an import and an export stays.** An export lists the interfaces with something set, so a large network can stay under it. An export that also lists the interfaces with nothing set is refused above 20,000 rows, and says so.
+3. **The bound of an import and an export stays** (confirmed by the owner, 2026-12-25). An export lists the interfaces with something set, so a large network can stay under it. An export that also lists the interfaces with nothing set is refused above 20,000 rows, and says so.
 
 **Times** (2026-12-25; 2,600 devices at 86 sites, two collectors, 17 minutes of results in staging, on a host that other work shared; median of 1 to 2 runs after a warm one):
 

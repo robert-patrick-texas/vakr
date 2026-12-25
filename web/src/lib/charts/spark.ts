@@ -14,7 +14,11 @@
  */
 import type { GraphView } from '#lib/api/types.ts';
 import { formatZoned, knownZone } from '#lib/format/time.ts';
-import { formatValue, summarize } from './series.ts';
+import { clock } from './ping.ts';
+import { epoch, formatValue, sharedBands, summarize } from './series.ts';
+
+/** Shaded stretches that the words name, the newest ones. */
+const STRETCHES = 3;
 
 /**
  * A graph window's length in words.
@@ -40,13 +44,32 @@ function minuteText(iso: string, zone: string): string {
 }
 
 /**
- * The text alternative of a compact graph.
+ * Say what the shaded stretches of a graph are: a small graph has no letters for them (E.59 #18).
+ *
+ * @param view - The graph.
+ * @param zone - The display zone.
+ * @returns Such as `; shaded: 13:44 to 14:15 no data`; nothing without one.
+ */
+function shadedText(view: GraphView, zone: string): string {
+	const bands = sharedBands([{ title: view.kind, series: view.series }]);
+	if (bands.length === 0) return '';
+	const now = epoch(view.window.end);
+	const named = bands
+		.slice(-STRETCHES)
+		.map((b) => `${clock(b.start, zone, now)} to ${clock(b.end, zone, now)} ${b.text}`);
+	const more = bands.length - named.length;
+	return `; shaded: ${named.join('; ')}${more > 0 ? `; and ${more} earlier` : ''}`;
+}
+
+/**
+ * The text alternative of a compact graph, which is its title too.
  *
  * One time follows the values when every series has its last value at the same minute;
  * otherwise each value has its own time, so an older value never reads as current.
  *
  * @param view - The graph.
- * @returns What, over which span, the last value of each series and when, and the gaps.
+ * @returns What, over which span, the last value of each series and when, the gaps, and what is
+ * shaded.
  */
 export function sparkText(view: GraphView): string {
 	const zone = knownZone(view.window.timezone) ? view.window.timezone : 'UTC';
@@ -63,5 +86,5 @@ export function sparkText(view: GraphView): string {
 	const what = `${view.kind.charAt(0).toUpperCase()}${view.kind.slice(1)} of ${view.subject}`;
 	const when = shared === null ? '' : ` at ${shared}`;
 	const gaps = missing > 0 ? `; ${missing} of ${points} points have no data` : '';
-	return `${what} over ${spanText(view)}: last ${last.join(', ')}${when}${gaps}`;
+	return `${what} over ${spanText(view)}: last ${last.join(', ')}${when}${gaps}${shadedText(view, zone)}`;
 }

@@ -104,10 +104,10 @@ def _step(number: int, cell: Cell | None) -> PathStep:
         None
     """
     at = from_epoch_us(number * _STEP_US)
-    if cell is None or cell.first_us is None or cell.last_us is None:
+    if cell is None or cell.first is None or cell.last is None:
         return PathStep(at, None)
-    return PathStep(at, cell.total / cell.valid, from_epoch_us(cell.first_us),
-                    from_epoch_us(cell.last_us))  # fmt: skip
+    return PathStep(at, cell.total / cell.valid, from_epoch_us(cell.first),
+                    from_epoch_us(cell.last))  # fmt: skip
 
 
 class SqliteUsualLatency:
@@ -256,7 +256,7 @@ class SqliteUsualLatency:
         sums: dict[DeviceId, dict[int, Cell]] = {}
         for device, step, total, count, *taken in self._pings(collector_id, devices, window, query):
             cell = sums.setdefault(device, {}).setdefault(step, Cell())
-            cell.add(count, count, 0.0, 0.0, total, 0, (taken[0], taken[1]))
+            cell.add(count, count, 0.0, 0.0, total, 0, (taken[0], taken[1], taken[1]))
         first, last = to_epoch_us(window.start) // _STEP_US, -(-to_epoch_us(window.end) // _STEP_US)
         return {device: tuple(_step(n, steps.get(n)) for n in range(first, last))
                 for device, steps in sums.items()}  # fmt: skip

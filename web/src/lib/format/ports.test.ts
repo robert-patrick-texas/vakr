@@ -123,3 +123,24 @@ describe('E.58 #16: the line about a port on its page', () => {
 		expect(pairWords(link({ word: 'Unknown' }), null)).toBeNull();
 	});
 });
+
+describe('E.59 #17: lost telemetry is one trouble, and not one of each port', () => {
+	const whole =
+		'telemetry unreadable: telemetry database unusable: schema 5 is older than 6; run vakr db migrate';
+	const unread = (reason: string) =>
+		link({ word: 'Unknown', level: 'neutral', since: null, last_traffic_at: null, reason });
+
+	it('says it in two words in a row and on a line, with the whole in the title', () => {
+		for (const reason of [whole, 'no telemetry database yet']) {
+			const shown = portWords(unread(reason), ZONE, NOW);
+			expect([shown.note, shown.title]).toEqual(['telemetry unavailable', reason]);
+			expect(portTimes(unread(reason), ZONE, NOW)).toBe('telemetry unavailable');
+		}
+	});
+
+	it('keeps every other reason: it is the port’s own', () => {
+		const reason = 'the device gives no SNMP answer; the last one was 5 min ago';
+		expect(portWords(unread(reason), ZONE, NOW).note).toBe(reason);
+		expect(portTimes(unread(reason), ZONE, NOW)).toBe(reason);
+	});
+});

@@ -344,6 +344,10 @@ def test_e59_lost_telemetry_never_looks_like_no_port_is_down(store: str) -> None
         assert view.telemetry.reason
     known = service.interface_list(InterfaceListRequest(state=LinkWord.UNKNOWN))
     assert (known.total, known.telemetry.value) == (7, "unavailable")
+    # The pages cut a reason that begins so to "telemetry unavailable" in a row (E.59 #17).
+    begins = {"none": "no telemetry database", "unreadable": "telemetry unreadable: "}[store]
+    assert (known.rows[0].current.link.reason or "").startswith(begins)
+    assert known.telemetry.reason == known.rows[0].current.link.reason
 
 
 def test_e59_a_request_reads_no_port_and_no_device_twice() -> None:

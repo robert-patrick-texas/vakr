@@ -85,7 +85,8 @@ test('DASH-001, UI-010: a row on screen gets its graph, and a gap is a gap, neve
 		new RegExp(
 			'^Traffic of core1 Gi0/0/3 over 24 h: last Inbound \\(east\\) [\\d.]+ .?bit/s( at [^,]+)?, ' +
 				'Outbound \\(east\\) [\\d.]+ .?bit/s at \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d \\S+; ' +
-				`${missing} of \\d+ points have no data$`
+				`${missing} of \\d+ points have no data; ` +
+				'shaded: [-\\d: ]+ to [-\\d: ]+ no data: nothing was stored for this stretch$'
 		)
 	);
 	// The first 18 hours have no line at all: not a line along 0.

@@ -13,6 +13,9 @@ page of cards never issues one unbounded request for every interface. The
 graph follows the same rules as the full one: gaps stay gaps, inbound is
 solid and outbound dashed.
 
+A graph that is not available says so in two words: the reason is in the title, and the page says it
+once (E.59 #17).
+
 The numbers are the latest reading. While the pointer is on the graph, or
 the slider is in use, they are the values at that moment, which is named
 under the slider. The card then asks for its error graph too, the first time.
@@ -59,11 +62,7 @@ Example: `<InterfaceGraphCard row={row} range={{ range: '24h' }} />`
 	const errors = createQuery(() =>
 		interfaceGraphQuery(row.ref.interface_id, 'errors', bounded, pointed)
 	);
-	const shown = $derived(
-		pageState(query, {
-			partial: (d) => (d.available ? [] : [`Not available: ${d.reason ?? 'no telemetry'}`])
-		})
-	);
+	const shown = $derived(pageState(query));
 	const now = $derived.by(() => {
 		if (at === null || !query.data)
 			return {
@@ -107,6 +106,8 @@ Example: `<InterfaceGraphCard row={row} range={{ range: '24h' }} />`
 				{#snippet children(view)}
 					{#if view.available}
 						<TimeSeriesChart {view} height={120} compact onpoint={follow} />
+					{:else}
+						<p class="muted deferred" title={view.reason} data-state="partial">Not available</p>
 					{/if}
 				{/snippet}
 			</PageStatus>

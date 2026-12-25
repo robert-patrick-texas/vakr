@@ -7,7 +7,8 @@ The row tells `RecentGraphs` once it comes near the screen, even when a narrow s
 has scrolled this column out of the table's box. The graph arrives with its group's
 request. Until then, and when there is no graph, the cell says why in a few words: not
 loaded yet, loading, the load failed, the interface is gone, the graph is not available,
-or there is no data. A gap is a break in the line, never 0 (UI-010). The chart's text
+or there is no data. Why a graph is not available is in the title, and the notice over the
+list says it once for all (E.59 #17). A gap is a break in the line, never 0 (UI-010). The chart's text
 alternative names the span, the last values and when, and the points with no data. The
 chart's code (uPlot) loads with the first graph, so the rows never wait for it.
 
@@ -41,7 +42,7 @@ Example: `<RecentGraph id={row.ref.interface_id} graphs={graphs} />`
 		{/await}
 		{#if shown.stale}<span class="muted">Stale</span>{/if}
 	{:else if shown.kind === 'unavailable'}
-		<span class="muted">Not available: {shown.text}</span>
+		<span class="muted" title={shown.text}>Not available</span>
 	{:else if shown.kind === 'empty'}
 		<span class="muted">No data</span>
 	{:else if shown.kind === 'failed'}

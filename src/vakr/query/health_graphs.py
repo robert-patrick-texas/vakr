@@ -46,6 +46,8 @@ MAX_POINTS = 720
 """Points a series holds at most; a range of 1 h at one report a minute holds 60."""
 NATIVE_MAX_S = 3_600
 """The longest range drawn one point per report."""
+REPORT_S = 60
+"""A collector writes its health at least this often (OBS-001)."""
 
 _GRAPHS: tuple[tuple[str, UnitView, tuple[tuple[str, str], ...]], ...] = (
     ("cpu", UnitView("%", "%", 1.0), (("process_cpu_pct", "Collector"), ("host_cpu_pct", "Host"))),
@@ -155,9 +157,11 @@ def _series(collector: Collector, reports: Reports, attr: str, label: str, windo
     points = (_native(reports, attr) if width_s is None
               else _bucketed(reports, attr, start, end, width_s))  # fmt: skip
     resolution = ResolutionView("native", window.start, window.end, width_s)
+    newest = max((r.timestamp for r in reports if getattr(r, attr) is not None), default=None)
     return SeriesView(attr, f"{label} ({collector.position})", collector.id, collector.position,
                       tuple(points), (resolution,), False,
-                      sum(p.value is None for p in points), ())  # fmt: skip
+                      sum(p.value is None for p in points), (),
+                      newest_at=newest, interval_seconds=REPORT_S)  # fmt: skip
 
 
 def health_graphs(found: Sequence[tuple[Collector, Reports]], window: WindowView,

@@ -8,7 +8,8 @@ Two jobs, both about not drawing a line that the data does not support:
   effective poll interval apart, an explicit ``None`` point is inserted one
   interval after the earlier point, so a graph breaks the line instead of
   interpolating across the outage. Bucketed series already carry a ``None``
-  point for every empty bucket.
+  point for every empty bucket. ``without_edges`` takes off the empty buckets
+  at the window's ends in which no poll was due yet: they are no gap.
 - **Markers (12.6).** Quality flags become stretches a graph can shade:
   agent restart, counter discontinuity, invalid baseline (first sample,
   missing prior, baseline gap), partial collection, collector outage, and
@@ -35,7 +36,7 @@ from datetime import timedelta
 from functools import lru_cache
 
 from vakr.domain.quality import Quality
-from vakr.domain.series import SeriesPoint, TimeWindow
+from vakr.domain.series import Series, SeriesPoint, TimeWindow
 from vakr.query.history_limits import GAP_FACTOR
 from vakr.query.history_views import MarkerKind, MarkerView, PointView
 from vakr.query.labels import QUALITY_WORDS
@@ -114,6 +115,36 @@ def insert_gaps(points: Sequence[SeriesPoint], interval_s: float) -> tuple[list[
     return out, added
 
 
+def without_edges(series: Series, late: timedelta) -> list[SeriesPoint]:
+    """Leave out the empty buckets at the window's ends that no sample is missing from (E.19).
+
+    A bucket begins at a round time and a poll does not. So the newest bucket is empty until the
+    next poll is stored, and the oldest one is when the window begins right after a poll. The
+    times of the samples tell this from an outage, as they do in a native series.
+
+    Args:
+        series: A bucketed series.
+        late: How long after a sample the next one is missing.
+
+    Returns:
+        list[SeriesPoint]: The points; an outage at either end keeps its ``None`` points.
+
+    Raises:
+        None
+    """
+    points, window = list(series.points), series.window
+    first, last = series.first_sample_at, series.last_sample_at
+    if first is None or last is None:
+        return points
+    if window.end - last <= late:
+        points = [p for p in points if p.timestamp <= last]
+    if first - window.start <= late:
+        # The bucket that holds the first sample is the last one that begins at or before it.
+        empty = sum(p.timestamp <= first for p in points) - 1
+        points = points[max(empty, 0) :]
+    return points
+
+
 def _kinds_of(point: SeriesPoint, gap_text: str) -> list[tuple[MarkerKind, str]]:
     """Return the marker kinds a point raises, with operator words for each.
 
@@ -140,14 +171,19 @@ def _kinds_of(point: SeriesPoint, gap_text: str) -> list[tuple[MarkerKind, str]]
 
 
 def markers(
-    points: Sequence[SeriesPoint], window: TimeWindow, interval_s: float, gap_text: str = GAP_TEXT
+    points: Sequence[SeriesPoint],
+    window: TimeWindow,
+    step: timedelta,
+    limit: timedelta,
+    gap_text: str = GAP_TEXT,
 ) -> tuple[MarkerView, ...]:
     """Build merged markers for a series, edge gaps included.
 
     Args:
         points: The series points, in time order.
         window: The series window.
-        interval_s: Effective poll interval, for the edge-gap threshold.
+        step: How long the last point stands for: the poll interval, or its bucket.
+        limit: A stretch at either end that is longer than this is a gap.
         gap_text: Words of a plain gap; ``DROP_GAP_TEXT`` for dropped packets.
 
     Returns:
@@ -156,7 +192,6 @@ def markers(
     Raises:
         None
     """
-    limit, step = timedelta(seconds=GAP_FACTOR * interval_s), timedelta(seconds=interval_s)
     found: list[MarkerView] = []
     first = points[0].timestamp if points else window.end
     if first - window.start > limit:

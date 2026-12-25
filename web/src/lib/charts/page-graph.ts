@@ -82,10 +82,29 @@ export function markMoment(u: uPlot, at: number | null): void {
 	const inside = at !== null && min != null && max != null && at >= min && at <= max;
 	const here = inside ? { left: u.valToPos(at, 'x'), top: 1 } : { left: -10, top: -10 };
 	u.setCursor(here, false);
-	if (at !== null) return;
-	const newest = (values: ArrayLike<unknown>) =>
-		Array.from(values).findLastIndex((v) => v !== undefined);
+	if (at === null) showNewest(u);
+}
+
+/**
+ * Show each series' newest measured value in the legend (E.58 #19). A gap after it has no value to
+ * show: the time (`newest.ts`) then says that it is not the current one.
+ *
+ * @param u - The chart, with no moment marked.
+ */
+export function showNewest(u: uPlot): void {
+	const newest = (values: ArrayLike<unknown>) => Array.from(values).findLastIndex((v) => v != null);
 	u.setLegend({ idxs: u.data.map(newest) }, false);
+}
+
+/**
+ * Tell whether the legend shows the newest values, which need their time when they are old. A
+ * marked moment has its time already.
+ *
+ * @param u - The chart.
+ * @returns True while no moment is marked.
+ */
+export function atNewest(u: Pick<uPlot, 'cursor'>): boolean {
+	return u.cursor.idx == null;
 }
 
 /**

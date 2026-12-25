@@ -77,11 +77,13 @@ test('RATE-004, E.63 #23, #24: the sum has a colour of its own, and says "at lea
 	await page.goto(at);
 	const total = page.getByTestId('volume').locator('tfoot th');
 	await expect(total).toHaveText('All 4');
-	const colours = await page
-		.locator('.u-legend .u-series:not(.u-spare) .u-marker')
-		.evaluateAll((all) => all.map((m) => getComputedStyle(m).backgroundColor));
-	expect(colours).toHaveLength(5);
-	expect(new Set(colours).size).toBe(5);
+	const colours = () =>
+		page
+			.locator('.u-legend .u-series:not(.u-spare) .u-marker')
+			.evaluateAll((all) => all.map((m) => getComputedStyle(m).backgroundColor));
+	// Four circuits and their sum: the graph may come after the table.
+	await expect.poll(async () => (await colours()).length).toBe(5);
+	expect(new Set(await colours()).size).toBe(5);
 	missing = 23 * 60;
 	await page.goto(at);
 	await expect(total).toHaveText('All 4, at least');

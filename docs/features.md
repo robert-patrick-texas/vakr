@@ -118,13 +118,16 @@ Guides: [database](operations/database.md), [spool](operations/spool.md), [rollu
 Guides: [web UI](operations/web-ui.md), [web access](operations/web-access.md).
 
 - **Pages:**
-  - an overview of device states, collector and database health, high-priority interfaces, WAN circuits, top utilization and errors, and the devices and watched ports that went down or came back in the last 24 hours;
+  - an overview with the devices in trouble by name, or every site of a network of any size as squares; collector and database health, high-priority interfaces, WAN circuits, top utilization and errors, and the devices and watched ports that went down or came back in the last 24 hours;
   - device lists and device pages;
   - interface lists and interface pages;
+  - a page for each site: its WAN circuits, then its devices beside the chosen one or as rows, folded where there are many;
   - sites, tags, groups, and carriers;
   - dashboards, rankings, high-priority interfaces, and WAN circuits;
   - collector health and identity reviews;
   - global search, so any interface's history is two steps from the search box.
+- **Lists arranged by hand.** Operators drag the devices of a site and the interfaces of a device into one order for everybody, or move them by button, by place or by key. Each move is saved at once, with Undo.
+- **Comments and tags changed where they stand,** with Undo, and a word when somebody else changed them first.
 - **Made for a laptop's window.** The page of a device or an interface opens with its state, its figures and its graphs; the rest is in parts that open. No list of devices, interfaces or circuits scrolls sideways at 1265 pixels.
 - **SmokePing-style latency graphs.** The graph plots every probe's round-trip time as a dot (the "smoke"), the median as a line for each collector, and loss as bars. A ping strip for each collector shows at a glance when a device did not answer. A person can choose a plainer line, or steps of colour.
 - **Traffic graphs** of traffic, utilization, packets, errors, and dropped packets, with an optional capacity line, or one for each direction when they differ.

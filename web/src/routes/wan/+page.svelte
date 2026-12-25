@@ -18,6 +18,7 @@ of rows at a time once the row is on screen (DASH-001, E.52).
 	import { readInterfaceFilters, toQuery, WAN_SORT } from '#lib/state/filters.ts';
 	import { CursorTrail } from '#lib/state/cursors.svelte.ts';
 	import { pageState } from '#lib/state/page-state.ts';
+	import { leavesTrail, type TrailRow } from '#lib/state/trail.ts';
 	import AddressNotice from '#lib/components/AddressNotice.svelte';
 	import InterfaceFilters from '#lib/components/InterfaceFilters.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
@@ -90,14 +91,22 @@ of rows at a time once the row is on screen (DASH-001, E.52).
 		: 'No interface is marked as a WAN circuit.'}
 >
 	{#snippet children(d)}
-		<WanTable
-			rows={d.rows}
-			position={d.position}
-			hideCaption
-			sort={filters.sort}
-			onSort={(sort) => apply({ ...filters, sort: sort as InterfaceQuery['sort'] })}
-			{graph}
-		/>
+		<div
+			{@attach leavesTrail('interface', () => ({
+				label: 'WAN circuits',
+				href: `/wan${page.url.search}`,
+				rows: d.rows.map((r): TrailRow => [r.ref.interface_id, `${r.ref.device} ${r.ref.name}`])
+			}))}
+		>
+			<WanTable
+				rows={d.rows}
+				position={d.position}
+				hideCaption
+				sort={filters.sort}
+				onSort={(sort) => apply({ ...filters, sort: sort as InterfaceQuery['sort'] })}
+				{graph}
+			/>
+		</div>
 		<Pager
 			page={d.page}
 			shown={d.rows.length}

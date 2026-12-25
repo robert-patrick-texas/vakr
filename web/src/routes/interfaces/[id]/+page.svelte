@@ -151,81 +151,89 @@ came from a list.
 
 <!-- Once the interface shows, the link stands in its own lines and takes none of the graphs' room. -->
 {#if back && !query.data}<p class="back"><a href={back}>← Back to the list</a></p>{/if}
-<PageStatus state={shown} label="Interface">
-	{#snippet children(d)}
-		{const c = $derived(d.current?.current ?? null)}
-		<InterfaceHead detail={d} interfaceId={id} {zone} {back}>
-			<ViewSwitch
-				label="View"
-				choices={VIEWS}
-				value={view}
-				onChoose={(next) => {
-					kept = next;
-					keepChoice(VIEW_KEY, next);
-					navigate(null, next);
-				}}
-			/>
-		</InterfaceHead>
-		<FigureStrip label="Newest figures" figures={figures(d)}>
-			{#snippet mark(name)}
-				{#if c && name === 'In'}<OverCapacity use={[c.in_util.value]} />{/if}
-				{#if c && name === 'Out'}<OverCapacity use={[c.out_util.value]} />{/if}
-			{/snippet}
-		</FigureStrip>
+<!-- Another one, by Previous or Next, starts anew: no box, no choice and no Undo of the last one. -->
+{#key id}
+	<PageStatus state={shown} label="Interface">
+		{#snippet children(d)}
+			{const c = $derived(d.current?.current ?? null)}
+			<InterfaceHead detail={d} interfaceId={id} {zone} {back}>
+				<ViewSwitch
+					label="View"
+					choices={VIEWS}
+					value={view}
+					onChoose={(next) => {
+						kept = next;
+						keepChoice(VIEW_KEY, next);
+						navigate(null, next);
+					}}
+				/>
+			</InterfaceHead>
+			<FigureStrip label="Newest figures" figures={figures(d)}>
+				{#snippet mark(name)}
+					{#if c && name === 'In'}<OverCapacity use={[c.in_util.value]} />{/if}
+					{#if c && name === 'Out'}<OverCapacity use={[c.out_util.value]} />{/if}
+				{/snippet}
+			</FigureStrip>
 
-		<section aria-label="Graphs">
-			<TimeBar {range} {zone} {times} onChange={(next) => navigate(next, null)} />
-			{#if view === 'three'}
-				<GraphPanel interfaceId={id} kind="traffic" {params} title="Traffic" height={136} />
-				<div class="pair">
-					<GraphPanel
-						interfaceId={id}
-						kind="utilization"
-						{params}
-						title="Use of capacity"
-						height={176}
+			<section aria-label="Graphs">
+				<TimeBar {range} {zone} {times} onChange={(next) => navigate(next, null)} />
+				{#if view === 'three'}
+					<GraphPanel interfaceId={id} kind="traffic" {params} title="Traffic" height={136} />
+					<div class="pair">
+						<GraphPanel
+							interfaceId={id}
+							kind="utilization"
+							{params}
+							title="Use of capacity"
+							height={176}
+						/>
+						<GraphPanel interfaceId={id} kind="errors" {params} title="Errors" height={176} />
+					</div>
+				{:else}
+					<ViewSwitch
+						label="Graph"
+						choices={MAIN}
+						value={main}
+						onChoose={(next) => (main = next)}
 					/>
-					<GraphPanel interfaceId={id} kind="errors" {params} title="Errors" height={176} />
-				</div>
-			{:else}
-				<ViewSwitch label="Graph" choices={MAIN} value={main} onChoose={(next) => (main = next)} />
-				{#each MAIN.filter(([kind]) => kind === main) as [kind, title] (kind)}
-					<GraphPanel interfaceId={id} {kind} {params} {title} height={190} />
-				{/each}
-				<GraphPanel interfaceId={id} kind="errors" {params} title="Errors" height={200} />
-			{/if}
-			<GraphPanel interfaceId={id} kind="packets" {params} title="Packets" height={130} />
+					{#each MAIN.filter(([kind]) => kind === main) as [kind, title] (kind)}
+						<GraphPanel interfaceId={id} {kind} {params} {title} height={190} />
+					{/each}
+					<GraphPanel interfaceId={id} kind="errors" {params} title="Errors" height={200} />
+				{/if}
+				<GraphPanel interfaceId={id} kind="packets" {params} title="Packets" height={130} />
 
-			<section aria-labelledby="timeline-h">
-				<h3 id="timeline-h">State timeline</h3>
-				<PageStatus state={timelineShown} label="State timeline">
-					{#snippet children(t)}
-						{#if t.available}
-							<StatusTimeline view={t} />
-							{#each t.notes as n (n)}<p class="muted note">{n}</p>{/each}
-						{/if}
-					{/snippet}
-				</PageStatus>
+				<section aria-labelledby="timeline-h">
+					<h3 id="timeline-h">State timeline</h3>
+					<PageStatus state={timelineShown} label="State timeline">
+						{#snippet children(t)}
+							{#if t.available}
+								<StatusTimeline view={t} />
+								{#each t.notes as n (n)}<p class="muted note">{n}</p>{/each}
+							{/if}
+						{/snippet}
+					</PageStatus>
+				</section>
 			</section>
-		</section>
 
-		<div class="parts">
-			<OpenPart title="Numbers of these graphs" note="one table, quality markers, CSV and JSON">
-				<InterfaceNumbers interfaceId={id} {params} graphs={GRAPHS} />
-			</OpenPart>
-			<InterfaceFacts detail={d} />
-			<AnnotationFacts interfaceId={id} />
-			<OpenPart title="Identity history" note="decisions and earlier ifIndex values">
-				<IdentityHistory interfaceId={id} {zone} />
-				<p class="muted note">
-					Identity reviews and the admin's decision are on the <a href="/identity-reviews">
-						identity reviews
-					</a> page. Policy explanations are not in API v1 yet.
-				</p>
-			</OpenPart>
-		</div>
-	{/snippet}
-</PageStatus>
+			<div class="parts">
+				<OpenPart title="Numbers of these graphs" note="one table, quality markers, CSV and JSON">
+					<InterfaceNumbers interfaceId={id} {params} graphs={GRAPHS} />
+				</OpenPart>
+				<InterfaceFacts detail={d} />
+				<AnnotationFacts interfaceId={id} />
+				<OpenPart title="Identity history" note="decisions and earlier ifIndex values">
+					<IdentityHistory interfaceId={id} {zone} />
+					<p class="muted note">
+						Identity reviews and the admin's decision are on the <a href="/identity-reviews">
+							identity reviews
+						</a> page. Policy explanations are not in API v1 yet.
+					</p>
+				</OpenPart>
+			</div>
+		{/snippet}
+	</PageStatus>
+{/key}
 
 <style>
 	.back {

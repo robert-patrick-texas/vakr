@@ -34,7 +34,10 @@ test('E.58 #6: the delay is drawn as a line, a line and its range, or colour', a
 	await expect(
 		shades.getByRole('img', { name: /^Delay from east\. From .* ms to .* ms\.$/ })
 	).toBeVisible();
-	await expect(shades.getByTestId('shade-now')).toHaveText(/^\s*from east [\d.]+ ms\s*$/);
+	// The seed's samples are as old as the test run: an old value has its time (E.58 #19).
+	await expect(shades.getByTestId('shade-now')).toHaveText(
+		/^\s*from east [\d.]+ ms( at \d\d:\d\d)?\s*$/
+	);
 	await page.reload();
 	await settled(page);
 	await expect(shades).toBeVisible(); // this browser keeps it

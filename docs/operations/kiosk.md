@@ -19,12 +19,14 @@ The four built-in dashboards of the [web UI](web-ui.md), without the navigation 
 
 | Dashboard | Address | Reads per refresh |
 |---|---|---|
-| Overview: device state, events, vakr's health, high-priority interfaces, WAN circuits, top utilization and errors | `/kiosk/overview` | 1 |
+| Overview, on one screen: devices by state, those in trouble by name or every site as squares, WAN circuits, high-priority interfaces, top utilization and errors, events, vakr's health | `/kiosk/overview` | 2 |
 | High-priority interfaces (the first 100) | `/kiosk/high-priority` | 1 |
 | WAN circuits: those that are down, then the fullest | `/kiosk/wan` | 1 |
 | Top utilization and top errors, 10 rows each | `/kiosk/rankings` | 2 |
 
 Nobody scrolls a wall, so its tables have fewer columns than the pages and fit a screen 1265 pixels wide ([E.59](../../tool-blueprint.md#e59-lists-of-devices-interfaces-and-circuits)). The interface tables leave out packets, addresses and `ifIndex`. The devices leave out collector and interval. The WAN circuits leave out the small graph. The pages show all of them.
+
+**The overview is one screen** from 1366 × 768 up, and never scrolls. Each block shows as many rows as fit, the worst first, and its heading says how many more devices, sites or ports there are. Where a name is too long for its place, its middle is cut; the state and the use are always whole. The other dashboards have the whole lists, so a rotation of the four shows everything.
 
 Each dashboard says when its data arrived, in the master time zone, and how often it refreshes: "Data as of 14:05:09 EST · refreshes every 30 s". A refresh updates the rows in place; nothing flashes or reloads. After `time.timezone` changes, reload each display: it keeps the old zone until then.
 
@@ -73,12 +75,13 @@ Set the display up once with that profile (for example by opening `/kiosk/setup`
 
 ## Choosing the dashboard
 
-`/kiosk` lists the dashboards. Two options go on any kiosk address:
+`/kiosk` lists the dashboards. Three options go on any kiosk address:
 
 | Option | Meaning | Allowed |
 |---|---|---|
 | `refresh=SECONDS` | How often the data is read. Without it, each dashboard keeps its own interval: 30 s, rankings 60 s. | 15 to 3600 |
 | `window=15m` | The ranking window of the overview and the rankings. | `15m`, `1h`, `6h`, `24h` |
+| `view=names` | How the overview shows the devices: those in trouble by name, or every site as squares. | `names`, `squares` |
 
 For example, `/kiosk/rankings?window=1h&refresh=120`. A value outside these bounds, or an unknown dashboard name, fills the screen with what is allowed instead of showing something else.
 
@@ -94,7 +97,7 @@ A custom dashboard ([dashboards](dashboards.md)) is at `/kiosk/dashboard/<uuid>`
 |---|---|---|
 | `pages` | The dashboards, in order, separated by commas. A dashboard may appear more than once, to show it more often: `overview,wan,overview,rankings`. | 2 to 8 names of `overview`, `high-priority`, `wan`, `rankings`, `dashboard:<uuid>` for a custom dashboard, or `dashboard:<uuid>@<device uuid>` for a page for any device |
 | `every` | Seconds each dashboard is shown. | 15 to 3600; 60 by default |
-| `refresh`, `window` | As above, for every dashboard of the rotation. | as above |
+| `refresh`, `window`, `view` | As above, for every dashboard of the rotation. | as above |
 
 - The header says where the rotation is: "2 of 3 · next: WAN circuits in 40 s".
 - Only the dashboard on screen reads data, at its own interval, so a rotation costs no more than the dashboard being shown. Five seconds before a switch, the next dashboard reads its data, so it appears complete instead of loading.

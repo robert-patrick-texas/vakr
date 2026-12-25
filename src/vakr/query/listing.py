@@ -5,7 +5,8 @@ order by default, our order, name, site, and age.
 
 Search is a case-insensitive substring match over name, poll address,
 site, tags, collector position, and status label, so ``/down`` finds the
-red devices and ``/dal`` finds a site. The 12.3 freshness filter keeps
+red devices and ``/dal`` finds a site. The state filter keeps the devices
+that one figure of the overview counts, such as those that are down. The 12.3 freshness filter keeps
 devices whose newest evidence is fresh, stale, or that were never
 observed; the collector filter keeps devices that collector (position)
 has evidence for.
@@ -28,13 +29,13 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from vakr.domain.checks import require_int
-from vakr.domain.enums import StatusBucket
+from vakr.domain.enums import StatusBucket, StatusColor
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import CollectorId
 from vakr.domain.inventory import Device
 from vakr.domain.paging import DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT
 from vakr.logic.natural import natural_key
-from vakr.query.views import BucketCounts, DeviceRow
+from vakr.query.views import BucketCounts, DeviceRow, StatusView
 
 MAX_SEARCH_LENGTH = 256
 
@@ -47,6 +48,20 @@ class DeviceSort(StrEnum):
     SITE = "site"
     AGE = "age"
     OURS = "ours"
+
+
+class StateFilter(StrEnum):
+    """The device list's filter by state: the figures of the overview (E.62 #7).
+
+    Each device is in one of them, so a figure and the list that it opens have the same count.
+    """
+
+    DOWN = "down"
+    DEGRADED = "degraded"
+    UNKNOWN = "unknown"
+    MAINTENANCE = "maintenance"
+    OK = "ok"
+    NOT_POLLED = "not_polled"
 
 
 class FreshnessFilter(StrEnum):
@@ -70,6 +85,7 @@ class DeviceListRequest:
         include_retired: Also list ``RETIRED`` devices (hidden by default, 7.5).
         freshness: Only devices whose newest evidence is in these classes; empty means all.
         collector: Only devices this collector (position) has evidence for.
+        states: Only devices in these states; empty means all.
     """
 
     search: str = ""
@@ -80,6 +96,7 @@ class DeviceListRequest:
     include_retired: bool = False
     freshness: frozenset[FreshnessFilter] = frozenset()
     collector: CollectorId | None = None
+    states: frozenset[StateFilter] = frozenset()
 
     def __post_init__(self) -> None:
         """Validate the request.
@@ -101,6 +118,32 @@ class DeviceListRequest:
             )
 
 
+def state_of(status: StatusView) -> StateFilter:
+    """Tell which figure of the overview counts a device (E.62 #7).
+
+    Args:
+        status: The device's status as shown.
+
+    Returns:
+        StateFilter: ``unknown`` for every reason why nobody can judge the device, and
+        ``not_polled`` for what is offline and not in maintenance.
+
+    Raises:
+        None
+    """
+    if status.color is StatusColor.RED:
+        return StateFilter.DOWN
+    if status.color is StatusColor.GREEN:
+        return StateFilter.OK
+    label = status.label.removeprefix("Ping: ")
+    if label.startswith("Unknown"):
+        return StateFilter.UNKNOWN
+    if label.startswith("Maintenance"):
+        return StateFilter.MAINTENANCE  # its collection goes on (E.2 row 2)
+    offline = status.bucket is StatusBucket.OFFLINE
+    return StateFilter.NOT_POLLED if offline else StateFilter.DEGRADED
+
+
 def freshness_of(row: DeviceRow) -> FreshnessFilter:
     """Classify a row's newest evidence for the freshness filter.
 
@@ -118,7 +161,7 @@ def freshness_of(row: DeviceRow) -> FreshnessFilter:
 
 
 def matches(row: DeviceRow, request: DeviceListRequest) -> bool:
-    """Tell whether a row passes the request's bucket, freshness, and collector filters and search.
+    """Tell whether a row passes the request's filters and its search.
 
     Args:
         row: A device row.
@@ -131,6 +174,8 @@ def matches(row: DeviceRow, request: DeviceListRequest) -> bool:
         None
     """
     if request.buckets and row.status.bucket not in request.buckets:
+        return False
+    if request.states and state_of(row.status) not in request.states:
         return False
     if request.freshness and freshness_of(row) not in request.freshness:
         return False

@@ -54,12 +54,12 @@ test('UI-004, E.63 #1: a page for a set of devices draws each kind', async ({ pa
 	const { interfaces, sites } = campus.fixtures;
 	const every: [Body, string][] = [
 		[section('attention', 'Attention'), 'tbody tr'],
-		[section('counts', 'Counts', { width: 'half' }), '.status'],
+		[section('counts', 'Counts', { width: 'half' }), '[data-testid="state-figures"]'],
 		[section('health', 'Health', { width: 'half' }), 'table'],
 		[section('wan_circuits', 'WAN'), 'tbody tr'],
 		[section('high_priority', 'High'), 'tbody tr'],
 		[section('events', 'Events'), 'h3'],
-		[section('browse', 'Browse'), 'a[href*="/devices?site="]'],
+		[section('browse', 'Browse'), 'details[data-part="Browse"][open] a[href*="/sites/"]'],
 		[section('site_facts', 'Site', { site_id: sites['Houston Campus'] }), 'dl.facts'],
 		[section('note', 'Note', { text: 'Line one\n\tand two' }), '.note'],
 		[section('interface_graphs', 'Use', { which: 'wan', look: 'use' }), '[data-graph="use"] canvas'],

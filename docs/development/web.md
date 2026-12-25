@@ -39,6 +39,8 @@ TypeScript stays on the 6.x line: TypeScript 7 is out, but SvelteKit 3.1, svelte
 | `web/src/lib/query/` | TanStack Query options per endpoint (`reads*.ts`) and the refresh and retry policy (`policy.ts`). |
 | `web/src/lib/state/` | Pure logic: UI-014 page states, URL filters, graph ranges, cursor paging, kiosk options and the rotation schedule (`kiosk.ts`). |
 | `web/src/lib/kiosk/` | The kiosk dashboards (UI-013): what each reads (`boards.ts`), their components, and the full-screen notices. Shared components render links through `Link.svelte`, which is plain text under the kiosk layout. |
+| `web/src/lib/sites/` | Pure logic of the overview and of a site's page: the lines of the devices in trouble (`trouble.ts`), the squares (`board.ts`), the list that folds (`groups.ts`) and keeps its order (`held.svelte.ts`). |
+| `web/src/lib/arrange/` | Lists arranged by hand (Appendix E.62): which numbers a move changes (`moves.ts`), where a dragged row stands (`dragging.ts`), and the one control for a site's devices and a device's interfaces. |
 | `web/src/lib/dashboards/` | Custom pages (E.63): the grid of sections, a component for each family of kinds, the one window of a page (`window.ts`), what is near the window (`Near.svelte`), and the editor |
 | `web/src/lib/plots/` | The plots of devices, in SVG: the scale (`scale.ts`), who is drawn (`ranks.ts`), the marks, and the table under each |
 | `web/src/lib/charts/` | The only code that imports uPlot or ECharts (ADR-035 #10): data shaping (`series.ts`, `latency.ts`), options, and the chart components. |
@@ -166,7 +168,10 @@ CI runs the suite on the runner itself (`VAKR_E2E_CONTAINER=0`): nothing else st
 | `newest-values.spec.ts` | The key and the slider 5, 35 and 59 s after a sample, after one that is late, and beside a gap; a refresh; a device that is down; the Health page; the small graphs of a table, which have a title and no letters (E.58 #19, E.59 #18) |
 | `device-graphs.spec.ts` | The ping strips and the delay graph (E.58 #4 to #7): the three drawings, the words of a strip in a short and a long window, two collectors that are never joined, a silent one in words, a device that is down since a known time, and a maintenance (the seed has both) |
 | `page-reads.spec.ts` | A part of these pages that cannot be read or is still loading never says "none", old values say that they are old, the Hardware line gives the API's reason, and paper has every part (E.58 #2, #3) |
-| `unsaved.spec.ts` | Typed text stays while the boxes of an interface open and close, and a page with unsaved text, or with numbers typed under **Order**, asks before it is left (E.58 #18) |
+| `unsaved.spec.ts` | Typed text stays while the boxes of an interface open and close, and a page with unsaved text asks before it is left (E.58 #18) |
+| `leaving.spec.ts`, `box-record.spec.ts` | A value changed in place: its box belongs to one record, and a link, Back, a reload or another choice waits for the save or asks (E.62 #11, #23, #24) |
+| `arrange.spec.ts`, `arrange-drag.spec.ts` | Our order by hand: buttons, a place, the keys, a drag past an end and at the edge of the window, somebody else's change, and Clear our order (E.62 #15 to #18) |
+| `overview.spec.ts`, `overview-held.spec.ts`, `site.spec.ts`, `site-names.spec.ts` | The two views of the overview and the page of a site: the counts and their lists agree, nothing moves under the pointer, and long names are told apart (E.62 #1 to #14) |
 | `telemetry-lost.spec.ts` | Lost telemetry is said once, whole, and in few words in each row, in a small graph, and in the line under the name of an interface (E.59 #17) |
 | `operator-notes.spec.ts` | An operator writes the comment and the tags of a device and an interface, and finds no other field (E.56 #15) |
 | `narrow.spec.ts` | No list page and no form scrolls sideways at 320 and 375 px (UI-011, WCAG 1.4.10), nor the device and interface pages at 375 px, where a wide table scrolls in its own box; a name of 255 characters fits |

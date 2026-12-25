@@ -10,7 +10,7 @@
  */
 import type { Page } from '@playwright/test';
 import { adminCsrf } from './kiosk-support.ts';
-import { expect, fixtures, openPart, picture, settled, signIn, test } from './support.ts';
+import { expect, fixtures, openPart, picture, settled, signIn, test, rewrite } from './support.ts';
 
 test.beforeEach(async ({ page }) => signIn(page));
 
@@ -82,6 +82,8 @@ test('META-007: search finds a circuit by either ID, and says which one matched'
 		['WAN-0042', 'matched enterprise circuit ID'],
 		['ACME-1001', 'matched carrier circuit ID']
 	] as const) {
+		// One hit opens by itself (E.62 #22); an answer with more than it shows stays a list.
+		await rewrite(page, /\/search$/, (json: { truncated: boolean }) => (json.truncated = true));
 		await page.goto(`/search?q=${id}`);
 		await settled(page);
 		const hit = page.getByRole('listitem').filter({ hasText: 'Circuit' });

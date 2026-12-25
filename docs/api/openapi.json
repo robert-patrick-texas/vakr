@@ -4162,7 +4162,7 @@
         "type": "object"
       },
       "DeviceRow": {
-        "description": "One line of the device list (12.3, 13.2, TUI-002, TUI-004).\n\nAttributes:\n    device_id: Device UUID.\n    name: Display name.\n    address: Poll address.\n    site: Site name, or missing; other sites may share it (E.41).\n    region: The path of the site's region, such as ``Americas > Central``, or missing.\n    tags: Tag names, sorted.\n    admin_state: Operator-set state (7.5).\n    status: Composite status across positions.\n    freshness: ``fresh``, ``stale``, or missing (TIME-005).\n    age: Age of the newest evidence.\n    observed_at: Time of the newest evidence, if any (UTC).\n    last_poll: Outcome and age of the latest poll record.\n    icmp: ICMP reachability state.\n    loss: ICMP loss percent of the latest probe group.\n    latency: Median RTT of the latest probe group.\n    snmp: SNMP state of the latest poll.\n    uptime: Management-agent uptime (``sysUpTime``).\n    collector: Position whose evidence the row shows.\n    interfaces: Active / total interfaces in inventory.\n    interval: Effective poll interval.\n    status_since: When the status it shows began (UTC), where the stored readings\n        tell; ``None``: not known (E.56).\n    positions: Every position's own verdict, in natural position order.\n    hid: The device's key in hirdir, if any (META-016).\n    operator: The label of the operator that runs it, from hirdir, if any.\n    source: The inventory source that manages it, such as ``hirdir``, if one does (META-020).\n    form: What it is made of, from hirdir, if any.\n    observed_vendor: The maker the device reports: its chassis's, or a stack's active\n        member's (ADR-038). ``None`` where the answer does not read the hardware.\n    observed_pid: The model name (PID) the device reports, likewise.\n    observed_serial_number: The serial number the device reports, likewise.\n    observed_model: The model that vakr recognizes from the catalog, by name and PID;\n        \"—\" with the reason when none fits, never hirdir's (E.49 #1).\n    observed_catalog_entry_hid: That model's catalog entry, else ``None``.\n    place: Its number in our order of its site's devices, if any (E.60).\n    key_device: It is a key device of its site (E.60).",
+        "description": "One line of the device list (12.3, 13.2, TUI-002, TUI-004).\n\nAttributes:\n    device_id: Device UUID.\n    name: Display name.\n    address: Poll address.\n    site: Site name, or missing; other sites may share it (E.41).\n    region: The path of the site's region, such as ``Americas > Central``, or missing.\n    tags: Tag names, sorted.\n    admin_state: Operator-set state (7.5).\n    status: Composite status across positions.\n    freshness: ``fresh``, ``stale``, or missing (TIME-005).\n    age: Age of the newest evidence.\n    observed_at: Time of the newest evidence, if any (UTC).\n    last_poll: Outcome and age of the latest poll record.\n    icmp: ICMP reachability state.\n    loss: ICMP loss percent of the latest probe group.\n    latency: Median RTT of the latest probe group.\n    snmp: SNMP state of the latest poll.\n    uptime: Management-agent uptime (``sysUpTime``).\n    collector: Position whose evidence the row shows.\n    interfaces: Active / total interfaces in inventory.\n    interval: Effective poll interval.\n    status_since: When the status it shows began (UTC), where the stored readings\n        tell; ``None``: not known (E.56).\n    positions: Every position's own verdict, in natural position order.\n    hid: The device's key in hirdir, if any (META-016).\n    operator: The label of the operator that runs it, from hirdir, if any.\n    source: The inventory source that manages it, such as ``hirdir``, if one does (META-020).\n    form: What it is made of, from hirdir, if any.\n    observed_vendor: The maker the device reports: its chassis's, or a stack's active\n        member's (ADR-038). ``None`` where the answer does not read the hardware.\n    observed_pid: The model name (PID) the device reports, likewise.\n    observed_serial_number: The serial number the device reports, likewise.\n    observed_model: The model that vakr recognizes from the catalog, by name and PID;\n        \"—\" with the reason when none fits, never hirdir's (E.49 #1).\n    observed_catalog_entry_hid: That model's catalog entry, else ``None``.\n    place: Its number in our order of its site's devices, if any (E.60).\n    key_device: It is a key device of its site (E.60).\n    kind: The type of its model, such as ``switch`` (E.60 #17, E.62 #13); ``None`` where\n        nobody knows it.",
         "properties": {
           "address": {
             "title": "Address",
@@ -4220,6 +4220,17 @@
             "default": false,
             "title": "Key Device",
             "type": "boolean"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
           },
           "last_poll": {
             "$ref": "#/components/schemas/Reading"
@@ -12974,6 +12985,19 @@
         "title": "StateCount",
         "type": "object"
       },
+      "StateFilter": {
+        "description": "The device list's filter by state: the figures of the overview (E.62 #7).\n\nEach device is in one of them, so a figure and the list that it opens have the same count.",
+        "enum": [
+          "down",
+          "degraded",
+          "unknown",
+          "maintenance",
+          "ok",
+          "not_polled"
+        ],
+        "title": "StateFilter",
+        "type": "string"
+      },
       "StateSegment": {
         "description": "A stretch with one ``admin/oper`` status, or without samples.\n\nAttributes:\n    start: Segment start (UTC).\n    end: Segment end (UTC).\n    admin: ``ifAdminStatus`` name; ``None`` when unknown or not reported.\n    oper: ``ifOperStatus`` name; ``None`` when unknown or not reported.\n    samples: Samples in the segment; 0 for a stretch without samples.",
         "properties": {
@@ -16014,6 +16038,22 @@
               ],
               "description": "Only devices this collector (position) has evidence for.",
               "title": "Collector"
+            }
+          },
+          {
+            "description": "Only devices in these states (E.62 #7).",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Only devices in these states (E.62 #7).",
+              "items": {
+                "$ref": "#/components/schemas/StateFilter"
+              },
+              "maxItems": 6,
+              "title": "State",
+              "type": "array"
             }
           }
         ],
@@ -22662,6 +22702,22 @@
               ],
               "description": "Only devices this collector (position) has evidence for.",
               "title": "Collector"
+            }
+          },
+          {
+            "description": "Only devices in these states (E.62 #7).",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Only devices in these states (E.62 #7).",
+              "items": {
+                "$ref": "#/components/schemas/StateFilter"
+              },
+              "maxItems": 6,
+              "title": "State",
+              "type": "array"
             }
           },
           {

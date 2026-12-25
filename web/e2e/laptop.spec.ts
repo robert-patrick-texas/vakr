@@ -60,9 +60,6 @@ const SINCE: Band = {
 	to: 160,
 	whole: true
 };
-/** The table of the collectors gets its width in a change of its own. */
-const HEALTH = 'section[aria-labelledby="health-h"]';
-
 /** Each list, and the address that shows it. */
 const LISTS = [
 	['the devices', '/devices'],
@@ -87,15 +84,17 @@ async function wholeNames(page: Page): Promise<void> {
 }
 
 /**
- * Show every interface of a device, with the boxes of their order.
+ * Show every interface of a device, and then the same ones to arrange.
  *
  * @param page - The open page of a device.
  */
 async function everyInterface(page: Page): Promise<void> {
 	await page.getByRole('button', { name: 'Show other interfaces' }).click();
-	await page.getByRole('button', { name: 'Order', exact: true }).click();
-	await expect(page.getByLabel(/^Order of /).nth(20)).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Gi1/0/9', exact: true })).toBeVisible();
 	await settled(page);
+	expect(await sideways(page)).toEqual([]);
+	await page.getByRole('button', { name: 'Arrange', exact: true }).click();
+	await expect(page.locator('[data-testid="arrange"] tbody tr').nth(20)).toBeVisible();
 }
 
 let board = '';
@@ -110,8 +109,12 @@ const WIDE: LaptopPage[] = WORDS.flatMap((word) => [
 	{
 		name: `the overview, with ports that are ${word}`,
 		path: () => '/',
-		before: (page: Page) => longNames(page, word),
-		scrolls: [HEALTH]
+		before: (page: Page) => longNames(page, word)
+	},
+	{
+		name: `a site, with ports that are ${word}`,
+		path: () => `/sites/${fixtures().sites['Dallas DC1']}`,
+		before: (page: Page) => longNames(page, word)
 	},
 	{
 		name: `a dashboard, with ports that are ${word}`,
@@ -211,6 +214,22 @@ const PAGES: LaptopPage[] = [
 		name: 'an interface with one graph',
 		path: () => `/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}?view=one`,
 		bands: [{ what: 'the traffic graph', find: graph('traffic'), startsBy: 300, to: 520 }]
+	},
+	{
+		name: 'the overview as squares',
+		path: () => '/?view=squares',
+		bands: [{ what: 'the board', find: at('site-board'), startsBy: 220, to: 640 }],
+		noticeBands: [{ what: 'the board', find: at('site-board'), startsBy: 255, to: 640 }]
+	},
+	{
+		name: 'the devices of a site in rows',
+		path: () => `/sites/${fixtures().sites['Austin']}?view=rows`,
+		bands: [{ what: 'the circuits', find: (p) => p.locator('tbody tr').first(), to: 270 }]
+	},
+	{
+		name: 'a site with its devices to arrange',
+		path: () => `/sites/${fixtures().sites['Austin']}?sort=ours`,
+		then: (page) => page.getByRole('button', { name: 'Arrange', exact: true }).click()
 	},
 	...WIDE
 ];

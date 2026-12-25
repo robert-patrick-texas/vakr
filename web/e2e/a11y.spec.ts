@@ -51,9 +51,9 @@ test('WEB-T08: keyboard reaches the skip link, navigation, search, and sorting',
 	await expect(page).toHaveURL(/\/devices$/);
 	await settled(page);
 	await page.getByLabel('Search devices, interfaces, sites, circuits').focus();
-	await page.keyboard.type('core1');
+	await page.keyboard.type('core'); // several hits: one alone would open (E.62 #22)
 	await page.keyboard.press('Enter');
-	await expect(page).toHaveURL(/\/search\?q=core1/);
+	await expect(page).toHaveURL(/\/search\?q=core$/);
 	await page.getByRole('link', { name: 'core1', exact: true }).first().focus();
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('heading', { level: 1, name: 'core1' })).toBeVisible();

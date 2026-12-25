@@ -37,10 +37,22 @@ export function query(params: Params): string {
  * Link to a device page.
  *
  * @param id - Device UUID.
+ * @param params - Extra parameters, such as the time range that goes along.
  * @returns The path.
  */
-export function deviceHref(id: string): string {
-	return `/devices/${encodeURIComponent(id)}`;
+export function deviceHref(id: string, params: Params = {}): string {
+	return `/devices/${encodeURIComponent(id)}${query(params)}`;
+}
+
+/**
+ * Link to the page of one site (Appendix E.62 #8).
+ *
+ * @param id - Site UUID.
+ * @param params - Extra parameters, such as the time range that goes along.
+ * @returns The path.
+ */
+export function siteHref(id: string, params: Params = {}): string {
+	return `/sites/${encodeURIComponent(id)}${query(params)}`;
 }
 
 /**

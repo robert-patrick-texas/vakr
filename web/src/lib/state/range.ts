@@ -62,6 +62,17 @@ export function rangeParams(range: GraphRange): {
 }
 
 /**
+ * The range that an address names, for a link that takes it along (E.62 #20).
+ *
+ * @param params - The page's query string.
+ * @returns `range`, or `start` and `end`; nothing where the address names none.
+ */
+export function keptRange(params: Pick<URLSearchParams, 'get'>): Record<string, string> {
+	const names = params.get('start') && params.get('end') ? ['start', 'end'] : ['range'];
+	return Object.fromEntries(names.map((n) => [n, params.get(n) ?? '']).filter(([, v]) => v !== ''));
+}
+
+/**
  * Check a custom range against the E.28 bounds.
  *
  * @param startMs - Start, epoch milliseconds.

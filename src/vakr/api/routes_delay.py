@@ -119,7 +119,7 @@ async def latency(
     listed = DeviceListRequest(search, filters.buckets, offset=offset_of(cursor), limit=limit,
                                include_retired=filters.include_retired,
                                freshness=filters.freshness,
-                               collector=filters.collector)  # fmt: skip
+                               collector=filters.collector, states=filters.states)  # fmt: skip
     request = DelayRequest(listed, choice.devices, choice.sort, choice.stands_out, choice.per_site)
     view = await call(context.overview.delays.view, scope, request)
     following = next_offset(view.offset, view.limit, view.total)

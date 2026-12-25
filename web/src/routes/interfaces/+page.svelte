@@ -32,6 +32,7 @@ empties the list (E.55 #16).
 		type InterfaceView
 	} from '#lib/state/interface-view.ts';
 	import { completenessNotes, pageState } from '#lib/state/page-state.ts';
+	import { leavesTrail, type TrailRow } from '#lib/state/trail.ts';
 	import AddressNotice from '#lib/components/AddressNotice.svelte';
 	import InterfaceFilters from '#lib/components/InterfaceFilters.svelte';
 	import InterfaceLines from '#lib/components/InterfaceLines.svelte';
@@ -173,7 +174,15 @@ empties the list (E.55 #16).
 >
 	{#snippet children(d)}
 		{#if unknownText}<p class="muted unknown" data-testid="unknown-ports">{unknownText}</p>{/if}
-		{@render table(d.rows)}
+		<div
+			{@attach leavesTrail('interface', () => ({
+				label: 'Interfaces',
+				href: `/interfaces${page.url.search}`,
+				rows: d.rows.map((r): TrailRow => [r.ref.interface_id, `${r.ref.device} ${r.ref.name}`])
+			}))}
+		>
+			{@render table(d.rows)}
+		</div>
 		<Pager
 			page={d.page}
 			shown={d.rows.length}

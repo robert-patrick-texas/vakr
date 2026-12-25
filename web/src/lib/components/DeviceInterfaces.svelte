@@ -10,10 +10,8 @@ graph cards (UI-006, UI-016, UI-017; 12.4; WEB-T03, WEB-T11; E.45).
   interfaces load when asked for, in pages of 25. Each row shows its
   `ifIndex`, for display only (E.45 #22). An admin ticks rows, or all
   shown in a section, and changes their tier in one step (E.45 #20); that panel shows from the
-  first tick and then stays (E.59 #11). For an operator or an admin, **Order** opens a column of
-  number boxes in every section with the panel that saves them in one step (E.49 #14, E.59 #14),
-  unless somebody else changed them since the typing began. Closed, it keeps what was typed and says
-  how many are not saved; the page asks before it is left with them. A viewer sees no Order.
+  first tick and then stays (E.59 #11). For an operator or an admin, **Arrange** shows the interfaces group by group
+  instead, to move them by hand (LIFE-007, E.62 #15). A viewer has no such button.
 - Graph view: one compact traffic card per interface, in the same order
   (High priority, Primary, then the rest), `CARDS_PER_PAGE` cards per
   page, each loading its graph only when it scrolls into view. Ignored
@@ -26,14 +24,13 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 	import { holdInPlace } from '#lib/a11y/hold.ts';
 	import { canSetOrder, isAdmin } from '#lib/api/session.svelte.ts';
 	import type { InterfaceListRow } from '#lib/api/types.ts';
-	import InterfaceOrderActions from '#lib/inventory/InterfaceOrderActions.svelte';
+	import InterfaceArrange from '#lib/arrange/InterfaceArrange.svelte';
 	import InterfaceTierActions from '#lib/inventory/InterfaceTierActions.svelte';
-	import { numbersSeen, unsavedNumbers } from '#lib/inventory/order.ts';
 	import { deviceInterfacesQuery } from '#lib/query/reads.ts';
 	import type { GraphParams } from '#lib/query/reads-history.ts';
 	import { CursorTrail } from '#lib/state/cursors.svelte.ts';
 	import { pageState } from '#lib/state/page-state.ts';
-	import { guardUnsaved } from '#lib/state/unsaved.ts';
+	import { leavesTrail, type TrailRow } from '#lib/state/trail.ts';
 	import GraphCards from './GraphCards.svelte';
 	import InterfaceTable from './InterfaceTable.svelte';
 	import PageStatus from './PageStatus.svelte';
@@ -64,18 +61,7 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 	let used = $state(false);
 	const labels: Record<string, string> = {};
 	const orderer = $derived(canSetOrder());
-	let ordering = $state(false);
-	let numbers = $state<Record<string, string>>({});
-	/** The number of every row shown since the typing began, which the change names (E.59 #14). */
-	let seen = $state<Record<string, number | null>>({});
-	const unsaved = $derived(unsavedNumbers(numbers, seen));
-	guardUnsaved(() => unsaved > 0);
-
-	function number(row: InterfaceListRow, text: string): void {
-		for (const { ref } of rows) labels[ref.interface_id] = ref.name;
-		seen = numbersSeen(rows, seen);
-		numbers = { ...numbers, [row.ref.interface_id]: text };
-	}
+	let arranging = $state(false);
 
 	/**
 	 * Tick or clear rows. The panel that the first tick opens moves no row away.
@@ -141,19 +127,14 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 			{caption.toLowerCase()} shown
 		</label>
 	{/if}
-	<!-- A table keeps the columns that it was built with. -->
-	{#key ordering}
-		<InterfaceTable
-			{caption}
-			hideCaption
-			{rows}
-			showIfIndex
-			{selected}
-			onSelect={admin ? (row, on, box) => select([row], on, box) : undefined}
-			{numbers}
-			onNumber={orderer && ordering ? number : undefined}
-		/>
-	{/key}
+	<InterfaceTable
+		{caption}
+		hideCaption
+		{rows}
+		showIfIndex
+		{selected}
+		onSelect={admin ? (row, on, box) => select([row], on, box) : undefined}
+	/>
 {/snippet}
 
 {#if view === 'table'}
@@ -161,111 +142,105 @@ Example: `<DeviceInterfaces deviceId={id} total={detail.interfaces_total} view="
 		<InterfaceTierActions {deviceId} {selected} {labels} {shown} onClear={() => (selected = [])} />
 	{/if}
 	<div class="row head">
-		<h3>Primary interfaces</h3>
+		<h3>{arranging ? 'Order of the interfaces' : 'Primary interfaces'}</h3>
 		{#if orderer}
-			<button
-				type="button"
-				aria-expanded={ordering}
-				aria-controls="order-panel"
-				onclick={() => (ordering = !ordering)}
-			>
-				Order{!ordering && unsaved > 0 ? ` (${unsaved} not saved)` : ''}
+			<button type="button" aria-pressed={arranging} onclick={() => (arranging = !arranging)}>
+				{arranging ? 'Done' : 'Arrange'}
 			</button>
 		{/if}
 	</div>
-	<div id="order-panel" hidden={!ordering}>
-		{#if orderer}
-			<InterfaceOrderActions
-				{deviceId}
-				{numbers}
-				{seen}
-				{labels}
-				onDone={() => {
-					numbers = {};
-					seen = {};
-				}}
-				onStale={(now) => (seen = numbersSeen(now))}
-			/>
-		{/if}
-	</div>
-	<PageStatus
-		state={pageState(primary, { isEmpty })}
-		label="Primary interfaces"
-		emptyText="This device has no Primary interfaces."
-	>
-		{#snippet children(d)}
-			{@render section(d.rows, 'Primary interfaces')}
-		{/snippet}
-	</PageStatus>
-
-	<h3>Other interfaces</h3>
-	{#if !showOther}
-		<button type="button" onclick={() => (showOther = true)}>Show other interfaces</button>
+	{#if arranging}
+		<InterfaceArrange {deviceId} />
 	{:else}
-		<form
-			class="row"
-			role="search"
-			onsubmit={(e) => {
-				e.preventDefault();
-				applied = search.trim();
-				other.reset();
-			}}
+		<div
+			{@attach leavesTrail('interface', () => ({
+				label: `Interfaces of ${rows[0]?.ref.device ?? 'the device'}`,
+				href: `/devices/${deviceId}`,
+				rows: rows.map((r): TrailRow => [r.ref.interface_id, r.ref.name])
+			}))}
 		>
-			<label>Find an interface <input type="search" maxlength="256" bind:value={search} /></label>
-			<button type="submit">Search</button>
-			<label>
-				<input
-					type="checkbox"
-					checked={unclassified}
-					onchange={(e) => {
-						unclassified = e.currentTarget.checked;
+			<PageStatus
+				state={pageState(primary, { isEmpty })}
+				label="Primary interfaces"
+				emptyText="This device has no Primary interfaces."
+			>
+				{#snippet children(d)}
+					{@render section(d.rows, 'Primary interfaces')}
+				{/snippet}
+			</PageStatus>
+
+			<h3>Other interfaces</h3>
+			{#if !showOther}
+				<button type="button" onclick={() => (showOther = true)}>Show other interfaces</button>
+			{:else}
+				<form
+					class="row"
+					role="search"
+					onsubmit={(e) => {
+						e.preventDefault();
+						applied = search.trim();
 						other.reset();
 					}}
-				/> Only not yet classified
-			</label>
-		</form>
-		<PageStatus
-			state={pageState(rest, { isEmpty })}
-			label="Other interfaces"
-			emptyText="No other interface matches."
-		>
-			{#snippet children(d)}
-				{@render section(d.rows, 'Other interfaces')}
-				<Pager
-					page={d.page}
-					shown={d.rows.length}
-					pageNumber={other.number}
-					noun="interfaces"
-					onNext={other.next}
-					onPrevious={other.previous}
-					onFirst={other.reset}
-				/>
-			{/snippet}
-		</PageStatus>
-	{/if}
+				>
+					<label>
+						Find an interface <input type="search" maxlength="256" bind:value={search} />
+					</label>
+					<button type="submit">Search</button>
+					<label>
+						<input
+							type="checkbox"
+							checked={unclassified}
+							onchange={(e) => {
+								unclassified = e.currentTarget.checked;
+								other.reset();
+							}}
+						/> Only not yet classified
+					</label>
+				</form>
+				<PageStatus
+					state={pageState(rest, { isEmpty })}
+					label="Other interfaces"
+					emptyText="No other interface matches."
+				>
+					{#snippet children(d)}
+						{@render section(d.rows, 'Other interfaces')}
+						<Pager
+							page={d.page}
+							shown={d.rows.length}
+							pageNumber={other.number}
+							noun="interfaces"
+							onNext={other.next}
+							onPrevious={other.previous}
+							onFirst={other.reset}
+						/>
+					{/snippet}
+				</PageStatus>
+			{/if}
 
-	<h3>Ignored interfaces</h3>
-	{#if !showIgnored}
-		<button type="button" onclick={() => (showIgnored = true)}>Show ignored interfaces</button>
-	{:else}
-		<PageStatus
-			state={pageState(ignored, { isEmpty })}
-			label="Ignored interfaces"
-			emptyText="This device has no Ignored interfaces."
-		>
-			{#snippet children(d)}
-				{@render section(d.rows, 'Ignored interfaces')}
-				<Pager
-					page={d.page}
-					shown={d.rows.length}
-					pageNumber={ignoredTrail.number}
-					noun="interfaces"
-					onNext={ignoredTrail.next}
-					onPrevious={ignoredTrail.previous}
-					onFirst={ignoredTrail.reset}
-				/>
-			{/snippet}
-		</PageStatus>
+			<h3>Ignored interfaces</h3>
+			{#if !showIgnored}
+				<button type="button" onclick={() => (showIgnored = true)}>Show ignored interfaces</button>
+			{:else}
+				<PageStatus
+					state={pageState(ignored, { isEmpty })}
+					label="Ignored interfaces"
+					emptyText="This device has no Ignored interfaces."
+				>
+					{#snippet children(d)}
+						{@render section(d.rows, 'Ignored interfaces')}
+						<Pager
+							page={d.page}
+							shown={d.rows.length}
+							pageNumber={ignoredTrail.number}
+							noun="interfaces"
+							onNext={ignoredTrail.next}
+							onPrevious={ignoredTrail.previous}
+							onFirst={ignoredTrail.reset}
+						/>
+					{/snippet}
+				</PageStatus>
+			{/if}
+		</div>
 	{/if}
 {:else}
 	<PageStatus state={pageState(cardPage, { isEmpty })} label="Interface graphs">

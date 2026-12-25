@@ -103,55 +103,57 @@ when, and when it last answered.
 
 <svelte:head><title>{query.data?.row.name ?? 'Device'} · vakr</title></svelte:head>
 
-<PageStatus state={shown} label="Device">
-	{#snippet children(d)}
-		<DeviceHead detail={d} deviceId={id} {rediscovery} {last} {zone} />
-		{#each d.warnings as w (w)}<p class="notice t-message t-attention" role="note">{w}</p>{/each}
-		<DeviceFigures detail={d} />
+<!-- Another one, by Previous or Next, starts anew: no box, no choice and no Undo of the last one. -->
+{#key id}
+	<PageStatus state={shown} label="Device">
+		{#snippet children(d)}
+			<DeviceHead detail={d} deviceId={id} {rediscovery} {last} {zone} />
+			{#each d.warnings as w (w)}<p class="notice t-message t-attention" role="note">{w}</p>{/each}
+			<DeviceFigures detail={d} />
 
-		<section aria-label="Reachability">
-			<TimeBar {range} {zone} {times} lossAxis onChange={(r) => navigate(r, view)}>
-				<ViewSwitch
-					label="Show delay as"
-					choices={DRAWINGS}
-					value={drawing}
-					onChoose={(next) => {
-						drawing = next;
-						keepChoice(DRAWING_KEY, next);
-					}}
-				/>
-			</TimeBar>
-			<ReachabilitySection deviceId={id} {params} {drawing} />
-		</section>
+			<section aria-label="Reachability">
+				<TimeBar {range} {zone} {times} lossAxis onChange={(r) => navigate(r, view)}>
+					<ViewSwitch
+						label="Show delay as"
+						choices={DRAWINGS}
+						value={drawing}
+						onChoose={(next) => {
+							drawing = next;
+							keepChoice(DRAWING_KEY, next);
+						}}
+					/>
+				</TimeBar>
+				<ReachabilitySection deviceId={id} {params} {drawing} />
+			</section>
 
-		<section class="interfaces" aria-labelledby="ifaces-h">
-			<div class="row">
-				<h2 id="ifaces-h">Interfaces ({d.interfaces_total})</h2>
-				<ViewSwitch
-					label="Interface view"
-					choices={VIEWS}
-					value={view}
-					onChoose={(next) => navigate(null, next)}
-				/>
+			<section class="interfaces" aria-labelledby="ifaces-h">
+				<div class="row">
+					<h2 id="ifaces-h">Interfaces ({d.interfaces_total})</h2>
+					<ViewSwitch
+						label="Interface view"
+						choices={VIEWS}
+						value={view}
+						onChoose={(next) => navigate(null, next)}
+					/>
+				</div>
+				<DeviceInterfaces deviceId={id} {view} range={params} />
+			</section>
+
+			<div class="parts">
+				<DevicePages deviceId={id} />
+				<OpenPart title="About these graphs" note="numbers, notes, quality markers, CSV and JSON">
+					<DelayNumbers deviceId={id} {params} />
+				</OpenPart>
+				<OpenPart title="All facts" note="{d.facts.length} facts, and each collector's verdict">
+					<DeviceFacts detail={d} />
+				</OpenPart>
+				<DeviceHardware deviceId={id} {zone} />
+				{#if canSetState()}<RediscoverPanel {rediscovery} />{/if}
+				<IdentityReviewsPart deviceId={id} />
 			</div>
-			<!-- Ticks and typed numbers are of one device: another device starts with none (E.59 #14). -->
-			{#key id}<DeviceInterfaces deviceId={id} {view} range={params} />{/key}
-		</section>
-
-		<div class="parts">
-			<DevicePages deviceId={id} />
-			<OpenPart title="About these graphs" note="numbers, notes, quality markers, CSV and JSON">
-				<DelayNumbers deviceId={id} {params} />
-			</OpenPart>
-			<OpenPart title="All facts" note="{d.facts.length} facts, and each collector's verdict">
-				<DeviceFacts detail={d} />
-			</OpenPart>
-			<DeviceHardware deviceId={id} {zone} />
-			{#if canSetState()}<RediscoverPanel {rediscovery} />{/if}
-			<IdentityReviewsPart deviceId={id} />
-		</div>
-	{/snippet}
-</PageStatus>
+		{/snippet}
+	</PageStatus>
+{/key}
 
 <style>
 	.interfaces {

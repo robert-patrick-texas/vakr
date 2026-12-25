@@ -3,9 +3,10 @@
 What tells one interface from another, and what a person can do with it: the first lines of its
 page (12.5, UI-002, E.56; Appendix E.58 #10, #16, #17).
 
-The first line has the device and the name, the port's state, its tiers, its alias, and the
-actions. The second starts with since when a port is down and its last traffic, then the carrier, the
-circuit IDs, the tags and the comment. **Edit** and **Pin** open their boxes here. A closed box keeps
+The place stands above it all: region, site, device, interface (E.62 #19). The first line has the device and
+the name, the port's state, its tiers, its alias, and the actions. The second starts with since when a port
+is down and its last traffic, then the carrier, the circuit IDs, the tags and the comment. An operator
+changes the last two where they stand (E.62 #23). **Edit** and **Pin** open their boxes here. A closed box keeps
 what was typed in it, and the page asks before it is left with unsaved text (E.58 #18). An operator's
 **Edit** has the comment and the tags alone.
 
@@ -20,10 +21,12 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 	import { portTimes, portWords } from '#lib/format/ports.ts';
 	import { TIERS, markerWord } from '#lib/format/tiers.ts';
 	import AnnotationPanel from '#lib/inventory/AnnotationPanel.svelte';
+	import NoteInPlace from '#lib/inventory/NoteInPlace.svelte';
 	import SourceLink from '#lib/inventory/SourceLink.svelte';
-	import { deviceHref, interfacesHref } from '#lib/links.ts';
+	import { interfacesHref } from '#lib/links.ts';
 	import { annotationQuery } from '#lib/query/reads-inventory.ts';
 	import { noteOf, pageState } from '#lib/state/page-state.ts';
+	import Places from './Places.svelte';
 	import PortCell from './PortCell.svelte';
 
 	interface Props {
@@ -59,6 +62,7 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 		]
 	);
 	const annotation = createQuery(() => annotationQuery(interfaceId));
+	const title = $derived(`${detail.current?.ref.device ?? ''} ${i.if_name || i.if_descr}`.trim());
 	const tags = $derived(noteOf(pageState(annotation), (a) => a.tags.join(', ') || '—'));
 	const times = $derived(portTimes(current.link, zone, new Date(detail.generated_at)));
 	const whole = $derived(portWords(current.link, zone).title);
@@ -77,10 +81,19 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 	}
 </script>
 
+<Places
+	site={detail.current?.ref.site ?? null}
+	region={detail.current?.ref.region ?? null}
+	device={{ id: i.device_id, name: detail.current?.ref.device ?? 'Device' }}
+	name={i.if_name || i.if_descr}
+	kind="interface"
+	id={interfaceId}
+/>
 <header>
 	<div class="first">
 		<h1>
-			<a href={deviceHref(i.device_id)}>{detail.current?.ref.device ?? 'Device'}</a> ›
+			<!-- The device is a link in the line above (E.62 #19). -->
+			{detail.current?.ref.device ?? 'Device'} ›
 			{i.if_name || i.if_descr}
 		</h1>
 		<PortCell {current} head />
@@ -124,8 +137,18 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 			</span>
 		{/if}
 		{#if i.enterprise_circuit_id}<span>enterprise ID <b>{i.enterprise_circuit_id}</b></span>{/if}
-		<span class="tags" title={tags}>tags {tags}</span>
-		<span class="comment" title={i.comment || null}>comment: {i.comment || '—'}</span>
+		<span class="tags" title={tags}>
+			tags
+			{#if annotation.data}
+				<NoteInPlace kind="interface" note="tags" of={title} record={annotation.data} />
+			{:else}{tags}{/if}
+		</span>
+		<span class="comment" title={i.comment || null}>
+			comment:
+			{#if annotation.data}
+				<NoteInPlace kind="interface" note="comment" of={title} record={annotation.data} />
+			{:else}{i.comment || '—'}{/if}
+		</span>
 	</p>
 </header>
 <div id="interface-box">
@@ -220,6 +243,14 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 			flex: 1 1000 auto;
 			min-width: 4rem;
 			max-width: none;
+		}
+		/* A value that is being changed has the room that it needs. */
+		.second:has(:global([data-open])),
+		.second > :has(:global([data-open])) {
+			flex-wrap: wrap;
+			overflow: visible;
+			max-width: none;
+			white-space: normal;
 		}
 		/* Inside the line's edge, which would cut an outline around the link. */
 		.second a:focus-visible {

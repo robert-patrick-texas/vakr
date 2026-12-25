@@ -280,4 +280,5 @@ def device_row(
         form=device.from_source.form,
         place=number,
         key_device=key,
+        kind=device.from_source.hardware.type,
     )

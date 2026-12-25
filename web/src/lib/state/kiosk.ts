@@ -58,6 +58,9 @@ export const PREFETCH_MS = 5 * SECOND;
 /** Ranking windows a kiosk overview or ranking may show. */
 export const KIOSK_WINDOWS = ['15m', '1h', '6h', '24h'] as const;
 export type KioskWindow = (typeof KIOSK_WINDOWS)[number];
+/** How the overview shows the devices: those in trouble by name, or every site as squares (E.62). */
+export const KIOSK_VIEWS = ['names', 'squares'] as const;
+export type KioskView = (typeof KIOSK_VIEWS)[number];
 
 /** The query parameters a kiosk page reads (the page's read-only `URLSearchParams`). */
 export interface Params {
@@ -65,7 +68,8 @@ export interface Params {
 }
 
 /** What a kiosk page shows, or why it cannot. */
-export type KioskOptions = { refreshMs: number | null; window: KioskWindow } | { error: string };
+export type KioskOptions =
+	{ refreshMs: number | null; window: KioskWindow; view: KioskView } | { error: string };
 
 /**
  * Tell whether a name is a built-in dashboard.
@@ -140,7 +144,7 @@ function seconds(text: string | null, min: number, max: number): number | null {
 }
 
 /**
- * Read `refresh` and `window`, shared by every kiosk page.
+ * Read `refresh`, `window` and `view`, shared by every kiosk page.
  *
  * @param params - The page's query parameters.
  * @returns The options; `refreshMs` null means each dashboard's own interval.
@@ -155,7 +159,10 @@ export function kioskOptions(params: Params): KioskOptions {
 	const asked = params.get('window') ?? '15m';
 	const window = KIOSK_WINDOWS.find((w) => w === asked);
 	if (window === undefined) return { error: `window must be one of ${KIOSK_WINDOWS.join(', ')}.` };
-	return { refreshMs: refresh === null ? null : refresh * SECOND, window };
+	const look = params.get('view') ?? 'names';
+	const view = KIOSK_VIEWS.find((v) => v === look);
+	if (view === undefined) return { error: `view must be one of ${KIOSK_VIEWS.join(', ')}.` };
+	return { refreshMs: refresh === null ? null : refresh * SECOND, window, view };
 }
 
 /** A rotation, or why the URL does not describe one. */

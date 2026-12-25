@@ -7,14 +7,15 @@ interfaces (name, alias, description), regions, sites, carriers, circuits,
 tags, and groups; a device's or an interface's UUID is found when it is
 whole. Each hit says which field matched, in the pages' words (E.54 #6), and
 links to its page, so any interface's history is two interactions from the
-search box (UI-017).
+search box (UI-017). A search with one hit opens it (E.62 #22).
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createQuery } from '@tanstack/svelte-query';
+	import { announce } from '#lib/a11y/announce.svelte.ts';
 	import type { SearchHit } from '#lib/api/types.ts';
-	import { deviceHref, devicesHref, interfaceHref, interfacesHref } from '#lib/links.ts';
+	import { deviceHref, devicesHref, interfaceHref, interfacesHref, siteHref } from '#lib/links.ts';
 	import { searchQuery } from '#lib/query/reads-catalog.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 	import PageStatus from '#lib/components/PageStatus.svelte';
@@ -24,6 +25,15 @@ search box (UI-017).
 	let text = $state(q);
 	const query = createQuery(() => searchQuery(q));
 	const shown = $derived(pageState(query, { isEmpty: (d) => d.hits.length === 0 }));
+	$effect(() => {
+		// One hit is what was looked for: it opens in the place of the results, so that Back leads to
+		// where the search began (E.62 #22).
+		const answer = query.isPlaceholderData ? undefined : query.data;
+		const [only, another] = answer?.hits ?? [];
+		if (!q || !only || another || answer?.truncated) return;
+		announce(`One hit: ${only.label}.`);
+		void goto(hrefOf(only), { replace: true });
+	});
 	const KINDS: Record<string, string> = {
 		device: 'Device',
 		interface: 'Interface',
@@ -63,7 +73,7 @@ search box (UI-017).
 		if (hit.interface_id) return interfaceHref(hit.interface_id);
 		if (hit.kind === 'device' && hit.device_id) return deviceHref(hit.device_id);
 		if (hit.kind === 'region' && hit.id) return devicesHref({ region: hit.id });
-		if (hit.kind === 'site' && hit.id) return devicesHref({ site: hit.id });
+		if (hit.kind === 'site' && hit.id) return siteHref(hit.id);
 		if (hit.kind === 'tag' && hit.id) return devicesHref({ tag: hit.id });
 		if (hit.kind === 'group' && hit.id) return devicesHref({ group: hit.id });
 		if (hit.kind === 'carrier') return interfacesHref({ carrier: hit.label });

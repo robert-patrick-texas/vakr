@@ -12,20 +12,20 @@ import { EXPIRY_WARNING_MS, expiresSoon } from './expiry.ts';
 describe('boardReads (DASH-T06)', () => {
 	it('makes at most two reads per refresh, each a bounded page', () => {
 		const counts = KIOSK_BOARDS.map(
-			(b) => boardReads(b, { refreshMs: null, window: '15m' }).length
+			(b) => boardReads(b, { refreshMs: null, window: '15m', view: 'names' }).length
 		);
-		expect(counts).toEqual([1, 1, 1, 2]);
+		expect(counts).toEqual([2, 1, 1, 2]);
 	});
 	it('keeps each dashboard’s own interval unless the kiosk sets one', () => {
 		const own = (b: (typeof KIOSK_BOARDS)[number]) =>
-			boardReads(b, { refreshMs: null, window: '1h' })[0]?.refetchInterval;
+			boardReads(b, { refreshMs: null, window: '1h', view: 'names' })[0]?.refetchInterval;
 		expect(own('overview')).toBe(REFRESH.list);
 		expect(own('rankings')).toBe(REFRESH.ranking);
-		const set = boardReads('rankings', { refreshMs: 120_000, window: '1h' });
+		const set = boardReads('rankings', { refreshMs: 120_000, window: '1h', view: 'names' });
 		expect(set.map((r) => r.refetchInterval)).toEqual([120_000, 120_000]);
 	});
 	it('asks the rankings for ten rows of the kiosk window', () => {
-		const [util] = boardReads('rankings', { refreshMs: null, window: '6h' });
+		const [util] = boardReads('rankings', { refreshMs: null, window: '6h', view: 'names' });
 		expect(util?.queryKey).toEqual(['ranking', 'utilization', { window: '6h', limit: 10 }]);
 	});
 });

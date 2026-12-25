@@ -57,7 +57,7 @@ def _read(metadata: MetadataUnitOfWorkFactory, rows: Sequence[DeviceRow], memory
 
 def with_observed(metadata: MetadataUnitOfWorkFactory, rows: Sequence[DeviceRow],
                   memory: HardwareMemory) -> tuple[DeviceRow, ...]:  # fmt: skip
-    """Add the hardware columns to a page of rows.
+    """Add the hardware columns and the kind to a page of rows.
 
     Args:
         metadata: Opens a metadata unit of work; only reads are made.
@@ -73,7 +73,8 @@ def with_observed(metadata: MetadataUnitOfWorkFactory, rows: Sequence[DeviceRow]
     if not rows:
         return ()
     seen = _read(metadata, rows, memory)
-    return tuple(replace(r, **seen[r.device_id].cells) for r in rows)
+    return tuple(replace(r, **seen[r.device_id].cells, kind=seen[r.device_id].type or r.kind)
+                 for r in rows)  # fmt: skip
 
 
 def types_seen(metadata: MetadataUnitOfWorkFactory, rows: Sequence[DeviceRow],

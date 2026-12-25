@@ -149,7 +149,7 @@ async def devices(
     """
     request = DeviceListRequest(search, filters.buckets, sort, offset_of(cursor), limit,
                                 filters.include_retired, filters.freshness,
-                                filters.collector)  # fmt: skip
+                                filters.collector, filters.states)  # fmt: skip
     if scope is None:
         view = await call(context.overview.device_list, request)
     else:

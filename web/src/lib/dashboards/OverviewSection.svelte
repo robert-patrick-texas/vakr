@@ -12,7 +12,10 @@ Example: `<OverviewSection {view} />`
 	import { createQuery } from '@tanstack/svelte-query';
 	import type { SectionView } from '#lib/api/types.ts';
 	import HealthPanel from '#lib/components/HealthPanel.svelte';
-	import OverviewPanels from '#lib/components/OverviewPanels.svelte';
+	import BrowsePart from '#lib/components/BrowsePart.svelte';
+	import BucketLinks from '#lib/components/BucketLinks.svelte';
+	import EventFeeds from '#lib/components/EventFeeds.svelte';
+	import StateStrip from '#lib/components/StateStrip.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import { overviewQuery } from '#lib/query/reads.ts';
 	import { inKiosk } from '#lib/state/kiosk-context.ts';
@@ -26,7 +29,6 @@ Example: `<OverviewSection {view} />`
 	const { view }: Props = $props();
 	/** The overview's own window; none of these sections shows a ranking. */
 	const WINDOW = '15m';
-	const NOTHING = { events: [], filters: { wan_circuits: 0, carriers: [], regions: [], sites: [], tags: [], groups: [] } }; // prettier-ignore
 	/** The words of a section without a choice: its counts are those of the device list. */
 	const EVERY = 'every device';
 	const page = frameOf();
@@ -41,12 +43,9 @@ Example: `<OverviewSection {view} />`
 {#if view.kind === 'counts'}
 	{#if view.selection}<p class="muted">{view.selection.text}</p>{/if}
 	{#if view.summary}
-		<OverviewPanels
-			overview={{ devices: view.summary, ...NOTHING }}
-			zone={page().zone}
-			only="counts"
-			links={view.selection?.text === EVERY}
-		/>
+		{const links = $derived(view.selection?.text === EVERY)}
+		<BucketLinks devices={view.summary} {links} />
+		<StateStrip devices={view.summary} {links} />
 	{/if}
 {:else}
 	<PageStatus state={shown} label="Overview">
@@ -54,11 +53,11 @@ Example: `<OverviewSection {view} />`
 			{#if view.kind === 'health'}
 				<HealthPanel health={o.health} />
 			{:else if view.kind === 'events'}
-				<OverviewPanels overview={o} zone={page().zone} only="events" />
+				<EventFeeds feeds={o.events} zone={page().zone} bare />
 			{:else if kiosk}
 				<p class="muted">A wall display has no links to browse.</p>
 			{:else}
-				<OverviewPanels overview={o} zone={page().zone} only="browse" />
+				<BrowsePart filters={o.filters} />
 			{/if}
 		{/snippet}
 	</PageStatus>

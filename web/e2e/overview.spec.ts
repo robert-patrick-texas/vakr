@@ -88,7 +88,7 @@ test('E.62 #4 to #6, WEB-T09: each square has a sign and a name, and a tile is o
 	campus
 }) => {
 	await open(page, campus.url, SQUARES);
-	const tile = page.getByRole('group', { name: 'Houston Campus, 10 of 47 devices in trouble' });
+	const tile = page.getByRole('group', { name: 'Houston Campus, 10 of 47 in trouble' });
 	const squares = tile.locator('[data-says]');
 	await expect(squares).toHaveCount(47);
 	expect(await squares.evaluateAll((all) => all.filter((s) => !s.textContent.trim()).length)).toBe(
@@ -97,7 +97,9 @@ test('E.62 #4 to #6, WEB-T09: each square has a sign and a name, and a tile is o
 	await expect(squares.first()).toHaveAccessibleName('hou-acc-29, Down');
 	await expect(tile.getByRole('link', { name: 'hou-rtr-02, High latency' })).toBeVisible();
 	await expect(tile.getByRole('link', { name: 'hou-core-01, OK' })).toBeVisible();
-	const austin = page.getByRole('group', { name: /^Austin, 3 of 6/ });
+	const austin = page.getByRole('group', {
+		name: 'Austin, 2 of 6 in trouble, 1 unknown'
+	});
 	await expect(austin.locator('[data-says]')).toHaveCount(6);
 	// A site with no trouble is one square; one with nothing polled does not read OK.
 	await expect(page.getByRole('link', { name: 'Dallas DC1, OK, 2 devices' })).toBeVisible();

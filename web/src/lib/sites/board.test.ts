@@ -5,15 +5,17 @@
  */
 import { expect, it } from 'vitest';
 import {
+	attentionText,
 	barParts,
 	calmMark,
 	deviceSquares,
+	hurtText,
 	kindLines,
 	siteBoard,
 	sizeOf,
 	troubleKey
 } from './board.ts';
-import { device, many, site, state, trouble } from './testkit.ts';
+import { NOBODY, device, many, site, state, trouble } from './testkit.ts';
 
 it('puts the most devices Down first, and the others by their size', () => {
 	const board = siteBoard([
@@ -95,4 +97,20 @@ it('asks for the names again only when the trouble changed', () => {
 	);
 	expect(troubleKey(one)).toBe(troubleKey({ ...one }));
 	expect(troubleKey(one)).not.toBe(troubleKey(site('Mesa', [['OK', 3]])));
+});
+
+it('never counts what nobody can judge as trouble (invariant 2)', () => {
+	expect(attentionText([state('Down', 1), state(NOBODY, 2), state('OK', 3)])).toBe(
+		'1 of 6 in trouble, 2 unknown'
+	);
+	expect(attentionText([state(NOBODY, 2), state('OK', 3)])).toBe('2 of 5 unknown');
+	expect(attentionText([state('OK', 3)])).toBeNull();
+	const dark = site('Dark', [[NOBODY, 2]]);
+	const down = site('Down', [['Down', 1]]);
+	expect(hurtText([])).toBe('No site has trouble.');
+	expect(hurtText([down, down])).toBe('2 sites have trouble.');
+	expect(hurtText([down, dark])).toBe('1 site has trouble. 1 site has devices that are unknown.');
+	expect(hurtText([dark, dark])).toBe(
+		'No site has trouble. 2 sites have devices that are unknown.'
+	);
 });

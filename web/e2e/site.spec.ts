@@ -206,6 +206,23 @@ test('E.62 #8, UI-014: a site with no device, no circuit or nothing polled says 
 	);
 });
 
+test('E.62 #6, #8, UI-014: without telemetry a site is unknown, and nothing is called trouble', async ({
+	page,
+	degraded
+}) => {
+	await signIn(page, OPERATOR, degraded.url);
+	await page.goto(`${degraded.url}/sites/${degraded.fixtures.sites['Austin']}`);
+	await settled(page);
+	await expect(page.getByTestId('site-count')).toHaveText('6 of 6 unknown');
+	await expect(glance(page, 'access2')).toContainText('telemetry unavailable');
+	await page.goto(`${degraded.url}/?view=squares`);
+	await settled(page);
+	await expect(page.getByTestId('site-board')).toContainText(
+		'No site has trouble. 3 sites have devices that are unknown.'
+	);
+	await expect(page.getByRole('link', { name: /^core1, Unknown/ })).toBeVisible();
+});
+
 test('E.62 #8, META-020: a site of hirdir has a link to its record there', async ({
 	page,
 	joined

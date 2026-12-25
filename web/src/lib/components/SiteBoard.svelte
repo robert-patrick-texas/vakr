@@ -12,7 +12,14 @@ Example: `<SiteBoard view={answer} />`
 	import { roving } from '#lib/a11y/roving.ts';
 	import type { SiteBoardView } from '#lib/api/types.ts';
 	import { devicesHref, siteHref } from '#lib/links.ts';
-	import { SIZE_WORDS, TILES, calmMark, devicesText, siteBoard } from '#lib/sites/board.ts';
+	import {
+		SIZE_WORDS,
+		TILES,
+		calmMark,
+		devicesText,
+		hurtText,
+		siteBoard
+	} from '#lib/sites/board.ts';
 	import { inKiosk } from '#lib/state/kiosk-context.ts';
 	import SiteTile from './SiteTile.svelte';
 	import Square from './Square.svelte';
@@ -66,10 +73,7 @@ Example: `<SiteBoard view={answer} />`
 		<span>
 			{view.devices.toLocaleString('en')}
 			{view.devices === 1 ? 'device' : 'devices'} at {places}
-			{places === 1 ? 'site' : 'sites'}.
-			{board.hurt.length === 0
-				? 'No site has trouble.'
-				: `${board.hurt.length} ${board.hurt.length === 1 ? 'site has' : 'sites have'} trouble.`}
+			{places === 1 ? 'site' : 'sites'}. {hurtText(board.hurt)}
 		</span>
 		<!-- The square itself is heard; this is for the eye. -->
 		<b class="says" aria-hidden="true" data-testid="board-says">{says}</b>

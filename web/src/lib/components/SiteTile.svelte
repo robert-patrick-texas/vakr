@@ -18,9 +18,9 @@ Example: `<SiteTile {site} />`
 	import { deviceHref, devicesHref, siteHref } from '#lib/links.ts';
 	import { siteNamesQuery } from '#lib/query/reads-sites.ts';
 	import {
+		attentionText,
 		barParts,
 		deviceSquares,
-		devicesText,
 		kindLines,
 		sizeOf,
 		troubleKey
@@ -50,7 +50,7 @@ Example: `<SiteTile {site} />`
 <div
 	class={['tile t-panel', { large }]}
 	role="group"
-	aria-label="{site.name}, {site.trouble_total} of {devicesText(site.devices)} in trouble"
+	aria-label="{site.name}, {attentionText(site.states)}"
 	data-site={site.name}
 	data-fit
 	{@attach roving()}

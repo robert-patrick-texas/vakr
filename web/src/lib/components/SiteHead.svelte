@@ -3,7 +3,8 @@
 What tells one site from another, and what a person can do with it: the first lines of its page (UI-009,
 12.1, META-006, META-015; Appendix E.62 #8).
 
-The worst state of its devices stands beside the name, with how many are in trouble. The line under it
+The worst state of its devices stands beside the name, with how many are in trouble, and apart from them how
+many nobody can judge. The line under it
 has the code, the region, the organizations that hirdir gives the devices, and the time at the site. The
 links go to its devices and interfaces as lists, to its form for an admin, and to its record in hirdir.
 
@@ -16,8 +17,7 @@ Example: `<SiteHead {site} rows={devices.rows} />`
 	import { formatZoned, knownZone } from '#lib/format/time.ts';
 	import SourceLink from '#lib/inventory/SourceLink.svelte';
 	import { devicesHref, interfacesHref } from '#lib/links.ts';
-	import { devicesText } from '#lib/sites/board.ts';
-	import { inTrouble } from '#lib/sites/groups.ts';
+	import { attentionText, devicesText } from '#lib/sites/board.ts';
 	import StatusBadge from './StatusBadge.svelte';
 
 	interface Props {
@@ -27,7 +27,9 @@ Example: `<SiteHead {site} rows={devices.rows} />`
 	}
 
 	const { site, rows }: Props = $props();
-	const bad = $derived(rows?.filter(inTrouble).length ?? 0);
+	const attention = $derived(
+		attentionText((rows ?? []).map(({ status }) => ({ ...status, count: 1 })))
+	);
 	const worst = $derived(rows?.[0]?.status ?? null);
 	const operators = $derived([...new Set((rows ?? []).flatMap((r) => r.operator ?? []))].sort());
 	const polled = $derived((rows ?? []).some((r) => r.status.bucket !== 'offline'));
@@ -48,10 +50,8 @@ Example: `<SiteHead {site} rows={devices.rows} />`
 			<span data-testid="site-count">
 				{#if rows.length === 0}
 					no device
-				{:else if bad > 0}
-					{bad} of {rows.length} in trouble
 				{:else}
-					{devicesText(rows.length)}, none in trouble
+					{attention ?? `${devicesText(rows.length)}, none in trouble`}
 				{/if}
 			</span>
 		{/if}

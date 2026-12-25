@@ -15,6 +15,7 @@
  * @packageDocumentation
  */
 import type { DeviceRow, KindCount, SiteSummary, StateCount, TroubleRow } from '#lib/api/types.ts';
+import { isUnknown } from './trouble.ts';
 
 /** From this many devices on, a site is not a small one. */
 export const DOZENS_FROM = 12;
@@ -72,6 +73,38 @@ export function sizeOf(devices: number): SiteSize {
  */
 export const downOf = (states: readonly StateCount[]): number =>
 	states.reduce((n, s) => (s.color === 'red' ? n + s.count : n), 0);
+
+/**
+ * Say how many devices of a site are in trouble, and apart from them how many nobody can judge: a
+ * collector in trouble says nothing of the devices (invariant 2).
+ *
+ * @param states - The devices by state.
+ * @returns Such as `2 of 6 in trouble, 1 unknown`; null when no device needs a look.
+ */
+export function attentionText(states: readonly StateCount[]): string | null {
+	const all = states.reduce((n, s) => n + s.count, 0);
+	const look = states.filter((s) => s.bucket === 'attention');
+	const unknown = look.filter((s) => isUnknown(s.label)).reduce((n, s) => n + s.count, 0);
+	const trouble = look.reduce((n, s) => n + s.count, 0) - unknown;
+	if (trouble === 0) return unknown === 0 ? null : `${unknown} of ${all} unknown`;
+	return `${trouble} of ${all} in trouble${unknown > 0 ? `, ${unknown} unknown` : ''}`;
+}
+
+/**
+ * Say how many sites have trouble, and how many only have devices that nobody can judge.
+ *
+ * @param hurt - The sites with a tile.
+ * @returns Such as `5 sites have trouble. 1 site has devices that are unknown.`
+ */
+export function hurtText(hurt: readonly SiteSummary[]): string {
+	const known = hurt.filter((s) =>
+		s.states.some((c) => c.bucket === 'attention' && !isUnknown(c.label))
+	).length;
+	const sites = (n: number) => `${n} ${n === 1 ? 'site has' : 'sites have'}`;
+	const dark = hurt.length - known;
+	const first = known === 0 ? 'No site has trouble.' : `${sites(known)} trouble.`;
+	return dark === 0 ? first : `${first} ${sites(dark)} devices that are unknown.`;
+}
 
 /**
  * Cut the sites into tiles and rows of squares.

@@ -3,7 +3,7 @@
   "$id": "netops/exchange/1",
   "title": "Network operations exchange bundle",
   "description": "One document of shared records from one producer: places, devices, interfaces, circuits, links and observations. For hirdir, vakr and sunstone, and open to karvi and lldp-runner. Times are UTC. A field that is left out means the producer says nothing about it; null means the producer knows there is no value.",
-  "x-version": "1.4.0",
+  "x-version": "1.4.1",
   "x-status": "draft: not accepted yet (docs/DECISIONS.md)",
   "x-rules": {
     "missing": "A field left out, or a record left out of a full bundle, is never read as zero, as down or as deleted. Only a tombstone or record_status retired retires a record.",

@@ -985,7 +985,7 @@ def device_rows(bundle: Json) -> tuple[list[list[str]], list[str]]:
     sites = {site["id"]: site["code"] for site in bundle.get("sites", [])}
     platforms: dict[str, str | None] = {}
     for entry in bundle.get("catalog_entries", []):
-        for key in {entry["id"], entry.get("hid", entry["id"])}:
+        for key in {entry["id"], entry.get("hid") or entry["id"]}:
             platforms[key] = entry.get("platform")
     rows: list[list[str]] = []
     left: list[str] = []

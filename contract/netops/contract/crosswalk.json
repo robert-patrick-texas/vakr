@@ -3,7 +3,7 @@
  "reviewed": {
   "hirdir": "release-0.9.20 @ 8445eec; device states, the state a tool holds, rates with no side, and what 0.9.20 built: v0.9.27 @ 7c991299; the catalog in the bundle: v0.9.28 @ 53c7cfe8",
   "vakr": "main @ e72b2de; places, names, circuits and what comes from hirdir: hirdir-inventory @ 0734789; circuit rates with no side: main @ 6d4f9b2; device states and its own state in the report: main @ 3ab69ab; observed hardware, hirdir's declared hardware and sysName at the first match: main @ 784ece4; the copy of the catalog and the model recognized from it (ADR-038 phase 1b): main @ caf9f2e",
-  "sunstone": "main @ 1e437de; hirdir's HID as the key and the reader of the bundle (SI-01, SI-09), with the field names of SI-02 and SI-03: main @ fc17631",
+  "sunstone": "main @ 1e437de; hirdir's HID as the key and the reader of the bundle (SI-01, SI-09), with the field names of SI-02 and SI-03: main @ fc17631; a device's model and platform in hirdir's fields (pid, model_name, platform): main @ be83e9a",
   "karvi": "main @ 5b7a1c6",
   "lldp-runner": "main @ 7f74a82"
  },
@@ -469,25 +469,27 @@
     "I"
    ],
    "sunstone": [
-    "`devices[].platform` holds the model as free text",
+    "`devices[].pid` and `devices[].model_name`, as hirdir names them, and the same on `externals[]`; filled from hirdir by `sunstone import`",
     "I"
    ],
    "lldp-runner": [
     "`system.manufacturer`, `system.model` (observed)",
     "I"
    ],
-   "mapping": "sunstone's platform maps to pid only by hand: it is free text. SI-04 adds hirdir's fields. sunstone is to rename its platform to model, since platform is the operating system family in hirdir, karvi and the contract (the Architect, 2026-12-20).",
-   "tags": [
-    "homonym",
-    "lossy"
-   ],
+   "mapping": "Direct. sunstone takes hirdir's `pid` and `model_name` since 0.16.0 (not released), where its `platform` held the model as free text; its `platform` is now the operating system family (D-10, the Architect, 2026-12-20). SI-04 adds `vendor` and `catalog_entry_hid`.",
+   "tags": [],
    "evidence": [
     "hirdir@8445eec:src/hirdir/api/records.py:1594-1595",
-    "lab-evidence/sunstone/02b-device-exa-before.json",
-    "sunstone@1e437de:docs/DECISIONS.md:178-189",
     "vakr@784ece4:src/vakr/adapters/sqlite/metadata/sql/0018_observed_hardware.sql:19-22",
     "vakr@784ece4:src/vakr/inventory/source/report_hardware.py:75-76",
-    "vakr@caf9f2e:tests/unit/query/test_query_hardware_model.py:96-119"
+    "vakr@caf9f2e:tests/unit/query/test_query_hardware_model.py:96-119",
+    "sunstone@be83e9a:backend/src/sunstone/model.py:251-254",
+    "sunstone@be83e9a:backend/src/sunstone/model.py:541-544",
+    "sunstone@be83e9a:backend/src/sunstone/bundle.py:361-362",
+    "sunstone@be83e9a:backend/tests/test_bundle.py:111-112",
+    "sunstone@be83e9a:backend/tests/test_bundle.py:235-236",
+    "sunstone@be83e9a:backend/tests/test_rules.py:417-456",
+    "sunstone@be83e9a:docs/DECISIONS.md:257-263"
    ]
   },
   {
@@ -501,6 +503,10 @@
     "`catalog_entries.platform`, the model's usual platform, and `items.platform`, an item's own; written on each entry, and on each device as its own else its model's (P-393)",
     "P"
    ],
+   "sunstone": [
+    "`devices[].platform` and `externals[].platform`, filled from hirdir by `sunstone import`; rules, locks and search take it, and the simulator takes `cisco_nxos` as NX-OS",
+    "I"
+   ],
    "karvi": [
     "CSV `platform`, normalized to a built-in name such as `cisco_ios` (`cisco_iosxe` and `cisco_xe` read as `cisco_ios`); drives commands",
     "I"
@@ -509,15 +515,19 @@
     "`system.version` from sysDescr (version, not family)",
     "I"
    ],
-   "mapping": "Decided 2026-12-20 (D-10): the platform is the operating system family, as NetBox, Nautobot, Nornir and karvi name it. hirdir's catalog holds each model's usual platform, and a device has its own where it differs. karvi's CSV platform takes it as it is, once hirdir writes it. Same word, other meaning: sunstone's platform is the model, until sunstone renames it model (the Architect, 2026-12-20).",
+   "mapping": "Decided 2026-12-20 (D-10): the platform is the operating system family, as NetBox, Nautobot, Nornir and karvi name it. hirdir's catalog holds each model's usual platform, and a device has its own where it differs. karvi's CSV platform takes it as it is, once hirdir writes it. sunstone's `platform` is the operating system family since 0.16.0 (not released); it held the model before, which is now `pid` and `model_name` (the Architect, 2026-12-20).",
    "tags": [
-    "homonym",
     "gap"
    ],
    "evidence": [
     "karvi@5b7a1c6:internal/inventoryload/load.go:297",
     "lldp-runner@7f74a82:src/lldp_runner/classify.py:375-385",
-    "karvi@5b7a1c6:platform/resolve.go:12-25"
+    "karvi@5b7a1c6:platform/resolve.go:12-25",
+    "sunstone@be83e9a:backend/src/sunstone/model.py:255-256",
+    "sunstone@be83e9a:backend/src/sunstone/bundle.py:363",
+    "sunstone@be83e9a:backend/tests/test_bundle.py:113",
+    "sunstone@be83e9a:backend/tests/test_rules.py:434-456",
+    "sunstone@be83e9a:backend/src/sunstone/discovery.py:1695"
    ]
   },
   {

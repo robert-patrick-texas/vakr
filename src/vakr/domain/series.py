@@ -5,20 +5,18 @@ collector, in this window". Three rules make it honest:
 
 - every query has a bounded ``TimeWindow`` and a ``max_points`` cap
   (API-006); ``truncated`` says when the cap cut the answer short;
-- a gap is a point whose value is ``None``, never a missing point and never
-  zero: an observation without a value stays in the series, and every rollup
-  bucket in the window appears even when it holds no data (STORE-012);
-- ``resolutions`` discloses which tier produced each part of the window and
-  at what bucket width, so a graph spanning the native/rollup boundary says
-  so instead of silently mixing them (STATE-005, DB-006).
+- a gap is a point whose value is ``None``, never a missing point and never zero: an
+  observation without a value stays in the series, and every rollup bucket in the
+  window appears even when it holds no data (STORE-012);
+- ``resolutions`` discloses which tier produced each part of the window and at what bucket
+  width, so a graph over the native/rollup boundary says so (STATE-005, DB-006).
 
 Dependencies:
     vakr.domain.observations: Metric values come from observation fields.
     vakr.domain.checks, timestamps: Shared invariant checks.
 
 Safety:
-    Points are ordered and unique by timestamp; construction refuses
-    duplicates, so a boundary query cannot double-count a sample.
+    Points are ordered and unique by timestamp, so no boundary query counts a sample twice.
 
 Example:
     >>> Metric.LOSS_PCT.observation_type, Metric.IN_BPS.observation_type
@@ -195,9 +193,8 @@ class SeriesPoint:
         quality: Quality of the underlying sample or union over the bucket.
         minimum: Bucket minimum for bucketed points, else ``None``.
         maximum: Bucket maximum for bucketed points, else ``None``.
-        first: When the first sample of a bucket was taken, or ``None`` without a sample. A
-            sample without a value counts. Rollups keep no times: they count from their start.
-        last: When the last sample of a bucket was taken. Rollups count to their end.
+        first: When a bucket's first sample was taken, with or without a value; a rollup's start.
+        last: When its last sample was taken; a rollup counts to its end.
     """
 
     timestamp: datetime

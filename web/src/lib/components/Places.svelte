@@ -91,6 +91,13 @@ Example: `<Places site="Depot" region="Americas" name={row.name} kind="device" {
 		font-size: 0.87rem;
 		line-height: 1.1rem;
 	}
+	/* A notice above it goes into that room itself: the places stand right under it, and never behind it. */
+	:global(.notes:has(+ .places)) {
+		margin-top: -0.45rem;
+	}
+	:global(.notes) + .places {
+		margin-top: -0.2rem;
+	}
 	ol {
 		display: flex;
 		flex-wrap: wrap;

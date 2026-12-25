@@ -37,6 +37,40 @@ async function open(
 	await settled(page);
 }
 
+/**
+ * Read each row as the eye does: the letters of its name that nothing cuts off.
+ *
+ * @param page - The page.
+ * @returns The names, and whether a number stands past the edge of its row.
+ */
+async function seenNames(page: Page): Promise<{ name: string; over: boolean }[]> {
+	return devices(page).evaluateAll((rows) =>
+		rows.map((row) => {
+			const edge = row.getBoundingClientRect().right;
+			const texts = document.createTreeWalker(
+				row.querySelector('.name') as Element,
+				NodeFilter.SHOW_TEXT
+			);
+			// The letters of the name that the eye sees: those that no box around them cuts off.
+			let name = '';
+			for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+				const box = text.parentElement as HTMLElement;
+				if (box.closest('.sr-only')) continue;
+				const cut =
+					box.scrollWidth > box.clientWidth ? box.getBoundingClientRect().right : Infinity;
+				for (let i = 0; i < (text.textContent ?? '').length; i++) {
+					const letter = document.createRange();
+					letter.setStart(text, i);
+					letter.setEnd(text, i + 1);
+					if (letter.getBoundingClientRect().right <= cut) name += text.textContent?.[i];
+				}
+			}
+			const numbers = [...row.querySelectorAll('.num')].map((n) => n.getBoundingClientRect().right);
+			return { name: name.trim(), over: numbers.some((right) => right > edge) };
+		})
+	);
+}
+
 for (const [letters, prefix] of [
 	[31, 'depot-building-07-access-sw-'],
 	[49, 'depot-building-07-access-switch-floor-03-west-']
@@ -54,28 +88,13 @@ for (const [letters, prefix] of [
 			}), '?sort=name'); // prettier-ignore
 		await list(page).getByRole('button', { name: /switches no trouble/ }).click(); // prettier-ignore
 		await expect(devices(page).nth(20)).toBeVisible();
-		const seen = await devices(page).evaluateAll((all) =>
-			all.map((row) => {
-				const name = row.querySelector('.name') as HTMLElement;
-				const [head, tail] = ['.head', '.tail'].map((s) => name.querySelector(s) as HTMLElement);
-				const [numbers, edge] = [row.querySelector('.nums'), row].map((e) =>
-					(e as HTMLElement).getBoundingClientRect()
-				);
-				if (!head || !tail || !numbers || !edge) throw new Error('a part of the row is missing');
-				return {
-					whole: head.scrollWidth <= head.clientWidth,
-					end: tail.scrollWidth <= tail.clientWidth ? tail.textContent : 'cut',
-					room: Math.round(name.getBoundingClientRect().width / edge.width * 100),
-					over: numbers.right <= edge.right
-				};
-			})
-		); // prettier-ignore
-		expect(new Set(seen.map((s) => s.end)).size).toBe(seen.length); // no two rows read the same
+		const seen = await seenNames(page);
+		expect(new Set(seen.map((s) => s.name)).size).toBe(seen.length); // no two rows read the same
 		for (const row of seen) {
-			expect(row.over).toBe(true);
-			expect(row.end).toMatch(/\d{3}$/);
-			if (letters === 31) expect(row.whole).toBe(true);
-			else expect(row.room).toBeGreaterThan(65); // the whole width beside the state
+			expect(row.over).toBe(false);
+			expect(row.name).toMatch(/\d{3}$/);
+			if (letters === 31) expect(row.name).toHaveLength(letters);
+			else expect(row.name.length).toBeGreaterThan(25); // more than the 25 of before
 		}
 		// A screen reader hears the name whole, as one word.
 		const row = devices(page).nth(20);

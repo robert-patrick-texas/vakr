@@ -40,6 +40,17 @@ test('E.62 #19, #20: region, site, device and interface are links, and the range
 	await expect(place.getByRole('listitem')).toHaveText(['Austin']); // in no region
 });
 
+test('E.62 #19, UI-011: a notice above the page covers no link of the place', async ({ page }) => {
+	const { devices } = fixtures();
+	await signIn(page);
+	await page.goto(`/devices/${devices['core1']}`); // a collector of the seed is silent
+	await settled(page);
+	const notice = await page.locator('[data-state="partial"]').first().boundingBox();
+	const place = await page.getByTestId('places').boundingBox();
+	expect(place?.y).toBeGreaterThanOrEqual((notice?.y ?? 0) + (notice?.height ?? 0));
+	expect(notice?.y).toBeGreaterThan(48); // and the notice is clear of the menu
+});
+
 test('E.62 #21: Previous and Next go through the list that the person came from', async ({
 	page
 }) => {

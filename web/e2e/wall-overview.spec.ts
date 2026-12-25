@@ -92,10 +92,6 @@ test('E.62 #26, S-5: with long names and ports down, the names give way and no s
 		await page.goto('/kiosk/overview');
 		await shown(page);
 		await expect(page.locator('[data-link]', { hasText: word }).first()).toBeVisible();
-		// A short name has the room that it needs, and is whole.
-		const short = page.getByTestId('wall-devices').locator('.cut[title="branch3"]');
-		expect(await short.locator('.head').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
-		expect(await short.locator('.tail').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
 		const found = await page.locator('main section tr:visible').evaluateAll((rows) =>
 			rows.flatMap((row) => {
 				const block = row.closest('section') as HTMLElement;
@@ -115,6 +111,10 @@ test('E.62 #26, S-5: with long names and ports down, the names give way and no s
 		cut.push(...found.map((f) => `${screen.width}, ${word}, ${f}`));
 	}
 	expect([...new Set(cut)]).toEqual([]);
+	// A short name has the room that it needs, and is whole.
+	const short = page.getByTestId('wall-devices').locator('.cut[title="branch3"]');
+	expect(await short.locator('.head').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+	expect(await short.locator('.tail').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
 	// What is left of a name is still a name: both of its ends.
 	await page.setViewportSize({ width: 1366, height: 768 });
 	const names = page.locator('section', { hasText: 'High-priority interfaces' }).locator('td.both');

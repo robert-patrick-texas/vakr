@@ -13,6 +13,7 @@ Example: `<Radar rows={rows} who={['…']} {order} size={480} shadow="shadow" />
 	import { some } from '#lib/format/counts.ts';
 	import type { DelayRow } from '#lib/api/types.ts';
 	import { deviceHref } from '#lib/links.ts';
+	import { fit } from './letters.ts';
 	import Mark from './Mark.svelte';
 	import { byPlace, markState, namedRows, placed, views } from './marks.ts';
 	import Name from './Name.svelte';
@@ -35,6 +36,8 @@ Example: `<Radar rows={rows} who={['…']} {order} size={480} shadow="shadow" />
 	const NAMES = 7;
 	/** Room at both sides for the names of the regions, which stand outside the circle. */
 	const SIDE = 84;
+	/** Room for the name of a region beside the circle, up to the edge of the drawing. */
+	const REGION = SIDE + 22;
 	const width = $derived(size + 2 * SIDE);
 	const centre = $derived(size / 2);
 	const across = $derived(width / 2);
@@ -77,7 +80,7 @@ Example: `<Radar rows={rows} who={['…']} {order} size={480} shadow="shadow" />
 				x: x + SIDE,
 				// Over the circle a name stands on its line, and under it the name hangs from it.
 				y: y + 4 - Math.cos(angle) * 5,
-				text: part.name.length > 14 ? `${part.name.slice(0, 13)}…` : part.name,
+				text: fit(part.name, REGION),
 				anchor: side > 0.35 ? 'start' : side < -0.35 ? 'end' : 'middle'
 			};
 		})

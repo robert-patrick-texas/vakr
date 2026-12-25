@@ -8,7 +8,7 @@ import type uPlot from 'uplot';
 import { describe, expect, it } from 'vitest';
 import type { GraphView, PositionLatency, Series } from '#lib/api/types.ts';
 import { byteSize, unmeasured } from '#lib/format/volume.ts';
-import { isMeasured, rateUnit, stackOf, stackTime } from './bands.ts';
+import { gapWords, isMeasured, rateUnit, stackOf, stackTime } from './bands.ts';
 import {
 	delayRange,
 	delayWords,
@@ -151,8 +151,10 @@ describe('stacked bands (E.63 #23)', () => {
 	});
 	it('names the stretches without a sum', () => {
 		const late = circuit('l', traffic([null, null, null, null, 9, 9], [1, 1, 1, 1, 1, 1]));
-		expect(stackOf([late], 'in', SPAN).gaps).toEqual([[T(0), T(4)]]);
+		const stack = stackOf([late], 'in', SPAN);
+		expect(stack.gaps).toEqual([{ start: T(0), end: T(4), names: ['l'] }]);
 	});
+
 	it('says the time of the newest sum once a circuit has no value of its last poll (E.58 #19)', () => {
 		const polled = (c: typeof a) => ({ ...c, view: { ...c.view,
 			series: c.view.series.map((s) => ({ ...s, interval_seconds: 60 })) } }); // prettier-ignore
@@ -166,6 +168,23 @@ describe('stacked bands (E.63 #23)', () => {
 			'Mbit/s',
 			'bit/s'
 		]);
+	});
+});
+
+describe('whose gap it is (E.63 #23)', () => {
+	const named = (id: string, view: GraphView) => ({ id, name: id, view });
+	it('names the circuit without data, and never one that was measured', () => {
+		const well = named('well', traffic([1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1]));
+		const late = named('late', traffic([null, null, null, null, 9, 9], [1, 1, 1, 1, 1, 1]));
+		const stack = stackOf([well, late], 'in', [T(0), T(5)]);
+		expect(stack.gaps.map((g) => g.names)).toEqual([['late']]);
+		// One that missed a part of that time is no reason for it; two that share it are.
+		const part = named('part', traffic([1, 1, null, null, 1, 1], [1, 1, 1, 1, 1, 1]));
+		expect(stackOf([part, late], 'in', [T(0), T(5)]).gaps[0]?.names).toEqual(['late']);
+		const rest = named('rest', traffic([1, 1, 1, null, null, null], [1, 1, 1, 1, 1, 1]));
+		expect(stackOf([late, rest], 'in', [T(0), T(5)]).gaps[0]?.names).toEqual(['late', 'rest']);
+		expect(gapWords(stack, 'UTC', T(5))).toBe('late 10:00 to 10:04');
+		expect(gapWords(stackOf([well], 'in', [T(0), T(5)]), 'UTC', T(5))).toBe('');
 	});
 });
 

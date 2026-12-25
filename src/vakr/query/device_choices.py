@@ -25,6 +25,7 @@ from uuid import UUID
 from vakr.domain.device_terms import UNKNOWN_KIND, DeviceTerm, TermBy
 from vakr.domain.enums import AdminState
 from vakr.domain.errors import ValidationError
+from vakr.domain.ids import SiteId
 from vakr.domain.name_patterns import MAX_PATTERN_LENGTH, require_pattern
 from vakr.logic.natural import natural_key
 from vakr.query.catalog_index import CatalogIndex
@@ -61,7 +62,8 @@ class DeviceChoices:
     """What fits a text.
 
     Attributes:
-        rows: The first terms: patterns, then groups of devices, then single devices.
+        rows: The first terms: a pattern that was typed with ``*`` or ``?``; else a whole name,
+            then groups of devices, then single devices, and last the text as the start of a name.
         total: How many fit.
     """
 
@@ -89,15 +91,20 @@ def device_choices(overview: OverviewQueries, text: str, limit: int = DEFAULT_CH
     needle = text.strip()
     live = [d for d in index.devices.values() if d.admin_state is not AdminState.RETIRED]
     kinds = {kind_of(d, seen) for d in live}
-    found = [*_patterns(needle), *_records(index, kinds, needle.casefold())]
+    most = max(1, min(limit, MAX_CHOICES))
+    fits, patterns = _records(index, kinds, needle.casefold()), list(_patterns(needle))
+    if set("*?") & set(needle):
+        found = [*patterns, *fits][:most]
+    else:  # nobody asked for a pattern, and it may match nothing: it is the last one
+        found = [*fits[: max(1, most - len(patterns))], *patterns][:most]
     rows = []
-    for term, label in found[: max(1, min(limit, MAX_CHOICES))]:
+    for term, label in found:
         selector = Selector(index, (term,), lambda: seen)
         count = sum(selector.covers(d, d.site_id) for d in live)
         word = term.value if isinstance(term.value, str) else None
         record = term.value if isinstance(term.value, UUID) else None
         rows.append(DeviceChoice(term.by.value, record, word, label, count))
-    return DeviceChoices(tuple(rows), len(found))
+    return DeviceChoices(tuple(rows), len(fits) + len(patterns))
 
 
 def _patterns(needle: str) -> Iterator[tuple[DeviceTerm, str]]:
@@ -131,8 +138,8 @@ def _records(index: CatalogIndex, kinds: Iterable[str], needle: str
         needle: The text, case-folded.
 
     Returns:
-        list[tuple[DeviceTerm, str]]: Groups of devices first, single devices last, each in
-        natural order of its label.
+        list[tuple[DeviceTerm, str]]: What has the whole text as its name first, then groups of
+        devices, and single devices last, each in natural order of its label.
 
     Raises:
         None
@@ -156,4 +163,24 @@ def _records(index: CatalogIndex, kinds: Iterable[str], needle: str
         fits = [(t, label) for t, label in named
                 if needle in (term_name(index, t) or "").casefold()]  # fmt: skip
         out += sorted(fits, key=lambda item: natural_key(item[1]))
-    return out
+    return sorted(out, key=lambda item: _own_name(index, item[0]).casefold() != needle)
+
+
+def _own_name(index: CatalogIndex, term: DeviceTerm) -> str:
+    """Return the name that a person knows a record by: a site or a region without its path.
+
+    Args:
+        index: The inventory.
+        term: The term.
+
+    Returns:
+        str: Such as ``Mesa`` for ``Mesa (Americas > West)`` and ``West`` for ``Americas > West``.
+
+    Raises:
+        None
+    """
+    if term.by is TermBy.SITE and isinstance(term.value, UUID):
+        site = index.sites.get(SiteId(term.value))
+        return site.name if site else ""
+    name = term_name(index, term) or ""
+    return name.rsplit(" > ", 1)[-1] if term.by is TermBy.REGION else name

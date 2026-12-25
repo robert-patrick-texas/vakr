@@ -98,7 +98,7 @@ Every section has a title, a drawing (`look`), a width (full or half), and a hei
 | Facts, hardware, discovery | `facts`, `hardware`, `discovery` | What the device's own page shows under its graphs | Any device |
 | Interface graphs | `interface_graphs` | A graph for each interface | `traffic`, `use`, `packets`, `errors` (errors and drops), `state` (admin and oper state over time, 7 days at most); devices; [which interfaces](#which-interfaces); 1 to 24, 12 by default; collector |
 | Interface table | `interface_table` | Interfaces with current values | Devices; which interfaces; 1 to 500 rows, 100 by default |
-| Devices on a plot | `devices` | The chosen devices | `radar`, `usual` (against usual), `delay_loss`, `map` (latency map), `bars`, `columns`, `dots`, `squares`, `strips`; devices; for each site `one`, `two` (the best and the worst two) or `all`; collector |
+| Devices on a plot | `devices` | The chosen devices | `radar`, `usual` (against usual), `delay_loss`, `map` (latency map), `bars`, `columns`, `dots`, `squares`, `strips`; devices; for each site `one`, `two` (the best and the worst two) or `all`; collector. Squares and strips always have every device of a site, so that none that is down is hidden |
 | A graph for each site | `site_graphs` | One device's ping for each site, the site with the worst device first | `ping`, or `ping_wan` for the ping over the use of the site's WAN circuits; devices; 1 to 100 sites, 24 by default; collector |
 | Stacked bands | `bands` | The traffic of 1 to 4 circuits, one on the other | `inbound`, `outbound`, `together`, or `three` graphs; collector |
 | Needs attention | `attention` | Devices in trouble, the worst first | `names` (by site, with names, as on the [overview](web-ui.md#the-overview); at most 12 of a site) or `list` (one line for each device, with **Previous** and **Next** to reach them all); devices; 1 to 100 rows |
@@ -149,7 +149,7 @@ Every plot shows the delay as the median of the last three polls, against the us
 
 **A graph for each site** can show the use of the site's WAN circuits under its ping. A loss that comes when a circuit is full then stands right above the peak.
 
-**Stacked bands** put up to four circuits on each other, the first at the bottom. Where one of them was not measured there is a gap, because a sum without it would read as less traffic. A circuit without any reading in the window is left out, and a line says so. The table has the volume of each circuit inbound, outbound and together, its share, and the time that was not measured. **Three graphs** share one scale.
+**Stacked bands** put up to four circuits on each other, the first at the bottom. Where one of them was not measured there is a gap, because a sum without it would read as less traffic. The grey names that circuit, and a line above the graphs says when. A circuit without any reading in the window is left out, and a line says so. The table has the volume of each circuit inbound, outbound and together, its share, and the time that was not measured. **Three graphs** share one scale.
 
 ## Which devices
 
@@ -164,7 +164,7 @@ A selection is a list of terms. Each term names a device, a site, a region (with
 
 **A kind** is the type of the model that vakr recognizes in the model catalog, such as `router`. Where vakr recognizes none, it is the type that hirdir gives. A device with neither has the kind `Kind not known`; vakr does not guess from the name.
 
-In the editor, type a part of a name in **Add devices**: groups, sites, kinds and devices that fit come up, each with the number of devices that it covers. A text with `*` or `?` is a pattern. Enter takes the first of them, a whole name before a pattern. Select **with** on a term to turn it to **without**. The number beside the box counts the devices of the whole selection. `GET /api/v1/dashboards/choices?q=mesa` finds the same terms.
+In the editor, type a part of a name in **Add devices**: groups, sites, kinds and devices that fit come up, each with the number of devices that it covers. A text with `*` or `?` is a pattern. Enter takes the first of them: a whole name, such as `Mesa DC1`, comes before the rest. The text as the start of a name stands last. Select **with** on a term to turn it to **without**. The number beside the box counts the devices of the whole selection. `GET /api/v1/dashboards/choices?q=mesa` finds the same terms.
 
 ## Which interfaces
 

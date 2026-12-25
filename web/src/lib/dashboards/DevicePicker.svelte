@@ -40,16 +40,9 @@ Example: `<DevicePicker bind:terms={w.devices} {words} total={12} />`
 				(c.by !== 'pattern' || patterns < MOST_PATTERNS)
 		)
 	);
-	/**
-	 * Tell whether a person typed the whole name: it comes before a pattern that starts so.
-	 *
-	 * @param c - The choice.
-	 * @returns True for a device or a group of that name.
-	 */
-	const exact = (c: DeviceChoice) =>
-		c.by !== 'pattern' && q !== '' && c.label.toLowerCase().endsWith(` ${q.toLowerCase()}`);
+	/** In the order of the answer: Enter takes the first, a whole name before a pattern (E.63 #9). */
 	const options = $derived(
-		[...free.filter(exact), ...free.filter((c) => !exact(c))].map((c) => ({
+		free.map((c) => ({
 			key: termKey(c),
 			label: c.label,
 			note: `${c.devices} ${c.devices === 1 ? 'device' : 'devices'}`

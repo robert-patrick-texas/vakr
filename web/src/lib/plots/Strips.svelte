@@ -21,6 +21,7 @@ Example: `<Strips devices={shown} who={collectors} />`
 	import { keepEach } from '#lib/query/keep.ts';
 	import { latencyQuery } from '#lib/query/reads-page.ts';
 	import { perRequest, pingsQuery } from '#lib/query/reads-sections.ts';
+	import { STRIP_POINTS } from '#lib/query/reads-sites.ts';
 	import { groupsOf } from '#lib/query/recent-graphs.svelte.ts';
 	import { NO_KIND } from '#lib/sites/groups.ts';
 
@@ -33,15 +34,13 @@ Example: `<Strips devices={shown} who={collectors} />`
 	}
 
 	const { devices, who, brief = false }: Props = $props();
-	/** Steps of a strip: 15 minutes of a day, as the lists have them (E.62 #3). */
-	const STEPS = 96;
 	const patterns = $props.id();
 	const page = frameOf();
 	const ids = $derived(devices.map((d) => d.device_id));
 	const now = createQuery(() => latencyQuery(ids, page().moment));
 	const pings = createQueries(() => ({
 		queries: groupsOf(ids, perRequest(page().window) * 2).map((g) =>
-			pingsQuery(g, page().window, STEPS)
+			pingsQuery(g, page().window, STRIP_POINTS)
 		)
 	}));
 	const keepRows = keepEach<DelayRow>((row) => row.device_id);

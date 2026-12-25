@@ -89,7 +89,7 @@ Example: `<SiteGraphs {view} number={0} />`
 	shown={sites.length}
 	total={choice.view.total}
 	first={view.sites.length}
-	noun="sites"
+	noun="cards"
 />
 
 <style>

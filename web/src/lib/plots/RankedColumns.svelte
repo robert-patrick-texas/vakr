@@ -9,6 +9,7 @@ Example: `<RankedColumns ranks={ranked(rows, who, true)} {who} {order} end={200}
 -->
 <script lang="ts">
 	import Bar from './Bar.svelte';
+	import { fit } from './letters.ts';
 	import Mark from './Mark.svelte';
 	import { markState, placed } from './marks.ts';
 	import Name from './Name.svelte';
@@ -32,7 +33,8 @@ Example: `<RankedColumns ranks={ranked(rows, who, true)} {who} {order} end={200}
 	const wide = $derived((width - LEFT - 8) / most);
 	const thick = $derived(Math.min(22, (wide - 6) / Math.max(1, who.length)));
 	const y = $derived((ms: number) => TOP + (1 - Math.min(ms, end) / end) * (H - TOP - FOOT));
-	const short = (name: string) => (name.length > 18 ? `${name.slice(0, 17)}…` : name);
+	/** A name goes down and to the left: it ends over the foot, and the first one before the left edge. */
+	const ROOM = 116;
 </script>
 
 {#snippet name(r: Rank, left: number)}
@@ -41,8 +43,7 @@ Example: `<RankedColumns ranks={ranked(rows, who, true)} {who} {order} end={200}
 		transform="translate({left + wide / 2 + 4} {H - FOOT + 14}) rotate(-40)"
 		text-anchor="end"
 	>
-		{r.signs}
-		{short(r.name)}
+		{fit(`${r.signs} ${r.name}`.trim(), ROOM, r.signs !== '')}
 	</text>
 {/snippet}
 

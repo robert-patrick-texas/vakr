@@ -412,14 +412,18 @@ def test_e61_20_the_search_offers_terms_with_the_devices_that_they_cover() -> No
         assert answer.status_code == 200, answer.text
         return [(r["by"], r["label"], r["devices"]) for r in answer.json()["rows"]]
 
+    pattern = ("pattern", "names like mesa*", 3)
     assert rows(q="mesa") == [
-        ("pattern", "names like mesa*", 3), ("site", "site Mesa (Americas > West)", 3),
+        ("site", "site Mesa (Americas > West)", 3),
         ("device", "device mesa-core-01", 1), ("device", "device mesa-rtr-01", 1),
-        ("device", "device mesa-rtr-02", 1)]  # fmt: skip
+        ("device", "device mesa-rtr-02", 1), pattern]  # fmt: skip
+    assert rows(q="mesa", limit=2) == [("site", "site Mesa (Americas > West)", 3), pattern]
+    assert rows(q="MESA")[0] == ("site", "site Mesa (Americas > West)", 3)  # a whole name
+    assert rows(q="west")[0] == ("region", "region Americas > West", 4)  # without what holds it
     assert rows(q="*-rtr-0?") == [("pattern", "names like *-rtr-0?", 3)]
-    assert rows(q="americas", limit=2)[1:] == [("region", "region Americas", 4)]
-    assert rows(q="example")[1:] == [("operator", "organization Example Org", 1)]
-    found = vera.get(f"{PAGES}/choices", params={"q": "example"}).json()["rows"][1]
+    assert rows(q="americas", limit=2)[:1] == [("region", "region Americas", 4)]
+    assert rows(q="example")[:1] == [("operator", "organization Example Org", 1)]
+    found = vera.get(f"{PAGES}/choices", params={"q": "example"}).json()["rows"][0]
     assert (found["id"], found["text"]) == (str(OPERATOR), None)
     everything = vera.get(f"{PAGES}/choices", params={"limit": 50}).json()
     assert everything["total"] == len(everything["rows"]) == 14

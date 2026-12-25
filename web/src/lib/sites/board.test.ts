@@ -9,7 +9,6 @@ import {
 	barParts,
 	calmMark,
 	deviceSquares,
-	hurtText,
 	inPlace,
 	kindLines,
 	renewedBoard,
@@ -19,6 +18,7 @@ import {
 	sizeOf,
 	troubleKey
 } from './board.ts';
+import { calmText, hurtText, placesText } from './board-words.ts';
 import { NOBODY, device, many, site, state, trouble } from './testkit.ts';
 
 it('puts the most devices Down first, and the others by their size', () => {
@@ -151,4 +151,29 @@ it('never counts what nobody can judge as trouble (invariant 2)', () => {
 	expect(hurtText([dark, dark])).toBe(
 		'No site has trouble. 2 sites have devices that are unknown.'
 	);
+});
+
+it('counts the sites that have a device, and names the devices without one apart', () => {
+	const sites = [
+		site('Mesa', [['OK', 3]]),
+		site('Elm', [['Down', 1]], many(1, 'Down')),
+		site('Depot', []),
+		site('', [['OK', 1]])
+	];
+	expect(placesText(sites)).toBe('5 devices: 4 at 2 sites, 1 without a site.');
+	expect(placesText(sites.slice(0, 3))).toBe('4 devices at 2 sites.');
+	expect(placesText(sites.slice(3))).toBe('1 device without a site.');
+	const calm = siteBoard(sites).calm.flatMap(([, list]) => list);
+	expect(calm).toHaveLength(3); // as many squares as the line says
+	expect(calmText(calm)).toBe(
+		'1 site with no trouble, 1 site without a device, the devices without a site: one square each'
+	);
+	expect(calmText([site('Mesa', [['OK', 3]])])).toBe('1 site with no trouble: one square each');
+});
+
+it('never says that all is well while a device without a site is down', () => {
+	const loose = site('', [['Down', 1]], many(1, 'Down'));
+	expect(hurtText([loose])).toBe('No site has trouble. Devices without a site have trouble.');
+	const down = site('Elm', [['Down', 1]], many(1, 'Down'));
+	expect(hurtText([down, loose])).toBe('1 site has trouble. Devices without a site have trouble.');
 });

@@ -11,6 +11,7 @@ Example: `<RankedBars ranks={ranked(rows, who, true)} {who} {order} />`
 -->
 <script lang="ts">
 	import Bar from './Bar.svelte';
+	import { fit } from './letters.ts';
 	import Mark from './Mark.svelte';
 	import { markState, placed } from './marks.ts';
 	import Name from './Name.svelte';
@@ -31,12 +32,11 @@ Example: `<RankedBars ranks={ranked(rows, who, true)} {who} {order} />`
 	const height = $derived(ranks.length * line + 22);
 	const end = $derived(rankEnd(ranks));
 	const x = $derived((ms: number) => LEFT + (Math.min(ms, end) / end) * (W - LEFT - RIGHT));
-	const short = (name: string) => (name.length > 25 ? `${name.slice(0, 24)}…` : name);
 </script>
 
 {#snippet name(r: Rank, top: number)}
 	<text class={r.signs ? 'name' : 'quiet'} x={LEFT - 8} y={top + line / 2 + 4} text-anchor="end">
-		{short(r.name)}
+		{fit(r.name, LEFT - 10, r.signs !== '')}
 	</text>
 {/snippet}
 

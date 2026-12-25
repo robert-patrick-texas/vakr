@@ -25,6 +25,7 @@ Example: `<TroubleNames view={answer} />`
 	import { groupsOf } from '#lib/query/recent-graphs.svelte.ts';
 	import { Held, Presence } from '#lib/sites/held.svelte.ts';
 	import {
+		atSites,
 		lineSince,
 		renewedLines,
 		sameLines,
@@ -136,7 +137,7 @@ Example: `<TroubleNames view={answer} />`
 
 {#snippet place(line: TroubleLine)}
 	{#if line.kind === 'unknown'}
-		at {line.sites} {line.sites === 1 ? 'site' : 'sites'}
+		{atSites(line.sites)}
 	{:else if line.site.site_id === null}
 		{line.site.name}
 	{:else}

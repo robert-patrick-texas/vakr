@@ -14,6 +14,7 @@ Example:
     (None, None)
 """
 
+from dataclasses import replace
 from typing import Any
 
 from vakr.domain.enums import AdminState
@@ -22,7 +23,10 @@ from vakr.domain.inventory import Device
 from vakr.logic.natural import natural_key
 from vakr.query.catalog_index import CatalogIndex
 from vakr.query.section_views import DeviceRef, SiteRef
-from vakr.query.views import StatusView
+from vakr.query.views import DeviceRow, StatusView
+
+PLACES = frozenset({"squares", "strips"})
+"""The plots that show states and no latency, so the worst state comes first."""
 
 
 def device_ref(index: CatalogIndex, device: Device, status: StatusView | None = None) -> DeviceRef:
@@ -42,6 +46,33 @@ def device_ref(index: CatalogIndex, device: Device, status: StatusView | None = 
     site = index.sites.get(device.site_id) if device.site_id else None
     label = index.site_label(site) if site else None
     return DeviceRef(device.id, device.name, device.site_id, label, status)
+
+
+def drawn_ref(index: CatalogIndex, row: DeviceRow, look: str) -> DeviceRef:
+    """Name a device for a plot, with what its drawing needs beside the latency.
+
+    Args:
+        index: The inventory.
+        row: The device's row.
+        look: The drawing.
+
+    Returns:
+        DeviceRef: Its name; its state for ``squares`` and ``strips``; since when, its kind
+        and the parts of its site's name for ``strips``.
+
+    Raises:
+        None
+    """
+    ref = device_ref(index, index.devices[row.device_id])
+    if look not in PLACES:
+        return ref
+    if look != "strips":
+        return replace(ref, status=row.status)
+    site = index.sites.get(ref.site_id) if ref.site_id else None
+    region = index.region_of(site)
+    return replace(ref, status=row.status, status_since=row.status_since, kind=row.kind,
+                   site_name=site.name if site else None,
+                   region=region.path if region else None)  # fmt: skip
 
 
 def beside(index: CatalogIndex, device: Device | None

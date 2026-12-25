@@ -14,7 +14,7 @@ Example: `<WallNames view={answer} />`
 	import { masterZone } from '#lib/api/session.svelte.ts';
 	import type { SiteBoardView } from '#lib/api/types.ts';
 	import { sinceWords } from '#lib/format/since.ts';
-	import { lineSince, troubleLines } from '#lib/sites/trouble.ts';
+	import { atSites, lineSince, troubleLines } from '#lib/sites/trouble.ts';
 	import WallBlock from './WallBlock.svelte';
 
 	interface Props {
@@ -57,7 +57,7 @@ Example: `<WallNames view={answer} />`
 						{/if}
 					</td>
 					<td class="cut">
-						<MiddleCut text={line.kind === 'unknown' ? `at ${line.sites} sites` : line.site.name} />
+						<MiddleCut text={line.kind === 'unknown' ? atSites(line.sites) : line.site.name} />
 					</td>
 					<td class="whole">{sinceWords(lineSince(line), masterZone(), now) ?? ''}</td>
 				</tr>

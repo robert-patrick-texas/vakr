@@ -59,7 +59,7 @@ Example: `<PlotSection {view} number={3} />`
 	{#if devices.length === 0}
 		<p class="muted">No device to draw.</p>
 	{:else if view.look === 'squares'}
-		<SiteBoard view={{ sites: selection.board, devices: selection.drawn }} only={devices} />
+		<SiteBoard view={{ sites: selection.board }} only={devices} />
 	{:else if view.look === 'strips'}
 		<Strips
 			devices={devices.slice(start, start + LINES)}

@@ -231,6 +231,9 @@ export function bandHook(bands: Band[], palette: Palette, letters = true): (u: u
 				x0 + 2 * devicePixelRatio,
 				top + 12 * devicePixelRatio
 			);
+			const room = x1 - x0 - 18 * devicePixelRatio;
+			if (band.says && ctx.measureText(band.says).width <= room)
+				ctx.fillText(band.says, x0 + 14 * devicePixelRatio, top + 12 * devicePixelRatio);
 		}
 		ctx.restore();
 	};

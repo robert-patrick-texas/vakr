@@ -235,6 +235,35 @@ def test_e63_4_a_section_that_draws_states_names_the_state_of_each_device() -> N
     assert {d.status for d in dots.devices} == {None}
 
 
+@pytest.mark.parametrize("look", ["squares", "strips"])
+@pytest.mark.parametrize("stored", list(PerSite))
+def test_e63_4_a_drawing_of_states_has_every_device_whatever_was_stored(
+    look: str, stored: PerSite
+) -> None:
+    """E.63 #4, UI-014: one device for each site never hides those that are down.
+
+    Args:
+        look: The drawing.
+        stored: The rule that the page holds.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = page_fleet()
+    answered(kit)
+    ping(kit.fleet, kit.devices["mesa-rtr-02"], None, None, None, None, None, ago=0)
+    view = kit.view(make_section(K.DEVICES, "d", look=look, per_site=stored))
+    found = plot(view)
+    assert (view.per_site, found.drawn, len(found.devices)) == ("all", 5, 5)
+    assert found.devices[0].name == "mesa-rtr-02"
+    if look == "squares":
+        mesa = next(s for s in found.board if s.name == "Mesa")
+        assert (mesa.devices, [t.name for t in mesa.trouble]) == (3, ["mesa-rtr-02"])
+
+
 def test_e63_31_squares_and_names_are_the_board_of_the_overview_for_the_chosen_devices() -> None:
     """E.63 #31: one summary for each site, equal to the overview's; only the chosen devices.
 

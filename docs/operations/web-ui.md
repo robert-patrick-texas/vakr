@@ -85,7 +85,8 @@ Device states use the colours of blueprint 12.8: red for confirmed trouble (✖ 
   - With two collectors, a cell has both values, such as "49 / 62 ms", in the order of their names. vakr never makes one number of them. The last column has a bar for each collector. Its marks are those of [the ping strips](#the-page-of-one-device), in steps of 15 minutes.
   - "Since" is known for a device that is Down. For another state, or when nobody saw the start, the cell says so.
 - **Squares** shows every site, as large as its trouble.
-  - A site with no trouble is one square, in a row with the sites of its size.
+  - The line at the top counts the devices, the sites that have one, and the devices without a site.
+  - A site with no trouble is one square, in a row with the sites of its size. A site without a device has a square too, and so have the devices without a site.
   - A site in trouble has a tile, the one with the most devices Down first. With up to 60 devices, each device is a square: large in trouble, small for the others. With more, a bar shows the whole site, and each kind of device in trouble has a line.
   - Every square has a sign beside its colour: ✖ Down, ▲ degraded, ? Unknown, ✔ OK, ○ not polled. The line above the squares names the one under the pointer or the keyboard.
   - **Tab** goes from tile to tile, and the arrow keys from square to square. **Enter** opens the device or the site.

@@ -32,7 +32,7 @@ from vakr.query.page_basis import PageBasis
 from vakr.query.page_devices import Selector
 from vakr.query.page_refs import site_ref
 from vakr.query.section_interfaces import FULLEST, Fields, interfaces_of, rows_of
-from vakr.query.section_sites import selection_of, sites_of
+from vakr.query.section_sites import per_site_of, selection_of, sites_of
 from vakr.query.section_views import SectionView
 from vakr.query.site_boards import in_trouble
 from vakr.query.views import Reading
@@ -72,11 +72,12 @@ def section_view(
         why = found.get("notes", ()) if selection.total else ()  # no device: no other reason
         found["notes"] = (*selector.notes(selection.total), *why)
     found["notes"] = (*notes, *found.get("notes", ()))
+    per_site = per_site_of(section)
     view = SectionView(
         kind=section.kind.value, title=section.title, look=section.look,
         width=section.width.value, height=section.height.value,
         collectors=tuple(c.collector_id for c in drawn), offset=offset,
-        per_site=section.per_site.value if section.per_site else None,
+        per_site=per_site.value if per_site else None,
         which=section.which.value if section.which else None, **found,
     )  # fmt: skip
     return view, telemetry

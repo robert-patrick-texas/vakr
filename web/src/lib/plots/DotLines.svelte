@@ -10,6 +10,7 @@ Example: `<DotLines ranks={ranked(rows, who, false)} {who} {order} />`
 -->
 <script lang="ts">
 	import { some } from '#lib/format/counts.ts';
+	import { fit } from './letters.ts';
 	import Mark from './Mark.svelte';
 	import { markState, placed } from './marks.ts';
 	import Name from './Name.svelte';
@@ -29,7 +30,6 @@ Example: `<DotLines ranks={ranked(rows, who, false)} {who} {order} />`
 	const scale = $derived(delayScale(ranks.flatMap((r) => r.views.map((p) => placed(p) ?? 0))));
 	const x = $derived((ms: number) => LEFT + scale.share(ms) * (W - LEFT - RIGHT));
 	const at = $derived((delay: number | null) => (delay === null ? W - RIGHT + 14 : x(delay)));
-	const short = (name: string) => (name.length > 28 ? `${name.slice(0, 27)}…` : name);
 </script>
 
 <PlotFrame
@@ -49,7 +49,7 @@ Example: `<DotLines ranks={ranked(rows, who, false)} {who} {order} />`
 		{const spots = $derived(r.views.map((p) => at(placed(p))))}
 		<Name href={r.href} site={r.ofSite ? r.name : undefined}>
 			<text class={r.signs ? 'name' : 'quiet'} x={LEFT - 14} y={y + 4} text-anchor="end">
-				{short(r.name)}
+				{fit(r.name, LEFT - 16, r.signs !== '')}
 			</text>
 		</Name>
 		{#if spots.length > 1}

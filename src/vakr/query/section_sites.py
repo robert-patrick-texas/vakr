@@ -24,7 +24,7 @@ Example:
 
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import Any
 
 from vakr.domain.dashboard_kinds import MAX_SITE_CIRCUITS, PerSite, SectionKind
@@ -41,15 +41,13 @@ from vakr.query.delay_views import CollectorCounts, DelayCollector, DelayRow, De
 from vakr.query.interface_sorts import priority_key
 from vakr.query.page_basis import PageBasis
 from vakr.query.page_devices import Selector
-from vakr.query.page_refs import device_ref
-from vakr.query.section_views import DeviceRef, SelectionView, SiteGraphView, WorstDevice
+from vakr.query.page_refs import PLACES, device_ref, drawn_ref
+from vakr.query.section_views import SelectionView, SiteGraphView, WorstDevice
 from vakr.query.site_boards import NO_SITE, in_trouble
 from vakr.query.views import DeviceRow, Reading
 
 MAX_NAMED = 500
 """Devices that a section names: one page of the device list (E.19, E.61)."""
-PLACES = frozenset({"squares", "strips"})
-"""The plots that show states and no latency, so the worst state comes first."""
 type SiteCircuits = dict[SiteId | None, tuple[tuple[InterfaceListRow, ...], int]]
 type Delays = Mapping[DeviceId, DelayRow]
 
@@ -144,31 +142,22 @@ def counted(basis: PageBasis, rows: Sequence[DeviceRow]) -> tuple[CollectorCount
             *(CollectorCounts(c, counts(seen_alone(seen, c))) for c in giving))  # fmt: skip
 
 
-def _named(index: CatalogIndex, row: DeviceRow, look: str) -> DeviceRef:
-    """Name a device for a plot, with what its drawing needs beside the latency.
+def per_site_of(section: Section) -> PerSite | None:
+    """Return how many devices of each site a section draws.
+
+    A drawing of states has them all, whatever is stored: the one device that stands for a site is
+    one that answers, so it would hide those that are down (E.63 #4).
 
     Args:
-        index: The inventory.
-        row: The device's row.
-        look: The drawing.
+        section: The definition.
 
     Returns:
-        DeviceRef: Its name; its state for ``squares`` and ``strips``; since when, its kind
-        and the parts of its site's name for ``strips``.
+        PerSite | None: The rule; ``None`` for a kind that takes none.
 
     Raises:
         None
     """
-    ref = device_ref(index, index.devices[row.device_id])
-    if look not in PLACES:
-        return ref
-    if look != "strips":
-        return replace(ref, status=row.status)
-    site = index.sites.get(ref.site_id) if ref.site_id else None
-    region = index.region_of(site)
-    return replace(ref, status=row.status, status_since=row.status_since, kind=row.kind,
-                   site_name=site.name if site else None,
-                   region=region.path if region else None)  # fmt: skip
+    return PerSite.ALL if section.look in PLACES else section.per_site
 
 
 def selection_of(
@@ -195,9 +184,9 @@ def selection_of(
         names = section.kind is SectionKind.ATTENTION and section.look == "names"
         return SelectionView(selector.text, len(rows), 0, 0, terms=selector.words,
                              board=basis.standing.board(rows) if names else ())  # fmt: skip
-    per_site, shown, latency = section.per_site or PerSite.ALL, rows, None
+    per_site, shown, latency = per_site_of(section) or PerSite.ALL, rows, None
     each: tuple[CollectorCounts, ...] = ()
-    if section.look not in PLACES or per_site is not PerSite.ALL:
+    if section.look not in PLACES:
         delays = seen_by(basis, drawn)
         latency = counts([delays[r.device_id] for r in rows])
         each = counted(basis, rows)
@@ -210,7 +199,7 @@ def selection_of(
     page = shown[offset : offset + MAX_NAMED]
     if section.look == "strips":
         page = basis.finished(page)
-    named = tuple(_named(basis.index, r, section.look) for r in page)
+    named = tuple(drawn_ref(basis.index, r, section.look) for r in page)
     more = max(len(shown) - offset - len(named), 0)
     board = basis.standing.board(shown) if section.look == "squares" else ()
     return SelectionView(

@@ -123,7 +123,7 @@ test('E.63 #9: a change of the rule or of the drawing hides no choice, and loses
 	const sites = plot.getByLabel('Of each site');
 	await expect(sites).toHaveValue('one');
 	await plot.getByLabel('Show as').selectOption('Squares');
-	await expect(sites).toHaveValue('all');
+	await expect(sites).toHaveCount(0); // squares show the state of every device (E.63 #4)
 	const houston = plot.getByRole('group', { name: /Houston Campus/ });
 	await expect(houston.locator('[data-says]')).toHaveCount(47);
 });

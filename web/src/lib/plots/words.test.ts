@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import type { DelayCounts } from '#lib/api/types.ts';
 import { drawnRows, hasPlace, namedRows, spreadWords, viewWords } from './marks.ts';
 import { ranked, rankEnd } from './ranks.ts';
+import { fit } from './letters.ts';
 import { placeLabels } from './scale.ts';
 import { AMBER, device, down, GRAY, seen, slow } from './testkit.ts';
 import { countsFor, countWords, noneWords, restWords, type Scatter } from './words.ts';
@@ -103,6 +104,15 @@ describe('names go to the devices that moved (E.63 #15)', () => {
 		const many = Array.from({ length: 9 }, (_, n) => device(`far${n}`, [slow]));
 		const mixed = namedRows([...dead, ...many], ['e'], 7).map((r) => r.name.slice(0, 3));
 		expect(mixed).toEqual(['far', 'far', 'far', 'far', 'dow', 'dow', 'dow']);
+	});
+	it('measures a name, and does not guess it from its letters (E.63 #16)', () => {
+		const wide = (text: string, bold = true) => [...text].length * (bold ? 11 : 10);
+		const label = { key: 'f', x: 380, y: 200, text: 'Frankfurt', anchor: 'start' as const, at: 370 }; // prettier-ignore
+		expect(placeLabels([label], 460)[0]?.anchor).toBe('start');
+		expect(placeLabels([label], 460, [], [], wide)[0]?.anchor).toBe('end'); // 99 px have no room there
+		expect(placeLabels([{ ...label, quiet: true }], 471, [], [], wide)[0]?.anchor).toBe('start');
+		expect(fit('mesa-rtr-01', 90, true, wide)).toBe('mesa-rt…');
+		expect(fit('mesa', 44, true, wide)).toBe('mesa');
 	});
 	it('keeps a name at the edge inside the drawing', () => {
 		const label = { key: 'f', x: 460, y: 200, text: 'Frankfurt 1/12', anchor: 'start' as const, at: 450 }; // prettier-ignore

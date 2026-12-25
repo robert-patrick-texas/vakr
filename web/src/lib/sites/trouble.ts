@@ -15,6 +15,7 @@
  * @packageDocumentation
  */
 import type { SiteSummary, StateCount, TroubleRow } from '#lib/api/types.ts';
+import { some } from '#lib/format/counts.ts';
 
 /** Devices of one site with the same fault that make one line. */
 export const MANY_AT_SITE = 3;
@@ -43,6 +44,15 @@ export type TroubleLine =
 	| (LineBase & { kind: 'device'; row: TroubleRow; site: SiteSummary })
 	| (LineBase & { kind: 'site' | 'rest'; site: SiteSummary })
 	| (LineBase & { kind: 'unknown'; sites: number });
+
+/**
+ * Say where the devices of a line over all sites are.
+ *
+ * @param sites - At how many sites; 0 when none of them has one.
+ * @returns Such as `at 3 sites`.
+ */
+export const atSites = (sites: number): string =>
+	sites === 0 ? 'without a site' : `at ${some(sites, 'site')}`;
 
 /**
  * Tell whether a state says that nobody knows how the device is.
@@ -76,11 +86,14 @@ const stateOf = (of: StateCount) => ({ label: of.label, color: of.color, icon: o
  */
 function unknownLines(sites: readonly SiteSummary[]): TroubleLine[] {
 	const states = new Map<string, { state: StateCount; count: number; sites: number }>();
-	for (const s of sites.flatMap((site) => site.states)) {
-		if (s.bucket !== 'attention' || !isUnknown(s.label)) continue;
-		const had = states.get(s.label) ?? { state: s, count: 0, sites: 0 };
-		states.set(s.label, { ...had, count: had.count + s.count, sites: had.sites + 1 });
-	}
+	for (const { site_id, states: counts } of sites)
+		for (const s of counts) {
+			if (s.bucket !== 'attention' || !isUnknown(s.label)) continue;
+			const had = states.get(s.label) ?? { state: s, count: 0, sites: 0 };
+			// The devices without a site are at none.
+			const at = had.sites + (site_id === null ? 0 : 1);
+			states.set(s.label, { ...had, count: had.count + s.count, sites: at });
+		}
 	return [...states.values()]
 		.filter(({ count }) => count >= MANY_AT_SITE)
 		.map(({ state, count, sites: at }) => ({

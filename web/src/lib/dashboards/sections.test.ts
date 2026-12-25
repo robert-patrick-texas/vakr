@@ -8,12 +8,18 @@ import { describe, expect, it } from 'vitest';
 import type { DashboardView, WidgetIn, WidgetView } from '#lib/api/types.ts';
 import { placedSections } from './placed.ts';
 import { roomOf, staysDrawn } from './rooms.ts';
-import { emptySection, lookChange, withWhich } from './sections.ts';
+import { emptySection, lookChange, showsStates, withWhich } from './sections.ts';
 
 describe('a change of one choice (E.63 #9)', () => {
 	it('shows all devices in squares and strips, where one for a site would hide the others', () => {
 		expect(lookChange('devices', 'squares')).toEqual({ look: 'squares', per_site: 'all' });
 		expect(lookChange('devices', 'strips')).toEqual({ look: 'strips', per_site: 'all' });
+		expect(['squares', 'strips', 'map', 'bars'].map(showsStates)).toEqual([
+			true,
+			true,
+			false,
+			false
+		]);
 		expect(lookChange('devices', 'map')).toEqual({ look: 'map' });
 		expect(lookChange('bands', 'three')).toEqual({ look: 'three' });
 	});

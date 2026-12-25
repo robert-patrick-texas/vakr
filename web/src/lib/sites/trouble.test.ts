@@ -5,7 +5,7 @@
  */
 import { expect, it } from 'vitest';
 import { NOBODY, many, site, trouble } from './testkit.ts';
-import { lineSince, renewedLines, sameLines, troubleLines } from './trouble.ts';
+import { atSites, lineSince, renewedLines, sameLines, troubleLines } from './trouble.ts';
 
 it('joins three devices of one site with one fault, and names fewer one by one', () => {
 	const lines = troubleLines([
@@ -53,6 +53,11 @@ it('puts what nobody can judge in one line over all sites, and last', () => {
 		['unknown', 3]
 	]);
 	expect(lines[1]).toMatchObject({ sites: 2 });
+	// The devices without a site are at none.
+	const loose = site('', [[NOBODY, 3]], many(3, NOBODY));
+	const [line] = troubleLines([loose]);
+	expect(line).toMatchObject({ kind: 'unknown', sites: 0 });
+	expect([0, 1, 3].map(atSites)).toEqual(['without a site', 'at 1 site', 'at 3 sites']);
 });
 
 it('never joins the devices without a site', () => {

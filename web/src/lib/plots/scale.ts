@@ -13,6 +13,8 @@
  * @packageDocumentation
  */
 
+import { measured, type Measure } from './letters.ts';
+
 const ENDS = [300, 1000, 3000] as const;
 const LINES = [2, 5, 20, 80, 300, 1000, 3000] as const;
 
@@ -79,9 +81,10 @@ export interface Label {
 	anchor: 'start' | 'end' | 'middle';
 	/** The mark's own x: the name may then stand at its other side, over it or under it. */
 	at?: number;
+	/** Not in bold letters. */
+	quiet?: boolean;
 }
 
-const LETTER = 6.6;
 const LINE = 13;
 /** Half the width of a mark. */
 const MARK = 6;
@@ -95,11 +98,12 @@ type Box = [number, number, number, number];
  * Work out the room that a name takes.
  *
  * @param label - The name.
+ * @param wide - Measures it.
  * @returns Its box.
  */
-function boxOf(label: Label): Box {
-	const { x, y, text, anchor } = label;
-	const long = text.length * LETTER;
+function boxOf(label: Label, wide: Measure): Box {
+	const { x, y, text, anchor, quiet } = label;
+	const long = wide(text, !quiet);
 	const left = x - (anchor === 'start' ? 0 : anchor === 'end' ? long : long / 2);
 	return [left, left + long, y - LINE, y];
 }
@@ -109,12 +113,13 @@ function boxOf(label: Label): Box {
  *
  * @param label - The name beside its mark.
  * @param width - The width of the drawing.
+ * @param wide - Measures the name.
  * @returns Beside the mark; then at its other side, over it and under it.
  */
-function placesOf(label: Label, width: number): Label[] {
+function placesOf(label: Label, width: number, wide: Measure): Label[] {
 	const { x, y, anchor, at } = label;
 	if (at === undefined) return [label];
-	const half = (label.text.length * LETTER) / 2;
+	const half = wide(label.text, !label.quiet) / 2;
 	// At an edge of the drawing the name moves inside it, and still stands over or under its mark.
 	const middle = Math.max(half, Math.min(width - half, at));
 	return [
@@ -135,15 +140,18 @@ function placesOf(label: Label, width: number): Label[] {
  * @param width - The width of the drawing; a name that would leave it is left out.
  * @param marks - The marks of the drawing.
  * @param fixed - Words that stand there already, such as the names of the regions.
+ * @param wide - Measures a name.
  * @returns Those that cover no other name.
  */
 export function placeLabels(
 	labels: readonly Label[],
 	width: number,
 	marks: readonly Spot[] = [],
-	fixed: readonly Label[] = []
+	fixed: readonly Label[] = [],
+	wide: Measure = measured
 ): Label[] {
-	const taken: Box[] = fixed.map(boxOf);
+	const box = (label: Label) => boxOf(label, wide);
+	const taken: Box[] = fixed.map(box);
 	const free = ([left, right, top, foot]: Box) =>
 		left >= 0 &&
 		right <= width &&
@@ -153,10 +161,10 @@ export function placeLabels(
 			([x, y]) => x + MARK > left && x - MARK < right && y + MARK > top && y - MARK < foot
 		);
 	return labels.flatMap((label): Label[] => {
-		const fits = placesOf(label, width).filter((l) => free(boxOf(l)));
-		const best = fits.find((l) => !covers(boxOf(l))) ?? fits[0];
+		const fits = placesOf(label, width, wide).filter((l) => free(box(l)));
+		const best = fits.find((l) => !covers(box(l))) ?? fits[0];
 		if (!best) return [];
-		taken.push(boxOf(best));
+		taken.push(box(best));
 		return [best];
 	});
 }

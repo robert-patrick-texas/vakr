@@ -3204,7 +3204,7 @@
         "type": "object"
       },
       "DeviceChoices": {
-        "description": "What fits a text.\n\nAttributes:\n    rows: The first terms: patterns, then groups of devices, then single devices.\n    total: How many fit.",
+        "description": "What fits a text.\n\nAttributes:\n    rows: The first terms: a pattern that was typed with ``*`` or ``?``; else a whole name,\n        then groups of devices, then single devices, and last the text as the start of a name.\n    total: How many fit.",
         "properties": {
           "rows": {
             "items": {

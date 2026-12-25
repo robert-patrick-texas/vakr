@@ -86,7 +86,7 @@ Example: `<LatencyMap rows={rows} collector="…" place={0} size={520} shadow="s
 			const m = s.marks.find((one) => one.p.stands_out) ?? s.marks[0];
 			if (!m) return [];
 			const right = m.x > centre;
-			return [{ key: s.key, x: m.x + (right ? 10 : -10), y: m.y + 4, text: s.name, hot: s.hot,
+			return [{ key: s.key, x: m.x + (right ? 10 : -10), y: m.y + 4, text: s.name, hot: s.hot, quiet: !s.hot,
 				anchor: right ? 'start' : 'end', at: m.x }]; // prettier-ignore
 		});
 		// What stands out has the first call on the room.
@@ -102,7 +102,7 @@ Example: `<LatencyMap rows={rows} collector="…" place={0} size={520} shadow="s
 	height={size}
 	label="Latency map from {from}: {alone
 		? `${some(sites.length, 'device')} of one site`
-		: `${some(rows.length, 'device')} at ${some(sites.length, 'site')}`}. Distance is delay. Arrow keys go from mark to mark."
+		: `${some(rows.length, 'device')} at ${some(sites.filter((s) => s.key !== NO_SITE).length, 'site')}`}. Distance is delay. Arrow keys go from mark to mark."
 >
 	{#each scale.lines as ms (ms)}
 		<circle class="gridline" cx={centre} cy={centre} r={scale.share(ms) * radius} />

@@ -105,22 +105,6 @@ export function shortAttention(states: readonly StateCount[]): string {
 }
 
 /**
- * Say how many sites have trouble, and how many only have devices that nobody can judge.
- *
- * @param hurt - The sites with a tile.
- * @returns Such as `5 sites have trouble. 1 site has devices that are unknown.`
- */
-export function hurtText(hurt: readonly SiteSummary[]): string {
-	const known = hurt.filter((s) =>
-		s.states.some((c) => c.bucket === 'attention' && !isUnknown(c.label))
-	).length;
-	const sites = (n: number) => `${n} ${n === 1 ? 'site has' : 'sites have'}`;
-	const dark = hurt.length - known;
-	const first = known === 0 ? 'No site has trouble.' : `${sites(known)} trouble.`;
-	return dark === 0 ? first : `${first} ${sites(dark)} devices that are unknown.`;
-}
-
-/**
  * Cut the sites into tiles and rows of squares.
  *
  * @param sites - The answer's sites.

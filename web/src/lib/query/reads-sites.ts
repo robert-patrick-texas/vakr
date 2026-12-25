@@ -21,8 +21,10 @@ const PAGE = 500;
 const PAGES = 4;
 /** Devices in one request for history (E.60 #10); so many lines a list shows at a time (E.62 #3). */
 export const STRIPS_PER_REQUEST = 24;
+/** Points to ask for, so that a day has its 96 steps of 15 minutes: the API keeps two spare (E.62 #3). */
+export const STRIP_POINTS = 98;
 /** The last 24 hours in steps of 15 minutes (E.62 #3). */
-const DAY = { range: '24h', max_points: 96 } as const;
+const DAY = { range: '24h', max_points: STRIP_POINTS } as const;
 
 /**
  * Every site in use with its devices by state and by kind, and those in trouble (E.60 #15).

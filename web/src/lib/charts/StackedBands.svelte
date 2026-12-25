@@ -4,7 +4,7 @@ One graph of stacked bands: one to four circuits on each other (Appendix E.63 #2
 
 The key beside the heading names the circuits from the bottom up, each with its own traffic at the
 page's mark, and then the sum. The line on top of the stack is the sum. A gap is a time at which one of them was
-not measured.
+not measured, and the grey says which one where it has the room.
 
 Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={highest} … />`
 -->
@@ -60,7 +60,10 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 		return last < 0 ? 'not measured' : `${readout(last)}${old && ` at ${old}`}`;
 	});
 	const shaded = $derived(
-		stack.gaps.map(([start, end]) => ({ start, end, kind: 'gap' as const, text: '', series: '' }))
+		stack.gaps.map(({ start, end, names }) => ({
+			...{ start, end, kind: 'gap' as const, text: '', series: '' },
+			says: names.length > 0 ? `${names.join(', ')} not measured` : ''
+		}))
 	);
 
 	/**

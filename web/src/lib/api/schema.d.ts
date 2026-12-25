@@ -3055,7 +3055,8 @@ export interface components {
          * @description What fits a text.
          *
          *     Attributes:
-         *         rows: The first terms: patterns, then groups of devices, then single devices.
+         *         rows: The first terms: a pattern that was typed with ``*`` or ``?``; else a whole name,
+         *             then groups of devices, then single devices, and last the text as the start of a name.
          *         total: How many fit.
          */
         DeviceChoices: {

@@ -11,7 +11,14 @@ Example: `<BandsSection {view} number={0} />`
 <script lang="ts">
 	import { createQueries } from '@tanstack/svelte-query';
 	import type { GraphView, InterfaceListRow, SectionView } from '#lib/api/types.ts';
-	import { FLOW_WORDS, isMeasured, rateUnit, stackOf, type Flow } from '#lib/charts/bands.ts';
+	import {
+		FLOW_WORDS,
+		gapWords,
+		isMeasured,
+		rateUnit,
+		stackOf,
+		type Flow
+	} from '#lib/charts/bands.ts';
 	import StackedBands from '#lib/charts/StackedBands.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import { keepEach } from '#lib/query/keep.ts';
@@ -95,6 +102,11 @@ Example: `<BandsSection {view} number={0} />`
 	const span = $derived(
 		[page().window.start, page().window.end].map((t) => Date.parse(t) / 1000) as [number, number]
 	);
+	/** Of the last graph: with three of them it has both directions, and so every gap. */
+	const gaps = $derived.by(() => {
+		const last = stacks.at(-1);
+		return last ? gapWords(last.stack, page().zone, span[1]) : '';
+	});
 	const missing = $derived(circuits.filter((c) => !isMeasured(c.view)).map((c) => c.name));
 	beside(() => who);
 </script>
@@ -110,6 +122,11 @@ Example: `<BandsSection {view} number={0} />`
 		{#if missing.length > 0}
 			<p class="notice t-message t-attention" role="note">
 				Not measured in this window, so not in the sum: {missing.join(', ')}.
+			</p>
+		{/if}
+		{#if gaps}
+			<p class="muted whose" data-testid="whose-gaps">
+				Grey: no sum, because a circuit was not measured. {gaps}.
 			</p>
 		{/if}
 		{#if missing.length < circuits.length}
@@ -133,3 +150,10 @@ Example: `<BandsSection {view} number={0} />`
 		<p class="muted">The volume is counted for at most 90 days.</p>
 	{/if}
 {/if}
+
+<style>
+	.whose {
+		margin: 0 0 0.3rem;
+		font-size: 0.87rem;
+	}
+</style>

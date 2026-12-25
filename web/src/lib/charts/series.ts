@@ -129,6 +129,8 @@ export interface Band {
 	kind: Marker['kind'];
 	text: string;
 	series: string;
+	/** Written in the shade, after its letter, where it has the room. */
+	says?: string;
 }
 
 /**

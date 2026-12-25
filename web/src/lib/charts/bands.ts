@@ -40,8 +40,17 @@ export interface Stack {
 	tops: (number | null)[][];
 	/** The highest sum. */
 	highest: number;
-	/** Stretches without a sum, because one of them was not measured, in Unix seconds. */
-	gaps: [number, number][];
+	/** Stretches without a sum, because one of them was not measured. */
+	gaps: Gap[];
+	/** When each circuit was not measured, for those that a gap of the sum comes from. */
+	missing: { name: string; stretches: [number, number][] }[];
+}
+
+/** A stretch without a sum, in Unix seconds, with the circuits that were not measured in it. */
+export interface Gap {
+	start: number;
+	end: number;
+	names: string[];
 }
 
 /**
@@ -109,8 +118,16 @@ export function stackOf(
 			return below[i] ?? null;
 		})
 	);
-	const gaps = gapsOf(xs, whole, span);
-	return { xs, circuits: inside, own, tops, highest: Math.max(0, ...below), gaps };
+	const missing = inside.flatMap(({ name }, k) => {
+		const times = [...(values[k] ?? [])].sort(([a], [b]) => a - b);
+		const seen = times.map(([, value]) => value !== null);
+		const stretches = gapsOf(times.map(([t]) => t), seen, span); // prettier-ignore
+		return stretches.length > 0 ? [{ name, stretches }] : [];
+	});
+	const gaps = gapsOf(xs, whole, span).map(([start, end]): Gap => {
+		return { start, end, names: reasonsOf([start, end], missing) };
+	});
+	return { xs, circuits: inside, own, tops, highest: Math.max(0, ...below), gaps, missing };
 }
 
 /**
@@ -134,6 +151,62 @@ function gapsOf(
 		.slice(1)
 		.map((x, i): [number, number] => [edges[i] ?? x, x])
 		.filter(([from, to]) => to - from > step * 2.5);
+}
+
+/**
+ * Find the circuits that a stretch without a sum comes from: the fewest that explain all of it.
+ *
+ * A circuit that missed half an hour of a day in which another one had no data is no reason for that day.
+ *
+ * @param gap - The stretch, in Unix seconds.
+ * @param missing - When each circuit was not measured.
+ * @returns Their names, the one that explains the most first.
+ */
+function reasonsOf(gap: [number, number], missing: Stack['missing']): string[] {
+	const length = (parts: readonly [number, number][]) => parts.reduce((n, [a, b]) => n + b - a, 0);
+	const without = (parts: [number, number][], [from, to]: [number, number]) =>
+		parts
+			.flatMap(([a, b]): [number, number][] => [
+				[a, Math.min(b, from)],
+				[Math.max(a, to), b]
+			]) // prettier-ignore
+			.filter(([a, b]) => b > a);
+	const names: string[] = [];
+	let left: [number, number][] = [gap];
+	// What is left at the edges, less than a hundredth, needs no reason of its own.
+	while (length(left) > length([gap]) / 100) {
+		const rests = missing.map((m) => ({ name: m.name, rest: m.stretches.reduce(without, left) }));
+		const best = rests.sort((a, b) => length(a.rest) - length(b.rest))[0];
+		if (!best || length(best.rest) >= length(left)) break;
+		names.push(best.name);
+		left = best.rest;
+	}
+	return names;
+}
+
+/** Stretches of one circuit that the words name. */
+const NAMED = 2;
+
+/**
+ * Say whose gaps a stack has: a grey stretch stands for all circuits, and one of them is the reason.
+ *
+ * @param stack - The stack.
+ * @param zone - The display zone.
+ * @param end - The end of the window, in Unix seconds.
+ * @returns Such as `ACME-7001 12-23 20:20 to 19:20`; nothing for a stack without a gap.
+ */
+export function gapWords(stack: Stack, zone: string, end: number): string {
+	const time = (t: number) => clock(t, zone, end);
+	const grey = new Set(stack.gaps.flatMap((g) => g.names));
+	return stack.missing
+		.filter((m) => grey.has(m.name))
+		.map(({ name, stretches }) => {
+			const long = [...stretches].sort(([a, b], [c, d]) => d - c - (b - a)).slice(0, NAMED);
+			const said = long.sort(([a], [c]) => a - c).map(([a, b]) => `${time(a)} to ${time(b)}`);
+			const more = stretches.length - long.length;
+			return `${name} ${said.join(', ')}${more > 0 ? ` and ${more} more` : ''}`;
+		})
+		.join('; ');
 }
 
 /**

@@ -61,18 +61,24 @@ export function emptySection(kind: Kind): WidgetIn {
 }
 
 /**
- * What changes with the drawing of a section (E.63 #9).
+ * Tell whether a drawing shows the state of each device, and so all devices of each site (E.63 #4).
  *
- * Squares and strips show the state of each device. One device for each site would hide the ones that are down
- * behind one that answers, so these drawings start with all of them.
+ * One device for each site would hide the ones that are down behind one that answers.
+ *
+ * @param look - The drawing.
+ * @returns True for squares and for the table with strips.
+ */
+export const showsStates = (look: string): boolean => look === 'squares' || look === 'strips';
+
+/**
+ * What changes with the drawing of a section (E.63 #9).
  *
  * @param kind - The kind of the section.
  * @param look - The new drawing.
  * @returns The fields to set.
  */
 export function lookChange(kind: Kind, look: string): object {
-	const states = kind === 'devices' && (look === 'squares' || look === 'strips');
-	return states ? { look, per_site: 'all' } : { look };
+	return kind === 'devices' && showsStates(look) ? { look, per_site: 'all' } : { look };
 }
 
 /** The choices that only one of the rules for interfaces takes. */

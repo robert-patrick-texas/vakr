@@ -22,12 +22,12 @@ Example: `<SiteBoard view={answer} />`
 		TILES,
 		calmMark,
 		devicesText,
-		hurtText,
 		renewedBoard,
 		sameBoard,
 		siteBoard,
 		type Board
 	} from '#lib/sites/board.ts';
+	import { calmText, hurtText, placesText } from '#lib/sites/board-words.ts';
 	import { Held, Presence } from '#lib/sites/held.svelte.ts';
 	import { inKiosk } from '#lib/state/kiosk-context.ts';
 	import OrderHeld from './OrderHeld.svelte';
@@ -35,7 +35,7 @@ Example: `<SiteBoard view={answer} />`
 	import Square from './Square.svelte';
 
 	interface Props {
-		view: Pick<SiteBoardView, 'sites' | 'devices'>;
+		view: Pick<SiteBoardView, 'sites'>;
 		/** The devices that the board covers, where it does not cover every one. */
 		only?: DeviceRef[];
 	}
@@ -56,10 +56,6 @@ Example: `<SiteBoard view={answer} />`
 		inside
 	);
 	const board = $derived(list.value);
-	const places = $derived(view.sites.filter((s) => s.site_id !== null).length);
-	const calm = $derived(
-		fresh.calm.flatMap(([, some]) => some).filter((s) => s.site_id !== null).length
-	);
 	let most = $state(TILES);
 	let says = $state('');
 
@@ -96,9 +92,8 @@ Example: `<SiteBoard view={answer} />`
 <div class="board t-panel" data-testid="site-board" {@attach follow} {@attach there.watch}>
 	<p class="line">
 		<span>
-			{view.devices.toLocaleString('en')}
-			{view.devices === 1 ? 'device' : 'devices'} at {places}
-			{places === 1 ? 'site' : 'sites'}. {hurtText(view.sites.filter((s) => s.trouble_total > 0))}
+			{placesText(view.sites)}
+			{hurtText(view.sites.filter((s) => s.trouble_total > 0))}
 		</span>
 		<!-- The square itself is heard; this is for the eye. -->
 		<b class="says" aria-hidden="true" data-testid="board-says">{says}</b>
@@ -128,8 +123,7 @@ Example: `<SiteBoard view={answer} />`
 		<!-- A wall without room for these rows still has the count of sites in its first line. -->
 		<div data-fit="quiet">
 			<h3>
-				{calm}
-				{calm === 1 ? 'site' : 'sites'} with no trouble, one square for each site
+				{calmText(fresh.calm.flatMap(([, some]) => some))}
 			</h3>
 			{#each board.calm as [size, some] (size)}
 				<div class="calm" role="group" aria-label={SIZE_WORDS[size]} {@attach roving()}>

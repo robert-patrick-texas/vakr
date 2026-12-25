@@ -13,7 +13,7 @@ Example: `<SectionControls bind:widget={entry.widget} place={0} count={3} … />
 	import { collectorName } from '#lib/plots/marks.ts';
 	import { LIMITS } from './editor.ts';
 	import { KINDS, PER_SITE, WHICH } from './kinds.ts';
-	import { lookChange, withWhich } from './sections.ts';
+	import { lookChange, showsStates, withWhich } from './sections.ts';
 	import SectionChoices from './SectionChoices.svelte';
 
 	interface Props {
@@ -135,7 +135,7 @@ Example: `<SectionControls bind:widget={entry.widget} place={0} count={3} … />
 		{#if spec.collector && collectors.length > 1}
 			{@render pick('Collector', 'collector', sources)}
 		{/if}
-		{#if widget.kind === 'devices'}
+		{#if widget.kind === 'devices' && !showsStates(read('look'))}
 			{@render pick('Of each site', 'per_site', PER_SITE)}
 		{/if}
 		{#if spec.which}{@render pick('Interfaces', 'which', rules, setWhich)}{/if}

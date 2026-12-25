@@ -12,6 +12,7 @@
  *
  * @packageDocumentation
  */
+import { some } from '#lib/format/counts.ts';
 import type { OperationOut, OperationResult, RediscoveryBatch } from '#lib/api/types.ts';
 
 /** States of an operation that has not finished. */
@@ -35,7 +36,7 @@ export function isActive(op: Pick<OperationOut, 'state'>): boolean {
  */
 export function resultText(r: OperationResult): string {
 	let words =
-		`${r.interfaces} interfaces, ${r.new} new, ${r.renumbered} renumbered, ` +
+		`${some(r.interfaces, 'interface')}, ${r.new} new, ${r.renumbered} renumbered, ` +
 		`${r.missing} missing, ${r.reviews_opened} identity reviews opened`;
 	if (r.capability_changes) words += `, ${r.capability_changes} capability changes`;
 	if (r.partial) words += ' (partial: some table came back incomplete)';
@@ -60,8 +61,8 @@ export function outcomeText(op: Pick<OperationOut, 'state' | 'result' | 'error'>
  * Say what one Discover now request for many devices did (E.48).
  *
  * @param batch - The new operations and those already waiting.
- * @returns Such as `Queued 2 device(s) for discovery; 1 already waiting.`
+ * @returns Such as `Queued 2 devices for discovery; 1 already waiting.`
  */
 export function batchText(batch: Pick<RediscoveryBatch, 'queued' | 'waiting'>): string {
-	return `Queued ${batch.queued.length} device(s) for discovery; ${batch.waiting.length} already waiting.`;
+	return `Queued ${some(batch.queued.length, 'device')} for discovery; ${batch.waiting.length} already waiting.`;
 }

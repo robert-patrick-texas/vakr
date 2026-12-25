@@ -550,7 +550,7 @@
       },
       "AttentionIn": {
         "additionalProperties": false,
-        "description": "The chosen devices that need attention, the worst first.",
+        "description": "The chosen devices that need attention: by site with names, or a line for each device.",
         "properties": {
           "devices": {
             "description": "An empty list means every device.",
@@ -607,8 +607,11 @@
             "type": "integer"
           },
           "look": {
-            "const": "standard",
-            "default": "standard",
+            "default": "names",
+            "enum": [
+              "names",
+              "list"
+            ],
             "title": "Look",
             "type": "string"
           },
@@ -11509,7 +11512,7 @@
         "type": "object"
       },
       "SelectionView": {
-        "description": "Which devices a section covers now.\n\nAttributes:\n    text: The terms in words, such as ``region Americas, without kind printer``.\n    total: Devices covered.\n    drawn: Devices to draw on a plot: all of them, or one for each site; 0 for a\n        section that is no plot.\n    more: Devices to draw that come after those in ``devices``.\n    devices: The devices to draw, what a person should see first at the start; empty\n        for a table, whose rows name them.\n    latency: How many of the covered devices stand out, for a plot of latency: no\n        answer, a loss, far from usual, or shaky (E.60). They stand first in\n        ``devices`` while all devices are drawn.\n    terms: Each term of the section in words, in its order, so that the editor can\n        name what a person chose (E.63 #9).\n    latency_each: The same counts for all collectors together and for each one alone, where\n        two or more give data: a reader can turn the plot to another one (E.63 #14).\n    board: The devices by site, as ``/site-summaries`` has all of them, for ``attention``\n        and for ``devices`` drawn as ``squares`` (E.63 #31); empty for the others.",
+        "description": "Which devices a section covers now.\n\nAttributes:\n    text: The terms in words, such as ``region Americas, without kind printer``.\n    total: Devices covered.\n    drawn: Devices to draw on a plot: all of them, or one for each site; 0 for a\n        section that is no plot.\n    more: Devices to draw that come after those in ``devices``.\n    devices: The devices to draw, what a person should see first at the start; empty\n        for a table, whose rows name them.\n    latency: How many of the covered devices stand out, for a plot of latency: no\n        answer, a loss, far from usual, or shaky (E.60). They stand first in\n        ``devices`` while all devices are drawn.\n    terms: Each term of the section in words, in its order, so that the editor can\n        name what a person chose (E.63 #9).\n    latency_each: The same counts for all collectors together and for each one alone, where\n        two or more give data: a reader can turn the plot to another one (E.63 #14).\n    board: The devices by site, as ``/site-summaries`` has all of them, for ``attention``\n        drawn as ``names`` and for ``devices`` drawn as ``squares`` (E.63 #31); empty\n        for the others.",
         "properties": {
           "board": {
             "default": [],

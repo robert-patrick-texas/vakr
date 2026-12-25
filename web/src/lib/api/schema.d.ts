@@ -1976,7 +1976,7 @@ export interface components {
         };
         /**
          * AttentionIn
-         * @description The chosen devices that need attention, the worst first.
+         * @description The chosen devices that need attention: by site with names, or a line for each device.
          */
         AttentionIn: {
             /**
@@ -2002,10 +2002,10 @@ export interface components {
             limit: number;
             /**
              * Look
-             * @default standard
-             * @constant
+             * @default names
+             * @enum {string}
              */
-            look: "standard";
+            look: "names" | "list";
             /** Title */
             title: string;
             /**
@@ -7258,7 +7258,8 @@ export interface components {
          *         latency_each: The same counts for all collectors together and for each one alone, where
          *             two or more give data: a reader can turn the plot to another one (E.63 #14).
          *         board: The devices by site, as ``/site-summaries`` has all of them, for ``attention``
-         *             and for ``devices`` drawn as ``squares`` (E.63 #31); empty for the others.
+         *             drawn as ``names`` and for ``devices`` drawn as ``squares`` (E.63 #31); empty
+         *             for the others.
          */
         SelectionView: {
             /**

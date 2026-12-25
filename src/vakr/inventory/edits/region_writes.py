@@ -24,6 +24,7 @@ from dataclasses import dataclass, replace
 from vakr.domain.errors import DomainError
 from vakr.domain.ids import RegionId
 from vakr.domain.ownership import API_MANAGED
+from vakr.domain.plurals import counted
 from vakr.domain.region_tree import RegionRef, RegionTree
 from vakr.domain.regions import MAX_REGIONS, Region, join_path, name_problem
 from vakr.inventory.edits.file_texts import file_advice
@@ -58,7 +59,8 @@ class RegionInUseError(DomainError):
         Raises:
             None
         """
-        super().__init__(f"region {name} still holds {sites} site(s) and {regions} region(s) "
+        super().__init__(f"region {name} still holds {counted(sites, 'site')} and "
+                         f"{counted(regions, 'region')} "
                          "in use: move or retire them first")  # fmt: skip
         self.sites, self.regions = sites, regions
 

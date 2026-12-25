@@ -10,6 +10,7 @@ the slowest have their names; the words of a mark name every other one.
 Example: `<Radar rows={rows} who={['…']} {order} size={480} shadow="shadow" />`
 -->
 <script lang="ts">
+	import { some } from '#lib/format/counts.ts';
 	import type { DelayRow } from '#lib/api/types.ts';
 	import { deviceHref } from '#lib/links.ts';
 	import Mark from './Mark.svelte';
@@ -106,7 +107,10 @@ Example: `<Radar rows={rows} who={['…']} {order} size={480} shadow="shadow" />
 <PlotFrame
 	{width}
 	height={size}
-	label="Radar of the delay to {rows.length} devices. The centre is the collector. Arrow keys go from device to device."
+	label="Radar of the delay to {some(
+		rows.length,
+		'device'
+	)}. The centre is the collector. Arrow keys go from device to device."
 >
 	{#each scale.lines.filter((l) => l !== 2) as ms (ms)}
 		<circle class="gridline" cx={across} cy={centre} r={scale.share(ms) * radius} />

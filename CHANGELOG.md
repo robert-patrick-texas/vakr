@@ -52,6 +52,7 @@ The overview shows the devices in trouble by name or every site as squares, each
 - **Typed text is not lost without a word** (UI-011, DB-003, Appendix E.58 decision 18, Appendix E.63 decision 30). A form keeps its text while its box is closed, and a page with unsaved text, or with a state that is chosen and not saved, asks once before you leave it.
 - **A graph no longer ends in a false gap** (UI-010, STORE-012, Appendix E.19, E.58 decision 19). For a part of each minute the newest step had no sample yet, so it was shaded as a gap and the key showed a dash. The key now has the newest measured value, with its time when it is older than one poll interval.
 - **A part of a page that could not be read says so** (UI-014, UI-015, Appendix E.58 decision 3). It read "none", as if there were nothing.
+- **A count reads "1 site" or "2 sites"** (UI-011) in the web UI and in the messages of the API. It read "1 site(s)".
 - **A rate just under a round number keeps three digits**, such as "100 Mb/s" for 99.97 (12.5). It read "100.0 Mb/s". This holds for packets and delays too.
 - **A ping taken in maintenance keeps that mark in the history** (RET-006, Appendix E.56 decision 13), so a graph of last month tells a planned outage from another one.
 

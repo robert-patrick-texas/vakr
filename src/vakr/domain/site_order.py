@@ -26,6 +26,7 @@ from vakr.domain.checks import require_bool, require_int, require_uuid
 from vakr.domain.errors import DomainError
 from vakr.domain.ids import DeviceId, SiteId
 from vakr.domain.interest import MAX_DISPLAY_RANK, MIN_DISPLAY_RANK
+from vakr.domain.plurals import counted
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,7 +98,9 @@ class PlacesChangedError(DomainError):
         Raises:
             None
         """
-        super().__init__(f"the place of {len(devices)} device(s) changed since it was read")
+        super().__init__(
+            f"the place of {counted(len(devices), 'device')} changed since it was read"
+        )
         self.devices = devices
 
 

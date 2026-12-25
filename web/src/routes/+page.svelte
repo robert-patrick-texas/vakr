@@ -11,6 +11,7 @@ refreshes every 30 s in place. Telemetry or collector trouble shows as a partial
 state; it never turns into devices being down (UI-014, UI-015).
 -->
 <script lang="ts">
+	import { some } from '#lib/format/counts.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createQuery } from '@tanstack/svelte-query';
@@ -175,7 +176,7 @@ state; it never turns into devices being down (UI-014, UI-015).
 			{#if view === 'squares'}
 				<OpenPart
 					title="Needs attention, by name"
-					note={noteOf(board, (d) => `${d.counts.attention} devices`)}
+					note={noteOf(board, (d) => some(d.counts.attention, 'device'))}
 				>
 					<PageStatus state={board} label="Sites">
 						{#snippet children(d)}<TroubleNames view={d} />{/snippet}

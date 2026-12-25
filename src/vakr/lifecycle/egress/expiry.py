@@ -70,4 +70,5 @@ def expiry_report(ca_dir: Path, now: datetime) -> ExpiryReport:
     problems += [f"unreadable: {', '.join(unreadable)}"] if unreadable else []
     if problems:
         return ExpiryReport("warning", "; ".join(problems), days)
-    return ExpiryReport("ok", f"{len(entries)} trusted CA(s) valid", days)
+    count = len(entries)
+    return ExpiryReport("ok", f"{count} trusted CA{'' if count == 1 else 's'} valid", days)

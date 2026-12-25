@@ -77,7 +77,7 @@ def test_e37_an_admin_adds_changes_removes_and_restores_a_site() -> None:
     assert (stale.status_code, stale.json()["code"]) == (409, "conflict")
     held = admin.delete(url, params={"version": 2}, headers=csrf)
     assert (held.status_code, held.json()["code"]) == (409, "refused")
-    assert "1 device(s)" in held.json()["message"]
+    assert "1 device" in held.json()["message"]
     moved = admin.post(MOVE, json={"devices": [device["id"]], "site": None}, headers=csrf)
     assert moved.json() == {"changed": [device["id"]], "unchanged": []}
     gone = admin.delete(url, params={"version": 2}, headers=csrf)

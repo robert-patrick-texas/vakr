@@ -101,7 +101,7 @@ Every section has a title, a drawing (`look`), a width (full or half), and a hei
 | Devices on a plot | `devices` | The chosen devices | `radar`, `usual` (against usual), `delay_loss`, `map` (latency map), `bars`, `columns`, `dots`, `squares`, `strips`; devices; for each site `one`, `two` (the best and the worst two) or `all`; collector |
 | A graph for each site | `site_graphs` | One device's ping for each site, the site with the worst device first | `ping`, or `ping_wan` for the ping over the use of the site's WAN circuits; devices; 1 to 100 sites, 24 by default; collector |
 | Stacked bands | `bands` | The traffic of 1 to 4 circuits, one on the other | `inbound`, `outbound`, `together`, or `three` graphs; collector |
-| Needs attention | `attention` | Devices in trouble by name, the worst first, as on the [overview](web-ui.md#the-overview) | Devices; 1 to 100 rows |
+| Needs attention | `attention` | Devices in trouble, the worst first | `names` (by site, with names, as on the [overview](web-ui.md#the-overview); at most 12 of a site) or `list` (one line for each device, with **Previous** and **Next** to reach them all); devices; 1 to 100 rows |
 | Counts | `counts` | Devices by state | Devices |
 | WAN circuits, High priority | `wan_circuits`, `high_priority` | Those interfaces, of the chosen devices and sites | Devices; 1 to 100 rows |
 | Events, health, browse | `events`, `health`, `browse` | The same parts of the overview | None |

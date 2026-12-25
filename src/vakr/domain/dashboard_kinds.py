@@ -116,7 +116,7 @@ SPECS: dict[SectionKind, SectionSpec] = {
     SectionKind.SITE_GRAPHS: SectionSpec(("ping", "ping_wan"), _WHO | _ROWS, (24, 100), graphs=1),
     SectionKind.BANDS: SectionSpec(("inbound", "outbound", "together", "three"),
                                    _WHO | {"interfaces"}, graphs=1),
-    SectionKind.ATTENTION: SectionSpec(has=_ROWS, limit=(25, 100), rows=True),
+    SectionKind.ATTENTION: SectionSpec(("names", "list"), _ROWS, (25, 100), rows=True),
     SectionKind.COUNTS: SectionSpec(has=frozenset({"devices"})),
     SectionKind.WAN_CIRCUITS: SectionSpec(has=_ROWS, limit=(25, 100), rows=True),
     SectionKind.HIGH_PRIORITY: SectionSpec(has=_ROWS, limit=(25, 100), rows=True),

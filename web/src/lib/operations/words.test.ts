@@ -46,7 +46,7 @@ describe('operation words', () => {
 	it('says how many devices a Discover now request queued and how many already waited (E.48)', () => {
 		const op = {} as OperationOut;
 		expect(batchText({ queued: [op, op], waiting: [op] })).toBe(
-			'Queued 2 device(s) for discovery; 1 already waiting.'
+			'Queued 2 devices for discovery; 1 already waiting.'
 		);
 		expect(batchText({ queued: [], waiting: [op] })).toMatch(/^Queued 0 device/);
 	});

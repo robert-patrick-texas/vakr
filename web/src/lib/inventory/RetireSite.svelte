@@ -10,6 +10,7 @@ moves only in the file, even when it is disabled.
 Example: `<RetireSite {record} {onSaved} {onReload} />`
 -->
 <script lang="ts">
+	import { some } from '#lib/format/counts.ts';
 	import { api, unwrap } from '#lib/api/client.ts';
 	import type { SiteRecordOut } from '#lib/api/types.ts';
 	import { devicesHref } from '#lib/links.ts';
@@ -36,8 +37,12 @@ Example: `<RetireSite {record} {onSaved} {onReload} />`
 </script>
 
 {#snippet devices()}
-	{record.devices} device(s) name this site, retired ones included. Move them to another site first, then
-	retire it. A device that inventory.toml manages, even a disabled one, moves only in that file.
+	{some(record.devices, 'device')}
+	{record.devices === 1 ? 'names' : 'name'} this site, retired ones included. Move {record.devices ===
+	1
+		? 'it'
+		: 'them'} to another site first, then retire it. A device that inventory.toml manages, even a disabled
+	one, moves only in that file.
 	<a href={devicesHref({ site: record.id, include_retired: true })}>Show these devices</a>
 {/snippet}
 

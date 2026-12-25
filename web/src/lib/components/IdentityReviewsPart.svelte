@@ -7,6 +7,7 @@ The device page and the section "Discovery" of a custom page both show it (E.63 
 Example: `<IdentityReviewsPart deviceId={id} />`
 -->
 <script lang="ts">
+	import { some } from '#lib/format/counts.ts';
 	import { createQuery } from '@tanstack/svelte-query';
 	import { reviewsQuery } from '#lib/query/reads-catalog.ts';
 	import { noteOf, pageState } from '#lib/state/page-state.ts';
@@ -35,7 +36,8 @@ Example: `<IdentityReviewsPart deviceId={id} />`
 				<p>No interface of this device waits for an identity decision.</p>
 			{:else}
 				<p>
-					{items.length} interface identity decision(s) wait for an admin.
+					{some(items.length, 'interface identity decision')}
+					{items.length === 1 ? 'waits' : 'wait'} for an admin.
 					<Link href="/identity-reviews?device={deviceId}">Open the reviews</Link>
 				</p>
 			{/if}

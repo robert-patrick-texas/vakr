@@ -30,6 +30,7 @@ from vakr.domain.enums import AuditOutcome, ReachabilityStrategy
 from vakr.domain.ids import AuditEventId, DeviceId, new_id
 from vakr.domain.inventory import Device
 from vakr.domain.operations import Operation
+from vakr.domain.plurals import counted
 from vakr.operations import limits
 from vakr.operations.rules import RefusedError, refusal
 from vakr.ports.metadata import MetadataUnitOfWork
@@ -85,7 +86,7 @@ class BatchRefusedError(RefusedError):
             None
         """
         self.refused = tuple(refused)
-        super().__init__(f"nothing was queued: {len(refused)} device(s) refused; "
+        super().__init__(f"nothing was queued: {counted(len(refused), 'device')} refused; "
                          f"first: {refused[0].reason}")  # fmt: skip
 
 

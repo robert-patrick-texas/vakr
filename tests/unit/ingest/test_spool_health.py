@@ -243,7 +243,7 @@ def test_store007_recent_incident_and_quarantine_warn(node: InstallPaths) -> Non
     (directory / QUARANTINE_DIR / "undecodable-1-1.spool").write_bytes(b"x" * 10)
     result = check_spool()
     assert result.status is Status.WARNING
-    assert "quarantine need review" in result.summary
+    assert "quarantine needs review" in result.summary
     from vakr.ingest.incident_log import IncidentLog
 
     now = to_epoch_us(SystemClock().now_utc())
@@ -251,7 +251,7 @@ def test_store007_recent_incident_and_quarantine_warn(node: InstallPaths) -> Non
         LossIncident.new(LossKind.TORN_TAIL, now, first_seq=3, estimated=1, detail="test")
     )
     result = check_spool()
-    assert "1 telemetry-loss incident(s) in 24 h" in result.summary
+    assert "1 telemetry-loss incident in 24 h" in result.summary
     assert "(+1 more)" in result.summary
     assert {d.label: d.value for d in result.perfdata}["spool_incidents"] == 1.0
 

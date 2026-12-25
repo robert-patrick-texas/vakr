@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from vakr.config import project
+from vakr.domain.plurals import counted
 from vakr.lifecycle.configmerge import Issue, Origin
 
 _MISSING = object()
@@ -56,7 +57,9 @@ class ConfigError(ValueError):
         """
         self.issues = tuple(issues)
         lines = "\n".join(str(issue) for issue in self.issues)
-        super().__init__(f"invalid configuration ({len(self.issues)} problem(s)):\n{lines}")
+        super().__init__(
+            f"invalid configuration ({counted(len(self.issues), 'problem')}):\n{lines}"
+        )
 
 
 class EffectiveConfig:

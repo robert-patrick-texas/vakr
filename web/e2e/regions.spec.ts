@@ -105,7 +105,7 @@ test('META-014, E.41 #7, #8: no region goes inside itself, and one in use is not
 		'North America > United States > Midwest',
 		'North America > United States > Midwest > Illinois'
 	]);
-	await expect(page.getByTestId('region-holds')).toContainText('1 site(s) and 1 region(s)');
+	await expect(page.getByTestId('region-holds')).toContainText('1 site and 1 region');
 	await expect(page.getByRole('button', { name: 'Retire region' })).toHaveCount(0);
 	// A site put in it after the page opened: the API refuses, in words.
 	await page.goto(`/sites/regions/${fx.regions['North']}/edit`);
@@ -117,7 +117,7 @@ test('META-014, E.41 #7, #8: no region goes inside itself, and one in use is not
 	});
 	await page.getByRole('button', { name: 'Retire region' }).click();
 	await page.getByRole('button', { name: 'Yes, retire North' }).click();
-	await expect(page.getByRole('alert')).toContainText('still holds 1 site(s) and 0 region(s)');
+	await expect(page.getByRole('alert')).toContainText('still holds 1 site and 0 regions');
 	await retire(request, csrf, `sites/${site}`);
 });
 
@@ -202,7 +202,7 @@ test('META-015, E.41 #5: two sites of one name are told apart, and a device goes
 	await page.getByLabel('Select access2').check();
 	await page.getByLabel('Move to site').selectOption('Dallas DC1 (Americas > Central)');
 	await page.getByRole('button', { name: 'Move 1' }).click();
-	await expect(page.getByTestId('bulk-devices-status')).toContainText('Moved 1 device(s)');
+	await expect(page.getByTestId('bulk-devices-status')).toContainText('Moved 1 device');
 	await page.goto(`/devices/${device}`);
 	await settled(page);
 	await expect(page.getByRole('navigation', { name: 'Place' }).getByRole('listitem')).toHaveText([

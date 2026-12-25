@@ -36,6 +36,7 @@ from dataclasses import dataclass
 
 from vakr.config.loader import load_effective_config
 from vakr.domain.errors import ValidationError
+from vakr.domain.plurals import counted
 from vakr.domain.timestamps import to_epoch_us
 from vakr.health.model import CheckResult, PerfDatum, Status
 from vakr.ingest.capacity import CapacityState
@@ -149,11 +150,12 @@ def _warnings(found: SpoolInspection, settings: SpoolSettings, now_us: int) -> l
     if age is not None and age > BEHIND_INTERVALS * settings.ingest_interval_s:
         problems.append(f"ingestion behind: {_backlog(found, now_us)}")
     if found.recent_incidents:
-        problems.append(f"{len(found.recent_incidents)} telemetry-loss incident(s) in 24 h; "
-                        f"see {found.directory}/incidents.jsonl")  # fmt: skip
+        lost = counted(len(found.recent_incidents), "telemetry-loss incident")
+        problems.append(f"{lost} in 24 h; see {found.directory}/incidents.jsonl")
     if found.quarantined_files:
-        problems.append(f"{found.quarantined_files} file(s) in {found.directory}/quarantine "
-                        "need review")  # fmt: skip
+        files = counted(found.quarantined_files, "file")
+        need = "needs" if found.quarantined_files == 1 else "need"
+        problems.append(f"{files} in {found.directory}/quarantine {need} review")
     if (
         status is not None
         and found.clean_stop is False

@@ -34,6 +34,7 @@ function ofSet() {
 		section('interface_table', 'Table', { which: 'watched' }),
 		section('wan_circuits', 'WAN'),
 		section('attention', 'Attention'),
+		section('attention', 'Each device', { look: 'list' }),
 		section('counts', 'Counts', half),
 		section('health', 'Health', half),
 		section('events', 'Events'),

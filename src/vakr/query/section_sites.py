@@ -192,7 +192,7 @@ def selection_of(
     """
     rows = selector.rows(basis.standing.rows)
     if section.kind is not SectionKind.DEVICES:
-        names = section.kind is SectionKind.ATTENTION
+        names = section.kind is SectionKind.ATTENTION and section.look == "names"
         return SelectionView(selector.text, len(rows), 0, 0, terms=selector.words,
                              board=basis.standing.board(rows) if names else ())  # fmt: skip
     per_site, shown, latency = section.per_site or PerSite.ALL, rows, None

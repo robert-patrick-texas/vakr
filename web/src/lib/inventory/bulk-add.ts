@@ -70,17 +70,6 @@ export interface Placed {
 }
 
 /**
- * Say a count with its noun, such as `1 device` or `2 devices`.
- *
- * @param n - The count.
- * @param noun - The noun in the singular.
- * @returns The phrase.
- */
-export function some(n: number, noun: string): string {
-	return `${n} ${noun}${n === 1 ? '' : 's'}`;
-}
-
-/**
  * Split one line into its cells, trimmed.
  *
  * @param text - The line.

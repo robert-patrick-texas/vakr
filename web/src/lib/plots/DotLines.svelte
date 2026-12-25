@@ -9,6 +9,7 @@ highest delay comes first; a device that gives no answer comes before all, with 
 Example: `<DotLines ranks={ranked(rows, who, false)} {who} {order} />`
 -->
 <script lang="ts">
+	import { some } from '#lib/format/counts.ts';
 	import Mark from './Mark.svelte';
 	import { markState, placed } from './marks.ts';
 	import Name from './Name.svelte';
@@ -34,7 +35,10 @@ Example: `<DotLines ranks={ranked(rows, who, false)} {who} {order} />`
 <PlotFrame
 	width={W}
 	{height}
-	label="Delay of {ranks.length} devices, the highest first. Arrow keys go from mark to mark."
+	label="Delay of {some(
+		ranks.length,
+		'device'
+	)}, the highest first. Arrow keys go from mark to mark."
 >
 	{#each scale.lines.filter((l) => l !== 2) as ms (ms)}
 		<line class="gridline" x1={x(ms)} x2={x(ms)} y1="0" y2={height - 22} />

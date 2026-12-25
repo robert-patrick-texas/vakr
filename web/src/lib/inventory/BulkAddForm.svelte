@@ -26,11 +26,11 @@ Example: `<BulkAddForm onAdded={(answer) => (added = answer)} />`
 		SHARED_FIELDS,
 		placeProblems,
 		readBox,
-		some,
 		type BoxLine,
 		type Named,
 		type Placed
 	} from './bulk-add.ts';
+	import { some } from '#lib/format/counts.ts';
 	import DeviceFields from './DeviceFields.svelte';
 	import { emptyDevice, refusalOf } from './edit-forms.ts';
 

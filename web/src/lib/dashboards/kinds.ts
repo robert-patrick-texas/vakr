@@ -68,7 +68,7 @@ export const KINDS: Record<Kind, KindSpec> = {
 	bands: { name: 'Stacked bands', about: 'What one to four circuits carry together, with the volume of each', collector: 'one', height: true, looks: [['inbound', 'Inbound'], ['outbound', 'Outbound'], ['together', 'Together'], ['three', 'Three graphs']] },
 	interface_graphs: { name: 'Interface graphs', about: 'A graph for each interface: traffic, use of capacity, packets, errors, or its state', devices: true, which: true, collector: 'one', height: true, looks: [['traffic', 'Traffic'], ['use', 'Use of capacity'], ['packets', 'Packets'], ['errors', 'Errors and drops'], ['state', 'State over time']], limit: { most: 24, usual: 12, noun: 'Graphs' } },
 	interface_table: { name: 'Interface table', about: 'Interfaces with their current values', devices: true, which: true, limit: rows(100, 500) },
-	attention: { name: 'Needs attention', about: 'Devices in trouble, the worst first', devices: true, limit: rows(25) },
+	attention: { name: 'Needs attention', about: 'Devices in trouble, the worst first', devices: true, looks: [['names', 'By site, with names'], ['list', 'One line for each device']], limit: rows(25) },
 	counts: { name: 'Counts by state', about: 'How many devices are in each state', devices: true },
 	wan_circuits: { name: 'WAN circuits', about: 'WAN circuits, those that are down first, then the fullest', devices: true, limit: rows(25) },
 	high_priority: { name: 'High-priority interfaces', about: 'High priority interfaces with their current values', devices: true, limit: rows(25) },

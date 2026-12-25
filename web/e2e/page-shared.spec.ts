@@ -64,6 +64,38 @@ test('UI-008, E.63 #31: squares and names are those of the overview', async ({ p
 	await expect(half.locator('thead th')).toHaveCount(4); // no room for the site and since when
 });
 
+test('E.63 #31: the trouble can have a line for each device, with every one in reach', async ({
+	page,
+	campus
+}) => {
+	const made = await makePage(page, campus.url, [
+		section('attention', 'Trouble', { look: 'list', limit: 5 })
+	]);
+	await page.goto(`${campus.url}/dashboards/${made.id}`);
+	const one = sectionOf(page, 'Trouble');
+	const pager = one.getByTestId('section-pager');
+	const names = one.locator('tbody .device');
+	const seen: string[] = [];
+	for (const [said, rows] of [
+		['1 to 5 of 13 devices', 5],
+		['6 to 10 of 13 devices', 5],
+		['11 to 13 of 13 devices', 3]
+	] as const) {
+		await expect(pager).toContainText(said);
+		await expect(names).toHaveCount(rows);
+		seen.push(...(await names.allTextContents()).map((n) => n.trim()));
+		if (rows === 5) await pager.getByRole('button', { name: 'Next' }).click();
+	}
+	expect(new Set(seen).size).toBe(13);
+	expect(seen.filter((n) => /^hou-acc-(29|3\d)$/.test(n))).toHaveLength(8); // no line stands for many
+	// The editor shows the choice, and the other drawing.
+	await page.goto(`${campus.url}/dashboards/${made.id}/edit`);
+	const look = one.getByLabel('Show as');
+	await expect(look).toHaveValue('list');
+	await look.selectOption('By site, with names');
+	await expect(one.getByRole('button', { name: /^Show the 8/ })).toBeVisible();
+});
+
 test('E.63 #31: a table with strips has the rows of the lists, and squares show a few sites whole', async ({
 	page,
 	campus

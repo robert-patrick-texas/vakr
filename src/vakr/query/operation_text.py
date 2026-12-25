@@ -17,6 +17,7 @@ Example:
 """
 
 from vakr.domain.operations import Operation, OperationResult
+from vakr.domain.plurals import counted
 
 
 def result_words(result: OperationResult) -> str:
@@ -32,7 +33,7 @@ def result_words(result: OperationResult) -> str:
     Raises:
         None
     """
-    words = (f"{result.interfaces} interfaces, {result.new} new, "
+    words = (f"{counted(result.interfaces, 'interface')}, {result.new} new, "
              f"{result.renumbered} renumbered, {result.missing} missing, "
              f"{result.reviews_opened} identity reviews opened")  # fmt: skip
     if result.capability_changes:

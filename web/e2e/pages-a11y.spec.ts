@@ -58,6 +58,7 @@ function graphs(campus: Server): Body[] {
 		section('interface_table', 'Interfaces', { ...half, which: 'watched' }),
 		section('wan_circuits', 'WAN', half),
 		section('attention', 'Attention', half),
+		section('attention', 'Each device', { ...half, look: 'list' }),
 		section('high_priority', 'High', half),
 		section('pinned_interfaces', 'Pinned', { ...half, interfaces: circuits }),
 		section('device_selection', 'Devices', {

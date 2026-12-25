@@ -32,6 +32,7 @@ from vakr.domain.envelope import envelope_from_bytes, open_envelope
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import BatchId
 from vakr.domain.observations import Observation, observation_type
+from vakr.domain.plurals import counted
 from vakr.ingest.fileops import FileOps, write_all
 from vakr.ingest.framing import encode_record, encode_segment_header
 from vakr.ingest.incidents import LossIncident, LossKind
@@ -171,5 +172,5 @@ def set_aside_incident(kind: LossKind, frames: tuple[Frame, ...],
         kind, now_us, first_seq=frames[0].header.seq, last_seq=frames[-1].header.seq,
         start_us=min(stamps), end_us=max(stamps), estimated=len(frames), exact=True,
         classes=[observation_type(o).value for o in observations], segment=path.name,
-        detail=f"{len(frames)} record(s) moved to quarantine/{path.name}: {reason}",
+        detail=f"{counted(len(frames), 'record')} moved to quarantine/{path.name}: {reason}",
     )  # fmt: skip

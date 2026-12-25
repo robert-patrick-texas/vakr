@@ -162,7 +162,7 @@ def test_meta009_retire_refuses_a_held_site_and_a_file_site(
     finally:
         store.close()
     code, text = run(capsys, "site", "retire", "hou1")
-    assert (code, "still holds 1 device(s)" in text) == (1, True), text
+    assert (code, "still holds 1 device" in text) == (1, True), text
     code, text = run(capsys, "site", "rename", "Frankfurt", "Frankfurt-2")
     assert (code, "inventory.toml" in text) == (1, True), text
     code, text = run(capsys, "site", "show", "FRA")

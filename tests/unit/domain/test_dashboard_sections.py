@@ -286,6 +286,31 @@ def test_e61_2_a_page_holds_only_the_sections_that_fit_it() -> None:
     assert caught.value.field == "widgets[0].devices"
 
 
+def test_e63_31_a_stored_list_of_trouble_stays_one_line_for_each_device() -> None:
+    """E.63 #31, DASH-007: a page from before the choice keeps its list; a new one has names.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    old = {"kind": "attention", "title": "Trouble"}
+    for schema in (1, 2, 3):
+        _, (widget,) = page_from_json(schema, [old])
+        assert widget == make_section(SectionKind.ATTENTION, "Trouble", look="list")
+    _, (kept,) = page_from_json(WIDGET_SCHEMA, {"about": "set", "widgets": [
+        old | {"look": "standard", "width": "half", "height": "middle"}]})  # fmt: skip
+    half = make_section(SectionKind.ATTENTION, "Trouble", look="list", width=Width.HALF)
+    assert kept == half
+    assert make_section(SectionKind.ATTENTION, "New").look == "names"
+    counts = {"kind": "counts", "title": "c", "look": "standard"}
+    assert page_from_json(3, [counts])[1] == (make_section(SectionKind.COUNTS, "c"),)
+
+
 def test_dash007_schema_3_gains_a_drawing_a_width_and_a_height() -> None:
     """DASH-007, E.61 #3: a widget of schema 3 keeps its look: full width, middle height.
 

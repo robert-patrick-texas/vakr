@@ -77,7 +77,8 @@ class SelectionView:
         latency_each: The same counts for all collectors together and for each one alone, where
             two or more give data: a reader can turn the plot to another one (E.63 #14).
         board: The devices by site, as ``/site-summaries`` has all of them, for ``attention``
-            and for ``devices`` drawn as ``squares`` (E.63 #31); empty for the others.
+            drawn as ``names`` and for ``devices`` drawn as ``squares`` (E.63 #31); empty
+            for the others.
     """
 
     text: str

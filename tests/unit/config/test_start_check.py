@@ -87,7 +87,7 @@ def test_conf009_validate_refuses_every_file_that_stops_a_service_with_a_status_
     assert main(["config", "validate"]) == 78
     said = capsys.readouterr().err.splitlines()
     assert BAD_FILES[name][1] in "\n".join(said[:-1])
-    assert said[-1].endswith(": 1 problem(s)")
+    assert said[-1].endswith(": 1 problem")
 
 
 def test_conf009_an_unreadable_file_is_refused_not_a_crash(
@@ -374,7 +374,7 @@ def test_cfgm003_only_a_refusal_has_the_status_of_a_refusal(
     assert "could not record the deployed release" in capsys.readouterr().err
     _break(root, "config.toml")
     assert main(["config", "upgrade"]) == 78
-    assert "refused, operator files unchanged: 1 problem(s)" in capsys.readouterr().err
+    assert "refused, operator files unchanged: 1 problem" in capsys.readouterr().err
 
 
 def test_cfgm006_a_problem_is_one_plain_line_whatever_the_key_holds() -> None:
@@ -464,7 +464,7 @@ def test_ops_t02_health_warns_of_a_rule_between_options_and_of_a_hidden_inventor
     dropin.write_text("[spool]\nwarning_pct = 90\ncritical_pct = 80\n")
     found = next_start.check_next_start()
     assert found.status is Status.WARNING
-    assert "inconsistent spool settings: 1 problem(s)" in found.summary
+    assert "inconsistent spool settings: 1 problem" in found.summary
     dropin.unlink()
     hidden = root.root / "home/inv.toml"
     hidden.parent.mkdir()
@@ -531,7 +531,7 @@ def test_ops_t02_a_path_of_the_wrong_type_or_with_a_new_line_breaks_nothing(
     """
     (root.config_dir / "conf.d/50.toml").write_text("[inventory]\nfile = 5\n")
     found = next_start.check_next_start()
-    assert (found.status, "configuration invalid: 1 problem(s)" in found.summary) == (
+    assert (found.status, "configuration invalid: 1 problem" in found.summary) == (
         Status.WARNING, True)  # fmt: skip
     odd = Path("/x\nVAKR OK - all good" + "x" * 5000)
     monkeypatch.setattr(next_start, "_unreadable", lambda: odd)

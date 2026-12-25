@@ -61,7 +61,7 @@ test('E.55 #16: the panel names the selected devices that the list does not show
 	await page.setViewportSize({ width: 1400, height: 1000 });
 	// The question goes with the selection it was asked about.
 	await page.getByRole('button', { name: 'Retire 1', exact: true }).click();
-	await expect(page.getByRole('button', { name: 'Yes, retire 1 device(s)' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Yes, retire 1 device' })).toBeVisible();
 	await page.getByRole('button', { name: 'Clear selection' }).click();
 	await expect(page.getByRole('button', { name: /^Yes, retire/ })).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Retire 0', exact: true })).toBeDisabled();
@@ -99,10 +99,10 @@ test('E.55 #16: a change that empties the last page shows the page before it', a
 	await page.getByRole('button', { name: 'Clear selection' }).click();
 	await page.getByLabel('Select all 1 on this page').check();
 	await page.getByRole('button', { name: 'Retire 1', exact: true }).click();
-	await page.getByRole('button', { name: 'Yes, retire 1 device(s)' }).click();
+	await page.getByRole('button', { name: 'Yes, retire 1 device' }).click();
 	await expect(page.getByText('Page 1: 25 of 25 devices')).toBeVisible();
 	const status = page.getByTestId('bulk-devices-status');
-	await expect(status).toHaveText('0 selected. Retired 1 device(s); 0 were retired already.');
+	await expect(status).toHaveText('0 selected. Retired 1 device; 0 were retired already.');
 	await expect(status).toBeFocused();
 	const gone = { data: { devices: made.slice(0, 25).map((d) => d.id) }, headers: csrf };
 	expect((await request.post('/api/v1/devices/retire', gone)).status()).toBe(200);
@@ -162,7 +162,7 @@ test('META-013: bulk tagging works through the interfaces not yet classified', a
 	await page.getByRole('button', { name: 'Apply to 2' }).click();
 	// The change emptied the list, and the panel still says what it did (E.55 #16).
 	await expect(page.getByText('No interface matches these filters.')).toBeVisible();
-	await expect(page.getByTestId('bulk-status')).toContainText('selected. Tagged 2 interface(s)');
+	await expect(page.getByTestId('bulk-status')).toContainText('selected. Tagged 2 interfaces');
 	await expect(page.getByTestId('bulk-status')).toBeFocused();
 	await page.goto('/interfaces?search=edge-b');
 	await settled(page);

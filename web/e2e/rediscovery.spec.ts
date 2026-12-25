@@ -96,7 +96,7 @@ test('E.48: an operator discovers the selected devices; a refusal names each one
 	await ask.click();
 	expect((await posted).postDataJSON()).toEqual({ devices: [device] });
 	await expect(page.getByTestId('bulk-devices-status')).toContainText(
-		'Queued 1 device(s) for discovery; 0 already waiting.'
+		'Queued 1 device for discovery; 0 already waiting.'
 	);
 });
 

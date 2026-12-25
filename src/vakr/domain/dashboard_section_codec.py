@@ -27,7 +27,7 @@ from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
-from vakr.domain.dashboard_frame import Height, Width
+from vakr.domain.dashboard_frame import STANDARD, Height, Width
 from vakr.domain.dashboard_kinds import SPECS, PerSite, SectionKind, Which
 from vakr.domain.dashboard_sections import Section, make_section
 from vakr.domain.device_terms import TEXT_TERMS, UNKNOWN_KIND, DeviceTerm, TermBy
@@ -37,6 +37,8 @@ from vakr.domain.name_patterns import require_pattern
 
 type Json = Any
 FRAME = ("look", "width", "height")
+_FIRST_LOOK = {SectionKind.ATTENTION: "list"}
+"""The drawing of a stored section from before its kind had a choice of drawings (E.63 #31)."""
 _CHOICES: dict[str, type[StrEnum]] = {"width": Width, "height": Height, "per_site": PerSite,
                                       "which": Which}  # fmt: skip
 
@@ -175,6 +177,8 @@ def section_from_json(value: Mapping[str, Json], where: str) -> Section:
         given["interfaces"] = interface_ids(given["interfaces"], f"{where}.interfaces")
     if "site_id" in given:
         given["site_id"] = SiteId(parse_uuid(given["site_id"], f"{where}.site_id"))
+    if given.get("look") == STANDARD:
+        given["look"] = _FIRST_LOOK.get(kind, STANDARD)
     title: Any = obj.get("title")  # any JSON value; the record's own check refuses a non-name
     return make_section(kind, title, **given)
 

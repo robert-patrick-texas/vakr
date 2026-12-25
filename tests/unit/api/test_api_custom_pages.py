@@ -158,7 +158,7 @@ def test_e61_18_a_template_is_the_body_of_a_copy(page: StandardPage) -> None:
 
 STANDARD = {
     StandardPage.OVERVIEW: [
-        "counts", "attention", "devices/squares", "wan_circuits", "high_priority", "ranking",
+        "counts", "attention/names", "devices/squares", "wan_circuits", "high_priority", "ranking",
         "ranking", "events", "health", "browse",
     ],
     StandardPage.SITE: [

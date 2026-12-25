@@ -14,6 +14,7 @@ E.41); with hirdir as the inventory source, it adds them (META-020). Retired one
 Example: `<SiteList />`
 -->
 <script lang="ts">
+	import { some } from '#lib/format/counts.ts';
 	import { page } from '$app/state';
 	import { createQuery } from '@tanstack/svelte-query';
 	import { tick } from 'svelte';
@@ -107,7 +108,8 @@ Example: `<SiteList />`
 					{const groups = $derived(placeGroups(tree.items, d.items, showRetired))}
 					{#if uncoded(d.items) > 0}
 						<p class="muted" data-testid="sites-without-code">
-							{uncoded(d.items)} site(s) have no code.
+							{some(uncoded(d.items), 'site')}
+							{uncoded(d.items) === 1 ? 'has' : 'have'} no code.
 						</p>
 					{/if}
 					<div class="table-wrap">

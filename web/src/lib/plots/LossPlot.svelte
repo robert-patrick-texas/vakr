@@ -11,6 +11,7 @@ reading, or without a usual figure to compare it with, has no place here: the wo
 Example: `<LossPlot rows={drawn} {who} {order} />`
 -->
 <script lang="ts">
+	import { some } from '#lib/format/counts.ts';
 	import type { DelayPosition, DelayRow } from '#lib/api/types.ts';
 	import { nameMarks } from './labels.ts';
 	import { deviceHref } from '#lib/links.ts';
@@ -85,7 +86,10 @@ Example: `<LossPlot rows={drawn} {who} {order} />`
 <PlotFrame
 	width={W}
 	height={H}
-	label="Delay and loss: {rows.length} devices. The bottom quarter has those that lose nothing but are slow or shaky. Arrow keys go from device to device."
+	label="Delay and loss: {some(
+		rows.length,
+		'device'
+	)}. The bottom quarter has those that lose nothing but are slow or shaky. Arrow keys go from device to device."
 >
 	<rect class="quarter" x={LEFT} y={QUARTER} width={W - LEFT - RIGHT} height={H - FOOT - QUARTER} />
 	<line class="axis" x1={LEFT} x2={W - RIGHT} y1={QUARTER} y2={QUARTER} />

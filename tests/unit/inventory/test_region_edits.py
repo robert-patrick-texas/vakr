@@ -299,7 +299,7 @@ def test_meta010_a_rename_warns_when_the_file_names_places_inside(fleet: Fleet) 
     fleet.add("sites", samples.site("dal1", region_id=inner.id, managed_by=FILE_OWNER))
     assert editor(fleet).update(top.id, {"code": "AM"}, version=1, actor="a").warnings == ()
     (warning,) = editor(fleet).update(top.id, {"name": "Amer"}, version=2, actor="a").warnings
-    assert (warning.path, "1 site(s) of the file" in warning.reason) == ("name", True)
+    assert (warning.path, "1 site of the file" in warning.reason) == ("name", True)
     assert "'Americas > Central'" in warning.reason
 
 

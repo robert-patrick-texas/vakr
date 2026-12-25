@@ -32,6 +32,7 @@ from vakr.config import project
 from vakr.config.loader import EffectiveConfig
 from vakr.config.option_listing import brief_lines, described_lines
 from vakr.config.start_check import RUNNING_ENV, host_notes, services_to_check, start_problem
+from vakr.domain.plurals import counted
 from vakr.lifecycle.configmerge import (
     Issue,
     UpgradeError,
@@ -61,7 +62,7 @@ def report(issues: Sequence[Issue | str], what: str) -> None:
     """
     for issue in issues:
         print(one_line(str(issue)), file=sys.stderr)
-    print(f"{what}: {len(issues)} problem(s)", file=sys.stderr)
+    print(f"{what}: {counted(len(issues), 'problem')}", file=sys.stderr)
 
 
 def show_effective(args: argparse.Namespace) -> int:

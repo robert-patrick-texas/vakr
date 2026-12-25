@@ -8,6 +8,7 @@ it; the page says how many are. Retired ones don't hold it.
 Example: `<RetireRegion {record} {onSaved} {onReload} />`
 -->
 <script lang="ts">
+	import { some } from '#lib/format/counts.ts';
 	import { api, unwrap } from '#lib/api/client.ts';
 	import type { RegionRecordOut } from '#lib/api/types.ts';
 	import RetirePlace from './RetirePlace.svelte';
@@ -33,8 +34,8 @@ Example: `<RetireRegion {record} {onSaved} {onReload} />`
 </script>
 
 {#snippet places()}
-	{record.sites} site(s) and {record.regions} region(s) in use are directly in this region. Move or retire
-	them first, then retire it. <a href="/sites">Show the sites and regions</a>
+	{some(record.sites, 'site')} and {some(record.regions, 'region')} in use are directly in this region.
+	Move or retire them first, then retire it. <a href="/sites">Show the sites and regions</a>
 {/snippet}
 
 <RetirePlace

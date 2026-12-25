@@ -81,7 +81,7 @@ Automatic selection never downgrades. To go back a version, use `--version` or `
 ```console
 $ sudo vakr config edit inventory.toml
 /etc/vakr/inventory.toml:9: interface_annotations[0].down_mbps: must be from 0.01 to 10,000,000 Mb/s
-not saved: no service would start with this inventory.toml: 1 problem(s)
+not saved: no service would start with this inventory.toml: 1 problem
 Edit it again? No drops your changes. [Y/n]: y
 saved /etc/vakr/inventory.toml; the old file is in /var/lib/vakr/config-backups/20261215T091500-0600
 configuration valid: 2 operator file(s), config_version 5
@@ -129,7 +129,7 @@ What happens next depends on how you update:
 ```text
 vakr: NOT FINISHED: vakr refuses a configuration file:
   /etc/vakr/inventory.toml:9: interface_annotations[0].down_mbps: must be from 0.01 to 10,000,000 Mb/s; its old name is contracted_bps
-  config upgrade refused, operator files unchanged: 1 problem(s)
+  config upgrade refused, operator files unchanged: 1 problem
 vakr: No database was migrated and no service was restarted.
 vakr: Still running as before the installation: vakr-collector.service vakr-api.service.
 vakr: DO NOT RESTART vakr or reboot now: COLLECTION WOULD STOP.

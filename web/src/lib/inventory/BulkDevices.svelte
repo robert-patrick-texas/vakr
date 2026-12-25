@@ -22,6 +22,7 @@ brought: the question, the outcome, or the refusal (UI-011).
 Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onClear={clear} />`
 -->
 <script lang="ts">
+	import { some, were } from '#lib/format/counts.ts';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { announce } from '#lib/a11y/announce.svelte.ts';
 	import { focusOn } from '#lib/a11y/focus.ts';
@@ -135,7 +136,7 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onClear={clear
 			return unwrap(api.POST('/api/v1/devices/move', { body }));
 		},
 		onSuccess: (a: BulkOut) =>
-			done(`Moved ${a.changed.length} device(s); ${a.unchanged.length} were there already.`),
+			done(`Moved ${some(a.changed.length, 'device')}; ${were(a.unchanged.length)} there already.`),
 		onError: refuse
 	}));
 	const setState = createMutation(() => ({
@@ -143,7 +144,9 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onClear={clear
 			unwrap(api.POST('/api/v1/devices/state', { body: { devices: selected, admin_state } })),
 		onSuccess: (a: BulkOut, admin_state: SettableState) => {
 			const label = STATE_CHOICES.find(([value]) => value === admin_state)?.[1] ?? admin_state;
-			done(`Set ${a.changed.length} device(s) to ${label}; ${a.unchanged.length} had it already.`);
+			done(
+				`Set ${some(a.changed.length, 'device')} to ${label}; ${a.unchanged.length} had it already.`
+			);
 		},
 		onError: refuse
 	}));
@@ -159,7 +162,9 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onClear={clear
 	const retire = createMutation(() => ({
 		mutationFn: () => unwrap(api.POST('/api/v1/devices/retire', { body: { devices: selected } })),
 		onSuccess: (a: BulkOut) =>
-			done(`Retired ${a.changed.length} device(s); ${a.unchanged.length} were retired already.`),
+			done(
+				`Retired ${some(a.changed.length, 'device')}; ${were(a.unchanged.length)} retired already.`
+			),
 		onError: refuse
 	}));
 </script>
@@ -216,7 +221,7 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onClear={clear
 				onclick={() => retire.mutate()}
 				disabled={retire.isPending}
 			>
-				Yes, retire {selected.length} device(s)
+				Yes, retire {some(selected.length, 'device')}
 			</button>
 			<button type="button" onclick={() => ask(false)}>Keep them</button>
 		{:else if admin}

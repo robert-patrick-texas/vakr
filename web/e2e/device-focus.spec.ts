@@ -80,15 +80,15 @@ test('UI-011, WEB-T08: each step on many devices leaves the keyboard on what it 
 		await settled(page);
 		await page.getByLabel(`Select ${name}`).check();
 		await press('Retire 1');
-		await expect(page.getByRole('button', { name: 'Yes, retire 1 device(s)' })).toBeFocused();
+		await expect(page.getByRole('button', { name: 'Yes, retire 1 device' })).toBeFocused();
 		await press('Keep them');
 		await expect(page.getByRole('button', { name: 'Retire 1', exact: true })).toBeFocused();
 		await press('Retire 1');
-		await press('Yes, retire 1 device(s)');
+		await press('Yes, retire 1 device');
 		await expect(outcome).toBeFocused();
 		if (outcome === status) {
 			// A change that worked clears the selection itself.
-			await expect(status).toContainText('Retired 1 device(s)');
+			await expect(status).toContainText('Retired 1 device');
 		} else {
 			await press('Clear selection');
 			await expect(status).toBeFocused(); // the button is disabled now (E.55 #21)

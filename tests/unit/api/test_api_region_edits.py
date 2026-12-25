@@ -47,7 +47,7 @@ def test_meta014_an_admin_adds_moves_removes_and_restores_a_region() -> None:
     assert admin.post(SITES, json={"name": "dal1", "region": "Central"}, headers=csrf).is_success
     held = admin.delete(url, params={"version": 2}, headers=csrf)
     assert (held.status_code, held.json()["code"]) == (409, "refused")
-    assert "1 site(s) and 0 region(s)" in held.json()["message"]
+    assert "1 site and 0 regions" in held.json()["message"]
     site = admin.get(SITES).json()["items"][0]["id"]
     assert admin.delete(f"{SITES}/{site}", headers=csrf).is_success
     assert admin.delete(url, params={"version": 2}, headers=csrf).json()["retired"] is True

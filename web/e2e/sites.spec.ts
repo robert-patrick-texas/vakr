@@ -99,14 +99,14 @@ test('META-009, E.37: a site that holds devices is not retired; retire and resto
 	await signIn(page);
 	await page.goto(`/sites/${id}/edit`);
 	await settled(page);
-	await expect(page.getByTestId('site-holds')).toContainText('1 device(s) name this site');
+	await expect(page.getByTestId('site-holds')).toContainText('1 device names this site');
 	await expect(page.getByRole('button', { name: 'Retire site' })).toHaveCount(0);
 	await page.getByRole('link', { name: 'Show these devices' }).click();
 	await settled(page);
 	await page.getByLabel(`Select ${device}`).check();
 	await page.getByLabel('Move to site').selectOption('No site');
 	await page.getByRole('button', { name: 'Move 1' }).click();
-	await expect(page.getByTestId('bulk-devices-status')).toContainText('Moved 1 device(s)');
+	await expect(page.getByTestId('bulk-devices-status')).toContainText('Moved 1 device');
 	await page.goto(`/sites/${id}/edit`);
 	await settled(page);
 	await page.getByRole('button', { name: 'Retire site' }).click();
@@ -139,7 +139,7 @@ test('E.37, META-008: bulk moves and retirements are all or nothing', async ({ p
 	await page.getByLabel('Move to site').selectOption('Austin');
 	await page.getByRole('button', { name: 'Move 2' }).click();
 	const status = page.getByTestId('bulk-devices-status');
-	await expect(status).toContainText('Moved 2 device(s)');
+	await expect(status).toContainText('Moved 2 devices');
 	await expect(page.getByRole('row', { name: new RegExp(`${prefix}-a`) })).toContainText('Austin');
 	// A device inventory.toml manages refuses the whole change; nothing moves.
 	await page.getByLabel(`Select ${prefix}-a`).check();
@@ -159,10 +159,10 @@ test('E.37, META-008: bulk moves and retirements are all or nothing', async ({ p
 	await expect(page.getByRole('row', { name: new RegExp(`${prefix}-a`) })).toContainText('Austin');
 	await page.getByLabel('Select all 2 on this page').check();
 	await page.getByRole('button', { name: 'Retire 2' }).click();
-	await page.getByRole('button', { name: 'Yes, retire 2 device(s)' }).click();
+	await page.getByRole('button', { name: 'Yes, retire 2 devices' }).click();
 	// The change emptied the list, and the panel still says what it did (E.55 #16).
 	await expect(page.getByText('No device matches these filters.')).toBeVisible();
-	await expect(status).toContainText('0 selected. Retired 2 device(s)');
+	await expect(status).toContainText('0 selected. Retired 2 devices');
 	await expect(status).toBeFocused();
 });
 
@@ -184,7 +184,7 @@ test('E.44, META-025: Set state gives the selected devices one state', async ({
 	await page.getByLabel('Set state').selectOption('Ping');
 	await page.getByRole('button', { name: 'Set 2' }).click();
 	const status = page.getByTestId('bulk-devices-status');
-	await expect(status).toContainText('Set 2 device(s) to Ping; 0 had it already.');
+	await expect(status).toContainText('Set 2 devices to Ping; 0 had it already.');
 	await expect(page.getByRole('row', { name: new RegExp(`${prefix}-a`) })).toContainText('Ping');
 	await (await moreFilters(page)).getByLabel('Admin state').selectOption('ping');
 	await settled(page);
@@ -193,14 +193,14 @@ test('E.44, META-025: Set state gives the selected devices one state', async ({
 	await page.getByLabel('Set state').selectOption('Active');
 	await page.getByRole('button', { name: 'Set 2' }).click();
 	await expect(page.getByText('No device matches these filters.')).toBeVisible();
-	await expect(status).toContainText('Set 2 device(s) to Active'); // on an empty list (E.55 #16)
+	await expect(status).toContainText('Set 2 devices to Active'); // on an empty list (E.55 #16)
 	// Leave the devices retired for the specs that follow.
 	await page.getByLabel('Admin state').selectOption('');
 	await settled(page);
 	await page.getByLabel('Select all 2 on this page').check();
 	await page.getByRole('button', { name: 'Retire 2' }).click();
-	await page.getByRole('button', { name: 'Yes, retire 2 device(s)' }).click();
-	await expect(status).toContainText('Retired 2 device(s)');
+	await page.getByRole('button', { name: 'Yes, retire 2 devices' }).click();
+	await expect(status).toContainText('Retired 2 devices');
 });
 
 test('META-026, SEC-006: an operator sets a state on the list and on the page, and nothing else', async ({
@@ -220,7 +220,7 @@ test('META-026, SEC-006: an operator sets a state on the list and on the page, a
 	await page.getByLabel('Set state').selectOption('Maintenance');
 	await page.getByRole('button', { name: 'Set 1' }).click();
 	const status = page.getByTestId('bulk-devices-status');
-	await expect(status).toContainText('Set 1 device(s) to Maintenance; 0 had it already.');
+	await expect(status).toContainText('Set 1 device to Maintenance; 0 had it already.');
 	await page.goto(`/devices/${id}`);
 	await settled(page);
 	await page.getByRole('button', { name: 'Set state' }).click();
@@ -275,7 +275,7 @@ test('META-008: a site inventory.toml manages is read-only', async ({ page }) =>
 	await expect(page.locator('#site-region-note')).toHaveText('Managed by inventory.toml.');
 	await expect(page.locator('.inventory-form .problem')).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
-	await expect(page.getByTestId('site-holds')).toContainText('name this site');
+	await expect(page.getByTestId('site-holds')).toContainText('1 device names this site');
 });
 
 test('SEC-006: operators see sites, and devices with Set state alone', async ({ page }) => {

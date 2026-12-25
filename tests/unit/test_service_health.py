@@ -27,7 +27,7 @@ from vakr.service.units import COLLECTOR, SYSTEMCTL, UNITS, UPDATE_SERVICE, UPDA
 
 API = UNITS[1]
 FAILED_78 = ("failed", "enabled", "exit-code", "78")
-SAVED = "configuration invalid: invalid inventory file: 1 problem(s)"
+SAVED = "configuration invalid: invalid inventory file: 1 problem"
 """What the check of the saved files finds in these tests (E.50)."""
 RUNNING = ("active", "enabled", "success", "0")
 

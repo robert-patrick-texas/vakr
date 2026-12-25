@@ -29,6 +29,7 @@ from uuid import UUID
 
 from vakr.domain.enums import ManagedByKind
 from vakr.domain.ownership import ManagedBy
+from vakr.domain.plurals import counted
 from vakr.domain.references import MAX_LISTED
 from vakr.domain.region_tree import RegionTree
 from vakr.domain.regions import join_path
@@ -81,9 +82,10 @@ def file_advice(uow: MetadataUnitOfWork, before: Snapshot, field: str) -> tuple[
     placed = Counter(s.region_id for s in after.sites if _filed(s.managed_by))
     devices = Counter(d.site_id for d in all_devices(uow) if _filed(d.managed_by)) if sites else {}
     lines = [
-        _line(texts, "region", new, f"{inner[key]} region(s) and {placed[key]} site(s)", "in it")
+        _line(texts, "region", new, f"{counted(inner[key], 'region')} and "
+              f"{counted(placed[key], 'site')}", "in it")
         for key, (texts, new) in regions.items() if inner[key] or placed[key]]  # fmt: skip
-    lines += [_line(texts, "site", new, f"{devices[key]} device(s)", "there")
+    lines += [_line(texts, "site", new, counted(devices[key], "device"), "there")
               for key, (texts, new) in sites.items() if devices[key]]  # fmt: skip
     if not lines:
         return ()

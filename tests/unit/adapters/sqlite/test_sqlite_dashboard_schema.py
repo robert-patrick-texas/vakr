@@ -165,6 +165,9 @@ def test_dash007_a_dashboard_of_every_older_schema_opens_as_it_was(
 ) -> None:
     """DASH-007, E.61 #3: schemas 1, 2 and 3 read as the same page about a set of devices.
 
+    Schema 3 is that of the last release before custom pages. A page from it can hold these
+    four kinds alone, and its devices stay one line each (E.63 #31).
+
     Args:
         tmp_path: Directory for the database.
         schema: The widget schema that wrote the row.

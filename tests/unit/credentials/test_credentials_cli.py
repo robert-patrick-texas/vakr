@@ -256,7 +256,7 @@ def test_health_states(install: Install, fake: FakeSecrets) -> None:
     install.write(fake.file_text())
     ok = check_credentials()
     assert ok.status is Status.OK
-    assert ok.summary == "2 SNMP credential(s), 1 named secret(s); permissions safe"
+    assert ok.summary == "2 SNMP credentials, 1 named secret; permissions safe"
     assert ok.perfdata[0].render() == "credentials=2.0"
     install.path.chmod(0o660)
     unsafe = check_credentials()
@@ -268,7 +268,7 @@ def test_health_states(install: Install, fake: FakeSecrets) -> None:
     install.write("[credentials\n")
     invalid = check_credentials()
     assert invalid.status is Status.CRITICAL
-    assert "1 problem(s); run `vakr credentials check`" in invalid.summary
+    assert "1 problem; run `vakr credentials check`" in invalid.summary
 
 
 @pytest.mark.usefixtures("host_policy")

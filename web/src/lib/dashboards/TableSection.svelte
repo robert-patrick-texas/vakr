@@ -4,13 +4,15 @@ The sections that are a table: interfaces, WAN circuits, High priority, and what
 (Appendix E.61 #4, #13; UI-004, UI-006, UI-008, DASH-002).
 
 The rows come with the page's answer, in the order of their own page, and are drawn by that page's own
-table. The next rows are read alone. What needs attention is the list by name of the overview.
+table. The next rows are read alone. What needs attention is the list by name of the overview, or the
+device list with a line for each device (E.63 #31).
 
 Example: `<TableSection {view} number={1} />`
 -->
 <script lang="ts">
 	import { page as here } from '$app/state';
 	import type { SectionView } from '#lib/api/types.ts';
+	import DeviceTable from '#lib/components/DeviceTable.svelte';
 	import InterfaceTable from '#lib/components/InterfaceTable.svelte';
 	import TroubleNames from '#lib/components/TroubleNames.svelte';
 	import WanTable from '#lib/components/WanTable.svelte';
@@ -32,19 +34,24 @@ Example: `<TableSection {view} number={1} />`
 		() => number
 	);
 	const now = $derived(choice.view);
+	const devices = $derived(view.kind === 'attention');
+	const names = $derived(devices && view.look !== 'list');
+	const many = (v: SectionView) => (devices ? v.device_rows : v.interfaces).length;
 	const kiosk = inKiosk();
 </script>
 
 {#if view.selection}<p class="muted">{view.selection.text}</p>{/if}
-{#if view.kind === 'attention'}
+{#if names}
 	<TroubleNames
 		view={{ sites: view.selection?.board ?? [], generated_at: page().moment }}
 		first={Math.max(Math.min(view.device_rows.length, kiosk ? Infinity : STRIPS_PER_REQUEST), 1)}
 		brief={view.width === 'half'}
 		from={{ label: view.title, href: `${here.url.pathname}${here.url.search}` }}
 	/>
-{:else if now.interfaces.length === 0}
-	<p>No interface matches.</p>
+{:else if many(now) === 0}
+	<p>{devices ? 'No device needs attention.' : 'No interface matches.'}</p>
+{:else if devices}
+	<DeviceTable rows={now.device_rows} caption={view.title} hideCaption compact />
 {:else if view.kind === 'wan_circuits'}
 	<WanTable rows={now.interfaces} position={page().position} hideCaption />
 {:else}
@@ -56,13 +63,13 @@ Example: `<TableSection {view} number={1} />`
 		showDevice={page().device === null}
 	/>
 {/if}
-{#if view.kind !== 'attention'}
+{#if !names}
 	<SectionPager
 		{choice}
-		shown={now.interfaces.length}
+		shown={many(now)}
 		total={now.total}
-		first={view.interfaces.length}
-		noun="interfaces"
+		first={many(view)}
+		noun={devices ? 'devices' : 'interfaces'}
 	/>
 {/if}
 

@@ -14,6 +14,7 @@ a source may go under its capacity, so that two rankings fit a wall display (E.5
 Example: `<RankingTables kind="utilization" view={ranking} />`
 -->
 <script lang="ts">
+	import { some } from '#lib/format/counts.ts';
 	import type { ErrorRanking, UtilizationRanking } from '#lib/api/types.ts';
 	import { interfaceHref } from '#lib/links.ts';
 	import { dropsText } from '#lib/format/drops.ts';
@@ -120,7 +121,7 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 {/if}
 {#if props.view.excluded_total > 0}
 	<details>
-		<summary>{props.view.excluded_total} interface(s) left out</summary>
+		<summary>{some(props.view.excluded_total, 'interface')} left out</summary>
 		<ul class="small">
 			{#each props.view.excluded as e (e.interface.interface_id)}
 				<li>{e.interface.device} {e.interface.name}: {e.reason}</li>

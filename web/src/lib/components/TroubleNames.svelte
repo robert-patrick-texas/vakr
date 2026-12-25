@@ -14,6 +14,7 @@ place in the trail. On a wall display nothing opens (UI-013; E.63 #31).
 Example: `<TroubleNames view={answer} />`
 -->
 <script lang="ts">
+	import { some } from '#lib/format/counts.ts';
 	import { createQueries } from '@tanstack/svelte-query';
 	import { SvelteSet } from 'svelte/reactivity';
 	import type { SiteBoardView } from '#lib/api/types.ts';
@@ -220,10 +221,10 @@ Example: `<TroubleNames view={answer} />`
 	</div>
 	{#if !wall}<OrderHeld {list} />{/if}
 	{#if lines.length > most && wall}
-		<p class="muted">And {lines.length - most} more lines.</p>
+		<p class="muted">And {some(lines.length - most, 'more line')}.</p>
 	{:else if lines.length > most}
 		<button type="button" onclick={() => (presses += 1)}>
-			Show {Math.min(first, lines.length - most)} more of {lines.length - most} lines
+			Show {Math.min(first, lines.length - most)} more of {some(lines.length - most, 'line')}
 		</button>
 	{/if}
 {/if}

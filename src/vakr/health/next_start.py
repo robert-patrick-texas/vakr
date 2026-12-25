@@ -32,6 +32,7 @@ from vakr.config import project
 from vakr.config.edit_records import sound_config
 from vakr.config.start_check import start_problem
 from vakr.credentials.provider import CREDENTIALS_FILE
+from vakr.domain.plurals import counted
 from vakr.health.access import readable
 from vakr.health.model import CheckResult, Status
 from vakr.inventory.settings import configured_path
@@ -87,7 +88,7 @@ def _answer(*, final: bool) -> str:
         return (f"{Status.UNKNOWN.name} not checked: this account can't read "
                 f"{one_line(str(path), MAX_PATH)}; run as root")  # fmt: skip
     what, lines = problem
-    return f"{Status.WARNING.name} {REFUSES}{what}: {len(lines)} problem(s); {HINT}"
+    return f"{Status.WARNING.name} {REFUSES}{what}: {counted(len(lines), 'problem')}; {HINT}"
 
 
 def refusal_step() -> str:
@@ -101,7 +102,7 @@ def refusal_step() -> str:
         None
 
     Returns:
-        str: Such as ``the API could not serve: 1 problem(s); run `sudo vakr config validate```.
+        str: Such as ``the API could not serve: 1 problem; run `sudo vakr config validate```.
 
     Raises:
         None

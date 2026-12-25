@@ -94,11 +94,17 @@ class _DrawnIn(FrameIn):
     collector: Collector = s.BOTH
 
 
-class _RowsIn(_PlainIn):
-    """A table of what the chosen devices have."""
+class _ListedIn(FrameIn):
+    """What the chosen devices have, in rows."""
 
     devices: Terms = Field(default_factory=list)
     limit: int = Field(default=25, ge=1, le=100)
+
+
+class _RowsIn(_ListedIn):
+    """A table with one drawing."""
+
+    look: Literal["standard"] = "standard"
 
 
 class HeadIn(_PlainIn):
@@ -207,10 +213,11 @@ class BandsIn(_DrawnIn):
     interfaces: list[UUID] = Field(min_length=1, max_length=s.MAX_BANDS)
 
 
-class AttentionIn(_RowsIn):
-    """The chosen devices that need attention, the worst first."""
+class AttentionIn(_ListedIn):
+    """The chosen devices that need attention: by site with names, or a line for each device."""
 
     kind: Literal["attention"]
+    look: Literal["names", "list"] = "names"
 
 
 class CountsIn(_PlainIn):

@@ -15,10 +15,11 @@ Safety:
 
 Example:
     $ vakr check health
-    VAKR OK - config: valid (config_version 1, 1 operator file(s)); ...
+    VAKR OK - config: valid (config_version 1, 1 operator file); ...
 """
 
 from vakr.config import project
+from vakr.domain.plurals import counted
 from vakr.health.model import CheckResult, Status
 from vakr.paths import InstallPaths
 
@@ -46,7 +47,7 @@ def check_config() -> CheckResult:
         )
     current = project.catalog().config_version
     if result.issues:
-        summary = f"{len(result.issues)} validation problem(s); run `vakr config validate`"
+        summary = f"{counted(len(result.issues), 'validation problem')}; run `vakr config validate`"
         return CheckResult("config", Status.CRITICAL, summary)
     stale = sorted(v for v in result.versions.values() if v < current)
     if stale:
@@ -55,5 +56,5 @@ def check_config() -> CheckResult:
             "run `vakr config upgrade`"
         )
         return CheckResult("config", Status.WARNING, summary)
-    summary = f"valid (config_version {current}, {len(result.versions)} operator file(s))"
+    summary = f"valid (config_version {current}, {counted(len(result.versions), 'operator file')})"
     return CheckResult("config", Status.OK, summary)

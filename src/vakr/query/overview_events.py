@@ -37,6 +37,7 @@ from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 
 from vakr.domain.paging import PageRequest
+from vakr.domain.plurals import counted
 from vakr.domain.reviews import ReviewState
 from vakr.ingest.incidents import LossIncident
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
@@ -167,7 +168,8 @@ def _reviews(metadata: MetadataUnitOfWorkFactory, inv: Inventory) -> EventFeed:
             names.get(r.device_id, str(r.device_id)),
             r.device_id,
             "",
-            f"{r.if_name or r.if_descr}: identity awaits review ({len(r.candidates)} candidate(s))",
+            f"{r.if_name or r.if_descr}: identity awaits review "
+            f"({counted(len(r.candidates), 'candidate')})",
         )
         for r in found
     ]

@@ -16,6 +16,7 @@ the outcome, the refusal, or the count (UI-011, E.55 #21).
 Example: `<BulkTag rows={page.rows} {selected} {labels} onClear={clear} />`
 -->
 <script lang="ts">
+	import { some } from '#lib/format/counts.ts';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { announce } from '#lib/a11y/announce.svelte.ts';
 	import { focusOn } from '#lib/a11y/focus.ts';
@@ -69,7 +70,7 @@ Example: `<BulkTag rows={page.rows} {selected} {labels} onClear={clear} />`
 			),
 		onSuccess: (answer: TagChangeOut) => {
 			refused = null;
-			outcome = `Tagged ${answer.changed.length} interface(s); ${answer.unchanged.length} already had these tags.`;
+			outcome = `Tagged ${some(answer.changed.length, 'interface')}; ${answer.unchanged.length} already had these tags.`;
 			announce(outcome);
 			for (const key of ['interfaces', 'device-interfaces', 'annotation', 'tags']) {
 				void client.invalidateQueries({ queryKey: [key] });

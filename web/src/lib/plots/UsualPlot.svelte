@@ -10,6 +10,7 @@ delay, and one without a usual delay at the left edge.
 Example: `<UsualPlot rows={drawn} {who} {order} moves="large" />`
 -->
 <script lang="ts">
+	import { some } from '#lib/format/counts.ts';
 	import type { DelayRow, Moves } from '#lib/api/types.ts';
 	import { nameMarks } from './labels.ts';
 	import { deviceHref } from '#lib/links.ts';
@@ -77,7 +78,10 @@ Example: `<UsualPlot rows={drawn} {who} {order} moves="large" />`
 <PlotFrame
 	width={W}
 	height={H}
-	label="Delay now against usual: {rows.length} devices. Arrow keys go from device to device."
+	label="Delay now against usual: {some(
+		rows.length,
+		'device'
+	)}. Arrow keys go from device to device."
 >
 	<polygon class="band" points={pointsText(band())} />
 	{#each scale.lines.filter((l) => l !== 2) as ms (ms)}

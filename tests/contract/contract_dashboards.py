@@ -98,6 +98,7 @@ def every_section() -> tuple[Section, ...]:
         k.DEVICES: {"look": "map", "devices": terms, "per_site": PerSite.TWO},
         k.SITE_GRAPHS: {"look": "ping_wan", "devices": terms, "height": Height.HIGH},
         k.BANDS: {"look": "three", "interfaces": ports, "width": Width.HALF},
+        k.ATTENTION: {"look": "list", "devices": terms, "limit": 10},
         k.SITE_FACTS: {"site_id": site},
         k.NOTE: {"text": "Call the carrier first.\nThen the site."},
     }  # fmt: skip

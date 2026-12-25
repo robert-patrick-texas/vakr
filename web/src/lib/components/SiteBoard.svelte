@@ -13,6 +13,7 @@ A custom page gives the sites of the devices that it covers, and the names of th
 Example: `<SiteBoard view={answer} />`
 -->
 <script lang="ts">
+	import { some } from '#lib/format/counts.ts';
 	import { roving } from '#lib/a11y/roving.ts';
 	import type { DeviceRef, SiteBoardView } from '#lib/api/types.ts';
 	import { devicesHref, siteHref } from '#lib/links.ts';
@@ -112,10 +113,13 @@ Example: `<SiteBoard view={answer} />`
 		</div>
 		{#if board.hurt.length > most}
 			{#if wall}
-				<p class="muted">And {board.hurt.length - most} more sites with trouble.</p>
+				<p class="muted">And {some(board.hurt.length - most, 'more site')} with trouble.</p>
 			{:else}
 				<button type="button" onclick={() => (most += TILES)}>
-					Show {Math.min(TILES, board.hurt.length - most)} more of {board.hurt.length - most} sites
+					Show {Math.min(TILES, board.hurt.length - most)} more of {some(
+						board.hurt.length - most,
+						'site'
+					)}
 				</button>
 			{/if}
 		{/if}

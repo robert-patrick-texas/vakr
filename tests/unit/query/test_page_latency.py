@@ -254,6 +254,8 @@ def test_e63_31_squares_and_names_are_the_board_of_the_overview_for_the_chosen_d
     whole = {s.site_id: s for s in kit.overview().boards.view().sites if s.devices}
     for section in (make_section(K.DEVICES, "d", look="squares"), make_section(K.ATTENTION, "a")):
         assert {s.site_id: s for s in plot(kit.view(section)).board} == whole
+    listed = kit.view(make_section(K.ATTENTION, "a", look="list", limit=1))
+    assert (plot(listed).board, len(listed.device_rows), listed.total) == ((), 1, 1)
     one = (DeviceTerm(TermBy.DEVICE, kit.devices["mesa-rtr-01"].id),)
     (alone,) = plot(kit.view(make_section(K.DEVICES, "d", look="squares", devices=one))).board
     assert (alone.name, alone.devices, alone.trouble) == ("Mesa", 1, ())

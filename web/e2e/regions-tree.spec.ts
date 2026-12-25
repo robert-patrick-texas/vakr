@@ -55,7 +55,7 @@ test('META-014, META-015: the Sites page shows the sites under their regions', a
 	expect(await left('Depot')).toBeGreaterThan(await left('Region Europe'));
 	expect(await left('Dallas DC1')).toBeGreaterThan(await left('Depot'));
 	expect(await left('Austin')).toBe(await left('Frankfurt'));
-	await expect(page.getByTestId('sites-without-code')).toHaveText('1 site(s) have no code.');
+	await expect(page.getByTestId('sites-without-code')).toHaveText('1 site has no code.');
 	await expect(page.getByRole('row', { name: /Depot/ })).toContainText('No code');
 	await page.getByRole('link', { name: 'Devices: region Americas', exact: true }).click();
 	await settled(page);

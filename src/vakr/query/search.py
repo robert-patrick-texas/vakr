@@ -40,6 +40,7 @@ from datetime import datetime
 from uuid import UUID
 
 from vakr.domain.catalog import Group, Tag
+from vakr.domain.plurals import counted
 from vakr.logic.natural import natural_key
 from vakr.query.catalog_index import CatalogIndex
 from vakr.query.catalog_scope import interface_ref, ref_key
@@ -211,7 +212,7 @@ def _carriers(index: CatalogIndex, needle: str) -> list[SearchHit]:
         if name and needle in name.casefold():
             counts[name] = counts.get(name, 0) + 1
     return [
-        SearchHit(SearchKind.CARRIER, None, name, f"{n} interface(s)", "carrier")
+        SearchHit(SearchKind.CARRIER, None, name, counted(n, "interface"), "carrier")
         for name, n in sorted(counts.items(), key=lambda kv: natural_key(kv[0]))
     ]
 

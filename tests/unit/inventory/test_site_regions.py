@@ -296,7 +296,7 @@ def test_meta010_an_edit_warns_when_a_text_of_the_file_stops_working(said: str) 
     for text, record in found.items():
         (warning,) = [w for w in record.warnings if "inventory.toml" in w.reason]
         assert repr(text) in warning.reason
-        assert "1 device(s)" in warning.reason
+        assert "1 device" in warning.reason
     with pytest.raises(InventoryError):
         apply_inventory(factory, toml_doc(device_file(said)), CHECKS, "a", CLOCK)
     (named,) = [w for w in found["lab"].warnings if "inventory.toml" in w.reason]
@@ -329,7 +329,7 @@ def test_meta010_an_edit_warns_about_the_regions_and_sites_of_the_file() -> None
     (warning,) = regions.update(AMERICAS.id, {"name": "Amer"}, version=None, actor="a").warnings
     assert warning.path == "name"
     assert "'Americas'" in warning.reason
-    assert "1 region(s) and 1 site(s)" in warning.reason
+    assert "1 region and 1 site" in warning.reason
     (warning,) = regions.update(AMERICAS.id, {"code": None}, version=None, actor="a").warnings
     assert warning.path == "code"
     assert "'AM'" in warning.reason

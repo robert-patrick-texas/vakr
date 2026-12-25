@@ -164,7 +164,7 @@ VAKR CRITICAL - services: vakr-collector.service failed (start-limit-hit); see `
 **The `next_start` check** finds a mistake that waits for the next restart or reboot. The services read their files only when they start, so they run on after somebody saves a mistake:
 
 ```text
-VAKR WARNING - next_start: a service would refuse the saved files at its next start: configuration invalid: invalid inventory file: 1 problem(s); run `sudo vakr config validate`; ...
+VAKR WARNING - next_start: a service would refuse the saved files at its next start: configuration invalid: invalid inventory file: 1 problem; run `sudo vakr config validate`; ...
 ```
 
 | Result | Meaning |

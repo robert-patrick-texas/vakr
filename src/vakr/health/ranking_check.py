@@ -29,7 +29,7 @@ Safety:
 
 Example:
     $ vakr check health
-    VAKR OK - ...; rankings: 96 bucket(s) of the last 25 h projected, 0.0 h read natively | ...
+    VAKR OK - ...; rankings: 96 buckets of the last 25 h projected, 0.0 h read natively | ...
 """
 
 from datetime import timedelta
@@ -38,6 +38,7 @@ from vakr.adapters.sqlite.telemetry import TELEMETRY_FILE, telemetry_migrations
 from vakr.adapters.sqlite.telemetry.ranking_health import ProjectionVitals, measure_projection
 from vakr.app.collector.rollup_settings import SETTLE, complete_end
 from vakr.domain.errors import StorageError
+from vakr.domain.plurals import counted
 from vakr.domain.timestamps import to_epoch_us
 from vakr.health.model import CheckResult, PerfDatum, Status
 from vakr.paths import InstallPaths
@@ -91,7 +92,7 @@ def judge(vitals: ProjectionVitals) -> CheckResult:
     """
     behind_s = vitals.missing_s
     perf = (PerfDatum("ranking_unprojected_s", float(behind_s), "s"),)
-    summary = (f"{vitals.listed} bucket(s) of the last 25 h projected, "
+    summary = (f"{counted(vitals.listed, 'bucket')} of the last 25 h projected, "
                f"{behind_s / 3600:.1f} h read natively")  # fmt: skip
     if behind_s > BEHIND_WARN.total_seconds():
         why = ("the collector's ranking projector is not keeping up (stopped, rebuilding after "

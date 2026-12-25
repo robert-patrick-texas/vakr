@@ -5,7 +5,8 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from 'vitest';
-import { MAX_DEVICES, cells, placeProblems, readBox, some } from './bulk-add.ts';
+import { some, were } from '#lib/format/counts.ts';
+import { MAX_DEVICES, cells, placeProblems, readBox } from './bulk-add.ts';
 
 describe('E.45 #34: reading the box', () => {
 	it('takes a tab, a comma or spaces between the name and the address', () => {
@@ -55,6 +56,7 @@ describe('META-010: the API’s problems in the box’s words', () => {
 			'2 devices',
 			'0 problems'
 		]);
+		expect([were(0), were(1), were(2)]).toEqual(['0 were', '1 was', '2 were']);
 	});
 
 	it('puts each problem on its line, beside its field, or on the whole list', () => {

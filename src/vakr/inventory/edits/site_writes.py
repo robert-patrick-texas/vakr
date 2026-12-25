@@ -27,6 +27,7 @@ from vakr.domain.ids import SiteId
 from vakr.domain.inventory import Site
 from vakr.domain.ownership import API_MANAGED
 from vakr.domain.paging import PageRequest
+from vakr.domain.plurals import counted
 from vakr.domain.region_tree import RegionRef
 from vakr.inventory.edits.device_writes import Author
 from vakr.inventory.edits.file_texts import stored_snapshot
@@ -69,7 +70,8 @@ class SiteInUseError(DomainError):
         Raises:
             None
         """
-        super().__init__(f"site {name!r} still holds {devices} device(s), retired ones included: "
+        super().__init__(f"site {name!r} still holds {counted(devices, 'device')}, "
+                         "retired ones included: "
                          "move them to another site first, in inventory.toml for a device "
                          "it manages")  # fmt: skip
         self.devices = devices

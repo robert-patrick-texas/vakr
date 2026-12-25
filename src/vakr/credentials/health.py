@@ -29,6 +29,7 @@ from vakr.credentials.errors import (
     CredentialPermissionError,
 )
 from vakr.credentials.provider import FileCredentialProvider
+from vakr.domain.plurals import counted
 from vakr.health.model import CheckResult, PerfDatum, Status
 from vakr.paths import InstallPaths
 
@@ -68,11 +69,12 @@ def check_credentials() -> CheckResult:
         summary = f"unsafe {provider.path}: {exc.problems[0]}{more}; {CHECK_HINT}"
         return CheckResult(NAME, Status.CRITICAL, summary)
     except CredentialFileError as exc:
-        summary = f"invalid {provider.path}: {len(exc.issues)} problem(s); {CHECK_HINT}"
+        summary = f"invalid {provider.path}: {counted(len(exc.issues), 'problem')}; {CHECK_HINT}"
         return CheckResult(NAME, Status.CRITICAL, summary)
     finally:
         provider.forget()
     snmp = sum(1 for e in entries if e.kind == "snmp")
     named = len(entries) - snmp
-    summary = f"{snmp} SNMP credential(s), {named} named secret(s); permissions safe"
+    summary = (f"{counted(snmp, 'SNMP credential')}, {counted(named, 'named secret')}; "
+               "permissions safe")  # fmt: skip
     return CheckResult(NAME, Status.OK, summary, (PerfDatum("credentials", float(snmp)),))

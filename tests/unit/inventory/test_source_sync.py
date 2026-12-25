@@ -426,7 +426,7 @@ def test_e43_the_timer_goes_on_on_the_new_primary(
     [(PermissionError(13, "Permission denied", "/etc/vakr/conf.d/50-hirdir.toml"),
       "/etc/vakr/conf.d/50-hirdir.toml: Permission denied"),
      (ConfigError([Issue(Origin("config.toml", 8), "inventry", "unknown key")]),
-      "invalid configuration (1 problem(s)): config.toml:8: inventry: unknown key")],
+      "invalid configuration (1 problem): config.toml:8: inventry: unknown key")],
     ids=["only root can read it", "it is broken"],
 )  # fmt: skip
 def test_e43_a_configuration_that_stopped_the_timer_is_remembered(

@@ -26,6 +26,7 @@ from datetime import UTC, tzinfo
 
 from vakr.config.loader import ConfigError, load_effective_config
 from vakr.config.node import node_settings
+from vakr.domain.plurals import counted
 from vakr.health.model import CheckResult, Status
 from vakr.health.service_check import ask_systemd
 from vakr.inventory.source.files import FOLDER
@@ -145,7 +146,7 @@ def judge(record: SourceRecord, zone: tzinfo = UTC, *, reports: bool = False) ->
         return CheckResult(NAME, Status.WARNING, "; ".join(filter(None, problems)))
     applied = f"applied {shown(record.applied_at, zone, 'not yet')}"
     waits = f", {record.waiting} waiting" if record.waiting else ""
-    told = f", reported {record.reported} device(s) {shown(record.reported_at, zone)}" \
+    told = f", reported {counted(record.reported, 'device')} {shown(record.reported_at, zone)}" \
         if reports else ""  # fmt: skip
     pulled = f"pulled {shown(record.pulled_at, zone)}"
     return CheckResult(NAME, Status.OK, f"{pulled}, {applied}{waits}{told}")
@@ -214,5 +215,6 @@ def _refused(record: SourceRecord) -> str | None:
         return None
     more = record.refused - len(record.refused_first)
     named = "; ".join(record.refused_first) + (f"; and {more} more" if more > 0 else "")
-    return (f"hirdir did not take {record.refused} device(s) of the last report: {named}; run "
+    refused = counted(record.refused, "device")
+    return (f"hirdir did not take {refused} of the last report: {named}; run "
             "`vakr inventory pull` and `report`, or correct them in hirdir")  # fmt: skip

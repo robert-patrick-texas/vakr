@@ -138,7 +138,7 @@ export function toDevicePatch(d: DeviceDraft, before: DeviceDraft, version: numb
 }
 
 /**
- * Make a sentence of an API message, such as `region North still holds 1 site(s)`.
+ * Make a sentence of an API message, such as `region North still holds 1 site`.
  *
  * @param text - The message.
  * @returns It, with a capital first letter.

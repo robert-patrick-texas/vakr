@@ -10,6 +10,7 @@ line through them. With `alone`, the map shows the devices of one site, each wit
 Example: `<LatencyMap rows={rows} collector="…" place={0} size={520} shadow="shadow" />`
 -->
 <script lang="ts">
+	import { some } from '#lib/format/counts.ts';
 	import type { DelayRow } from '#lib/api/types.ts';
 	import { deviceHref, siteHref } from '#lib/links.ts';
 	import { atPlaces, NO_SITE } from './labels.ts';
@@ -100,8 +101,8 @@ Example: `<LatencyMap rows={rows} collector="…" place={0} size={520} shadow="s
 	width={size}
 	height={size}
 	label="Latency map from {from}: {alone
-		? `${sites.length} devices of one site`
-		: `${rows.length} devices at ${sites.length} sites`}. Distance is delay. Arrow keys go from mark to mark."
+		? `${some(sites.length, 'device')} of one site`
+		: `${some(rows.length, 'device')} at ${some(sites.length, 'site')}`}. Distance is delay. Arrow keys go from mark to mark."
 >
 	{#each scale.lines as ms (ms)}
 		<circle class="gridline" cx={centre} cy={centre} r={scale.share(ms) * radius} />

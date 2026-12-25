@@ -190,7 +190,7 @@ def test_meta023_the_report_is_sent_and_remembered(
     assert out == "reported 3 device(s) to hirdir: 1 online, 1 unreachable, 1 no status\n"
     assert statuses(hirdir) == ["online", "unreachable", None]
     found = check_source()
-    assert (found.status, ", reported 3 device(s) 20" in found.summary) == (Status.OK, True)
+    assert (found.status, ", reported 3 devices 20" in found.summary) == (Status.OK, True)
     for path in (root / "var/lib/vakr/inventory").iterdir():
         assert TOKEN not in path.read_text()
     code, out, _ = run(capsys, "report", "--json")
@@ -259,7 +259,7 @@ def test_e43_refused_rows_are_named_by_the_health_check(
     found = check_source()
     assert found.status is Status.WARNING
     assert found.summary == (
-        "hirdir did not take 1 device(s) of the last report: r2: it is retired here; run `vakr "
+        "hirdir did not take 1 device of the last report: r2: it is retired here; run `vakr "
         "inventory pull` and `report`, or correct them in hirdir")  # fmt: skip
     hirdir.refused, hirdir.fields = {}, {"not_reported": 4}
     out = run(capsys, "report")[1]
@@ -604,7 +604,7 @@ def test_meta023_nothing_to_report_is_no_failure(
     assert (code, out) == (0, nothing)
     assert run(capsys, "report", "--dry-run")[1] == nothing
     found = check_source()
-    assert (hirdir.files, found.status, "reported 0 device(s)" in found.summary) == (
+    assert (hirdir.files, found.status, "reported 0 devices" in found.summary) == (
         [], Status.OK, True)  # fmt: skip
 
 
@@ -661,7 +661,7 @@ def test_e43_one_file_failed_and_the_other_was_refused_in_part(
     assert (code, err) == (1, "vakr: the report failed: items: hirdir answered 500\n")
     assert out.splitlines() == ["reported 1 device(s) to hirdir, and not the others",
                                 "hirdir did not take 1 of them:", "  r2: no"]  # fmt: skip
-    assert "items: hirdir answered 500 (last good one: never); hirdir did not take 1 device(s)" in \
+    assert "items: hirdir answered 500 (last good one: never); hirdir did not take 1 device" in \
         check_source().summary  # fmt: skip
 
 

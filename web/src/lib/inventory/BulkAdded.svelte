@@ -11,7 +11,7 @@ Example: `<BulkAdded answer={added} />`
 	import { onMount } from 'svelte';
 	import type { DeviceBatchOut } from '#lib/api/types.ts';
 	import { deviceHref } from '#lib/links.ts';
-	import { some } from './bulk-add.ts';
+	import { some } from '#lib/format/counts.ts';
 
 	interface Props {
 		answer: DeviceBatchOut;

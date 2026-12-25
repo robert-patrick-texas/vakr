@@ -30,7 +30,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	import 'uplot/dist/uPlot.min.css';
 	import { nearest, pageCursor } from '#lib/state/page-cursor.svelte.ts';
 	import { backgroundOf, openPictureMenu, paintBackground } from './picture-menu.ts';
-	import { markMoment, showNewest, watchPointer } from './page-graph.ts';
+	import { markMoment, sayAt, showNewest, watchPointer } from './page-graph.ts';
 	import PointSlider from './PointSlider.svelte';
 	import { layoutOf, liveOptions, type ChartOptions } from './uplot-options.ts';
 
@@ -198,11 +198,11 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	});
 
 	$effect(() =>
-		shared?.tell(name || label, (at) => {
-			if (at === null) return newest;
-			const i = nearest(data[0], at);
-			return i < 0 ? 'no data' : readout(i);
-		})
+		shared?.tell(
+			name || label,
+			sayAt(() => data[0], readout, newest),
+			() => host
+		)
 	);
 
 	/**

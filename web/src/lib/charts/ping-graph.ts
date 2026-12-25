@@ -50,9 +50,7 @@ const ROOM_FOR_SPREAD = 700;
 const AROUND = 36;
 
 /**
- * Lay out one collector's pings.
- *
- * Where the answer has single probes, the spread goes from the fastest to the slowest of a poll.
+ * Lay out one collector's pings. With single probes the spread goes from the fastest to the slowest.
  *
  * @param position - The collector's entry.
  * @param rtt - The unit of the delay and the jitter.
@@ -105,7 +103,7 @@ export interface PingInput {
  */
 export function delayWords(data: PingData, i: number, unit: string): string {
 	const [delay, low, high] = [data.delay[i], data.low[i], data.high[i]];
-	const text = formatValue(delay, unit);
+	const text = formatValue(delay, unit).trim();
 	if (delay == null || low == null || high == null || low === high) return text;
 	return `${text}, ${formatValue(low, '').trim()} to ${formatValue(high, '').trim()}`;
 }
@@ -182,14 +180,15 @@ function footHook(palette: Palette): (u: uPlot) => void {
  * The times that the newest values need: one for values of one old poll, else one for each old value.
  *
  * @param input - The chart's inputs.
- * @returns The time that all share, and what stands after one value of a series.
+ * @returns The time that all share, what stands after a value, and the unit, which gives its room to that time.
  */
 function timesOf(input: PingInput) {
 	const { position, now, zone } = input;
 	const once = sharedTime([position.median, position.jitter, position.loss], now, zone);
 	const timed = (u: uPlot, v: number | null, series: Series) =>
 		v == null || once || !atNewest(u) ? '' : oldText(series, now, zone);
-	return { once, timed };
+	const unit = (u: uPlot) => (once && atNewest(u) ? '' : input.rtt.display);
+	return { once, timed, unit };
 }
 
 /**
@@ -199,9 +198,9 @@ function timesOf(input: PingInput) {
  * @returns uPlot series options, in the order of `pingColumns`.
  */
 function pingSeries(input: PingInput): uPlot.Series[] {
-	const { data, palette, rtt, position } = input;
+	const { data, palette, position } = input;
 	const { median, jitter: shaken, loss } = position;
-	const { once, timed } = timesOf(input);
+	const { once, timed, unit } = timesOf(input);
 	const delay = palette.delay[0] ?? palette.muted;
 	const jitter = palette.delay[1] ?? palette.muted;
 	const edge: uPlot.Series = {
@@ -220,8 +219,8 @@ function pingSeries(input: PingInput): uPlot.Series[] {
 			spanGaps: false,
 			value: (u, v, _s, i) =>
 				(i === null || u.width < ROOM_FOR_SPREAD
-					? formatValue(v, rtt.display)
-					: delayWords(data, i, rtt.display)) + timed(u, v, median)
+					? formatValue(v, unit(u)).trim()
+					: delayWords(data, i, unit(u))) + timed(u, v, median)
 		},
 		{ ...edge, label: 'Lowest' },
 		{ ...edge, label: 'Highest' },
@@ -231,7 +230,7 @@ function pingSeries(input: PingInput): uPlot.Series[] {
 			dash: [2, 3],
 			width: 2,
 			spanGaps: false,
-			value: (u, v) => formatValue(v, rtt.display) + timed(u, v, shaken)
+			value: (u, v) => formatValue(v, unit(u)).trim() + timed(u, v, shaken)
 		},
 		{
 			label: 'Loss',
@@ -248,7 +247,7 @@ function pingSeries(input: PingInput): uPlot.Series[] {
 }
 
 /**
- * The columns of the chart, in the order of its series.
+ * Give the chart its columns, in the order of its series.
  *
  * @param data - The pings.
  * @returns uPlot's data.

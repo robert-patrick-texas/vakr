@@ -963,6 +963,32 @@
         "title": "CircuitType",
         "type": "string"
       },
+      "CollectorCounts": {
+        "description": "The counts of what one collector sees, or all of them together (E.63 #14).\n\nAttributes:\n    collector_id: The collector; ``None`` for all of them.\n    counts: The counts.",
+        "properties": {
+          "collector_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collector Id"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/DelayCounts"
+          }
+        },
+        "required": [
+          "collector_id",
+          "counts"
+        ],
+        "title": "CollectorCounts",
+        "type": "object"
+      },
       "CollectorHealthView": {
         "description": "A collector's latest self-report, as the header shows it (TUI-009, OBS-002).\n\nAttributes:\n    collector_id: The collector.\n    position: Its position label.\n    state: Health state, ``unavailable`` when the report is stale, or missing.\n    age: Age of the latest report.\n    spool: Spool fill level, when reported.",
         "properties": {
@@ -2401,8 +2427,12 @@
         "type": "object"
       },
       "DelayCounts": {
-        "description": "How many devices the filters took, and what they show at any collector.\n\nOne device may count more than once, such as far and shaky.\n\nAttributes:\n    devices: Every device that the filters took.\n    stands_out: Those that stand out at one collector or more.\n    no_answer: No answer at one collector or more.\n    loss: A lost probe in the newest poll, but an answer.\n    far: Far from the usual delay.\n    shaky: Far above the usual jitter.\n    no_reading: No collector has a fresh ping result.\n    usual_unknown: No collector knows the usual delay yet.",
+        "description": "How many devices the filters took, and what they show at any collector.\n\nOne device may count more than once, such as far and shaky.\n\nAttributes:\n    devices: Every device that the filters took.\n    stands_out: Those that stand out at one collector or more.\n    no_answer: No answer at one collector or more.\n    loss: A lost probe in the newest poll, but an answer.\n    far: Far from the usual delay.\n    shaky: Far above the usual jitter.\n    no_reading: No collector has a fresh ping result.\n    usual_unknown: No collector knows the usual delay yet.\n    as_usual: Within their usual: nothing stands out, and each collector that has a fresh\n        ping result could compare it (E.63 #16).\n    quiet: Disabled or in maintenance, with a fresh ping result all the same.",
         "properties": {
+          "as_usual": {
+            "title": "As Usual",
+            "type": "integer"
+          },
           "devices": {
             "title": "Devices",
             "type": "integer"
@@ -2421,6 +2451,10 @@
           },
           "no_reading": {
             "title": "No Reading",
+            "type": "integer"
+          },
+          "quiet": {
+            "title": "Quiet",
             "type": "integer"
           },
           "shaky": {
@@ -2444,7 +2478,9 @@
           "far",
           "shaky",
           "no_reading",
-          "usual_unknown"
+          "usual_unknown",
+          "as_usual",
+          "quiet"
         ],
         "title": "DelayCounts",
         "type": "object"
@@ -2603,7 +2639,7 @@
         "type": "object"
       },
       "DelayPosition": {
-        "description": "What one collector sees of a device (MPOS-008).\n\nAttributes:\n    collector_id: The collector.\n    position: Its position label.\n    status: That collector's E.2 verdict: icon, label and color together.\n    reason: Short words on what stands out, such as ``packet loss`` or ``high latency``,\n        or why nothing is known; ``None`` when nothing does.\n    stands_out: No answer, a loss, far from usual, or shaky; never in maintenance.\n    measured_at: When the newest ping result was made, old or not (UTC).\n    delay_ms: The median delay of the newest poll while it is fresh (E.3), else ``None``.\n    loss_percent: Its loss, likewise.\n    jitter_ms: Its jitter, likewise.\n    judged_delay_ms: The delay on which ``far`` rests: the median of the last three polls\n        (E.60 #3). ``None`` with fewer than two polls, or without a usual delay.\n    judged_jitter_ms: The jitter on which ``shaky`` rests, likewise.\n    low_ms: The lowest delay of a poll in 24 hours, if any.\n    high_ms: The highest one, if any.\n    usual_delay_ms: The usual delay (E.60 #1); ``None`` while it is not known.\n    usual_jitter_ms: The usual jitter, likewise.\n    usual_reason: Why the usual figures are not known.\n    usual_computed_at: When the usual figures were worked out (UTC); ``None`` if never.\n    far: How far the judged delay is from its usual one; ``None`` when it is not far.\n    shaky: The judged jitter is far above its usual (E.60 #5).\n    path: The last 5 hours, for a device that gets a shadow (E.60 #6); else ``None``.",
+        "description": "What one collector sees of a device (MPOS-008).\n\nAttributes:\n    collector_id: The collector.\n    position: Its position label.\n    status: That collector's E.2 verdict: icon, label and color together.\n    reason: Short words on what stands out, such as ``packet loss`` or ``high latency``,\n        or why nothing is known; ``None`` when nothing does.\n    stands_out: No answer, a loss, far from usual, or shaky; never in maintenance.\n    measured_at: When the newest ping result was made, old or not (UTC).\n    delay_ms: The median delay of the newest poll while it is fresh (E.3), else ``None``.\n    loss_percent: Its loss, likewise.\n    jitter_ms: Its jitter, likewise.\n    judged_delay_ms: The delay on which ``far`` rests: the median of the last three polls\n        (E.60 #3). ``None`` with fewer than two polls, or without a usual delay.\n    judged_jitter_ms: The jitter on which ``shaky`` rests, likewise.\n    low_ms: The lowest delay of a poll in 24 hours, if any.\n    high_ms: The highest one, if any.\n    usual_delay_ms: The usual delay (E.60 #1); ``None`` while it is not known.\n    usual_jitter_ms: The usual jitter, likewise.\n    usual_reason: Why the usual figures are not known.\n    usual_computed_at: When the usual figures were worked out (UTC); ``None`` if never.\n    far: How far the judged delay is from its usual one; ``None`` when it is not far.\n    shaky: The judged jitter is far above its usual (E.60 #5).\n    path: The last 5 hours, for a device that gets a shadow (E.60 #6); else ``None``.\n    spread: The spread of the last 5 hours while it is wide (E.63 #28); else ``None``. It\n        does not make a device stand out, and never comes in maintenance.",
         "properties": {
           "collector_id": {
             "format": "uuid",
@@ -2741,6 +2777,16 @@
           "shaky": {
             "title": "Shaky",
             "type": "boolean"
+          },
+          "spread": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpreadView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "stands_out": {
             "title": "Stands Out",
@@ -6738,7 +6784,9 @@
             "enum": [
               "traffic",
               "use",
-              "errors"
+              "packets",
+              "errors",
+              "state"
             ],
             "title": "Look",
             "type": "string"
@@ -11405,7 +11453,7 @@
         "type": "object"
       },
       "SelectionView": {
-        "description": "Which devices a section covers now.\n\nAttributes:\n    text: The terms in words, such as ``region Americas, without kind printer``.\n    total: Devices covered.\n    drawn: Devices to draw on a plot: all of them, or one for each site; 0 for a\n        section that is no plot.\n    more: Devices to draw that come after those in ``devices``.\n    devices: The devices to draw, what a person should see first at the start; empty\n        for a table, whose rows name them.\n    latency: How many of the covered devices stand out, for a plot of latency: no\n        answer, a loss, far from usual, or shaky (E.60). They stand first in\n        ``devices`` while all devices are drawn.\n    terms: Each term of the section in words, in its order, so that the editor can\n        name what a person chose (E.63 #9).",
+        "description": "Which devices a section covers now.\n\nAttributes:\n    text: The terms in words, such as ``region Americas, without kind printer``.\n    total: Devices covered.\n    drawn: Devices to draw on a plot: all of them, or one for each site; 0 for a\n        section that is no plot.\n    more: Devices to draw that come after those in ``devices``.\n    devices: The devices to draw, what a person should see first at the start; empty\n        for a table, whose rows name them.\n    latency: How many of the covered devices stand out, for a plot of latency: no\n        answer, a loss, far from usual, or shaky (E.60). They stand first in\n        ``devices`` while all devices are drawn.\n    terms: Each term of the section in words, in its order, so that the editor can\n        name what a person chose (E.63 #9).\n    latency_each: The same counts for all collectors together and for each one alone, where\n        two or more give data: a reader can turn the plot to another one (E.63 #14).",
         "properties": {
           "devices": {
             "default": [],
@@ -11428,6 +11476,14 @@
                 "type": "null"
               }
             ]
+          },
+          "latency_each": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CollectorCounts"
+            },
+            "title": "Latency Each",
+            "type": "array"
           },
           "more": {
             "title": "More",
@@ -12761,6 +12817,54 @@
         ],
         "title": "SourceChoice",
         "type": "string"
+      },
+      "SpreadView": {
+        "description": "A wide spread in the last 5 hours (E.63 #28).\n\nIt is apart from ``far``: the delay may be back at its usual now.\n\nAttributes:\n    far_steps: Steps of 15 minutes that were far from the usual delay.\n    steps: Steps that have a reading.\n    shaky: The jitter is far above its usual now.\n    low_ms: The lowest step; ``None`` without a reading.\n    high_ms: The highest step.",
+        "properties": {
+          "far_steps": {
+            "title": "Far Steps",
+            "type": "integer"
+          },
+          "high_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High Ms"
+          },
+          "low_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low Ms"
+          },
+          "shaky": {
+            "title": "Shaky",
+            "type": "boolean"
+          },
+          "steps": {
+            "title": "Steps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "far_steps",
+          "steps",
+          "shaky",
+          "low_ms",
+          "high_ms"
+        ],
+        "title": "SpreadView",
+        "type": "object"
       },
       "StackPortOut": {
         "description": "One stack port of a Cisco stack and its state (CISCO-STACKWISE-MIB, E.46 #65).\n\nAttributes:\n    if_index: How the device keys the port: never identity (invariant 6).\n    interface: The name of the interface with this ``ifIndex`` in vakr's last\n        discovery, for display only.\n    member: The switch number that the interface's name gives (E.46 #12).\n    state: ``up``, ``down`` or ``forced_down``.\n    reasons: Why each ``null`` field is missing.",

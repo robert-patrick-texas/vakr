@@ -22,7 +22,7 @@ Example: `<DotLines ranks={ranked(rows, who, false)} {who} {order} />`
 	}
 
 	const { ranks, who, order }: Props = $props();
-	const [W, LEFT, RIGHT, LINE] = [620, 190, 118, 20];
+	const [W, LEFT, RIGHT, LINE] = [620, 190, 130, 20];
 	const height = $derived(ranks.length * LINE + 24);
 	const scale = $derived(delayScale(ranks.flatMap((r) => r.views.map((p) => placed(p) ?? 0))));
 	const x = $derived((ms: number) => LEFT + scale.share(ms) * (W - LEFT - RIGHT));
@@ -42,7 +42,7 @@ Example: `<DotLines ranks={ranked(rows, who, false)} {who} {order} />`
 	{#each ranks as r, i (r.row.device_id)}
 		{const y = $derived(i * LINE + 11)}
 		{const spots = $derived(r.views.map((p) => at(placed(p))))}
-		<text class={r.far ? 'name' : 'quiet'} x={LEFT - 14} y={y + 4} text-anchor="end">
+		<text class={r.signs ? 'name' : 'quiet'} x={LEFT - 14} y={y + 4} text-anchor="end">
 			{short(r.name)}
 		</text>
 		{#if spots.length > 1}

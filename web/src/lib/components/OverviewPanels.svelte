@@ -25,9 +25,11 @@ Example: `<OverviewPanels overview={data} />`
 		zone: string;
 		/** One panel alone, without its frame: a section of a custom page (E.63 #1). */
 		only?: 'counts' | 'events' | 'browse' | null;
+		/** The counts lead to the device list; not where they are of some devices alone (E.63 #1). */
+		links?: boolean;
 	}
 
-	const { overview, zone, only = null }: Props = $props();
+	const { overview, zone, only = null, links = true }: Props = $props();
 	const d = $derived(overview.devices);
 	const kiosk = inKiosk();
 	const FEEDS: Record<string, string> = {
@@ -40,17 +42,21 @@ Example: `<OverviewPanels overview={data} />`
 	};
 </script>
 
+{#snippet count(filter: Parameters<typeof devicesHref>[0], words: string, n: number | null)}
+	{#if links}
+		<Link href={devicesHref(filter)}>
+			{words}{#if n !== null}: <strong>{n}</strong>{/if}
+		</Link>
+	{:else}<span>
+			{words}{#if n !== null}: <strong>{n}</strong>{/if}
+		</span>{/if}
+{/snippet}
+
 {#snippet counts()}
 	<p class="row">
-		<Link href={devicesHref({ bucket: ['attention'] })}>
-			Attention: <strong>{d.counts.attention}</strong>
-		</Link>
-		<Link href={devicesHref({ bucket: ['active'] })}>
-			Active: <strong>{d.counts.active}</strong>
-		</Link>
-		<Link href={devicesHref({ bucket: ['offline'] })}>
-			Offline/Retired: <strong>{d.counts.offline}</strong>
-		</Link>
+		{@render count({ bucket: ['attention'] }, 'Attention', d.counts.attention)}
+		{@render count({ bucket: ['active'] }, 'Active', d.counts.active)}
+		{@render count({ bucket: ['offline'] }, 'Offline/Retired', d.counts.offline)}
 		<span class="muted">of {d.total}{d.truncated ? ' (truncated)' : ''}</span>
 	</p>
 	<ul class="plain">
@@ -62,9 +68,9 @@ Example: `<OverviewPanels overview={data} />`
 		{/each}
 	</ul>
 	<p class="muted">
-		Evidence: <Link href={devicesHref({ freshness: ['fresh'] })}>{d.fresh} fresh</Link>,
-		<Link href={devicesHref({ freshness: ['stale'] })}>{d.stale} stale</Link>,
-		<Link href={devicesHref({ freshness: ['never'] })}>{d.never} never observed</Link>.
+		Evidence: {@render count({ freshness: ['fresh'] }, `${d.fresh} fresh`, null)},
+		{@render count({ freshness: ['stale'] }, `${d.stale} stale`, null)},
+		{@render count({ freshness: ['never'] }, `${d.never} never observed`, null)}.
 	</p>
 {/snippet}
 

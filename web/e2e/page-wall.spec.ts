@@ -29,6 +29,8 @@ function ofSet() {
 		section('site_graphs', 'Sites', { look: 'ping_wan' }),
 		section('bands', 'Bands', { interfaces: [interfaces['core1/Gi0/0/1']] }),
 		section('interface_graphs', 'Graphs', { which: 'wan' }),
+		section('interface_graphs', 'Packets', { which: 'wan', look: 'packets' }),
+		section('interface_graphs', 'State', { which: 'wan', look: 'state' }),
 		section('interface_table', 'Table', { which: 'watched' }),
 		section('wan_circuits', 'WAN'),
 		section('attention', 'Attention'),
@@ -70,6 +72,24 @@ test('UI-013, E.63 #26: no section of a page has a link or a control on a wall d
 		}
 	}
 	await expect(page.locator('.device-header h3')).toHaveText('core1');
+});
+
+test('UI-013, E.63 #26: an address with a device that does not exist says so, and not that the page is gone', async ({
+	page,
+	request
+}) => {
+	const made = await newDashboard(request, [section('head', 'Head')], 60, 'device');
+	const { token } = await newToken(request);
+	await setUp(page, token);
+	const none = '01900000-0000-7000-8000-000000000000';
+	await page.goto(`/kiosk/dashboard/${made.id}?device=${none}`);
+	await expect(page.getByRole('heading', { name: 'This device does not exist' })).toBeVisible();
+	await expect(page.locator('main')).toContainText(none);
+	await expect(page.locator('main')).not.toContainText('deleted');
+	await page.goto(`/kiosk/dashboard/${none}`);
+	await expect(
+		page.getByRole('heading', { name: 'This dashboard no longer exists' })
+	).toBeVisible();
 });
 
 test('E.63 #3, #6: the cards of pinned interfaces follow the page’s one slider', async ({

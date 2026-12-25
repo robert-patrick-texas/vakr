@@ -66,6 +66,7 @@ describe('12.5: state timeline items', () => {
 		grid: 'silver',
 		span: [0, 1] as [number, number],
 		background: 'white',
+		right: 16,
 		formatTime: String
 	};
 

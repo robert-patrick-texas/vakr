@@ -90,6 +90,27 @@ class PathPoint:
 
 
 @dataclass(frozen=True, slots=True)
+class SpreadView:
+    """A wide spread in the last 5 hours (E.63 #28).
+
+    It is apart from ``far``: the delay may be back at its usual now.
+
+    Attributes:
+        far_steps: Steps of 15 minutes that were far from the usual delay.
+        steps: Steps that have a reading.
+        shaky: The jitter is far above its usual now.
+        low_ms: The lowest step; ``None`` without a reading.
+        high_ms: The highest step.
+    """
+
+    far_steps: int
+    steps: int
+    shaky: bool
+    low_ms: float | None
+    high_ms: float | None
+
+
+@dataclass(frozen=True, slots=True)
 class DelayPosition:
     """What one collector sees of a device (MPOS-008).
 
@@ -116,6 +137,8 @@ class DelayPosition:
         far: How far the judged delay is from its usual one; ``None`` when it is not far.
         shaky: The judged jitter is far above its usual (E.60 #5).
         path: The last 5 hours, for a device that gets a shadow (E.60 #6); else ``None``.
+        spread: The spread of the last 5 hours while it is wide (E.63 #28); else ``None``. It
+            does not make a device stand out, and never comes in maintenance.
     """
 
     collector_id: CollectorId
@@ -138,6 +161,7 @@ class DelayPosition:
     far: FarView | None
     shaky: bool
     path: tuple[PathPoint, ...] | None
+    spread: SpreadView | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -180,6 +204,9 @@ class DelayCounts:
         shaky: Far above the usual jitter.
         no_reading: No collector has a fresh ping result.
         usual_unknown: No collector knows the usual delay yet.
+        as_usual: Within their usual: nothing stands out, and each collector that has a fresh
+            ping result could compare it (E.63 #16).
+        quiet: Disabled or in maintenance, with a fresh ping result all the same.
     """
 
     devices: int
@@ -190,6 +217,21 @@ class DelayCounts:
     shaky: int
     no_reading: int
     usual_unknown: int
+    as_usual: int
+    quiet: int
+
+
+@dataclass(frozen=True, slots=True)
+class CollectorCounts:
+    """The counts of what one collector sees, or all of them together (E.63 #14).
+
+    Attributes:
+        collector_id: The collector; ``None`` for all of them.
+        counts: The counts.
+    """
+
+    collector_id: CollectorId | None
+    counts: DelayCounts
 
 
 @dataclass(frozen=True, slots=True)

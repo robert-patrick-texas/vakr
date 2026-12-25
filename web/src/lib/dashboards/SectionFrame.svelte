@@ -1,7 +1,8 @@
 <!--
 @component
 One section of a custom page in its frame: the controls of the editor, its title with its switches
-beside it, and what it shows (UI-004; Appendix E.63 #5).
+beside it, and what it shows (UI-004; Appendix E.63 #5). What it shows waits until the section is near the
+window (#2).
 
 Example: `<SectionFrame section={placed} place={0} cards={[]} />`
 -->
@@ -9,7 +10,10 @@ Example: `<SectionFrame section={placed} place={0} cards={[]} />`
 	import type { Snippet } from 'svelte';
 	import type { InterfaceListRow } from '#lib/api/types.ts';
 	import { inKiosk } from '#lib/state/kiosk-context.ts';
+	import Near from './Near.svelte';
+	import { setSectionKey } from './page-memory.ts';
 	import type { Placed } from './placed.ts';
+	import { roomOf, staysDrawn } from './rooms.ts';
 	import SectionBody from './SectionBody.svelte';
 	import { setSectionTools } from './section-tools.svelte.ts';
 
@@ -27,6 +31,7 @@ Example: `<SectionFrame section={placed} place={0} cards={[]} />`
 	const { section: s, place, cards, mark = false, controls, waiting }: Props = $props();
 	const id = $props.id();
 	const tools = setSectionTools();
+	setSectionKey(() => s.key);
 	const wall = inKiosk();
 </script>
 
@@ -42,9 +47,12 @@ Example: `<SectionFrame section={placed} place={0} cards={[]} />`
 		{#if tools.content}<div class="tools">{@render tools.content()}</div>{/if}
 	</div>
 	{#if s.view}
-		{#key s.view.width}
-			<SectionBody view={s.view} number={s.number} {cards} />
-		{/key}
+		{const view = $derived(s.view)}
+		<Near height={roomOf(view)} stays={staysDrawn(s.kind)} paper={staysDrawn(s.kind)}>
+			{#key view.width}
+				<SectionBody {view} number={s.number} {cards} />
+			{/key}
+		</Near>
 	{:else}{@render waiting?.(place)}{/if}
 </section>
 
@@ -57,6 +65,10 @@ Example: `<SectionFrame section={placed} place={0} cards={[]} />`
 	/* Nobody scrolls a wall sideways, and half the width is little: a long word breaks instead. */
 	.tight {
 		overflow-wrap: anywhere;
+	}
+	/* But a state is read at a glance: it breaks between its words alone. */
+	.tight :global(:is(.t-badge, .why)) {
+		overflow-wrap: normal;
 	}
 	.half :global(.density-compact :is(th, td)) {
 		padding-inline: 0.22rem;

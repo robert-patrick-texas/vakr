@@ -14,6 +14,10 @@ path changed. A smaller move counts only when an admin asked for it.
 
 Both rest on the last three polls (``judged``), never on one alone.
 
+**Wide** looks back: of the last 5 hours in 15-minute steps, three or more were
+far from usual, or the jitter is shaky now (E.63 #28). A line can be back at its usual
+delay and still have a wide spread.
+
 Dependencies:
     None beyond the standard library.
 
@@ -29,7 +33,7 @@ Example:
     False
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from enum import StrEnum
@@ -55,6 +59,11 @@ FASTER_FROM_US = 10_000
 SHAKY_TIMES = 2.0
 SHAKY_LEAST_US = 3_000
 """Jitter is shaky above double its usual and from 3 ms up (E.60 #5)."""
+
+
+WIDE_STEPS = 3
+"""Steps of 15 minutes that are far from usual, in the last 5 hours, from which a spread is wide
+(E.63 #28)."""
 
 
 class Direction(StrEnum):
@@ -166,6 +175,23 @@ def is_shaky(now_us: float | None, usual_us: float | None) -> bool:
     if now_us is None or usual_us is None:
         return False
     return now_us >= SHAKY_LEAST_US and now_us > usual_us * SHAKY_TIMES
+
+
+def far_steps(steps: Iterable[float], usual_us: float | None, least_us: float | None) -> int:
+    """Count the steps of the recent path that are far from the usual delay (E.63 #28).
+
+    Args:
+        steps: The mean delay of each step that has a reading.
+        usual_us: The usual delay; ``None`` while it is not known.
+        least_us: The smallest move that counts beside the large ones (E.60 #4).
+
+    Returns:
+        int: Steps that ``move_of`` calls far.
+
+    Raises:
+        None
+    """
+    return sum(1 for step in steps if move_of(step, usual_us, least_us) is not None)
 
 
 def move_size(move: Move, usual_us: float) -> tuple[bool, float]:

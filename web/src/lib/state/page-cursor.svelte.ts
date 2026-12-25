@@ -32,7 +32,7 @@ export type Teller = (at: number | null) => string;
 export class PageCursor {
 	#pointed = $state<number | null>(null);
 	#pinned = $state<number | null>(null);
-	#tellers = new SvelteMap<string, Teller>();
+	#tellers = new SvelteMap<string, { teller: Teller; where: () => Element | null }>();
 
 	/**
 	 * The moment marked now: the pointer's, else the slider's.
@@ -75,26 +75,48 @@ export class PageCursor {
 	 *
 	 * @param name - The graph's name, such as `Traffic`.
 	 * @param teller - Says what the graph shows at a moment.
+	 * @param where - Returns the drawing, by whose place the graphs take turns.
 	 * @returns A function that takes the graph away again.
 	 */
-	tell = (name: string, teller: Teller): (() => void) => {
-		untrack(() => this.#tellers.set(name, teller));
+	tell = (name: string, teller: Teller, where: () => Element | null = () => null): (() => void) => {
+		untrack(() => this.#tellers.set(name, { teller, where }));
 		return () => untrack(() => this.#tellers.delete(name));
 	};
 
 	/**
-	 * Say what the graphs show at a moment: the first six, and how many more there are.
+	 * Say what the graphs show at a moment: the first six in sight, and how many more there are. A graph that
+	 * went away and came back keeps its turn, which is its place on the page.
 	 *
 	 * @param at - Unix seconds; null for the newest measured values.
 	 * @returns Such as `Traffic: Inbound (east) 131 Mbit/s. Errors: none`.
 	 */
 	words(at: number | null): string {
-		const said = [...this.#tellers]
+		const said = inTurn([...this.#tellers])
 			.slice(0, SAID)
-			.map(([name, teller]) => `${name}: ${teller(at)}`);
+			.map(([name, { teller }]) => `${name}: ${teller(at)}`);
 		const more = this.#tellers.size - said.length;
 		return [...said, ...(more > 0 ? [`and ${more} more graphs`] : [])].join('. ');
 	}
+}
+
+/** A graph with its words and its drawing. */
+type Told = [string, { teller: Teller; where: () => Element | null }];
+
+/**
+ * Put the graphs in the order in which a person meets them: those in the window, then the others, each from
+ * the top of the page.
+ *
+ * @param told - The graphs, in the order in which they were drawn.
+ * @returns The same graphs; those without a drawing keep their order.
+ */
+function inTurn(told: Told[]): Told[] {
+	const placed = told.map((one) => {
+		const box = one[1].where()?.getBoundingClientRect();
+		const away = box !== undefined && (box.bottom < 0 || box.top > innerHeight);
+		return { one, away, top: box?.top ?? 0, left: box?.left ?? 0 };
+	});
+	placed.sort((a, b) => Number(a.away) - Number(b.away) || a.top - b.top || a.left - b.left);
+	return placed.map(({ one }) => one);
 }
 
 /**

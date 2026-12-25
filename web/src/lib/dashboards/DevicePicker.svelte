@@ -13,7 +13,7 @@ Example: `<DevicePicker bind:terms={w.devices} {words} total={12} />`
 	import { announce } from '#lib/a11y/announce.svelte.ts';
 	import type { DeviceChoice, SectionTerm } from '#lib/api/types.ts';
 	import Combobox from '#lib/components/Combobox.svelte';
-	import { choicesQuery } from '#lib/query/reads-sections.ts';
+	import { choicesQuery } from '#lib/query/reads-page.ts';
 	import { termKey } from './preview.svelte.ts';
 
 	interface Props {
@@ -40,8 +40,16 @@ Example: `<DevicePicker bind:terms={w.devices} {words} total={12} />`
 				(c.by !== 'pattern' || patterns < MOST_PATTERNS)
 		)
 	);
+	/**
+	 * Tell whether a person typed the whole name: it comes before a pattern that starts so.
+	 *
+	 * @param c - The choice.
+	 * @returns True for a device or a group of that name.
+	 */
+	const exact = (c: DeviceChoice) =>
+		c.by !== 'pattern' && q !== '' && c.label.toLowerCase().endsWith(` ${q.toLowerCase()}`);
 	const options = $derived(
-		free.map((c) => ({
+		[...free.filter(exact), ...free.filter((c) => !exact(c))].map((c) => ({
 			key: termKey(c),
 			label: c.label,
 			note: `${c.devices} ${c.devices === 1 ? 'device' : 'devices'}`
@@ -118,6 +126,7 @@ Example: `<DevicePicker bind:terms={w.devices} {words} total={12} />`
 		label="Add devices"
 		placeholder="Add a device, a group, or a pattern such as *-rtr-*"
 		{options}
+		answered={found.data ? q : null}
 		none="No device, group or kind fits."
 		disabled={terms.length >= MOST}
 		onType={(text) => (q = text)}

@@ -61,6 +61,55 @@ export function emptySection(kind: Kind): WidgetIn {
 }
 
 /**
+ * What changes with the drawing of a section (E.63 #9).
+ *
+ * Squares and strips show the state of each device. One device for each site would hide the ones that are down
+ * behind one that answers, so these drawings start with all of them.
+ *
+ * @param kind - The kind of the section.
+ * @param look - The new drawing.
+ * @returns The fields to set.
+ */
+export function lookChange(kind: Kind, look: string): object {
+	const states = kind === 'devices' && (look === 'squares' || look === 'strips');
+	return states ? { look, per_site: 'all' } : { look };
+}
+
+/** The choices that only one of the rules for interfaces takes. */
+export interface Aside {
+	devices?: unknown;
+	interfaces?: unknown;
+}
+
+/**
+ * Change the rule that chooses the interfaces of a section.
+ *
+ * Interfaces chosen one by one take no selection of devices, and the other rules take no list of interfaces.
+ * What the new rule cannot hold is put aside, and a way back brings it again.
+ *
+ * @param widget - The section.
+ * @param which - The new rule.
+ * @param aside - What was put aside before.
+ * @returns The section, and what is aside now.
+ */
+export function withWhich(
+	widget: WidgetIn,
+	which: string,
+	aside: Aside
+): { widget: WidgetIn; aside: Aside } {
+	const now = widget as WidgetIn & { which?: string; devices?: unknown; interfaces?: unknown };
+	const one = which === 'chosen';
+	if (one === (now.which === 'chosen')) return { widget: { ...now, which } as WidgetIn, aside };
+	const next = one
+		? { ...now, which, devices: [], interfaces: aside.interfaces ?? [] }
+		: { ...now, which, devices: aside.devices ?? [], interfaces: [] };
+	return {
+		widget: next as WidgetIn,
+		aside: one ? { devices: now.devices } : { interfaces: now.interfaces }
+	};
+}
+
+/**
  * Tell whether criteria filter anything.
  *
  * @param c - Interface or device criteria.

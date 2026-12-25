@@ -11,14 +11,16 @@ Example: `<Strips devices={shown} who={collectors} />`
 -->
 <script lang="ts">
 	import { createQueries, createQuery } from '@tanstack/svelte-query';
-	import type { DelayPosition, DeviceRef, LatencyView } from '#lib/api/types.ts';
+	import type { DelayPosition, DelayRow, DeviceRef, LatencyView } from '#lib/api/types.ts';
 	import { pingStretches, stripWords } from '#lib/charts/ping.ts';
 	import { placeOf, timeSpan } from '#lib/charts/plot-area.ts';
 	import DeviceName from '#lib/components/DeviceName.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
 	import { frameOf } from '#lib/dashboards/page-frame.ts';
 	import { inWindow } from '#lib/dashboards/window.ts';
-	import { latencyQuery, perRequest, pingsQuery } from '#lib/query/reads-sections.ts';
+	import { keepEach } from '#lib/query/keep.ts';
+	import { latencyQuery } from '#lib/query/reads-page.ts';
+	import { perRequest, pingsQuery } from '#lib/query/reads-sections.ts';
 	import { groupsOf } from '#lib/query/recent-graphs.svelte.ts';
 	import { msText } from './marks.ts';
 
@@ -39,7 +41,19 @@ Example: `<Strips devices={shown} who={collectors} />`
 			pingsQuery(g, page().window, STEPS)
 		)
 	}));
-	const history = $derived(pings.flatMap((q) => q.data ?? []));
+	const keepRows = keepEach<DelayRow>((row) => row.device_id);
+	const keepPings = keepEach<LatencyView>((view) => view.device_id);
+	/** A device keeps its own last answer until the new one is there. */
+	const rows = $derived(keepRows('', ids, now.data?.rows ?? [], now.isPending || now.isError));
+	const history = $derived(
+		keepPings(
+			'',
+			ids,
+			pings.flatMap((q) => q.data ?? []),
+			pings.some((q) => q.isPending || q.isError)
+		)
+	);
+	const reading = $derived(now.isPending ? '…' : '—');
 
 	/**
 	 * What the collectors see of a device now.
@@ -48,7 +62,7 @@ Example: `<Strips devices={shown} who={collectors} />`
 	 * @returns One view for each collector that is drawn.
 	 */
 	function seen(id: string): DelayPosition[] {
-		const row = now.data?.rows.find((r) => r.device_id === id);
+		const row = rows.find((r) => r.device_id === id);
 		return (row?.positions ?? []).filter((p) => who.includes(p.collector_id));
 	}
 
@@ -109,12 +123,12 @@ Example: `<Strips devices={shown} who={collectors} />`
 						{:else}—{/if}
 					</td>
 					<td class="num">
-						{#each each as p (p.collector_id)}<div>{msText(p.delay_ms)}</div>{:else}—{/each}
+						{#each each as p (p.collector_id)}<div>{msText(p.delay_ms)}</div>{:else}{reading}{/each}
 					</td>
 					<td class="num">
 						{#each each as p (p.collector_id)}
 							<div>{p.loss_percent === null ? '—' : `${Math.round(p.loss_percent)}%`}</div>
-						{:else}—{/each}
+						{:else}{reading}{/each}
 					</td>
 					<td class="strip">
 						{#each strips(history.find((v) => v.device_id === d.device_id)) as s (s.id)}
@@ -132,7 +146,11 @@ Example: `<Strips devices={shown} who={collectors} />`
 									{/each}
 								</svg>
 							</div>
-						{:else}<span class="muted small">Loading…</span>{/each}
+						{:else}
+							<span class="muted small">
+								{pings.some((q) => q.isPending) ? 'Loading…' : 'Not read'}
+							</span>
+						{/each}
 					</td>
 				</tr>
 			{/each}
@@ -150,7 +168,7 @@ Example: `<Strips devices={shown} who={collectors} />`
 	}
 	.strip {
 		width: 45%;
-		min-width: 9rem;
+		min-width: 7.5rem;
 	}
 	.line {
 		display: grid;

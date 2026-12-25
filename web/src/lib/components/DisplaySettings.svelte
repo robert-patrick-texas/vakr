@@ -17,7 +17,7 @@ Example: `<DisplaySettings />`
 	import { masterZone } from '#lib/api/session.svelte.ts';
 	import type { DisplayOut, Moves, Shadows } from '#lib/api/types.ts';
 	import { formatZoned } from '#lib/format/time.ts';
-	import { displayQuery } from '#lib/query/reads-sections.ts';
+	import { displayQuery } from '#lib/query/reads-page.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 	import PageStatus from './PageStatus.svelte';
 	import ViewSwitch from './ViewSwitch.svelte';

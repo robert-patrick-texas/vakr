@@ -15,19 +15,24 @@ Example: `<StatusTimeline view={timeline} />`
 	import { onMount } from 'svelte';
 	import type { TimelineView } from '#lib/api/types.ts';
 	import { formatInstant, knownZone, zoneLabel } from '#lib/format/time.ts';
-	import { scrollRegion } from '#lib/state/kiosk-context.ts';
+	import { inKiosk, scrollRegion } from '#lib/state/kiosk-context.ts';
 	import { pageCursor } from '#lib/state/page-cursor.svelte.ts';
 	import { backgroundOf } from './picture-menu.ts';
-	import { placeOf, timeSpan } from './plot-area.ts';
+	import { PLOT_LEFT, placeOf, timeSpan } from './plot-area.ts';
+	import { plotRoom } from './plot-room.ts';
 	import { clock } from './ping.ts';
 	import { epoch } from './series.ts';
 	import { readPalette, themeColor } from './uplot-options.ts';
 
 	interface Props {
 		view: TimelineView;
+		/** Whose states they are, where a page has several timelines. */
+		subject?: string;
 	}
 
-	const { view }: Props = $props();
+	const { view, subject = '' }: Props = $props();
+	const room = plotRoom();
+	const kiosk = inKiosk();
 	const zone = $derived(knownZone(view.window.timezone) ? view.window.timezone : 'UTC');
 	const span = $derived(timeSpan(view.window));
 	const cursor = pageCursor();
@@ -53,6 +58,7 @@ Example: `<StatusTimeline view={timeline} />`
 			grid: palette.grid,
 			background: backgroundOf(host),
 			span: [span[0] * 1000, span[1] * 1000] as [number, number],
+			right: room(),
 			formatTime: (ms: number) => formatInstant(new Date(ms), zone).slice(5, 16)
 		};
 	}
@@ -91,8 +97,9 @@ Example: `<StatusTimeline view={timeline} />`
 	 */
 	function words(at: number | null): string {
 		// The timeline holds 7 days at most, and the graphs above it may hold more (E.28).
-		if (at !== null && at < span[0])
-			return `not in the timeline, which starts ${clock(span[0], zone, span[1])}`;
+		const from = view.segments[0] ? epoch(view.segments[0].start) : span[0];
+		if (at !== null && at < from)
+			return `not in the timeline, which starts ${clock(from, zone, span[1])}`;
 		const now =
 			view.segments.find((s) => at !== null && at >= epoch(s.start) && at < epoch(s.end)) ??
 			view.segments.at(-1);
@@ -101,7 +108,7 @@ Example: `<StatusTimeline view={timeline} />`
 		return `admin ${now.admin ?? 'no data'}, oper ${now.oper ?? 'no data'} since ${since}`;
 	}
 
-	$effect(() => cursor?.tell('State', words));
+	$effect(() => cursor?.tell([subject, 'State'].filter(Boolean).join(', '), words, () => host));
 
 	$effect(() => {
 		// Draws once the chunk has loaded, and again when a refresh brings new segments or the
@@ -121,6 +128,7 @@ Example: `<StatusTimeline view={timeline} />`
 		<!-- Over the plot alone: the page's cursor, and the pointer that moves it. -->
 		<svg
 			class="over"
+			style:width="calc(100% - {PLOT_LEFT + room()}px)"
 			role="presentation"
 			onpointermove={follow}
 			onpointerleave={() => cursor.point(null)}
@@ -135,35 +143,37 @@ Example: `<StatusTimeline view={timeline} />`
 <p class="muted zone" data-testid="zone">
 	{zoneLabel(view.window.timezone, view.window.site_time_zone)}
 </p>
-<details>
-	<summary>State segments ({view.segments.length})</summary>
-	<!-- The table holds no link, so its box is in the tab order on every page. -->
-	<div class="table-wrap" {...scrollRegion(true, 'State segments')}>
-		<table class="density-compact">
-			<caption class="sr-only">State segments of {view.subject}</caption>
-			<thead>
-				<tr>
-					<th scope="col">From</th>
-					<th scope="col">To</th>
-					<th scope="col">Admin</th>
-					<th scope="col">Oper</th>
-					<th scope="col" class="num">Samples</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each view.segments as s (s.start)}
+{#if !kiosk}
+	<details>
+		<summary>State segments ({view.segments.length})</summary>
+		<!-- The table holds no link, so its box is in the tab order on every page. -->
+		<div class="table-wrap" {...scrollRegion(true, 'State segments')}>
+			<table class="density-compact">
+				<caption class="sr-only">State segments of {view.subject}</caption>
+				<thead>
 					<tr>
-						<td>{formatInstant(s.start, zone)}</td>
-						<td>{formatInstant(s.end, zone)}</td>
-						<td>{s.admin ?? 'no data'}</td>
-						<td>{s.oper ?? 'no data'}</td>
-						<td class="num">{s.samples}</td>
+						<th scope="col">From</th>
+						<th scope="col">To</th>
+						<th scope="col">Admin</th>
+						<th scope="col">Oper</th>
+						<th scope="col" class="num">Samples</th>
 					</tr>
-				{/each}
-			</tbody>
-		</table>
-	</div>
-</details>
+				</thead>
+				<tbody>
+					{#each view.segments as s (s.start)}
+						<tr>
+							<td>{formatInstant(s.start, zone)}</td>
+							<td>{formatInstant(s.end, zone)}</td>
+							<td>{s.admin ?? 'no data'}</td>
+							<td>{s.oper ?? 'no data'}</td>
+							<td class="num">{s.samples}</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	</details>
+{/if}
 
 <style>
 	.frame {
@@ -173,12 +183,11 @@ Example: `<StatusTimeline view={timeline} />`
 		width: 100%;
 		height: 110px;
 	}
-	/* The grid of echarts-timeline.ts: PLOT_LEFT, PLOT_RIGHT, and its top and bottom. */
+	/* The grid of echarts-timeline.ts: PLOT_LEFT, the page's room at the right, and its top and bottom. */
 	.over {
 		position: absolute;
 		left: 60px;
 		top: 8px;
-		width: calc(100% - 76px);
 		height: 74px;
 	}
 	.over line {

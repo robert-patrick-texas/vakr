@@ -13,6 +13,7 @@ Example: `<SectionControls bind:widget={entry.widget} place={0} count={3} … />
 	import { collectorName } from '#lib/plots/marks.ts';
 	import { LIMITS } from './editor.ts';
 	import { KINDS, PER_SITE, WHICH } from './kinds.ts';
+	import { lookChange, withWhich } from './sections.ts';
 	import SectionChoices from './SectionChoices.svelte';
 
 	interface Props {
@@ -52,13 +53,18 @@ Example: `<SectionControls bind:widget={entry.widget} place={0} count={3} … />
 		widget.kind === 'interface_table' ? [...WHICH, ['ignored', 'Ignored, by name'] as const] : WHICH
 	);
 
+	/** What the other rule had chosen: a way back finds it again. */
+	let aside: ReturnType<typeof withWhich>['aside'] = {};
+
 	/**
 	 * Change the rule for the interfaces: those chosen one by one take no selection of devices.
 	 *
 	 * @param which - The rule.
 	 */
 	function setWhich(which: string): void {
-		set(which === 'chosen' ? { which, devices: [] } : { which, interfaces: [] });
+		const next = withWhich($state.snapshot(widget) as WidgetIn, which, aside);
+		aside = next.aside;
+		widget = next.widget;
 	}
 
 	/**
@@ -121,13 +127,15 @@ Example: `<SectionControls bind:widget={entry.widget} place={0} count={3} … />
 		<label>
 			Title <input maxlength={LIMITS.title} required bind:value={widget.title} data-title />
 		</label>
-		{#if spec.looks}{@render pick('Show as', 'look', spec.looks)}{/if}
+		{#if spec.looks}
+			{@render pick('Show as', 'look', spec.looks, (look) => set(lookChange(widget.kind, look)))}
+		{/if}
 		{@render pick('Width', 'width', WIDTHS)}
 		{#if spec.height}{@render pick('Height', 'height', HEIGHTS)}{/if}
 		{#if spec.collector && collectors.length > 1}
 			{@render pick('Collector', 'collector', sources)}
 		{/if}
-		{#if widget.kind === 'devices' && widget.look !== 'squares'}
+		{#if widget.kind === 'devices'}
 			{@render pick('Of each site', 'per_site', PER_SITE)}
 		{/if}
 		{#if spec.which}{@render pick('Interfaces', 'which', rules, setWhich)}{/if}

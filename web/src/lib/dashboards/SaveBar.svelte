@@ -4,7 +4,8 @@ The bar at the foot of the page editor: what is missing, Save, Cancel and Delete
 SEC-018; Appendix E.63 #12).
 
 It stays in sight. When someone else saved the page in between, nothing that was typed is lost: the
-bar offers to save it as a new page, or to reload, which shows the other version instead.
+bar offers to save it as a new page, or to reload, which shows the other version instead. When someone deleted
+the page, only the new page is left.
 
 Example: `<SaveBar {page} {id} {version} device={null} onSaved={leave} />`
 -->
@@ -31,6 +32,8 @@ Example: `<SaveBar {page} {id} {version} device={null} onSaved={leave} />`
 	const client = useQueryClient();
 	let outcome = $state<string | null>(null);
 	let conflict = $state(false);
+	/** Someone deleted the page: only a new one can hold the draft. */
+	let gone = $state(false);
 	/** Waits for a second word before it deletes. */
 	let deleting = $state(false);
 
@@ -43,6 +46,14 @@ Example: `<SaveBar {page} {id} {version} device={null} onSaved={leave} />`
 		outcome = text;
 		announce(text);
 	}
+
+	/**
+	 * Tell whether the page itself is gone, and not a record that one of its sections names.
+	 *
+	 * @param error - The refusal.
+	 * @returns True for a page that someone deleted.
+	 */
+	const isGone = (error: ApiFailure) => error.kind === 'not_found' && error.fields.length === 0;
 
 	/**
 	 * Explain a refused write.
@@ -59,6 +70,9 @@ Example: `<SaveBar {page} {id} {version} device={null} onSaved={leave} />`
 							'is still here. Reload shows their version and drops yours.'
 					: `Not saved: ${error.message}.`
 			);
+		} else if (id !== null && error instanceof ApiFailure && isGone(error)) {
+			gone = true;
+			tell('Someone deleted this page, so nothing was saved. What you typed is still here.');
 		} else if (error instanceof ApiFailure) {
 			// The API counts the sections from 0; people count from 1.
 			const where = error.fields
@@ -117,22 +131,22 @@ Example: `<SaveBar {page} {id} {version} device={null} onSaved={leave} />`
 		<button
 			type="button"
 			class="t-primary"
-			disabled={page.problems.length > 0 || save.isPending || conflict}
+			disabled={page.problems.length > 0 || save.isPending || conflict || gone}
 			onclick={() => save.mutate(false)}
 		>
 			Save
 		</button>
-		{#if conflict}
+		{#if conflict || gone}
 			<button type="button" onclick={() => save.mutate(true)}>Save mine as a new page</button>
-			<button type="button" onclick={onReload}>Reload the page</button>
 		{/if}
+		{#if conflict}<button type="button" onclick={onReload}>Reload the page</button>{/if}
 		<button
 			type="button"
-			onclick={() => void goto(id ? `/dashboards/${id}${qs({ device })}` : '/dashboards')}
+			onclick={() => void goto(id && !gone ? `/dashboards/${id}${qs({ device })}` : '/dashboards')}
 		>
 			Cancel
 		</button>
-		{#if id !== null}
+		{#if id !== null && !gone}
 			<span class="end">
 				{#if deleting}
 					<button type="button" class="t-danger" onclick={() => remove.mutate()}>

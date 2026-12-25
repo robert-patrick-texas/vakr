@@ -34,6 +34,8 @@ export interface PageFrame {
 	/** The position whose current values the tables show, and its ID. */
 	position: string;
 	collector: string | null;
+	/** Why telemetry cannot be read now; null while it can. */
+	unread: string | null;
 	/** When the page's answer was worked out: what is read of now is read anew with it. */
 	moment: string;
 }

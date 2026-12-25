@@ -4,6 +4,7 @@ Delay as bars, the highest first (Appendix E.63 #18; MPOS-008, WEB-T09).
 
 A bar is the delay now, one for each collector. The thick mark is the usual delay, and the thin line goes from
 the lowest to the highest of 24 hours. A bar far from its usual is amber, and its number has the sign ▲.
+A wide spread in the last 5 hours has a bracket on the bar and the sign ↕.
 A device that gives no answer has the words, and no bar.
 
 Example: `<RankedBars ranks={ranked(rows, who, true)} {who} {order} />`
@@ -22,7 +23,7 @@ Example: `<RankedBars ranks={ranked(rows, who, true)} {who} {order} />`
 	}
 
 	const { ranks, who, order }: Props = $props();
-	const [W, LEFT, RIGHT] = [620, 168, 112];
+	const [W, LEFT, RIGHT] = [620, 168, 126];
 	const one = $derived(who.length < 2);
 	const line = $derived(one ? 19 : 8 + who.length * 10);
 	const thick = $derived(one ? 11 : 9);
@@ -63,7 +64,12 @@ Example: `<RankedBars ranks={ranked(rows, who, true)} {who} {order} />`
 		</Mark>
 		<!-- The words are the link's name already, so they stand beside it and not in it. -->
 		<g class="words" aria-hidden="true">
-			<text class={r.far ? 'name' : 'quiet'} x={LEFT - 8} y={top + line / 2 + 4} text-anchor="end">
+			<text
+				class={r.signs ? 'name' : 'quiet'}
+				x={LEFT - 8}
+				y={top + line / 2 + 4}
+				text-anchor="end"
+			>
 				{short(r.name)}
 			</text>
 			{#each r.views as p, j (p.collector_id)}

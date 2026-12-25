@@ -14,6 +14,7 @@ Example: `<PlotSection {view} number={3} />`
 	import Strips from '#lib/plots/Strips.svelte';
 	import { inKiosk } from '#lib/state/kiosk-context.ts';
 	import CollectorSwitch from './CollectorSwitch.svelte';
+	import { remembered } from './page-memory.ts';
 	import SectionPager from './SectionPager.svelte';
 	import { SectionChoice } from './section-choice.svelte.ts';
 	import { beside } from './section-tools.svelte.ts';
@@ -33,7 +34,8 @@ Example: `<PlotSection {view} number={3} />`
 		() => number
 	);
 	const selection = $derived(choice.view.selection ?? null);
-	let start = $state(0);
+	const from = remembered('lines', 0);
+	const start = $derived(from.value);
 	const devices = $derived(selection?.devices ?? []);
 	const many = $derived(
 		selection ? `${selection.total} ${selection.total === 1 ? 'device' : 'devices'}` : ''
@@ -66,13 +68,13 @@ Example: `<PlotSection {view} number={3} />`
 					{start + 1} to {Math.min(start + LINES, devices.length)} of {devices.length}
 				</span>
 				{#if !kiosk}
-					<button type="button" disabled={start === 0} onclick={() => (start -= LINES)}>
+					<button type="button" disabled={start === 0} onclick={() => (from.value = start - LINES)}>
 						Previous
 					</button>
 					<button
 						type="button"
 						disabled={start + LINES >= devices.length}
-						onclick={() => (start += LINES)}
+						onclick={() => (from.value = start + LINES)}
 					>
 						Next
 					</button>

@@ -3,7 +3,8 @@
 The section "Interface graphs": a graph for each interface, all on one width and one time (Appendix
 E.61 #9, E.63 #3; UI-010, UI-016).
 
-Traffic, use of the capacity, or errors with the dropped packets under them. Each collector counts
+Traffic, use of the capacity, packets, errors with the dropped packets under them, or the admin and the oper
+state (#29). Each collector counts
 the same traffic, so the section shows one position at a time. A graph is read when it comes near
 the window.
 
@@ -16,12 +17,13 @@ Example: `<InterfaceGraphs {view} number={4} />`
 	import { perRequest } from '#lib/query/reads-sections.ts';
 	import { groupsOf } from '#lib/query/recent-graphs.svelte.ts';
 	import CollectorSwitch from './CollectorSwitch.svelte';
-	import ErrorsGraph from './ErrorsGraph.svelte';
 	import Near from './Near.svelte';
 	import { frameOf } from './page-frame.ts';
+	import PortGraph from './PortGraph.svelte';
 	import SectionPager from './SectionPager.svelte';
 	import { SectionChoice } from './section-choice.svelte.ts';
 	import { beside } from './section-tools.svelte.ts';
+	import StateGraph from './StateGraph.svelte';
 	import TrafficGraph from './TrafficGraph.svelte';
 	import { GRAPH_HEIGHT, POINTS } from './window.ts';
 
@@ -44,6 +46,8 @@ Example: `<InterfaceGraphs {view} number={4} />`
 		)
 	);
 	const height = $derived(GRAPH_HEIGHT[view.height]);
+	/** The room of a graph that has more than its drawing, before it is made. */
+	const rooms = $derived<Record<string, number>>({ errors: height + 116, state: 190 });
 	const points = $derived(POINTS[view.width]);
 	const collector = $derived(choice.who[0] ?? null);
 	// The device is in the page's own head, on a page for one device.
@@ -64,9 +68,11 @@ Example: `<InterfaceGraphs {view} number={4} />`
 			<Link href={interfaceHref(id)}>{nameOf(r)}</Link>
 			{#if r.ref.alias}<span class="muted">{r.ref.alias}</span>{/if}
 		</p>
-		<Near height={height + (view.look === 'errors' ? 116 : 26)}>
-			{#if view.look === 'errors'}
-				<ErrorsGraph {id} name={nameOf(r)} {collector} {points} {height} />
+		<Near height={rooms[view.look] ?? height + 26}>
+			{#if view.look === 'errors' || view.look === 'packets'}
+				<PortGraph {id} kind={view.look} name={nameOf(r)} {collector} {points} {height} />
+			{:else if view.look === 'state'}
+				<StateGraph {id} name={nameOf(r)} {collector} />
 			{:else}
 				<TrafficGraph
 					{id}

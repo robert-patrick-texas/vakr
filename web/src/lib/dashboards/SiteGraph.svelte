@@ -40,7 +40,7 @@ Example: `<SiteGraph {site} who={['…']} pings={ids} circuits={groups} wan … 
 	const page = frameOf();
 	const id = $derived(site.device.device_id);
 	const query = createQuery(() => ({
-		...pingsQuery(pings, page().window, points),
+		...pingsQuery(pings, page().window, points, id),
 		select: (views) => views.find((v) => v.device_id === id) ?? null
 	}));
 	const shown = $derived(

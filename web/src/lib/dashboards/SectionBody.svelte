@@ -4,7 +4,8 @@ What a section of a custom page shows, by its kind (ADR-041; Appendix E.61 #4, E
 
 Each kind is drawn by the component of the standard page that has it. The notes of the answer always
 stand on top: they say why a section is empty, or what it leaves out. A kind that this release does not know
-says so.
+says so. What is about one device is made anew for another one, so no open box and no typed text goes along
+(#8).
 
 Example: `<SectionBody {view} number={0} cards={[]} />`
 -->
@@ -66,10 +67,12 @@ Example: `<SectionBody {view} number={0} cards={[]} />`
 		{#if w.site}<SiteFacts id={w.site.site_id} name={w.site.name} />{/if}
 	{:else if ['ping_strips', 'delay_graph', 'ping_graph', 'graph_numbers'].includes(w.kind)}
 		{#if device}
-			<PingSection view={w} {number} deviceId={device} />
+			{#key device}<PingSection view={w} {number} deviceId={device} />{/key}
 		{:else}{@render noDevice()}{/if}
 	{:else if w.kind === 'head' || w.kind === 'key_figures' || w.kind === 'facts' || w.kind === 'hardware' || w.kind === 'discovery'}
-		{#if device}<DeviceSection kind={w.kind} deviceId={device} />{:else}{@render noDevice()}{/if}
+		{#if device}
+			{#key device}<DeviceSection kind={w.kind} deviceId={device} />{/key}
+		{:else}{@render noDevice()}{/if}
 	{:else}
 		<p data-testid="unknown-kind">This release does not know the section “{kindName(w.kind)}”.</p>
 	{/if}

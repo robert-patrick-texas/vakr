@@ -18,10 +18,10 @@
  *
  * @packageDocumentation
  */
-import { keepPreviousData } from '@tanstack/svelte-query';
 import { api, unwrap } from '#lib/api/client.ts';
 import type { GraphKind, SourceChoice } from '#lib/api/types.ts';
 import type { rangeParams } from '#lib/state/range.ts';
+import { keepSame } from './keep.ts';
 import { REFRESH } from './policy.ts';
 
 /** Points per series on a compact graph card (UI-016, Appendix E.31). */
@@ -105,11 +105,12 @@ export function interfaceGraphQuery(
 	query: GraphParams,
 	enabled = true
 ) {
+	const queryKey = ['graph', id, kind, query] as const;
 	return {
-		queryKey: ['graph', id, kind, query] as const,
+		queryKey,
 		queryFn: () => fetchGraph(id, kind, query),
 		refetchInterval: REFRESH.graph,
-		placeholderData: keepPreviousData,
+		placeholderData: keepSame(queryKey, 3),
 		enabled
 	};
 }
@@ -144,8 +145,9 @@ export function trafficGraphsQuery(ids: readonly string[], query: GraphParams, e
  * @returns Query options.
  */
 export function timelineQuery(id: string, query: GraphParams) {
+	const queryKey = ['timeline', id, query] as const;
 	return {
-		queryKey: ['timeline', id, query] as const,
+		queryKey,
 		queryFn: () =>
 			unwrap(
 				api.GET('/api/v1/interfaces/{interface_uuid}/history/status', {
@@ -153,7 +155,7 @@ export function timelineQuery(id: string, query: GraphParams) {
 				})
 			),
 		refetchInterval: REFRESH.graph,
-		placeholderData: keepPreviousData
+		placeholderData: keepSame(queryKey, 2)
 	};
 }
 
@@ -165,8 +167,9 @@ export function timelineQuery(id: string, query: GraphParams) {
  * @returns Query options.
  */
 export function reachabilityQuery(id: string, query: GraphParams) {
+	const queryKey = ['reachability', id, query] as const;
 	return {
-		queryKey: ['reachability', id, query] as const,
+		queryKey,
 		queryFn: () =>
 			unwrap(
 				api.GET('/api/v1/devices/{device_uuid}/history/reachability', {
@@ -174,6 +177,6 @@ export function reachabilityQuery(id: string, query: GraphParams) {
 				})
 			),
 		refetchInterval: REFRESH.graph,
-		placeholderData: keepPreviousData
+		placeholderData: keepSame(queryKey, 2)
 	};
 }

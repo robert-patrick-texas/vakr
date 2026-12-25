@@ -10,10 +10,11 @@ Example: `<BandsSection {view} number={0} />`
 -->
 <script lang="ts">
 	import { createQueries } from '@tanstack/svelte-query';
-	import type { InterfaceListRow, SectionView } from '#lib/api/types.ts';
+	import type { GraphView, InterfaceListRow, SectionView } from '#lib/api/types.ts';
 	import { FLOW_WORDS, isMeasured, rateUnit, stackOf, type Flow } from '#lib/charts/bands.ts';
 	import StackedBands from '#lib/charts/StackedBands.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
+	import { keepEach } from '#lib/query/keep.ts';
 	import { perRequest, trafficsQuery } from '#lib/query/reads-sections.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 	import { groupsOf } from '#lib/query/recent-graphs.svelte.ts';
@@ -50,10 +51,19 @@ Example: `<BandsSection {view} number={0} />`
 		)
 	}));
 	const one = $derived(read[0]);
-	const views = $derived(read.flatMap((q) => q.data ?? []));
+	const keep = keepEach<GraphView>((view) => view.subject_id);
+	/** A circuit keeps its own last graph of this collector until the new one is there. */
+	const views = $derived(
+		keep(
+			collector ?? '',
+			ids,
+			read.flatMap((q) => q.data ?? []),
+			read.some((q) => q.isPending || q.isError)
+		)
+	);
 	const shown = $derived(
 		pageState({
-			data: read.every((q) => q.data) ? views : undefined,
+			data: read.every((q) => q.data) || views.length === ids.length ? views : undefined,
 			error: read.find((q) => q.error)?.error ?? null,
 			isPending: read.some((q) => q.isPending),
 			dataUpdatedAt: one?.dataUpdatedAt ?? 0

@@ -7,7 +7,7 @@
  * @packageDocumentation
  */
 import type { DelayPosition, DelayRow } from '#lib/api/types.ts';
-import { msText, placed, views } from './marks.ts';
+import { msText, placed, views, WIDE } from './marks.ts';
 
 /** One line of a ranking. */
 export interface Rank {
@@ -17,6 +17,10 @@ export interface Rank {
 	views: DelayPosition[];
 	/** Far from its usual delay, as any of the drawn collectors sees it. */
 	far: boolean;
+	/** Its spread in the last 5 hours is wide, wherever the delay is now (E.63 #28). */
+	wide: boolean;
+	/** The signs of both, such as `▲ ↕`; empty for a device that is usual. */
+	signs: string;
 	/** Its delays in words, such as `62.0 ms / 172 ms ▲`. */
 	text: string;
 }
@@ -33,9 +37,11 @@ export function ranked(rows: readonly DelayRow[], who: readonly string[], sites:
 	const list = rows.map((row): Rank => {
 		const seen = views(row, who);
 		const far = seen.some((p) => p.far !== null);
-		const text = seen.map((p) => msText(placed(p))).join(' / ');
+		const wide = seen.some((p) => p.spread);
+		const signs = [far ? '▲' : '', wide ? WIDE : ''].filter(Boolean).join(' ');
+		const text = [seen.map((p) => msText(placed(p))).join(' / '), signs].filter(Boolean).join(' ');
 		const name = sites ? (row.site ?? row.name) : row.name;
-		return { row, name, views: seen, far, text: `${text}${far ? ' ▲' : ''}` };
+		return { row, name, views: seen, far, wide, signs, text };
 	});
 	const top = (r: Rank) => Math.max(0, ...r.views.map((p) => placed(p) ?? 0));
 	const words = new Intl.Collator('en', { numeric: true });
@@ -63,7 +69,12 @@ const NICE = [1, 1.5, 2, 3, 4, 5, 6, 8, 10];
  */
 export function rankEnd(ranks: readonly Rank[]): number {
 	const every = ranks.flatMap((r) =>
-		r.views.flatMap((p) => [placed(p) ?? 0, p.high_ms ?? 0, p.usual_delay_ms ?? 0])
+		r.views.flatMap((p) => [
+			placed(p) ?? 0,
+			p.high_ms ?? 0,
+			p.usual_delay_ms ?? 0,
+			p.spread?.high_ms ?? 0
+		])
 	);
 	const highest = Math.max(1, ...every);
 	const size = 10 ** Math.floor(Math.log10(highest));

@@ -15,6 +15,7 @@
  */
 import { keepPreviousData } from '@tanstack/svelte-query';
 import { api, unwrap } from '#lib/api/client.ts';
+import { keepSame } from './keep.ts';
 import { everyPage } from './pages.ts';
 import { REFRESH } from './policy.ts';
 
@@ -164,14 +165,15 @@ export function checksQuery() {
  * @returns Query options.
  */
 export function reviewsQuery(device: string | null, cursor: string | null) {
+	const queryKey = ['reviews', device, cursor] as const;
 	return {
-		queryKey: ['reviews', device, cursor] as const,
+		queryKey,
 		queryFn: () =>
 			unwrap(
 				api.GET('/api/v1/identity-reviews', { params: { query: { device, cursor, limit: 50 } } })
 			),
 		refetchInterval: REFRESH.reviews,
-		placeholderData: keepPreviousData
+		placeholderData: keepSame(queryKey, 2)
 	};
 }
 

@@ -33,8 +33,13 @@ interface Asked {
 	keys: string[];
 }
 
+/** What tells one preview from another. */
+interface About {
+	device: string | null;
+}
+
 /** An answer with what it was asked for. */
-interface Answer extends Asked {
+interface Answer extends Asked, About {
 	view: DashboardView;
 }
 
@@ -43,6 +48,7 @@ export class Preview {
 	#asked = $state.raw<Asked | null>(null);
 	#good = $state.raw<Answer | null>(null);
 	readonly #query: CreateQueryResult<Answer>;
+	readonly #device: () => string | null;
 
 	/**
 	 * Follow a draft.
@@ -51,15 +57,17 @@ export class Preview {
 	 * @param device - Returns the device that a page for any device is previewed for.
 	 */
 	constructor(page: () => PageDraft, device: () => string | null) {
+		this.#device = device;
 		this.#query = createQuery(() => {
 			const asked = this.#asked;
-			const params = { query: { device: device() } };
+			const about = device();
+			const params = { query: { device: about } };
 			return {
-				queryKey: ['preview', device(), asked] as const,
+				queryKey: ['preview', about, asked] as const,
 				queryFn: async ({ signal }: { signal: AbortSignal }): Promise<Answer> => {
 					const { body, keys } = asked as Asked;
 					const ask = api.POST('/api/v1/dashboards/preview', { params, body, signal });
-					return { body, keys, view: await unwrap(ask) };
+					return { body, keys, device: about, view: await unwrap(ask) };
 				},
 				enabled: asked !== null,
 				gcTime: 0,
@@ -83,12 +91,30 @@ export class Preview {
 	}
 
 	/**
-	 * The last answer that was good.
+	 * The last answer that was good, for this device.
 	 *
-	 * @returns The page as it would look; null before the first one.
+	 * @returns The page as it would look; null before the first one, and while another device's is read.
 	 */
 	get view(): DashboardView | null {
+		return this.#mine?.view ?? null;
+	}
+
+	/**
+	 * The last answer for any device: it names the devices beside, while the next one is read.
+	 *
+	 * @returns The page of the device before; null before the first one.
+	 */
+	get last(): DashboardView | null {
 		return this.#good?.view ?? null;
+	}
+
+	/**
+	 * The last good answer, if it is about this device (E.63 #8).
+	 *
+	 * @returns The answer, or null.
+	 */
+	get #mine(): Answer | null {
+		return this.#good?.device === this.#device() ? this.#good : null;
 	}
 
 	/**
@@ -116,8 +142,8 @@ export class Preview {
 	 * @returns Its place in the answer and its view; null while there is none.
 	 */
 	of(key: string): { number: number; view: WidgetView } | null {
-		const number = this.#good?.keys.indexOf(key) ?? -1;
-		const view = this.#good?.view.widgets[number];
+		const number = this.#mine?.keys.indexOf(key) ?? -1;
+		const view = this.#mine?.view.widgets[number];
 		return view ? { number, view } : null;
 	}
 

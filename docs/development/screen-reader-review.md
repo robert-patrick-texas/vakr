@@ -149,7 +149,7 @@ This serves the production build with the production Content-Security-Policy, so
 | 8.7 | Save. | The result is announced once. What is missing is announced with the section named. |
 | 8.8 | Open the same page in two tabs, save in one, then save in the other. | The conflict is announced, with **Save mine as a new page** and **Reload the page**. Nothing is silently overwritten. |
 | 8.9 | View the page (`/dashboards/<uuid>`). | Every section has a heading. Tables follow 4.3 and 4.5. A pinned interface that no longer exists is read as "no longer exists or retired", in its place. |
-| 8.10 | Go to a plot, such as the radar, and press the arrow keys. Then open **As a table**. | The plot is one Tab stop with a name. Each mark says its device, its delay from each collector and its state. Enter opens the device. The table has the same facts. |
+| 8.10 | Go to a plot, such as the radar, and press the arrow keys. Then open **As a table**. | The plot is one Tab stop with a name. On ranked bars, a wide spread is said with its range. Each mark says its device, its delay from each collector and its state. Enter opens the device. The table has the same facts. |
 | 8.11 | Move the slider of a page with graphs. | It says the time and the values of the first graphs, and how many more there are. |
 | 8.12 | As a viewer, view the same page. | There are no edit, delete, or pin controls. |
 | 8.13 | Delete the page you made. | **Delete page** is replaced by a question with two buttons, and focus does not get lost when they appear. The deletion is announced. |

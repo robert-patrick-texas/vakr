@@ -35,9 +35,9 @@ from vakr.query.catalog_index import CatalogIndex
 from vakr.query.catalog_order import OK
 from vakr.query.catalog_scope import InterfaceScope
 from vakr.query.catalog_views import InterfaceListRow
+from vakr.query.delay_counts import counts, seen_alone
 from vakr.query.delay_order import SORTS, stand_for
-from vakr.query.delay_views import DelayCollector, DelayRow, DelaySort
-from vakr.query.delays import counts
+from vakr.query.delay_views import CollectorCounts, DelayCollector, DelayRow, DelaySort
 from vakr.query.interface_sorts import priority_key
 from vakr.query.page_basis import PageBasis
 from vakr.query.page_devices import Selector
@@ -122,6 +122,28 @@ def seen_by(basis: PageBasis, drawn: Sequence[DelayCollector]) -> Delays:
     return basis.standing.delays(only)
 
 
+def counted(basis: PageBasis, rows: Sequence[DeviceRow]) -> tuple[CollectorCounts, ...]:
+    """Count what all collectors see of some devices, and what each one sees (E.63 #14).
+
+    Args:
+        basis: What the answer reads.
+        rows: The devices.
+
+    Returns:
+        tuple[CollectorCounts, ...]: All together first; nothing with fewer than two that give data.
+
+    Raises:
+        StorageError: If the metadata store cannot be read.
+    """
+    giving = [c.collector_id for c in basis.standing.collectors if c.gives_data]
+    if len(giving) < 2:
+        return ()
+    every = basis.standing.delays()
+    seen = [every[r.device_id] for r in rows]
+    return (CollectorCounts(None, counts(seen)),
+            *(CollectorCounts(c, counts(seen_alone(seen, c))) for c in giving))  # fmt: skip
+
+
 def selection_of(
     basis: PageBasis, section: Section, selector: Selector, drawn: Sequence[DelayCollector],
     offset: int = 0,
@@ -145,9 +167,11 @@ def selection_of(
     if section.kind is not SectionKind.DEVICES:
         return SelectionView(selector.text, len(rows), 0, 0, terms=selector.words)
     per_site, shown, latency = section.per_site or PerSite.ALL, rows, None
+    each: tuple[CollectorCounts, ...] = ()
     if section.look not in PLACES or per_site is not PerSite.ALL:
         delays = seen_by(basis, drawn)
         latency = counts([delays[r.device_id] for r in rows])
+        each = counted(basis, rows)
         if per_site is PerSite.ALL:
             unusual = SORTS[DelaySort.UNUSUAL]
             shown = sorted(rows, key=lambda r: unusual(delays[r.device_id]))
@@ -159,7 +183,7 @@ def selection_of(
                   for r in shown[offset : offset + MAX_NAMED])  # fmt: skip
     more = max(len(shown) - offset - len(named), 0)
     return SelectionView(selector.text, len(rows), len(shown), more, named, latency,
-                         selector.words)  # fmt: skip
+                         selector.words, each)  # fmt: skip
 
 
 def sites_of(

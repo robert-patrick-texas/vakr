@@ -56,6 +56,7 @@ Example: `<PageBody view={answer} stored {range} onRange={set}>{@render …}</Pa
 		board: stored ? { id: view.dashboard_id, version: view.version } : null,
 		position: view.position,
 		collector: view.collector_id,
+		unread: view.telemetry.value === 'ok' ? null : (view.telemetry.reason ?? view.telemetry.text),
 		moment: view.generated_at
 	}));
 </script>

@@ -5,7 +5,8 @@ Delay and loss: what loses probes, and in the bottom quarter what loses nothing 
 
 Above the line the height is the loss. Below it the height is how many times the usual the delay or
 the jitter is, whichever is more. A square around a mark says that it is the jitter. So a device that loses nothing
-and is far from its usual stands apart from those that are well, which are not drawn.
+and is far from its usual stands apart from those that are well, which are not drawn. A device without a
+reading, or without a usual figure to compare it with, has no place here: the words under the plot count it.
 
 Example: `<LossPlot rows={drawn} {who} {order} />`
 -->
@@ -13,7 +14,7 @@ Example: `<LossPlot rows={drawn} {who} {order} />`
 	import type { DelayPosition, DelayRow } from '#lib/api/types.ts';
 	import { nameMarks } from './labels.ts';
 	import Mark from './Mark.svelte';
-	import { markState, placed, views } from './marks.ts';
+	import { hasPlace, markState, placed, views } from './marks.ts';
 	import PlotFrame from './PlotFrame.svelte';
 	import { delayScale } from './scale.ts';
 
@@ -57,21 +58,23 @@ Example: `<LossPlot rows={drawn} {who} {order} />`
 
 	const marks = $derived(
 		rows.flatMap((row) =>
-			views(row, who).map((p) => {
-				const { delay, jitter } = against(p);
-				const state = markState(p);
-				const loss = state === 'none' ? 100 : (p.loss_percent ?? 0);
-				return {
-					row,
-					p,
-					state,
-					collector: order.indexOf(p.collector_id),
-					named: p.stands_out,
-					shaky: loss === 0 && jitter > delay,
-					x: x(placed(p) ?? p.usual_delay_ms ?? 1),
-					y: loss > 0 ? lost(loss) : times(Math.max(delay, jitter))
-				};
-			})
+			views(row, who)
+				.filter((p) => hasPlace(p, false))
+				.map((p) => {
+					const { delay, jitter } = against(p);
+					const state = markState(p);
+					const loss = state === 'none' ? 100 : (p.loss_percent ?? 0);
+					return {
+						row,
+						p,
+						state,
+						collector: order.indexOf(p.collector_id),
+						named: p.stands_out,
+						shaky: loss === 0 && jitter > delay,
+						x: x(placed(p) ?? p.usual_delay_ms ?? 1),
+						y: loss > 0 ? lost(loss) : times(Math.max(delay, jitter))
+					};
+				})
 		)
 	);
 	const labels = $derived(nameMarks(marks, W, 13));

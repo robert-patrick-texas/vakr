@@ -163,7 +163,7 @@ class InterfaceGraphsIn(_DrawnIn):
     """A graph for each interface: traffic, use of capacity, or errors and drops."""
 
     kind: Literal["interface_graphs"]
-    look: Literal["traffic", "use", "errors"] = "traffic"
+    look: Literal["traffic", "use", "packets", "errors", "state"] = "traffic"
     devices: Terms = Field(default_factory=list)
     which: Which = "wan"
     interfaces: list[UUID] = Field(default_factory=list, max_length=s.MAX_CHOSEN)

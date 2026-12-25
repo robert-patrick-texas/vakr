@@ -2,7 +2,8 @@
 @component
 Delay as columns, the highest first (Appendix E.63 #18; MPOS-008, WEB-T09).
 
-The same drawing as `RankedBars`, standing. A name that is far from its usual is bold and has the sign ▲.
+The same drawing as `RankedBars`, standing. A name that is far from its usual is bold and has the sign
+▲, and one with a wide spread in the last 5 hours has the sign ↕.
 
 Example: `<RankedColumns ranks={ranked(rows, who, true)} {who} {order} end={200} width={1240} />`
 -->
@@ -25,7 +26,8 @@ Example: `<RankedColumns ranks={ranked(rows, who, true)} {who} {order} end={200}
 	}
 
 	const { ranks, who, order, end, width, most }: Props = $props();
-	const [H, LEFT, FOOT, TOP] = [320, 52, 96, 10];
+	/** The left edge has room for "1500 ms" in a wide font. */
+	const [H, LEFT, FOOT, TOP] = [320, 68, 96, 10];
 	const wide = $derived((width - LEFT - 8) / most);
 	const thick = $derived(Math.min(22, (wide - 6) / Math.max(1, who.length)));
 	const y = $derived((ms: number) => TOP + (1 - Math.min(ms, end) / end) * (H - TOP - FOOT));
@@ -64,11 +66,12 @@ Example: `<RankedColumns ranks={ranked(rows, who, true)} {who} {order} end={200}
 				{/if}
 			{/each}
 			<text
-				class={r.far ? 'name' : 'quiet'}
+				class={r.signs ? 'name' : 'quiet'}
 				transform="translate({left + wide / 2 + 4} {H - FOOT + 14}) rotate(-40)"
 				text-anchor="end"
 			>
-				{r.far ? '▲ ' : ''}{short(r.name)}
+				{r.signs}
+				{short(r.name)}
 			</text>
 		</g>
 	{/each}

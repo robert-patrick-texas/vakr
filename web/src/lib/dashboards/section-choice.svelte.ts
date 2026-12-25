@@ -2,7 +2,7 @@
  * What a reader changes on one section for themselves: which part of it, and which collectors
  * (Appendix E.61 #13, E.63 #14).
  *
- * The page keeps the choice of its maker. The next part of a section is read by its place and the
+ * The page keeps the choice of its maker, and the reader's stays while the page is open. The next part of a section is read by its place and the
  * version of the page, so it can never be another section's.
  *
  * @example
@@ -15,14 +15,14 @@
  */
 import { createQuery, type CreateQueryResult } from '@tanstack/svelte-query';
 import type { SectionView } from '#lib/api/types.ts';
-import { sectionQuery } from '#lib/query/reads-sections.ts';
+import { sectionQuery } from '#lib/query/reads-page.ts';
 import { frameOf, type PageFrame } from './page-frame.ts';
+import { remembered, type Remembered } from './page-memory.ts';
 
 /** One reader's view of one section. Make it while the section initialises. */
 export class SectionChoice {
-	/** Items that the part shown passes over. */
-	offset = $state(0);
-	#who = $state<string[] | null>(null);
+	readonly #part: Remembered<number>;
+	readonly #who: Remembered<string[] | null>;
 	readonly #first: () => SectionView;
 	readonly #page: () => PageFrame;
 	readonly #next: CreateQueryResult<SectionView>;
@@ -36,6 +36,8 @@ export class SectionChoice {
 	constructor(first: () => SectionView, number: () => number) {
 		this.#first = first;
 		this.#page = frameOf();
+		this.#part = remembered('part', 0, () => this.#page().device?.device_id ?? '');
+		this.#who = remembered<string[] | null>('collectors', null);
 		this.#next = createQuery(() => {
 			const { board, device, moment } = this.#page();
 			const part = {
@@ -47,6 +49,19 @@ export class SectionChoice {
 			};
 			return { ...sectionQuery(part), enabled: board !== null && this.offset > 0 };
 		});
+	}
+
+	/**
+	 * Items that the part shown passes over.
+	 *
+	 * @returns 0 for the page's own part.
+	 */
+	get offset(): number {
+		return this.#part.value;
+	}
+
+	set offset(next: number) {
+		this.#part.value = next;
 	}
 
 	/**
@@ -84,7 +99,7 @@ export class SectionChoice {
 	get who(): string[] {
 		const { collectors } = this.#page();
 		const giving = collectors.filter((c) => c.gives_data).map((c) => c.collector_id);
-		const mine = giving.filter((id) => this.#who?.includes(id));
+		const mine = giving.filter((id) => this.#who.value?.includes(id));
 		return mine.length > 0 ? mine : this.view.collectors;
 	}
 
@@ -103,6 +118,6 @@ export class SectionChoice {
 	 * @param who - Their UUIDs.
 	 */
 	choose = (who: string[]): void => {
-		this.#who = who;
+		this.#who.value = who;
 	};
 }

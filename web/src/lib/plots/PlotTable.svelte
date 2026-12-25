@@ -11,7 +11,7 @@ Example: `<PlotTable rows={rows} who={['…']} />`
 	import DeviceName from '#lib/components/DeviceName.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
 	import { inKiosk, scrollRegion } from '#lib/state/kiosk-context.ts';
-	import { msText, views } from './marks.ts';
+	import { msText, spreadWords, views, WIDE } from './marks.ts';
 
 	interface Props {
 		rows: DelayRow[];
@@ -43,6 +43,7 @@ Example: `<PlotTable rows={rows} who={['…']} />`
 							<th scope="col" class="num">Delay now</th>
 							<th scope="col" class="num">Usual</th>
 							<th scope="col" class="num">24 h</th>
+							<th scope="col">Wide spread, 5 h</th>
 							<th scope="col" class="num">Jitter</th>
 							<th scope="col" class="num">Loss</th>
 						</tr>
@@ -65,6 +66,13 @@ Example: `<PlotTable rows={rows} who={['…']} />`
 								<td class="num">{msText(p.delay_ms)}{p.far ? ' ▲' : ''}</td>
 								<td class="num" title={p.usual_reason}>{msText(p.usual_delay_ms)}</td>
 								<td class="num">{range(p.low_ms, p.high_ms)}</td>
+								<td title={p.spread ? spreadWords(p.spread) : null}>
+									{p.spread
+										? `${range(p.spread.low_ms, p.spread.high_ms)} ${WIDE}`
+										: p.judged_delay_ms === null
+											? '—'
+											: 'no'}
+								</td>
 								<td class="num">{msText(p.jitter_ms)}</td>
 								<td class="num">{percent(p.loss_percent)}</td>
 							</tr>

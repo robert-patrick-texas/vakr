@@ -6,7 +6,8 @@ One `/view` request for each refresh, at the page's own interval, resolves every
 Graphs and plots load as they come near the window, and one slider moves the mark on all of them. The
 page says how fresh the answer is, keeps it on screen marked stale when a refresh fails, and names
 the position that the values come from. A page for any device takes its device from the address.
-Everybody sees every page; operators and admins get Edit and Copy.
+Everybody sees every page; operators and admins get Edit and Copy. While another device is read, only the name of the
+page and the way to the devices stay: no value of the device before stands under the new one's address (E.63 #8).
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
@@ -14,10 +15,12 @@ Everybody sees every page; operators and admins get Edit and Copy.
 	import { createQuery } from '@tanstack/svelte-query';
 	import { canEditPages } from '#lib/api/session.svelte.ts';
 	import PageStatus from '#lib/components/PageStatus.svelte';
+	import type { DashboardView } from '#lib/api/types.ts';
 	import DeviceBar from '#lib/dashboards/DeviceBar.svelte';
 	import OtherPages from '#lib/dashboards/OtherPages.svelte';
 	import PageBody from '#lib/dashboards/PageBody.svelte';
 	import { placedSections } from '#lib/dashboards/placed.ts';
+	import { setPageMemory } from '#lib/dashboards/page-memory.ts';
 	import SectionGrid from '#lib/dashboards/SectionGrid.svelte';
 	import { query as qs } from '#lib/links.ts';
 	import { dashboardViewQuery } from '#lib/query/reads-dashboards.ts';
@@ -28,6 +31,13 @@ Everybody sees every page; operators and admins get Edit and Copy.
 	const device = $derived(page.url.searchParams.get('device'));
 	const range = $derived(readRange(page.url.searchParams));
 	const query = createQuery(() => dashboardViewQuery(id, null, device));
+	setPageMemory();
+	/** The last answer of any device: the head of the page stays while another device's is read. */
+	let last = $state.raw<DashboardView | null>(null);
+	$effect.pre(() => {
+		if (query.data) last = query.data;
+	});
+	const head = $derived(query.data ?? (last?.dashboard_id === id ? last : null));
 	const shown = $derived(
 		pageState(query, {
 			partial: (d) => [
@@ -54,23 +64,31 @@ Everybody sees every page; operators and admins get Edit and Copy.
 
 <svelte:head><title>{query.data?.name ?? 'Page'} · vakr</title></svelte:head>
 
+{#snippet heading(h: DashboardView)}
+	<header class="heading">
+		<h1>{h.name}</h1>
+		<span class="muted">
+			{h.about === 'device' ? 'a page for any device' : 'a page for a set of devices'}
+		</span>
+		<div class="actions">
+			<OtherPages current={h.dashboard_id} />
+			{#if canEditPages()}
+				<a class="t-button" href="/dashboards/new?from={h.dashboard_id}">Copy page</a>
+				<a class="t-button" href="/dashboards/{h.dashboard_id}/edit{qs({ device })}">Edit page</a>
+			{/if}
+		</div>
+	</header>
+	{#if h.description}<p class="about">{h.description}</p>{/if}
+	{#if h.about === 'device'}<DeviceBar
+			view={h}
+			instead={query.data ? null : query.error ? 'Choose another device.' : 'Loading the device…'}
+			to={(one) => address(one)}
+		/>{/if}
+{/snippet}
+
+{#if head}{@render heading(head)}{/if}
 <PageStatus state={shown} label="Page">
 	{#snippet children(d)}
-		<header class="heading">
-			<h1>{d.name}</h1>
-			<span class="muted">
-				{d.about === 'device' ? 'a page for any device' : 'a page for a set of devices'}
-			</span>
-			<div class="actions">
-				<OtherPages current={d.dashboard_id} />
-				{#if canEditPages()}
-					<a class="t-button" href="/dashboards/new?from={d.dashboard_id}">Copy page</a>
-					<a class="t-button" href="/dashboards/{d.dashboard_id}/edit{qs({ device })}">Edit page</a>
-				{/if}
-			</div>
-		</header>
-		{#if d.description}<p class="about">{d.description}</p>{/if}
-		{#if d.about === 'device'}<DeviceBar view={d} to={(one) => address(one)} />{/if}
 		{#if d.widgets.length === 0}
 			<p>
 				This page has no sections yet{canEditPages() ? '. Select Edit page to add some' : ''}.
@@ -100,7 +118,7 @@ Everybody sees every page; operators and admins get Edit and Copy.
 		align-items: baseline;
 	}
 	/* The time bar brings its own room. */
-	.heading:has(+ :global(.sections)) {
+	.heading:has(+ :global(:not(.time, .bar))) {
 		margin-bottom: 0.3rem;
 	}
 	h1 {

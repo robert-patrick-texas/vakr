@@ -4,7 +4,8 @@
  * Each function returns TanStack Query options: a key that names the
  * request exactly, the typed `openapi-fetch` call, and the E.31 refresh
  * interval. `keepPreviousData` keeps the last answer on screen while a new
- * page or filter loads, so tables do not flash (UI-013). Every list is the
+ * page or filter loads, so tables do not flash (UI-013); what is read of one
+ * device stays only for that device (`keepSame`, E.63 #8). Every list is the
  * API's own page (API-005); nothing here asks for an unbounded list.
  *
  * @example
@@ -18,6 +19,7 @@ import { keepPreviousData } from '@tanstack/svelte-query';
 import { api, unwrap } from '#lib/api/client.ts';
 import type { operations } from '#lib/api/schema.d.ts';
 import type { RankingWindow } from '#lib/api/types.ts';
+import { keepSame } from './keep.ts';
 import { REFRESH } from './policy.ts';
 
 type Query<Op extends keyof operations> = NonNullable<operations[Op]['parameters']['query']>;
@@ -122,8 +124,9 @@ export function newestRead(reads: readonly { read_at: string }[]): string | null
  * @returns Query options.
  */
 export function hardwareHistoryQuery(id: string, newest: string | null) {
+	const queryKey = ['device-hardware-history', id, newest] as const;
 	return {
-		queryKey: ['device-hardware-history', id, newest] as const,
+		queryKey,
 		queryFn: () =>
 			unwrap(
 				api.GET('/api/v1/devices/{device_uuid}/hardware/history', {
@@ -133,7 +136,7 @@ export function hardwareHistoryQuery(id: string, newest: string | null) {
 		// Only a failed read tries again, every 30 s, so the list comes back (UI-013).
 		refetchInterval: (query: { state: { status: string } }) =>
 			query.state.status === 'error' ? REFRESH.detail : false,
-		placeholderData: keepPreviousData
+		placeholderData: keepSame(queryKey, 2)
 	};
 }
 
@@ -145,8 +148,9 @@ export function hardwareHistoryQuery(id: string, newest: string | null) {
  * @returns Query options.
  */
 export function deviceInterfacesQuery(id: string, query: DeviceInterfaceQuery) {
+	const queryKey = ['device-interfaces', id, query] as const;
 	return {
-		queryKey: ['device-interfaces', id, query] as const,
+		queryKey,
 		queryFn: () =>
 			unwrap(
 				api.GET('/api/v1/devices/{device_uuid}/interfaces', {
@@ -154,7 +158,7 @@ export function deviceInterfacesQuery(id: string, query: DeviceInterfaceQuery) {
 				})
 			),
 		refetchInterval: REFRESH.list,
-		placeholderData: keepPreviousData
+		placeholderData: keepSame(queryKey, 2)
 	};
 }
 

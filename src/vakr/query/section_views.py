@@ -22,7 +22,7 @@ from typing import Literal
 
 from vakr.domain.ids import CollectorId, DeviceId, SiteId
 from vakr.query.catalog_views import InterfaceListRow
-from vakr.query.delay_views import DelayCounts
+from vakr.query.delay_views import CollectorCounts, DelayCounts
 from vakr.query.overview_views import DeviceSummary
 from vakr.query.views import DeviceRow, StatusView
 
@@ -64,6 +64,8 @@ class SelectionView:
             ``devices`` while all devices are drawn.
         terms: Each term of the section in words, in its order, so that the editor can
             name what a person chose (E.63 #9).
+        latency_each: The same counts for all collectors together and for each one alone, where
+            two or more give data: a reader can turn the plot to another one (E.63 #14).
     """
 
     text: str
@@ -73,6 +75,7 @@ class SelectionView:
     devices: tuple[DeviceRef, ...] = ()
     latency: DelayCounts | None = None
     terms: tuple[str, ...] = ()
+    latency_each: tuple[CollectorCounts, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

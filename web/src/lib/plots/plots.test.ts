@@ -4,12 +4,10 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from 'vitest';
-import type { DelayPosition, DelayRow } from '#lib/api/types.ts';
 import { atPlaces, nameMarks } from './labels.ts';
 import {
 	SCATTER_MOST,
 	byPlace,
-	countWords,
 	drawnRows,
 	markState,
 	msText,
@@ -19,63 +17,7 @@ import {
 } from './marks.ts';
 import { rankEnd, ranked, split } from './ranks.ts';
 import { delayScale, placeLabels, polar } from './scale.ts';
-
-const GREEN = {
-	bucket: 'active',
-	color: 'green',
-	icon: '✔',
-	label: 'OK',
-	row: 1,
-	severity: 0
-} as const;
-const RED = {
-	bucket: 'attention',
-	color: 'red',
-	icon: '✖',
-	label: 'Down',
-	row: 2,
-	severity: 0
-} as const;
-const AMBER = { ...RED, color: 'amber', icon: '▲', label: 'Packet loss' } as const;
-const GRAY = { ...GREEN, bucket: 'offline', color: 'gray', label: 'Maintenance' } as const;
-
-/**
- * What one collector sees of a device that is well.
- *
- * @param change - What is different.
- * @returns The view.
- */
-function seen(change: Partial<DelayPosition> = {}): DelayPosition {
-	return {
-		collector_id: 'e', position: 'east', status: GREEN, reason: null, stands_out: false,
-		measured_at: null, delay_ms: 20, loss_percent: 0, jitter_ms: 1, low_ms: 18, high_ms: 30,
-		judged_delay_ms: 20, judged_jitter_ms: 1, usual_delay_ms: 20, usual_jitter_ms: 1,
-		usual_reason: null, usual_computed_at: null, far: null, shaky: false, path: null, ...change
-	}; // prettier-ignore
-}
-
-/**
- * A device.
- *
- * @param name - Its name, which is its ID too.
- * @param positions - What each collector sees.
- * @param place - Its site and region.
- * @returns The row.
- */
-function device(name: string, positions = [seen()], place: Partial<DelayRow> = {}): DelayRow {
-	return { device_id: name, name, positions, key_device: false, place: null,
-		site: 'Mesa', site_id: 'mesa', region: 'West', ...place }; // prettier-ignore
-}
-
-const far = (times: number) => ({ direction: times > 1 ? 'slower' : 'faster', large: true, by_ms: 1, times }) as const; // prettier-ignore
-const down = seen({ status: RED, stands_out: true, delay_ms: null, loss_percent: 100 });
-const slow = seen({
-	status: AMBER,
-	stands_out: true,
-	delay_ms: 90,
-	judged_delay_ms: 80,
-	far: far(4)
-});
+import { AMBER, device, down, GRAY, seen, slow } from './testkit.ts';
 
 describe('where a mark stands (E.63 #15)', () => {
 	it('puts 1 ms in the centre and the end of the scale at the edge', () => {
@@ -161,22 +103,6 @@ describe('what a scatter plot draws (E.63 #16)', () => {
 		expect(drawnRows(rows, ['e'], false, true)).toHaveLength(4);
 		const many = Array.from({ length: 90 }, (_, n) => device(`d${n}`, [slow]));
 		expect(drawnRows(many, ['e'], false, true)).toHaveLength(SCATTER_MOST);
-	});
-	it('says in numbers what stands out, what has no reading, and what has no usual figure', () => {
-		const none = {
-			devices: 9,
-			stands_out: 0,
-			no_answer: 0,
-			loss: 0,
-			far: 0,
-			shaky: 0,
-			no_reading: 0,
-			usual_unknown: 0
-		};
-		expect(countWords(none)).toBe('None stands out.');
-		expect(countWords({ ...none, no_answer: 1, far: 4, no_reading: 2, usual_unknown: 1 })).toBe(
-			'1 gives no answer, 4 are far from their usual delay. 2 have no reading. 1 has no usual figure yet.'
-		);
 	});
 });
 

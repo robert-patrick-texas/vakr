@@ -26,11 +26,11 @@ A custom page is also called a custom dashboard: the API, the audit log and the 
 
 **Dashboards** in the navigation lists the built-in dashboards and then the custom pages. A custom page shows its sections in the order that its maker chose. The line at the foot says when the data was read, which position (collector) it comes from, how often it refreshes, and the page's kiosk address. **Other pages** leads to the next one.
 
-A refresh is one request to vakr-api, whatever the page holds. Graphs and plots load as they come near the window, at most four at a time, and are taken away when they are far. When a refresh fails, the page keeps what it had and says it is stale, as every page does ([web UI](web-ui.md#what-the-page-states-mean)).
+A refresh is one request to vakr-api, whatever the page holds. Every section loads as it comes near the window, at most four reads of graphs and plots at a time. Graphs and plots are taken away when they are far. When a refresh fails, the page keeps what it had and says it is stale, as every page does ([web UI](web-ui.md#what-the-page-states-mean)).
 
 **One slider moves the mark on every graph.** Each graph says its values at that moment beside its name. **Now** goes back to the newest values. Every graph of the page has the same start and end. Graphs of one width stand exactly under each other, so a loss, a slow line and a full circuit at one moment are in one column. The range buttons change all graphs at once.
 
-What you choose while you look is for you alone: the collector, one site of a map, the shadow, and the next part of a long section. The page keeps the choices of its maker.
+What you choose while you look is for you alone: the collector, one site of a map, the shadow, and the next part of a long section. It stays while the page is open, also when the page goes to another device. The page keeps the choices of its maker.
 
 ## Building one
 
@@ -50,9 +50,9 @@ To change a page, open it and select **Edit page**. The editor is the page itsel
 | Copy a section | **Copy**; the copy stands right after it |
 | Take a section off | **Remove**. **Undo** stands in its place until you save |
 | Choose devices | Type in **Add devices**; [below](#which-devices) |
-| Choose circuits for stacked bands | Type in **Add a circuit**, or take the WAN circuits of a site |
+| Choose circuits for stacked bands | Type in **Add a circuit**, or add the WAN circuits of a site. When they do not all fit in four, none is added, and the page says so |
 
-Leaving the editor with something unsaved asks first. **Delete page** removes the page after a confirmation; kiosk displays showing it say so at their next refresh.
+Leaving the editor with something unsaved asks first, also with **Back** from a new page. **Delete page** removes the page after a confirmation; kiosk displays showing it say so at their next refresh.
 
 Every create, change, and delete is recorded in the audit log with the person's name (SEC-018). The log says who changed a page and when, not what it held before. To keep a page as it is, copy it first.
 
@@ -93,7 +93,7 @@ Every section has a title, a drawing (`look`), a width (full or half), and a hei
 | Ping graph | `ping_graph` | Its delay with the spread, the jitter, and the loss in one graph | Any device; collector |
 | About these graphs | `graph_numbers` | The numbers of the ping graphs, their quality markers, and the CSV and JSON files | Any device; collector |
 | Facts, hardware, discovery | `facts`, `hardware`, `discovery` | What the device's own page shows under its graphs | Any device |
-| Interface graphs | `interface_graphs` | A graph for each interface | `traffic`, `use`, `errors` (errors and drops); devices; [which interfaces](#which-interfaces); 1 to 24, 12 by default; collector |
+| Interface graphs | `interface_graphs` | A graph for each interface | `traffic`, `use`, `packets`, `errors` (errors and drops), `state` (admin and oper state over time, 7 days at most); devices; [which interfaces](#which-interfaces); 1 to 24, 12 by default; collector |
 | Interface table | `interface_table` | Interfaces with current values | Devices; which interfaces; 1 to 500 rows, 100 by default |
 | Devices on a plot | `devices` | The chosen devices | `radar`, `usual` (against usual), `delay_loss`, `map` (latency map), `bars`, `columns`, `dots`, `squares`, `strips`; devices; for each site `one`, `two` (the best and the worst two) or `all`; collector |
 | A graph for each site | `site_graphs` | One device's ping for each site, the site with the worst device first | `ping`, or `ping_wan` for the ping over the use of the site's WAN circuits; devices; 1 to 100 sites, 24 by default; collector |
@@ -127,12 +127,12 @@ Every plot shows the delay as the median of the last three polls, against the us
 | Latency map | The same, with one mark for each site, its best and worst two devices, or all. No coordinates are needed. **Only the site** turns it to one site, with every device of it. "Mesa 2/47" means that 2 of the 47 devices of Mesa need attention. |
 | Against usual | Delay now over usual delay. The pale band is usual. Only devices that are far from it, or give no answer, are drawn. |
 | Delay and loss | Loss upward. The bottom quarter is for devices that lose nothing but are slow or shaky: there the height is how many times the usual. A square around a mark means jitter. |
-| Ranked bars, ranked columns | The highest delay first. The thick mark is the usual delay, the thin line goes from the lowest to the highest of 24 hours. Amber with ▲ is far from usual. |
+| Ranked bars, ranked columns | The highest delay first. The thick mark is the usual delay, the thin line goes from the lowest to the highest of 24 hours. Amber with ▲ is far from usual now. A bracket with ↕ is a wide spread in the last 5 hours: the delay was far from usual for 45 minutes or more, or the jitter is far above usual. The delay may be back by now. |
 | Dots on lines | A line for each device, with a mark for each collector |
 | Squares | The state of each device, by site |
 | Table with strips | State, delay and loss, with the ping over the time range as a strip |
 
-**The two scatter plots draw at most 40 devices, those that stand out.** A line under them says how many are within their usual, and how many have no reading. **Draw them too** adds the others.
+**The two scatter plots draw at most 40 devices, those that stand out.** A line under them says how many are within their usual, and how many have no reading. **Draw them too** adds the others. "Within their usual" counts only devices that vakr could compare. A device without a reading, or without a usual figure yet, is counted apart and has no mark there. When telemetry cannot be read, the plot says that and nothing else.
 
 **A device that gives no answer has a cross** at the edge, and never a delay. The shapes differ, so a plot reads without its colours: a circle and a diamond for the two collectors, a triangle for degraded, a cross for no answer, a dashed ring for maintenance or no reading.
 
@@ -159,7 +159,7 @@ A selection is a list of terms. Each term names a device, a site, a region (with
 
 **A kind** is the type of the model that vakr recognizes in the model catalog, such as `router`. Where vakr recognizes none, it is the type that hirdir gives. A device with neither has the kind `Kind not known`; vakr does not guess from the name.
 
-In the editor, type a part of a name in **Add devices**: groups, sites, kinds and devices that fit come up, each with the number of devices that it covers. A text with `*` or `?` is a pattern. Select **with** on a term to turn it to **without**. The number beside the box counts the devices of the whole selection. `GET /api/v1/dashboards/choices?q=mesa` finds the same terms.
+In the editor, type a part of a name in **Add devices**: groups, sites, kinds and devices that fit come up, each with the number of devices that it covers. A text with `*` or `?` is a pattern. Enter takes the first of them, a whole name before a pattern. Select **with** on a term to turn it to **without**. The number beside the box counts the devices of the whole selection. `GET /api/v1/dashboards/choices?q=mesa` finds the same terms.
 
 ## Which interfaces
 
@@ -186,7 +186,7 @@ With two, each section has **East**, **West** and **Both** beside its title (the
 
 ## When someone else changed it
 
-The editor saves against the version it opened. If another person saved the page in between, saving is refused: "Someone changed this page since you opened it". What you typed is still there. **Save mine as a new page** keeps both. **Reload the page** shows their version and drops yours.
+The editor saves against the version it opened. If another person saved the page in between, saving is refused: "Someone changed this page since you opened it". What you typed is still there. **Save mine as a new page** keeps both. **Reload the page** shows their version and drops yours. If the other person deleted the page, **Save mine as a new page** is still there.
 
 ## On a kiosk display
 

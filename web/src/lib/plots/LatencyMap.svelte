@@ -72,16 +72,18 @@ Example: `<LatencyMap rows={rows} collector="…" place={0} size={520} shadow="s
 	);
 	const labels = $derived.by(() => {
 		const texts = sites.flatMap((s): (Label & { hot: boolean })[] => {
-			const [m] = s.marks;
+			// The name stands at the mark that a person looks for.
+			const m = s.marks.find((one) => one.p.stands_out) ?? s.marks[0];
 			if (!m) return [];
 			const right = m.x > centre;
 			return [{ key: s.key, x: m.x + (right ? 10 : -10), y: m.y + 4, text: s.name, hot: s.hot,
-				anchor: right ? 'start' : 'end' }]; // prettier-ignore
+				anchor: right ? 'start' : 'end', at: m.x }]; // prettier-ignore
 		});
 		// What stands out has the first call on the room.
 		texts.sort((a, b) => Number(b.hot) - Number(a.hot));
 		const hot = new Set(texts.filter((t) => t.hot).map((t) => t.key));
-		return placeLabels(texts, size).map((l) => ({ ...l, hot: hot.has(l.key) }));
+		const marks = sites.flatMap((s) => s.marks.map((m): [number, number] => [m.x, m.y]));
+		return placeLabels(texts, size, marks).map((l) => ({ ...l, hot: hot.has(l.key) }));
 	});
 </script>
 

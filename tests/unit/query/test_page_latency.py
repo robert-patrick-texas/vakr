@@ -235,6 +235,29 @@ def test_e63_4_a_section_that_draws_states_names_the_state_of_each_device() -> N
     assert {d.status for d in dots.devices} == {None}
 
 
+def test_e63_14_a_plot_counts_what_each_collector_sees() -> None:
+    """E.63 #14, MPOS-008: a reader who turns a plot to West reads the counts of West.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = page_fleet()
+    answered(kit)
+    ping(kit.fleet, kit.devices["elm-sw-01"], None, None, None, None, None, ago=0, polls=1)
+    for collector in ("both", "west"):
+        found = plot(kit.view(make_section(K.DEVICES, "d", look="usual", collector=collector)))
+        seen = {c.collector_id: c.counts.no_answer for c in found.latency_each}
+        assert seen == {None: 1, kit.collector("east"): 1, kit.collector("west"): 0}
+        assert [c.counts.devices for c in found.latency_each] == [5, 5, 5]
+    assert plot(kit.view(make_section(K.DEVICES, "d", look="squares"))).latency_each == ()
+
+
 def test_e63_9_a_selection_gives_each_term_in_words() -> None:
     """E.63 #9: the editor names what a person chose, in the order of the section.
 

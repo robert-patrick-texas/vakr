@@ -12,8 +12,9 @@ Example: `<Drawing look="radar" rows={rows} {who} size={480} full … />`
 	import type { DelayRow, Moves } from '#lib/api/types.ts';
 	import Link from '#lib/components/Link.svelte';
 	import { frameOf } from '#lib/dashboards/page-frame.ts';
+	import { remembered } from '#lib/dashboards/page-memory.ts';
 	import { deviceHref } from '#lib/links.ts';
-	import { siteTroubleQuery } from '#lib/query/reads-sections.ts';
+	import { siteTroubleQuery } from '#lib/query/reads-page.ts';
 	import { groupsOf } from '#lib/query/recent-graphs.svelte.ts';
 	import { inKiosk } from '#lib/state/kiosk-context.ts';
 	import DotLines from './DotLines.svelte';
@@ -23,7 +24,7 @@ Example: `<Drawing look="radar" rows={rows} {who} size={480} full … />`
 	import Radar from './Radar.svelte';
 	import RankedBars from './RankedBars.svelte';
 	import RankedColumns from './RankedColumns.svelte';
-	import { ranked, rankEnd, split } from './ranks.ts';
+	import { ranked, rankEnd, split, type Rank } from './ranks.ts';
 	import UsualPlot from './UsualPlot.svelte';
 
 	interface Props {
@@ -46,7 +47,8 @@ Example: `<Drawing look="radar" rows={rows} {who} size={480} full … />`
 	const kiosk = inKiosk();
 	const collectors = $derived(page().collectors);
 	const order = $derived(collectors.map((c) => c.collector_id));
-	let every = $state(false);
+	const all = remembered('every', false);
+	const every = $derived(all.value);
 	const parts = $derived(split(ranked(rows, who, perSite === 'one')));
 	const ranks = $derived(parts.ranked);
 	/** Devices without a delay that are named before "and more". */
@@ -54,12 +56,22 @@ Example: `<Drawing look="radar" rows={rows} {who} size={480} full … />`
 	const most = $derived(full ? 24 : 12);
 	const first = $derived(look === 'columns' ? most : (FIRST[look] ?? 0));
 	const shown = $derived(every ? ranks : ranks.slice(0, first));
+	/** Those with a wide spread are named, also where the first bars leave them out (E.63 #28). */
+	const wide = $derived(ranks.slice(shown.length).filter((r) => r.wide));
 	/** One device stands for a site, so the map asks how the others there are (E.63 #15). */
 	const sites = createQuery(() => ({
 		...siteTroubleQuery(page().moment),
 		enabled: look === 'map' && perSite !== 'all' && !alone
 	}));
 </script>
+
+{#snippet names(list: Rank[])}
+	{#each list.slice(0, NAMED) as r, i (r.row.device_id)}{i > 0 ? ', ' : ''}<Link
+			href={deviceHref(r.row.device_id)}
+		>
+			{r.name}
+		</Link>{/each}{list.length > NAMED ? ` and ${list.length - NAMED} more` : ''}
+{/snippet}
 
 {#if look === 'radar'}
 	<Radar {rows} {who} {order} {size} {shadow} />
@@ -111,12 +123,12 @@ Example: `<Drawing look="radar" rows={rows} {who} size={480} full … />`
 {/if}
 {#if look in FIRST && parts.silent.length > 0}
 	<p data-testid="no-delay">
-		No delay to rank:
-		{#each parts.silent.slice(0, NAMED) as r, i (r.row.device_id)}{i > 0 ? ', ' : ''}<Link
-				href={deviceHref(r.row.device_id)}
-			>
-				{r.name}
-			</Link>{/each}{parts.silent.length > NAMED ? ` and ${parts.silent.length - NAMED} more` : ''}.
+		No delay to rank: {@render names(parts.silent)}.
+	</p>
+{/if}
+{#if look in FIRST && wide.length > 0}
+	<p data-testid="wide-below">
+		A wide spread in the last 5 hours too: {@render names(wide)}.
 	</p>
 {/if}
 {#if look in FIRST && ranks.length > first}
@@ -125,7 +137,7 @@ Example: `<Drawing look="radar" rows={rows} {who} size={480} full … />`
 			? `All ${ranks.length}.`
 			: `The first ${first} of ${ranks.length}, the highest delay first.`}
 		{#if !kiosk}
-			<button type="button" aria-pressed={every} onclick={() => (every = !every)}>
+			<button type="button" aria-pressed={every} onclick={() => (all.value = !every)}>
 				{every ? 'Show fewer' : 'Show all'}
 			</button>
 		{/if}

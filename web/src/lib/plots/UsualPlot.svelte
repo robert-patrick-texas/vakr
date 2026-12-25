@@ -13,7 +13,7 @@ Example: `<UsualPlot rows={drawn} {who} {order} moves="large" />`
 	import type { DelayRow, Moves } from '#lib/api/types.ts';
 	import { nameMarks } from './labels.ts';
 	import Mark from './Mark.svelte';
-	import { markState, placed, views } from './marks.ts';
+	import { hasPlace, markState, placed, views } from './marks.ts';
 	import PlotFrame from './PlotFrame.svelte';
 	import { delayScale, pointsText, type Spot } from './scale.ts';
 
@@ -26,7 +26,7 @@ Example: `<UsualPlot rows={drawn} {who} {order} moves="large" />`
 	}
 
 	const { rows, who, order, moves }: Props = $props();
-	const [W, H, LEFT, RIGHT, TOP, FOOT] = [620, 400, 56, 30, 26, 34];
+	const [W, H, LEFT, RIGHT, TOP, FOOT] = [620, 400, 66, 30, 26, 34];
 	const scale = $derived(
 		delayScale(
 			rows.flatMap((r) => views(r, who).flatMap((p) => [placed(p) ?? 0, p.usual_delay_ms ?? 0]))
@@ -53,18 +53,20 @@ Example: `<UsualPlot rows={drawn} {who} {order} moves="large" />`
 
 	const marks = $derived(
 		rows.flatMap((row) =>
-			views(row, who).map((p) => {
-				const delay = placed(p);
-				return {
-					row,
-					p,
-					state: markState(p),
-					collector: order.indexOf(p.collector_id),
-					named: p.stands_out || rows.length === 1,
-					x: p.usual_delay_ms === null ? LEFT : x(p.usual_delay_ms),
-					y: delay === null ? TOP - 9 : y(delay)
-				};
-			})
+			views(row, who)
+				.filter((p) => hasPlace(p, true))
+				.map((p) => {
+					const delay = placed(p);
+					return {
+						row,
+						p,
+						state: markState(p),
+						collector: order.indexOf(p.collector_id),
+						named: p.stands_out || rows.length === 1,
+						x: p.usual_delay_ms === null ? LEFT : x(p.usual_delay_ms),
+						y: delay === null ? TOP - 9 : y(delay)
+					};
+				})
 		)
 	);
 	const labels = $derived(nameMarks(marks, W, 11));

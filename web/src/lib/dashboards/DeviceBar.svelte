@@ -3,7 +3,8 @@
 The device that a page for any device is open for: choose one, or go to the one before it or after it
 (ADR-041; Appendix E.61 #14, E.63; UI-004).
 
-The order is that of the names. Without a device the page offers the first one.
+The order is that of the names. Without a device the page offers the first one. The keyboard stays on Previous
+or Next, so a person can go through the devices with it.
 
 Example: `<DeviceBar view={answer} to={(id) => \`?device=${id}\`} />`
 -->
@@ -16,16 +17,19 @@ Example: `<DeviceBar view={answer} to={(id) => \`?device=${id}\`} />`
 	import { searchQuery } from '#lib/query/reads-catalog.ts';
 
 	interface Props {
+		/** The page's answer, or the last one while another device's is read. */
 		view: DashboardView;
+		/** Said in place of the device while `view` is of the one before: its name would be the wrong one. */
+		instead?: string | null;
 		/** The page's address for a device. */
 		to: (device: string) => string;
 	}
 
-	const { view, to }: Props = $props();
+	const { view, instead = null, to }: Props = $props();
 	let term = $state('');
 	const found = createQuery(() => searchQuery(term));
 	const options = $derived(
-		(found.data?.hits ?? []).flatMap((h) =>
+		(term === '' ? [] : (found.data?.hits ?? [])).flatMap((h) =>
 			h.kind === 'device' && h.device_id
 				? [{ key: h.device_id, label: h.label, note: h.detail }]
 				: []
@@ -35,7 +39,9 @@ Example: `<DeviceBar view={answer} to={(id) => \`?device=${id}\`} />`
 </script>
 
 <nav class="bar" aria-label="Device of this page">
-	{#if view.device}
+	{#if instead}
+		<span class="muted" data-testid="no-device-yet">{instead}</span>
+	{:else if view.device}
 		<span>
 			Device <b><a href={deviceHref(view.device.device_id)}>{view.device.name}</a></b>
 			{#if view.device.site}<span class="muted">{view.device.site}</span>{/if}
@@ -47,17 +53,18 @@ Example: `<DeviceBar view={answer} to={(id) => \`?device=${id}\`} />`
 		label="Open for another device"
 		placeholder="Find a device"
 		{options}
+		answered={term === '' || (found.data && !found.isPlaceholderData) ? term : null}
 		none="No device fits."
 		onType={(text) => (term = text)}
 		onPick={open}
 	/>
 	{#if view.previous}
-		<a class="t-button" href={to(view.previous.device_id)} data-sveltekit-noscroll>
+		<a class="t-button" href={to(view.previous.device_id)} data-sveltekit-reset="false">
 			‹ Previous <span class="sr-only">device, {view.previous.name}</span>
 		</a>
 	{/if}
 	{#if view.next}
-		<a class="t-button" href={to(view.next.device_id)} data-sveltekit-noscroll>
+		<a class="t-button" href={to(view.next.device_id)} data-sveltekit-reset="false">
 			{view.device ? 'Next' : 'First'}
 			<span class="sr-only">device, {view.next.name}</span> ›
 		</a>

@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+import type { Locator, Page } from '@playwright/test';
 import { makePage, section, sectionOf, watchGraphs, type Body } from './pages-support.ts';
 import { expect, rewrite, settled, test } from './support.ts';
 
@@ -62,6 +63,8 @@ test('UI-004, E.63 #1: a page for a set of devices draws each kind', async ({ pa
 		[section('site_facts', 'Site', { site_id: sites['Houston Campus'] }), 'dl.facts'],
 		[section('note', 'Note', { text: 'Line one\n\tand two' }), '.note'],
 		[section('interface_graphs', 'Use', { which: 'wan', look: 'use' }), '[data-graph="use"] canvas'],
+		[section('interface_graphs', 'Packets', { which: 'wan', look: 'packets' }), '[data-graph="packets"] canvas'],
+		[section('interface_graphs', 'State', { which: 'wan', look: 'state' }), '[data-graph="state"] canvas'],
 		[section('interface_table', 'Table', { which: 'wan_sticky' }), 'tbody tr'],
 		[section('site_graphs', 'Sites', { look: 'ping_wan', height: 'low' }), '[data-site] canvas'],
 		[section('bands', 'Bands', { look: 'three', interfaces: [interfaces['core1/Gi0/0/1']] }), '[data-graph="bands"] canvas'],
@@ -95,6 +98,23 @@ test('UI-014, E.63 #1: a kind that this release does not know says so, and hides
 	);
 	await expect(page.locator('.note')).toHaveText('Still here');
 });
+
+/**
+ * Check that the slider says the graphs in the window first, and how many more there are.
+ *
+ * @param page - The page, scrolled to the graphs of traffic, with the keyboard on the slider.
+ * @param slider - The slider.
+ */
+async function saysWhatIsInSight(page: Page, slider: Locator): Promise<void> {
+	await expect(slider).toHaveAttribute('aria-valuetext', /Traffic: Inbound .*and \d+ more graphs/);
+	await page.evaluate(() => window.scrollTo(0, 0));
+	await expect(page.locator('[data-graph="ping"] canvas').first()).toBeInViewport();
+	await page.keyboard.press('ArrowLeft');
+	await expect(slider).toHaveAttribute(
+		'aria-valuetext',
+		/: Ping from east: delay .*jitter .*loss /
+	);
+}
 
 test('E.63 #2, #3, #6, #7: graphs load as they come near, four at a time, on one axis, with one mark', async ({
 	page,
@@ -137,7 +157,7 @@ test('E.63 #2, #3, #6, #7: graphs load as they come near, four at a time, on one
 	await slider.focus();
 	for (let n = 0; n < 40; n += 1) await page.keyboard.press('ArrowLeft');
 	await expect(legend).not.toHaveText(newest);
-	await expect(slider).toHaveAttribute('aria-valuetext', /Ping from east: delay .*jitter .*loss /);
+	await saysWhatIsInSight(page, slider);
 	const marks = await page
 		.locator('.u-cursor-x')
 		.evaluateAll((lines) => lines.map((l) => l.getBoundingClientRect().left.toFixed(1)));

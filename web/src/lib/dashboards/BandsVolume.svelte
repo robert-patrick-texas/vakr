@@ -3,8 +3,8 @@
 The volume of the circuits of a stack in the page's window, and of all of them (Appendix E.60 #13,
 E.63 #24; RATE-004).
 
-The octets are the counters' own. A direction that was not measured is "—", never 0. The sum then
-has the sign "at least", because it lacks that part. The last column says how much time was not
+The octets are the counters' own. A direction that was not measured is "—", never 0. The sum
+has the words "at least" while any part of the window was not measured, because it lacks that part. The last column says how much time was not
 measured.
 
 Example: `<BandsVolume circuits={[{ id: '…', name: 'Example ISP' }]} collector={null} />`
@@ -71,7 +71,8 @@ Example: `<BandsVolume circuits={[{ id: '…', name: 'Example ISP' }]} collector
 			into: of('into'),
 			out: of('out'),
 			both: of('both'),
-			whole: each.every((l) => l.whole)
+			// A minute that was not measured is missing from the sum as well.
+			whole: each.every((l) => l.whole && l.missing === '')
 		};
 	}
 </script>

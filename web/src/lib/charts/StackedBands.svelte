@@ -63,6 +63,26 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 		stack.gaps.map(([start, end]) => ({ start, end, kind: 'gap' as const, text: '', series: '' }))
 	);
 
+	/**
+	 * The series of one circuit: its upper edge, with its own traffic in the key.
+	 *
+	 * @param label - Its name.
+	 * @param k - Its place in the stack.
+	 * @param colour - Its colour.
+	 * @returns The series.
+	 */
+	function band(label: string, k: number, colour: string): uPlot.Series {
+		return {
+			label,
+			stroke: colour,
+			width: 1,
+			fill: k === 0 ? withAlpha(colour, 0.7) : undefined,
+			spanGaps: false,
+			points: { show: false },
+			value: (_u, _v, _s, i) => formatValue(i === null ? null : own[k]?.[i], unit.display)
+		};
+	}
+
 	const options = $derived.by((): ChartOptions => {
 		const palette = readPalette();
 		const common = pageGraph(span, room());
@@ -73,8 +93,13 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 			legend: {
 				show: true,
 				live: true,
-				// Each circuit's mark has its colour, though only the lowest fills down to 0.
-				markers: { fill: (_u, i) => colours[(i - 1) % colours.length] ?? palette.muted }
+				// Each circuit's mark has its colour, though only the lowest fills down to 0. The sum is
+				// a line, with the colour of that line.
+				markers: {
+					fill: (_u, i) =>
+						(i > stack.circuits.length ? palette.words : colours[(i - 1) % colours.length]) ??
+						palette.muted
+				}
 			},
 			padding: common.padding,
 			cursor: common.cursor,
@@ -85,18 +110,9 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 			],
 			series: [
 				{ label: 'At', class: 'u-spare', value: (u) => (atNewest(u) ? old : '') },
-				...stack.circuits.map((c, k): uPlot.Series => {
-					const colour = colours[k % colours.length] ?? palette.muted;
-					return {
-						label: c.name,
-						stroke: colour,
-						width: 1,
-						fill: k === 0 ? withAlpha(colour, 0.7) : undefined,
-						spanGaps: false,
-						points: { show: false },
-						value: (_u, _v, _s, i) => formatValue(i === null ? null : own[k]?.[i], unit.display)
-					};
-				}),
+				...stack.circuits.map((c, k) =>
+					band(c.name, k, colours[k % colours.length] ?? palette.muted)
+				),
 				{
 					label: 'Together',
 					stroke: palette.words,

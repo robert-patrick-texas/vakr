@@ -8,7 +8,7 @@ read for the devices of the page alone.
 
 Dependencies:
     vakr.query.device_scope: Every device judged once.
-    vakr.query.delay_rows, delay_order: The rows and their order.
+    vakr.query.delay_rows, delay_order, delay_counts: The rows, their order, and their counts.
 
 Safety:
     Read-only, synchronous and bounded: at most the devices of one list (E.29), one
@@ -30,13 +30,12 @@ from vakr.domain.ids import CollectorId, DeviceId
 from vakr.logic.natural import natural_key
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry import TelemetryBackend
+from vakr.query.delay_counts import counts
 from vakr.query.delay_order import SORTS, for_sites, shadowed
 from vakr.query.delay_reads import UsualReads
-from vakr.query.delay_rows import DOWN_ROW, delay_row, fresh_ping
+from vakr.query.delay_rows import delay_row, fresh_ping
 from vakr.query.delay_views import (
     DelayCollector,
-    DelayCounts,
-    DelayPosition,
     DelayRequest,
     DelayRow,
     DelayView,
@@ -65,61 +64,6 @@ class Select(Protocol):
             StorageError: If the metadata store cannot be read.
         """
         ...
-
-
-def _any(rows: Sequence[DelayRow], test: Callable[[DelayPosition], bool]) -> int:
-    """Count the devices of which one collector's view passes a test.
-
-    Args:
-        rows: The devices.
-        test: The test.
-
-    Returns:
-        int: The devices.
-
-    Raises:
-        None
-    """
-    return sum(1 for r in rows if any(test(p) for p in r.positions))
-
-
-def _lossy(p: DelayPosition) -> bool:
-    """Tell whether a device answered and lost a probe.
-
-    Args:
-        p: One collector's view.
-
-    Returns:
-        bool: True for a loss that stands out; a device without any answer is counted apart.
-
-    Raises:
-        None
-    """
-    return p.stands_out and bool(p.loss_percent) and p.status.row != DOWN_ROW
-
-
-def counts(rows: Sequence[DelayRow]) -> DelayCounts:
-    """Count what the devices show.
-
-    Args:
-        rows: Every device that the filters took.
-
-    Returns:
-        DelayCounts: The counts.
-
-    Raises:
-        None
-    """
-    return DelayCounts(
-        devices=len(rows),
-        stands_out=_any(rows, lambda p: p.stands_out),
-        no_answer=_any(rows, lambda p: p.status.row == DOWN_ROW),
-        loss=_any(rows, _lossy),
-        far=_any(rows, lambda p: p.far is not None),
-        shaky=_any(rows, lambda p: p.shaky),
-        no_reading=len(rows) - _any(rows, lambda p: p.loss_percent is not None),
-        usual_unknown=len(rows) - _any(rows, lambda p: p.usual_delay_ms is not None),
-    )
 
 
 def giving(judged: Judged) -> tuple[DelayCollector, ...]:
@@ -264,7 +208,7 @@ class DelayQueries:
         page = shown[listed.offset : listed.offset + listed.limit]
         gone = (request.devices or frozenset()) - {r.device_id for r in rows}
         return DelayView(
-            reads.finished(page, shadowed(shown, setting.shadows.most)),
+            reads.finished(page, shadowed(shown, setting.shadows.most), setting.moves),
             len(shown),
             listed.offset,
             listed.limit,

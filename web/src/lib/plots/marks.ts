@@ -8,7 +8,7 @@
  *
  * @packageDocumentation
  */
-import type { DelayCollector, DelayCounts, DelayPosition, DelayRow } from '#lib/api/types.ts';
+import type { DelayCollector, DelayPosition, DelayRow, SpreadView } from '#lib/api/types.ts';
 
 /** How a mark is drawn: its collector's own shape, a triangle, a cross, or a dashed ring. */
 export type MarkState = 'well' | 'trouble' | 'none' | 'apart';
@@ -67,6 +67,22 @@ export function msText(ms: number | null): string {
 	return `${ms >= 100 ? Math.round(ms) : ms.toFixed(1)} ms`;
 }
 
+/** The sign of a wide spread, apart from ▲ for a delay that is far now (E.63 #28). */
+export const WIDE = '↕';
+
+/**
+ * Say how wide the spread of the last 5 hours is.
+ *
+ * @param s - The spread, which is there only while it is wide.
+ * @returns Such as `wide spread in 5 hours: 33.0 ms to 95.0 ms, 4 of 20 steps far from usual`.
+ */
+export function spreadWords(s: SpreadView): string {
+	const range = s.low_ms === null ? '' : `: ${msText(s.low_ms)} to ${msText(s.high_ms)}`;
+	const why = s.far_steps > 0 ? [`${s.far_steps} of ${s.steps} steps far from usual`] : [];
+	if (s.shaky) why.push('much more jitter than usual');
+	return [`wide spread in 5 hours${range}`, ...why].join(', ');
+}
+
 /**
  * Say what one collector sees of a device.
  *
@@ -84,7 +100,8 @@ export function viewWords(p: DelayPosition): string {
 		usual,
 		p.jitter_ms === null ? null : `jitter ${msText(p.jitter_ms)}`,
 		p.loss_percent === null ? null : `loss ${Math.round(p.loss_percent)}%`,
-		p.reason
+		p.reason,
+		p.spread ? spreadWords(p.spread) : null
 	]
 		.filter(Boolean)
 		.join(', ');
@@ -135,6 +152,52 @@ export function oddness(row: DelayRow, who: readonly string[]): number {
 	return Math.max(0, ...each);
 }
 
+/**
+ * Tell whether what one collector sees of a device has a place on a scatter plot.
+ *
+ * A device that gives no answer has one, with a cross. What was not read has none, and neither has a delay
+ * that cannot be compared: at the foot of the plot it would read as usual (invariant 1).
+ *
+ * @param p - What one collector sees.
+ * @param delayOnly - The plot of the delay against usual; else that of the loss.
+ * @returns False for a mark that would claim what nobody knows.
+ */
+export function hasPlace(p: DelayPosition, delayOnly: boolean): boolean {
+	if (markState(p) === 'none') return true;
+	if (p.loss_percent === null || p.delay_ms === null) return false;
+	return p.usual_delay_ms !== null && p.judged_delay_ms !== null
+		? true
+		: !delayOnly && p.loss_percent > 0;
+}
+
+/**
+ * Choose the devices that a crowded plot names (E.63 #15).
+ *
+ * Those that give no answer have a cross at the edge already, and there may be many. So they take at most
+ * three names while another device stands out: the one that moved always has its name.
+ *
+ * @param rows - The devices that are drawn.
+ * @param who - The collectors to draw.
+ * @param most - Names that the plot has room for.
+ * @returns The devices, the first call on the room first.
+ */
+export function namedRows(
+	rows: readonly DelayRow[],
+	who: readonly string[],
+	most: number
+): DelayRow[] {
+	const top = (row: DelayRow) => Math.max(0, ...views(row, who).map((p) => placed(p) ?? 0));
+	const sorted = [...rows]
+		.filter((row) => views(row, who).length > 0)
+		.sort((a, b) => oddness(b, who) - oddness(a, who) || top(b) - top(a));
+	const silent = sorted.filter((row) => views(row, who).some((p) => markState(p) === 'none'));
+	const moved = sorted.filter((row) => !silent.includes(row) && oddness(row, who) > 0);
+	const calm = sorted.filter((row) => !silent.includes(row) && !moved.includes(row));
+	const first = moved.slice(0, Math.max(most - Math.min(silent.length, 3), 0));
+	const rest = [...silent, ...moved.slice(first.length), ...calm];
+	return [...first, ...rest].slice(0, most);
+}
+
 /** Devices that a scatter plot draws (E.63 #16). */
 export const SCATTER_MOST = 40;
 
@@ -144,7 +207,7 @@ export const SCATTER_MOST = 40;
  * @param rows - The devices that were read.
  * @param who - The collectors to draw.
  * @param delayOnly - Only what is far from its usual delay, or gives no answer.
- * @param normal - Fill up with devices that do not stand out.
+ * @param normal - Fill up with devices that do not stand out, as far as they have a place.
  * @returns At most `SCATTER_MOST` devices.
  */
 export function drawnRows(
@@ -159,34 +222,9 @@ export function drawnRows(
 		);
 	const sorted = [...rows].sort((a, b) => oddness(b, who) - oddness(a, who));
 	const out = sorted.filter(odd);
-	const rest = normal ? sorted.filter((r) => !odd(r)) : [];
+	const known = (row: DelayRow) => views(row, who).some((p) => hasPlace(p, delayOnly));
+	const rest = normal ? sorted.filter((r) => !odd(r) && known(r)) : [];
 	return [...out, ...rest].slice(0, SCATTER_MOST);
-}
-
-const some = (n: number, one: string, many: string) =>
-	n === 0 ? null : `${n} ${n === 1 ? one : many}`;
-
-/**
- * Say what stands out among the devices of a plot, in numbers.
- *
- * @param c - The counts of the answer.
- * @returns Such as `3 give no answer, 4 are far from their usual delay. 2 have no reading.`
- */
-export function countWords(c: DelayCounts): string {
-	const odd = [
-		some(c.no_answer, 'gives no answer', 'give no answer'),
-		some(c.loss, 'loses probes', 'lose probes'),
-		some(c.far, 'is far from its usual delay', 'are far from their usual delay'),
-		some(c.shaky, 'has much more jitter than usual', 'have much more jitter than usual')
-	].filter(Boolean);
-	return [
-		odd.length > 0 ? odd.join(', ') : 'None stands out',
-		some(c.no_reading, 'has no reading', 'have no reading'),
-		some(c.usual_unknown, 'has no usual figure yet', 'have no usual figure yet')
-	]
-		.filter(Boolean)
-		.map((s) => `${s}.`)
-		.join(' ');
 }
 
 /**

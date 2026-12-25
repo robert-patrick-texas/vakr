@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 import type uPlot from 'uplot';
+import { nearest, type Teller } from '#lib/state/page-cursor.svelte.ts';
 
 /**
  * What a full graph of a page has in common with the others there (E.58 #13): the plot stands at
@@ -105,6 +106,26 @@ export function showNewest(u: uPlot): void {
  */
 export function atNewest(u: Pick<uPlot, 'cursor'>): boolean {
 	return u.cursor.idx == null;
+}
+
+/**
+ * Make the words of a graph for the page's slider.
+ *
+ * @param times - Returns the graph's times, in Unix seconds.
+ * @param readout - Says the values at one of them, by its index.
+ * @param newest - The newest measured values, in words.
+ * @returns What the slider asks.
+ */
+export function sayAt(
+	times: () => ArrayLike<number>,
+	readout: (i: number) => string,
+	newest: string
+): Teller {
+	return (at) => {
+		if (at === null) return newest;
+		const i = nearest(times(), at);
+		return i < 0 ? 'no data' : readout(i);
+	};
 }
 
 /**

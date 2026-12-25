@@ -6,7 +6,7 @@ Example: `<PlotKey {collectors} {who} states={['trouble', 'none']} />`
 -->
 <script lang="ts">
 	import type { DelayCollector } from '#lib/api/types.ts';
-	import { collectorName, STATE_WORDS, type MarkState } from './marks.ts';
+	import { collectorName, STATE_WORDS, WIDE, type MarkState } from './marks.ts';
 	import Shape from './Shape.svelte';
 
 	interface Props {
@@ -47,6 +47,7 @@ Example: `<PlotKey {collectors} {who} states={['trouble', 'none']} />`
 	{/each}
 	{#if bars}
 		<li>Amber, ▲: far from usual</li>
+		<li>Bracket, {WIDE}: wide spread in the last 5 hours</li>
 		<li>Thick mark: usual</li>
 		<li>Thin line: lowest to highest of 24 h</li>
 	{/if}

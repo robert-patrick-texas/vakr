@@ -1,0 +1,61 @@
+/**
+ * How a section of a custom page waits for the window: its room before it is drawn, and whether it is
+ * taken away again (Appendix E.63 #2).
+ *
+ * @packageDocumentation
+ */
+import type { WidgetView } from '#lib/api/types.ts';
+import { GRAPH_HEIGHT, PLOT_HEIGHT } from './window.ts';
+
+/** Kinds that read or draw for themselves, for each refresh of the page. */
+const DRAWN = new Set([
+	'devices',
+	'ping_strips',
+	'delay_graph',
+	'ping_graph',
+	'graph_numbers',
+	'bands'
+]);
+/** Room of a line of a table, and of a section with a few lines of words, in CSS pixels. */
+const LINE = 30;
+const WORDS = 120;
+
+/**
+ * Tell whether a section stays on the page once it was near the window.
+ *
+ * A plot or a graph asks anew with each refresh, so it goes away when it is far. A table has its rows from the
+ * page's own answer. A list of graphs stays too, and each of its graphs comes and goes by itself.
+ *
+ * @param kind - The kind of the section.
+ * @returns False for a plot or a graph.
+ */
+export function staysDrawn(kind: string): boolean {
+	return !DRAWN.has(kind);
+}
+
+/**
+ * Guess the room of a section before it is first drawn, so that the page moves little when it comes.
+ *
+ * @param view - The section.
+ * @returns CSS pixels.
+ */
+export function roomOf(view: WidgetView): number {
+	if ('rows' in view) return WORDS / 2 + view.rows.length * LINE;
+	if ('entries' in view) return WORDS / 2 + view.entries.length * LINE;
+	if (!('selection' in view)) return WORDS;
+	const rows = view.interfaces.length + view.device_rows.length;
+	switch (view.kind) {
+		case 'devices':
+			return PLOT_HEIGHT[view.height] + WORDS;
+		case 'delay_graph':
+		case 'ping_graph':
+		case 'bands':
+			return GRAPH_HEIGHT[view.height] * Math.max(1, view.collectors.length) + WORDS / 2;
+		case 'interface_graphs':
+			return rows * (GRAPH_HEIGHT[view.height] + LINE * 2);
+		case 'site_graphs':
+			return view.sites.length * (GRAPH_HEIGHT[view.height] + LINE);
+		default:
+			return WORDS + rows * LINE;
+	}
+}

@@ -28,6 +28,7 @@ Example: `<PageEditor initial={newDraft()} id={null} version={null} {range} … 
 	import { kindName, type Kind } from './kinds.ts';
 	import PageBody from './PageBody.svelte';
 	import { PageDraft, type Entry } from './page-draft.svelte.ts';
+	import { setPageMemory } from './page-memory.ts';
 	import PageFields from './PageFields.svelte';
 	import { Preview } from './preview.svelte.ts';
 	import SaveBar from './SaveBar.svelte';
@@ -60,10 +61,14 @@ Example: `<PageEditor initial={newDraft()} id={null} version={null} {range} … 
 		() => device
 	);
 	const drag = new SectionDrag();
+	const STARTS = ['about', 'copy', 'site', 'from'];
+	setPageMemory();
 	let saved = false;
 	guardUnsaved(
 		() => !saved && changed($state.snapshot(page.draft), before),
-		() => saved
+		() => saved,
+		// What a new page starts from is in the address: another start is another editor.
+		(to, from) => STARTS.every((s) => to.searchParams.get(s) === from.searchParams.get(s))
 	);
 	const anyDevice = $derived(page.about === 'device');
 	/** Before the first preview the sections still need a page around them. */
@@ -174,7 +179,9 @@ Example: `<PageEditor initial={newDraft()} id={null} version={null} {range} … 
 	bind:refresh={page.refresh}
 	about={page.about}
 />
-{#if anyDevice && preview.view}<DeviceBar view={preview.view} {to} />{/if}
+{#if anyDevice && preview.last}
+	<DeviceBar view={preview.last} instead={preview.view ? null : 'Loading the device…'} {to} />
+{/if}
 {#if preview.error}
 	<p class="notice t-message t-attention" role="status" data-testid="preview-error">
 		No preview of the newest change: {describeFailure(preview.error).detail}

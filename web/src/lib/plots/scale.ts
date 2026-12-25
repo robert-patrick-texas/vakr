@@ -108,16 +108,20 @@ function boxOf(label: Label): Box {
  * List the places that a name may take, the best first.
  *
  * @param label - The name beside its mark.
+ * @param width - The width of the drawing.
  * @returns Beside the mark; then at its other side, over it and under it.
  */
-function placesOf(label: Label): Label[] {
+function placesOf(label: Label, width: number): Label[] {
 	const { x, y, anchor, at } = label;
 	if (at === undefined) return [label];
+	const half = (label.text.length * LETTER) / 2;
+	// At an edge of the drawing the name moves inside it, and still stands over or under its mark.
+	const middle = Math.max(half, Math.min(width - half, at));
 	return [
 		label,
 		{ ...label, x: 2 * at - x, anchor: anchor === 'start' ? 'end' : 'start' },
-		{ ...label, x: at, y: y + OVER, anchor: 'middle' },
-		{ ...label, x: at, y: y + UNDER, anchor: 'middle' }
+		{ ...label, x: middle, y: y + OVER, anchor: 'middle' },
+		{ ...label, x: middle, y: y + UNDER, anchor: 'middle' }
 	];
 }
 
@@ -130,14 +134,16 @@ function placesOf(label: Label): Label[] {
  * @param labels - The names, the most important first.
  * @param width - The width of the drawing; a name that would leave it is left out.
  * @param marks - The marks of the drawing.
+ * @param fixed - Words that stand there already, such as the names of the regions.
  * @returns Those that cover no other name.
  */
 export function placeLabels(
 	labels: readonly Label[],
 	width: number,
-	marks: readonly Spot[] = []
+	marks: readonly Spot[] = [],
+	fixed: readonly Label[] = []
 ): Label[] {
-	const taken: Box[] = [];
+	const taken: Box[] = fixed.map(boxOf);
 	const free = ([left, right, top, foot]: Box) =>
 		left >= 0 &&
 		right <= width &&
@@ -147,7 +153,7 @@ export function placeLabels(
 			([x, y]) => x + MARK > left && x - MARK < right && y + MARK > top && y - MARK < foot
 		);
 	return labels.flatMap((label): Label[] => {
-		const fits = placesOf(label).filter((l) => free(boxOf(l)));
+		const fits = placesOf(label, width).filter((l) => free(boxOf(l)));
 		const best = fits.find((l) => !covers(boxOf(l))) ?? fits[0];
 		if (!best) return [];
 		taken.push(boxOf(best));

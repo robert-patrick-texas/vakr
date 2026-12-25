@@ -27,6 +27,8 @@ Example: `<OverviewSection {view} />`
 	/** The overview's own window; none of these sections shows a ranking. */
 	const WINDOW = '15m';
 	const NOTHING = { events: [], filters: { wan_circuits: 0, carriers: [], regions: [], sites: [], tags: [], groups: [] } }; // prettier-ignore
+	/** The words of a section without a choice: its counts are those of the device list. */
+	const EVERY = 'every device';
 	const page = frameOf();
 	const kiosk = inKiosk();
 	const query = createQuery(() => ({
@@ -43,6 +45,7 @@ Example: `<OverviewSection {view} />`
 			overview={{ devices: view.summary, ...NOTHING }}
 			zone={page().zone}
 			only="counts"
+			links={view.selection?.text === EVERY}
 		/>
 	{/if}
 {:else}

@@ -6,7 +6,10 @@ WEB-T08; Appendix E.63 #9).
 The arrow keys go through the choices, Enter picks one, and Escape closes the list. A pointer picks
 as well. Leaving the box never picks anything. After a pick the box is empty again, for the next one.
 
-Example: `<Combobox label="Add devices" {options} onType={find} onPick={add} />`
+Only the choices that answer the typed text are offered: `answered` says which text that is. An Enter that comes
+before them waits for them, and any other key takes it back.
+
+Example: `<Combobox label="Add devices" {options} answered={term} onType={find} onPick={add} />`
 -->
 <script lang="ts" module>
 	/** One choice. */
@@ -25,6 +28,8 @@ Example: `<Combobox label="Add devices" {options} onType={find} onPick={add} />`
 		visible?: boolean;
 		placeholder?: string;
 		options: readonly Option[];
+		/** The text that the options answer; null while the answer is on its way. */
+		answered: string | null;
 		/** Said while nothing fits what a person typed. */
 		none?: string;
 		disabled?: boolean;
@@ -37,7 +42,8 @@ Example: `<Combobox label="Add devices" {options} onType={find} onPick={add} />`
 		label,
 		visible = false,
 		placeholder = '',
-		options,
+		options: offered,
+		answered,
 		none = 'Nothing fits.',
 		disabled = false,
 		onType,
@@ -51,7 +57,17 @@ Example: `<Combobox label="Add devices" {options} onType={find} onPick={add} />`
 	let open = $state(false);
 	let at = $state(0);
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	/** Enter came before the choices. */
+	let wanted = $state(false);
+	const ready = $derived(answered === text.trim());
+	const options = $derived(ready ? offered : []);
 	const active = $derived(Math.min(at, Math.max(0, options.length - 1)));
+
+	$effect(() => {
+		if (!wanted || !ready) return;
+		wanted = false;
+		pick(options[active]);
+	});
 
 	/**
 	 * Take a choice, and empty the box.
@@ -61,6 +77,7 @@ Example: `<Combobox label="Add devices" {options} onType={find} onPick={add} />`
 	function pick(option: Option | undefined): void {
 		if (!option) return;
 		clearTimeout(timer);
+		wanted = false;
 		text = '';
 		open = false;
 		// The owner looks the choice up among the options, which go with the text.
@@ -75,6 +92,7 @@ Example: `<Combobox label="Add devices" {options} onType={find} onPick={add} />`
 	 * @param event - The key.
 	 */
 	function key(event: KeyboardEvent): void {
+		if (event.key !== 'Enter') wanted = false;
 		if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
 			event.preventDefault();
 			if (!open) open = true;
@@ -85,7 +103,8 @@ Example: `<Combobox label="Add devices" {options} onType={find} onPick={add} />`
 		} else if (event.key === 'Enter') {
 			// The box can stand in a form, which must not be sent.
 			event.preventDefault();
-			if (open) pick(options[active]);
+			if (open && ready) pick(options[active]);
+			else wanted = open && text.trim() !== '';
 		} else if (event.key === 'Escape' && open) {
 			event.stopPropagation();
 			open = false;
@@ -121,7 +140,10 @@ Example: `<Combobox label="Add devices" {options} onType={find} onPick={add} />`
 		oninput={typed}
 		onkeydown={key}
 		onfocus={() => (open = true)}
-		onblur={() => (open = false)}
+		onblur={() => {
+			open = false;
+			wanted = false;
+		}}
 	/>
 	<ul id="{id}-list" class="t-popup" role="listbox" aria-label={label} hidden={!open}>
 		{#each options as o, i (o.key)}
@@ -140,7 +162,7 @@ Example: `<Combobox label="Add devices" {options} onType={find} onPick={add} />`
 			</li>
 		{:else}
 			<li class="muted none" role="option" aria-selected="false" aria-disabled="true">
-				{text.trim() === '' ? 'Type to find.' : none}
+				{ready && text.trim() !== '' ? none : text.trim() === '' ? 'Type to find.' : 'Looking…'}
 			</li>
 		{/each}
 	</ul>

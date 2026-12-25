@@ -37,7 +37,7 @@ Example: `<TrafficGraph id="…" group={ids} name="core1 Gi0/0/1" use collector=
 	const { id, group, name, subject = '', use = false, collector, points, height }: Props = $props();
 	const page = frameOf();
 	const query = createQuery(() => ({
-		...trafficsQuery(group, page().window, points, collector),
+		...trafficsQuery(group, page().window, points, collector, id),
 		select: (graphs) => {
 			const found = graphs.find((g) => g.subject_id === id);
 			if (!found) return null;

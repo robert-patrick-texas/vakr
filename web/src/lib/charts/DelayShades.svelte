@@ -92,11 +92,12 @@ Example: `<DelayShades positions={measured} rtt={view.rtt_unit} window={view.win
 		return cells.some((c) => c.unanswered) ? `${range}, with no answer in between` : range;
 	};
 
-	$effect(() => cursor?.tell('Delay', words));
+	let box: HTMLDivElement;
+	$effect(() => cursor?.tell('Delay', words, () => box));
 </script>
 
 <StatePatterns {id} />
-<div class="shades" data-testid="delay-shades">
+<div class="shades" data-testid="delay-shades" bind:this={box}>
 	<p>
 		<span data-testid="shade-now">
 			{words(cursor?.at ?? null)}

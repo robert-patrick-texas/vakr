@@ -13,7 +13,6 @@
  *
  * @packageDocumentation
  */
-import { keepPreviousData } from '@tanstack/svelte-query';
 import { api, unwrap } from '#lib/api/client.ts';
 import type { DashboardView } from '#lib/api/types.ts';
 import { LIMITS, fromDefinition, newDraft, type Draft } from '#lib/dashboards/editor.ts';
@@ -72,7 +71,7 @@ export function viewInterval(data: DashboardView | undefined, overrideMs: number
  * @param id - Dashboard UUID.
  * @param overrideMs - A kiosk refresh interval, or null for the dashboard's `refresh_s`.
  * @param device - The device that a page for any device is open for, or null.
- * @returns Query options.
+ * @returns Query options. The answer for another page or device does not stay until this one is there.
  */
 export function dashboardViewQuery(
 	id: string,
@@ -88,8 +87,7 @@ export function dashboardViewQuery(
 				})
 			),
 		refetchInterval: (query: { state: { data: DashboardView | undefined } }) =>
-			viewInterval(query.state.data, overrideMs),
-		placeholderData: keepPreviousData
+			viewInterval(query.state.data, overrideMs)
 	};
 }
 

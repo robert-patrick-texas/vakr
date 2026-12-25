@@ -49,6 +49,8 @@ from vakr.query.dashboards import DashboardQueries
 MVP_DEVICES = 100
 PORTS = 7
 """Ports of each device of a large network: 2,600 devices stay under E.29's 20,000."""
+STAGED = 17
+"""Minutes of results that wait in staging just before a move, when a read of it costs most."""
 _TOPOLOGY = "topology.json"
 
 
@@ -82,7 +84,7 @@ class Network:
                              else large_topology(devices, ports))  # fmt: skip
             self._store, telemetry = open_store(directory)
             self._inventory = page_metadata(self.topology, directory)
-            load_minutes(SqliteTelemetry(self._store), self.topology, minutes)
+            load_minutes(SqliteTelemetry(self._store), self.topology, minutes, STAGED)
             usual_figures(self._store, START + timedelta(minutes=minutes))
             save_topology(self.topology, kept)
         clock = ManualClock(START + timedelta(minutes=minutes))

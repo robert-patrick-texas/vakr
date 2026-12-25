@@ -206,7 +206,8 @@ class SqliteReachQuery:
                 return {}
             start, end = self._bounds(conn, window)
             hosts = keys_of(conn, self._store.keys, family, devices)
-            newest = newest_values(conn, family, hosts, col, (start, end), f"{said} AND NOT {lost}")
+            newest = newest_values(conn, family, hosts, [col], (start, end),
+                                   f"{said} AND NOT {lost}")  # fmt: skip
             for key, device in hosts.items():
                 last = newest.get(key)
                 after = (start if last is None else last + 1, end)

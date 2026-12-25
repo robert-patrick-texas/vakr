@@ -18,6 +18,7 @@ Example:
 """
 
 import itertools
+from collections.abc import Collection, Mapping
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -216,3 +217,33 @@ class MemoryCurrentStateQuery:
             self.interface_state(InterfaceId(i), collector_id, now=now) for i in ids_page.items
         ]
         return Page(tuple(s for s in states if s is not None), ids_page.next_cursor, ids_page.total)
+
+    def interface_states_of(
+        self, ports: Mapping[DeviceId, Collection[InterfaceId]], collector_id: CollectorId, *,
+        now: datetime, most: int,
+    ) -> dict[InterfaceId, CurrentInterfaceState]:  # fmt: skip
+        """Return the states of some interfaces of many devices; see the port.
+
+        Args:
+            ports: The interfaces, by device.
+            collector_id: The collector.
+            now: Reference time (UTC).
+            most: Most interfaces of one device that count.
+
+        Returns:
+            dict[InterfaceId, CurrentInterfaceState]: By interface.
+
+        Raises:
+            ValidationError: If ``now`` is not UTC.
+        """
+        require_utc(now, "now")
+        found: dict[DeviceId, dict[InterfaceId, list[InterfaceObservation]]] = {}
+        for o in self._of(InterfaceObservation, collector_id):
+            if o.device_id in ports and is_evidence(o):
+                found.setdefault(o.device_id, {}).setdefault(o.interface_id, []).append(o)
+        every = {p.poll_id: p.effective_interval_s for p in self._of(DevicePoll, collector_id)}
+        return {
+            i: build_interface_state(o, effective_interval_s=every.get(o.poll_id), now=now)
+            for device, mine in found.items() for i in sorted(mine, key=str)[: max(most, 0)]
+            if i in ports[device] and (o := latest(mine[i])) is not None
+        }  # fmt: skip

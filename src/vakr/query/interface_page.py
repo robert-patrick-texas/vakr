@@ -32,7 +32,7 @@ from vakr.domain.state import CurrentInterfaceState, FreshnessRule
 from vakr.domain.timestamps import from_epoch_us, to_epoch_us
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.ports.telemetry.acceptance import StatusMark
-from vakr.query.detail_views import InterfaceRow
+from vakr.query.detail_views import InterfaceRow, LinkView
 from vakr.query.header_health import collector_trouble
 from vakr.query.interface_links import LinkRule, LinkSeen, link_view, sample_traffic
 from vakr.query.interface_rows import PING_STATE, interface_row, pinged
@@ -101,6 +101,79 @@ def blocked(interface: Interface, device: Device | None, problem: str | None) ->
     return problem
 
 
+class PortPage:
+    """What one read holds of some ports: the state of each now, and its row when asked for.
+
+    An order looks at the states of thousands of ports and shows the rows of a hundred.
+
+    Attributes:
+        links: The state of each port, by ID.
+    """
+
+    def __init__(
+        self, read: PageRead, interfaces: Sequence[Interface], devices: Mapping[DeviceId, Device],
+        samples: Mapping[InterfaceId, CurrentInterfaceState],
+    ) -> None:  # fmt: skip
+        """Read what the ports need beside their samples, once for all of them.
+
+        Args:
+            read: Where the values come from.
+            interfaces: The ports.
+            devices: Their devices, by ID.
+            samples: Their newest samples from the shown position.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        self._read, self._devices, self._samples = read, devices, samples
+        freshness, stale_after = read.settings.freshness, read.settings.stale_after
+        marks, trouble, problem = NOTHING, None, read.problem
+        if problem is None:
+            marks, problem = read_marks(
+                read.telemetry, read.collector.id if read.collector else None, interfaces, read.now
+            )
+        if problem is None:
+            trouble = _trouble(read)
+        quiet = [] if problem else [i.id for i in interfaces if _quiet(
+            samples.get(i.id), marks.status.get(i.id), freshness)]  # fmt: skip
+        traffic = read_traffic(read.telemetry, [c.id for c in read.collectors], quiet,
+                               read.now - stale_after, read.now)  # fmt: skip
+        self._marks = marks
+        self.links: dict[InterfaceId, LinkView] = {}
+        for i in interfaces:
+            device, sample = devices.get(i.device_id), samples.get(i.id)
+            answered = marks.answered_us.get(i.device_id)
+            known = [at for at in (traffic.get(i.id), sample_traffic(sample)) if at is not None]
+            seen = LinkSeen(sample, marks.status.get(i.id),
+                            None if answered is None else from_epoch_us(answered),
+                            max(known, default=None), trouble)  # fmt: skip
+            interval = marks.interval_s.get(i.device_id) or _interval(device, read.settings)
+            rule = LinkRule(read.now, freshness, interval, stale_after)
+            self.links[i.id] = link_view(i, seen, rule, blocked(i, device, problem))
+
+    def row(self, interface: Interface) -> InterfaceRow:
+        """Build the row of one port.
+
+        Args:
+            interface: One of the ports that were read.
+
+        Returns:
+            InterfaceRow: Its row.
+
+        Raises:
+            KeyError: If the port was not read.
+        """
+        sample, read = self._samples.get(interface.id), self._read
+        return interface_row(
+            interface, sample, read.position, shown_down(interface, self._marks.status, sample),
+            ping=pinged(self._devices.get(interface.device_id)),
+            freshness=read.settings.freshness, link=self.links[interface.id],
+        )  # fmt: skip
+
+
 def page_rows(
     read: PageRead, interfaces: Sequence[Interface], devices: Mapping[DeviceId, Device],
     samples: Mapping[InterfaceId, CurrentInterfaceState],
@@ -119,32 +192,8 @@ def page_rows(
     Raises:
         None
     """
-    freshness = read.settings.freshness
-    marks, trouble, problem = NOTHING, None, read.problem
-    if problem is None:
-        marks, problem = read_marks(read.telemetry, read.collector.id if read.collector else None,
-                                    interfaces, read.now)  # fmt: skip
-    if problem is None:
-        trouble = _trouble(read)
-    quiet = [] if problem else [i.id for i in interfaces if _quiet(
-        samples.get(i.id), marks.status.get(i.id), freshness)]  # fmt: skip
-    traffic = read_traffic(read.telemetry, [c.id for c in read.collectors], quiet,
-                           read.now - read.settings.stale_after, read.now)  # fmt: skip
-    rows = []
-    for i in interfaces:
-        device, sample = devices.get(i.device_id), samples.get(i.id)
-        answered = marks.answered_us.get(i.device_id)
-        known = [at for at in (traffic.get(i.id), sample_traffic(sample)) if at is not None]
-        seen = LinkSeen(sample, marks.status.get(i.id),
-                        None if answered is None else from_epoch_us(answered),
-                        max(known, default=None), trouble)  # fmt: skip
-        interval = marks.interval_s.get(i.device_id) or _interval(device, read.settings)
-        rule = LinkRule(read.now, freshness, interval, read.settings.stale_after)
-        link = link_view(i, seen, rule, blocked(i, device, problem))
-        down = shown_down(i, marks.status, sample)
-        rows.append(interface_row(i, sample, read.position, down, ping=pinged(device),
-                                  freshness=freshness, link=link))  # fmt: skip
-    return rows
+    page = PortPage(read, interfaces, devices, samples)
+    return [page.row(i) for i in interfaces]
 
 
 def _trouble(read: PageRead) -> str | None:

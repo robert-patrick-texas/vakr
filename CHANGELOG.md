@@ -41,7 +41,7 @@ The overview shows the devices in trouble by name or every site as squares, each
 - **A device's name is shown without the domain that all names on the page share** (UI-011, Appendix E.62 decision 14, Appendix E.63 decision 16), in every list and in every plot. A long name is never cut at the letters that tell it from the others, and its title has all of it.
 - **The state "Latency" reads "High latency"** (Appendix E.59 decision 5) in the web UI, `vakr status` and `vakr tui`. In those two commands the column Adm/Oper is now State, with new columns for how long a port is down and for its last traffic.
 - **"Polls with loss" counts polls** (RET-008, Appendix E.56 decision 14). It counted the steps of the graph, and one step can hold many polls.
-- **Pages with many devices answer much faster** (STATE-001, UI-008, DASH-010, Appendix E.60 decision 18, Appendix E.61 decisions 13, 16 and 22 to 24). With 2,600 devices at two collectors the device list took more than 6 s in a test, and takes 0.6 s now. The largest custom dashboard took 2.2 s, and takes about 0.4 s. With 100 devices the overview takes 0.2 s. `vakr-api` uses about 5 MB more memory for this, and at most 20 MB.
+- **Pages with many devices answer much faster** (STATE-001, UI-008, DASH-010, Appendix E.60 decision 18, Appendix E.61 decisions 13, 16 and 22 to 25). With 2,600 devices at two collectors the device list took more than 6 s in a test, and takes 0.5 s now. With 19,200 interfaces the first page of them took 7 s, and takes 0.6 s; in the order by traffic it took more than 2 minutes, and takes 2 s. The largest custom dashboard took 2.2 s, and takes about 0.4 s. With 100 devices the overview takes 0.2 s. `vakr-api` uses about 5 MB more memory for this, and at most 20 MB.
 
 ### Fixed
 

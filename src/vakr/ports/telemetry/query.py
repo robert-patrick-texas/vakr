@@ -29,6 +29,7 @@ Example:
     (True, True)
 """
 
+from collections.abc import Collection, Mapping
 from datetime import datetime
 from typing import Protocol
 from uuid import UUID
@@ -221,5 +222,32 @@ class CurrentStateQuery(Protocol):
 
         Raises:
             ValidationError: If ``page.cursor`` is invalid or ``now`` is not UTC.
+        """
+        ...
+
+    def interface_states_of(
+        self, ports: Mapping[DeviceId, Collection[InterfaceId]], collector_id: CollectorId, *,
+        now: datetime, most: int,
+    ) -> dict[InterfaceId, CurrentInterfaceState]:  # fmt: skip
+        """Return the states of some interfaces of many devices, in one read (E.61 #25).
+
+        Each state is the one that ``interface_states`` gives. A list of thousands of ports
+        needs them all at once, and one look for each device would go over the results of the
+        others each time.
+
+        Args:
+            ports: The interfaces, by device.
+            collector_id: The collector.
+            now: Reference time for age and freshness (UTC).
+            most: Most interfaces of one device that count: of its interfaces with a state, the
+                first ones by ID, asked for or not.
+
+        Returns:
+            dict[InterfaceId, CurrentInterfaceState]: By interface; one without a state, or on
+            another device, is left out.
+
+        Raises:
+            ValidationError: If ``now`` is not UTC.
+            StorageError: If the store cannot be read, or a stored result is damaged.
         """
         ...

@@ -100,13 +100,14 @@ def open_store(directory: Path) -> tuple[SqliteTelemetryStore, Callable[[], Tele
     return store, sqlite_telemetry_factory(store)
 
 
-def load_minutes(backend: SqliteTelemetry, topo: Topology, minutes: int) -> int:
+def load_minutes(backend: SqliteTelemetry, topo: Topology, minutes: int, staged: int = 0) -> int:
     """Write ``minutes`` of the full workload, moving staged rows every 15 minutes.
 
     Args:
         backend: The adapter.
         topo: The topology.
         minutes: Simulated minutes from ``START``.
+        staged: The last minutes that stay in staging: up to 17 just before a move (E.21).
 
     Returns:
         int: Rows written.
@@ -119,7 +120,8 @@ def load_minutes(backend: SqliteTelemetry, topo: Topology, minutes: int) -> int:
         for part in batched(gen.minute(m), WRITE_ROWS, strict=False):
             rows += backend.writer.write_batch(new_id(BatchId), part).inserted
         if (m + 1) % 15 == 0 or m + 1 == minutes:
-            backend.maintain(START + timedelta(minutes=m + 4))
+            last = minutes - staged + 2 if staged else m + 4  # a move leaves the last 2 minutes
+            backend.maintain(START + timedelta(minutes=max(min(m + 4, last), 0)))
     return rows
 
 

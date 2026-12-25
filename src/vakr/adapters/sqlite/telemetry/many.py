@@ -15,8 +15,8 @@ Safety:
     fixed text of this package, and every value is a bound parameter.
 
 Example:
-    >>> marks([1, 2, 3])
-    '?, ?, ?'
+    >>> newest_rows.__name__, newest_values.__name__
+    ('newest_rows', 'newest_values')
 """
 
 # SQL text interpolates checked partition names and this package's fixed conditions only.
@@ -28,29 +28,14 @@ from collections.abc import Collection, Iterator, Mapping, Sequence
 from typing import Any
 from uuid import UUID
 
+from vakr.adapters.sqlite.telemetry.discards import narrow_tables
 from vakr.adapters.sqlite.telemetry.keys import KeyCache, find_key
 from vakr.adapters.sqlite.telemetry.layout import hot_table, select_list
 from vakr.adapters.sqlite.telemetry.partitions import BOUNDARY, state, tables
 from vakr.adapters.sqlite.telemetry.reads import SUBJECT_DICTIONARY, native_start, sources
+from vakr.adapters.sqlite.telemetry.staged import CHUNK, marks, only_these, spans
 
-CHUNK = 500
-"""Series per statement, within SQLite's compound-select limit."""
 _FAR_FUTURE = 1 << 62
-
-
-def marks(values: Collection[object]) -> str:
-    """Return one placeholder for each value.
-
-    Args:
-        values: The values to bind.
-
-    Returns:
-        str: Such as ``"?, ?, ?"``.
-
-    Raises:
-        None
-    """
-    return ", ".join("?" * len(values))
 
 
 def keys_of(
@@ -105,7 +90,7 @@ def rows_of(
 
 
 def newest_values(
-    conn: sqlite3.Connection, family: str, keys: Collection[int], collector: int,
+    conn: sqlite3.Connection, family: str, keys: Collection[int], collectors: Sequence[int],
     bounds: tuple[int, int], condition: str, column: str = "ts_us",
 ) -> dict[int, int]:  # fmt: skip
     """Return one column of each series' newest row that meets a condition: its time by default.
@@ -114,7 +99,8 @@ def newest_values(
         conn: Connection inside the read transaction.
         family: A native family that moves to day partitions.
         keys: The series.
-        collector: The collector key.
+        collectors: The collector keys. With several, the newest row of any of them counts, and
+            only its time can be asked for.
         bounds: ``(start_us, end_us)``.
         condition: Fixed SQL over the family's columns.
         column: A whole-number column that is never ``NULL``.
@@ -125,22 +111,32 @@ def newest_values(
     Raises:
         sqlite3.Error: If a query fails.
     """
-    wanted = set(keys)
-    # Beside MAX, SQLite takes a plain column from the row that holds the maximum.
-    staged = conn.execute(
-        f"SELECT series_key, {column}, MAX(ts_us) FROM {hot_table(family)} WHERE collector_key = ? "
-        f"AND ts_us >= ? AND ts_us < ? AND {condition} GROUP BY series_key",
-        (collector, *bounds),
-    )
-    found = {int(k): int(value) for k, value, _ in staged if k in wanted}
-    for table in reversed(tables(conn, family, *bounds)):
-        for chunk in itertools.batched(sorted(wanted - found.keys()), CHUNK, strict=False):
+    wanted, (few, those) = set(keys), only_these(keys)
+    found: dict[int, int] = {}
+    for span in spans(conn, family, bounds):
+        if wanted <= found.keys():
+            return found
+        # Beside MAX, SQLite takes a plain column from the row that holds the maximum.
+        staged = conn.execute(
+            f"SELECT series_key, {column}, MAX(ts_us) FROM {hot_table(family)} "
+            f"WHERE collector_key IN ({marks(collectors)}) AND ts_us >= ? AND ts_us < ? "
+            f"AND {condition} {few} GROUP BY series_key",
+            (*collectors, *span, *those),
+        )
+        found = {int(k): int(value) for k, value, _ in staged if k in wanted} | found
+    for table in reversed(tables(conn, family, *bounds)):  # each row here is older than staging
+        here: dict[int, int] = {}
+        for chunk, collector in itertools.product(
+            list(itertools.batched(sorted(wanted - found.keys()), CHUNK, strict=False)), collectors
+        ):
             sql = (f"WITH c(k) AS (VALUES {', '.join(['(?)'] * len(chunk))}) SELECT k, "
                    f"(SELECT {column} FROM {table} WHERE series_key = c.k AND collector_key = ? "
                    f"AND ts_us >= ? AND ts_us < ? AND {condition} "
                    "ORDER BY ts_us DESC LIMIT 1) FROM c")  # fmt: skip
-            rows = conn.execute(sql, (*chunk, collector, *bounds))
-            found.update({int(k): int(value) for k, value in rows if value is not None})
+            for k, value in conn.execute(sql, (*chunk, collector, *bounds)):
+                if value is not None:
+                    here[int(k)] = max(int(value), here.get(int(k), int(value)))
+        found |= here
     return found
 
 
@@ -153,7 +149,7 @@ def newest_rows(
 
     Args:
         conn: Connection inside the read transaction.
-        family: A native family without columns that some partitions lack.
+        family: A native family that moves to day partitions.
         keys: The series.
         collector: The collector key.
         condition: Fixed SQL over the family's columns.
@@ -166,25 +162,25 @@ def newest_rows(
     """
     since, hot, wanted = native_start(conn, 0), hot_table(family), set(keys)
     where = f"collector_key = ? AND ts_us >= ? AND {condition}"
-    # A series without a row here would make the walk below read all of staging.
-    here = conn.execute(f"SELECT DISTINCT series_key FROM {hot} WHERE {where}", (collector, since))
-    left = wanted.intersection(int(r[0]) for r in here)
-    found: dict[int, tuple[Any, ...]] = {}
     newest = "ORDER BY ts_us DESC, observation_uuid DESC"
-    if left:
-        walk = conn.execute(f"SELECT {select_list(family, hot, ())} FROM {hot} WHERE {where} "
-                            f"{newest}", (collector, since))  # fmt: skip
-        for row in walk:
-            if row[0] in left:
-                found[row[0]] = row
-                left.discard(row[0])
-                if not left:
-                    break
-        walk.close()
+    few, those = only_these(wanted)
+    found: dict[int, tuple[Any, ...]] = {}
+    for start, end in spans(conn, family, (since, _FAR_FUTURE)):
+        if wanted <= found.keys():
+            return found
+        # One pass finds the newest time of each series, and then one seek its row.
+        staged = conn.execute(
+            f"SELECT {select_list(family, hot, ())} FROM (SELECT series_key AS k, MAX(ts_us) AS t "
+            f"FROM {hot} WHERE {where} AND ts_us < ? {few} GROUP BY series_key) CROSS JOIN {hot} "
+            f"WHERE ts_us = t AND series_key = k AND {where} ORDER BY observation_uuid",
+            (collector, start, end, *those, collector, start),
+        )
+        found = {row[0]: row for row in staged if row[0] in wanted} | found
+    narrow = narrow_tables(conn, family)
     for table in reversed(tables(conn, family, since, _FAR_FUTURE)):
         for chunk in itertools.batched(sorted(wanted - found.keys()), CHUNK, strict=False):
             sql = (f"WITH c(k) AS (VALUES {', '.join(['(?)'] * len(chunk))}) "
-                   f"SELECT {select_list(family, table, ())} FROM c CROSS JOIN {table} "
+                   f"SELECT {select_list(family, table, narrow)} FROM c CROSS JOIN {table} "
                    "WHERE series_key = c.k AND collector_key = ? "
                    "AND (ts_us, observation_uuid) = (SELECT ts_us, observation_uuid "
                    f"FROM {table} WHERE series_key = c.k AND {where} "

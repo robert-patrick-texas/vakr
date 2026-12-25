@@ -49,7 +49,6 @@ from vakr.query.catalog_index import CatalogIndex, IndexCache
 from vakr.query.catalog_order import (
     OK,
     InterfaceListRequest,
-    SeenStates,
     check_text,
     list_rows,
     matches_text,
@@ -60,6 +59,7 @@ from vakr.query.dashboard_views import GONE, RETIRED, PinnedEntry, PinnedRows
 from vakr.query.history_context import pick_collector
 from vakr.query.history_limits import OVERVIEW_ROWS, SEARCH_HITS_PER_KIND
 from vakr.query.interface_sorts import Cut, InterfaceSort, ordered
+from vakr.query.port_samples import SeenPorts
 from vakr.query.search import search_index
 from vakr.query.settings import QuerySettings
 
@@ -112,14 +112,14 @@ class CatalogQueries:
         self._settings = settings or QuerySettings()
         self._clock = clock or SystemClock()
         self._index = index or IndexCache(metadata, self._settings)
-        self._seen: SeenStates | None = None
+        self._seen: SeenPorts | None = None
 
     def for_one_answer(self) -> CatalogQueries:
         """Return the same service for one answer of many lists (E.61 #13).
 
-        Its lists read the ports of each device once, so the sections of one page never show
-        two readings of one port, and ten sections cost little more than one. Use it for one
-        answer only: it never reads a device again.
+        Its lists read each port once, so the sections of one page never show two readings of
+        one port, and ten sections cost little more than one. Use it for one answer only: it
+        never reads a port again.
 
         Args:
             None
@@ -131,7 +131,7 @@ class CatalogQueries:
             None
         """
         one = copy(self)
-        one._seen = {}
+        one._seen = SeenPorts()
         return one
 
     def interface_list(self, request: InterfaceListRequest | None = None) -> InterfaceListView:
@@ -265,8 +265,10 @@ class CatalogQueries:
         live = [by_id[i] for i in ids if i in by_id and not _retired(index, by_id[i])]
         now = self._clock.now_utc()
         reader = list_rows(self._telemetry, collector, now, self._settings, self._seen)
-        rows, telemetry = reader(index, live) if live else ([], OK)
-        found = {r.ref.interface_id: r for r in rows}
+        found, telemetry = {}, OK
+        if live:
+            ports, telemetry = reader(index, live)
+            found = {i.id: ports.row(i) for i in live}
         entries = tuple(
             PinnedEntry(i, found[i], None, None) if i in found
             else PinnedEntry(i, None, interface_ref(index, by_id[i]), RETIRED) if i in by_id

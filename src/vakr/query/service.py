@@ -37,7 +37,6 @@ from vakr.query.detail import (
     facts,
     find_device,
     read_detail_inventory,
-    read_interface_states,
 )
 from vakr.query.detail_views import DeviceDetailView
 from vakr.query.device_order import ordered
@@ -49,6 +48,7 @@ from vakr.query.interface_order import order_key
 from vakr.query.interface_page import PageRead, page_rows
 from vakr.query.labels import quality_words
 from vakr.query.listing import DeviceListRequest, bucket_counts, matches, operators
+from vakr.query.port_samples import SeenPorts
 from vakr.query.positions import (
     Sight,
     Sights,
@@ -158,9 +158,8 @@ class StatusQueries:
         best = shown(seen)
         states, problem = {}, snap.detail
         if best.collector is not None and snap.available:
-            states, problem = read_interface_states(
-                self._telemetry, device.id, best.collector.id, now, cap
-            )
+            states, problem = SeenPorts().read(self._telemetry, interfaces, best.collector.id, now,
+                                               cap)  # fmt: skip
         page = PageRead(self._telemetry, best.collector, now, self._settings, problem,
                         inv.collectors)  # fmt: skip
         table = page_rows(page, sorted(interfaces, key=order_key), {device.id: device}, states)

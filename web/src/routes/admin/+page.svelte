@@ -3,8 +3,8 @@
 Admin tasks available in the web UI (12.1 "Admin", admin only).
 
 The page links to the identity reviews and the keywords, lists the newest
-rediscoveries (asked for on a device's page, DISC-003), and manages kiosk
-tokens for wall displays (UI-013). The collectors' trouble and the health
+rediscoveries (asked for on a device's page, DISC-003), has the two settings of the
+plots of latency (E.60 #19), and manages kiosk tokens for wall displays (UI-013). The collectors' trouble and the health
 checks are on the Health page (E.45 #44). Devices, sites, regions and
 interfaces are edited on their pages (E.54 #2). Accounts, the inventory file
 and configuration are on the node with `vakr`, and the page says so. An
@@ -13,6 +13,7 @@ refuses admin changes from operators anyway.
 -->
 <script lang="ts">
 	import { isAdmin } from '#lib/api/session.svelte.ts';
+	import DisplaySettings from '#lib/components/DisplaySettings.svelte';
 	import KioskTokens from '#lib/components/KioskTokens.svelte';
 	import OperationsTable from '#lib/components/OperationsTable.svelte';
 </script>
@@ -40,9 +41,10 @@ refuses admin changes from operators anyway.
 		Accounts (<code>vakr user</code>), the inventory file (<code>/etc/vakr/inventory.toml</code> and
 		<code>vakr inventory apply</code>), and configuration are managed on the node. Devices, sites,
 		regions and interfaces are edited on their pages, except what the file or hirdir manages. Custom
-		dashboards are built on the <a href="/dashboards">dashboards</a> page.
+		pages are made on the <a href="/dashboards">Dashboards</a> page, by operators too.
 	</p>
 	<p>Trouble and the health checks are on the <a href="/health">Health</a> page.</p>
+	<DisplaySettings />
 	<OperationsTable />
 	<KioskTokens />
 {/if}

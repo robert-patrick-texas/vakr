@@ -18,6 +18,7 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 	import { formatValue } from './series.ts';
 	import UPlotCanvas from './UPlotCanvas.svelte';
 	import {
+		bandHook,
 		readPalette,
 		themeColor,
 		timeAxis,
@@ -50,6 +51,10 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 	const sum = $derived(tops.at(-1) ?? []);
 	const data = $derived([stack.xs, ...tops, sum] as uPlot.AlignedData);
 
+	const shaded = $derived(
+		stack.gaps.map(([start, end]) => ({ start, end, kind: 'gap' as const, text: '', series: '' }))
+	);
+
 	const options = $derived.by((): ChartOptions => {
 		const palette = readPalette();
 		const common = pageGraph(span, room());
@@ -57,7 +62,12 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 		return {
 			height,
 			tzDate: zonedDate(zone),
-			legend: { show: true, live: true },
+			legend: {
+				show: true,
+				live: true,
+				// Each circuit's mark has its colour, though only the lowest fills down to 0.
+				markers: { fill: (_u, i) => colours[(i - 1) % colours.length] ?? palette.muted }
+			},
 			padding: common.padding,
 			cursor: common.cursor,
 			scales: { x: common.x, y: { range: () => [0, (top / unit.divisor) * 1.05 || 1] } },
@@ -88,6 +98,7 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 					value: (_u, v) => formatValue(v, unit.display)
 				}
 			],
+			hooks: { drawClear: [bandHook(shaded, palette)] },
 			bands: stack.circuits.slice(1).map((_, k) => ({
 				series: [k + 2, k + 1] as [number, number],
 				fill: withAlpha(colours[(k + 1) % colours.length] ?? palette.muted, 0.7)

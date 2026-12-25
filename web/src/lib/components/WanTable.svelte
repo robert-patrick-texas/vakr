@@ -18,6 +18,7 @@ Example: `<WanTable rows={page.rows} position={page.position} sort={WAN_SORT} />
 	import { STATE_SORTS, TRAFFIC_SORTS, WAN_USE_SORTS } from '#lib/format/interfaces.ts';
 	import { interfaceHref } from '#lib/links.ts';
 	import { RECENT_LABEL } from '#lib/query/reads-history.ts';
+	import { inHalfWidth } from '#lib/state/half-width.ts';
 	import { inKiosk } from '#lib/state/kiosk-context.ts';
 	import AgeCell from './AgeCell.svelte';
 	import CapacityCell from './CapacityCell.svelte';
@@ -46,6 +47,9 @@ Example: `<WanTable rows={page.rows} position={page.position} sort={WAN_SORT} />
 
 	const { rows, position, sort = null, onSort, hideCaption = false, graph }: Props = $props();
 	const kiosk = inKiosk();
+	/** A section of half the width has room for the circuit and what it does (E.63 #5). */
+	const half = inHalfWidth();
+	const bar = !kiosk && !half;
 </script>
 
 {#snippet circuit(r: Circuit)}
@@ -68,8 +72,8 @@ Example: `<WanTable rows={page.rows} position={page.position} sort={WAN_SORT} />
 	<div><ValueText reading={r.current.out_rate} side="out" agedRow /></div>
 {/snippet}
 {#snippet use(r: Circuit)}
-	<div><UsePercent reading={r.current.in_util} side="in" bar={!kiosk} agedRow /></div>
-	<div><UsePercent reading={r.current.out_util} side="out" bar={!kiosk} agedRow /></div>
+	<div><UsePercent reading={r.current.in_util} side="in" {bar} agedRow /></div>
+	<div><UsePercent reading={r.current.out_util} side="out" {bar} agedRow /></div>
 {/snippet}
 {#snippet errors(r: Circuit)}<ErrorsCell current={r.current} />{/snippet}
 {#snippet capacity(r: Circuit)}<CapacityCell current={r.current} />{/snippet}
@@ -91,7 +95,7 @@ Example: `<WanTable rows={page.rows} position={page.position} sort={WAN_SORT} />
 			cell: circuit,
 			rowHeader: true
 		},
-		{ id: 'site', header: 'Site', under: 'Region', cell: site },
+		...(half ? [] : [{ id: 'site', header: 'Site', under: 'Region', cell: site }]),
 		{
 			id: 'port',
 			header: 'Device',
@@ -113,7 +117,7 @@ Example: `<WanTable rows={page.rows} position={page.position} sort={WAN_SORT} />
 		{ id: 'use', header: 'Use', under: 'in / out', cell: use, numeric: true, sorts: WAN_USE_SORTS },
 		...(graph ? [{ id: 'recent', header: RECENT_LABEL, cell: graph }] : []),
 		{ id: 'errors', header: 'Errors', under: 'Drops', cell: errors, numeric: true },
-		{ id: 'capacity', header: 'Capacity', under: 'Source', cell: capacity },
+		...(half ? [] : [{ id: 'capacity', header: 'Capacity', under: 'Source', cell: capacity }]),
 		{ id: 'age', header: 'Age', cell: age, numeric: true }
 	] satisfies Column<Circuit>[]}
 />

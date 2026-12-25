@@ -227,7 +227,7 @@ test('META-011, E.42: an admin marks a tier, and a mark beats the description', 
 	}
 });
 
-test('SEC-006: operators see no edit controls', async ({ page }) => {
+test('SEC-006: operators see no controls that change a record', async ({ page }) => {
 	await signIn(page, OPERATOR);
 	await page.goto('/devices');
 	await settled(page);
@@ -236,7 +236,8 @@ test('SEC-006: operators see no edit controls', async ({ page }) => {
 	await settled(page);
 	await openPart(page, 'Classification');
 	await expect(page.getByTestId('classification')).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Pin to a dashboard' })).toHaveCount(0);
+	// Every operator may change every custom page (E.61 #17), so Pin is there too.
+	await expect(page.getByRole('button', { name: 'Pin to a dashboard' })).toBeVisible();
 	await page.goto('/interfaces');
 	await settled(page);
 	await expect(page.getByRole('heading', { name: 'Tag selected interfaces' })).toHaveCount(0);

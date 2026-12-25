@@ -33,6 +33,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	} from '#lib/format/interfaces.ts';
 	import { interfaceHref } from '#lib/links.ts';
 	import { RECENT_LABEL } from '#lib/query/reads-history.ts';
+	import { inHalfWidth } from '#lib/state/half-width.ts';
 	import { inKiosk } from '#lib/state/kiosk-context.ts';
 	import AgeCell from './AgeCell.svelte';
 	import CapacityCell from './CapacityCell.svelte';
@@ -94,6 +95,9 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 
 	/** Nobody scrolls a wall: it leaves out the packets and the addresses (E.59 #13). */
 	const kiosk = inKiosk();
+	/** A section of half the width has less room yet (E.63 #5). */
+	const half = inHalfWidth();
+	const tight = kiosk || half;
 </script>
 
 {#snippet pick(r: InterfaceListRow)}
@@ -127,7 +131,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 {/snippet}
 {#snippet name(r: InterfaceListRow)}
 	{const about = $derived(aboutInterface(r.ref))}
-	<div class={{ name: !kiosk }}>
+	<div class={{ name: !tight }}>
 		<Link href={interfaceHref(r.ref.interface_id, keep)}>{r.ref.name}</Link>
 		<InterfaceMarks of={r.ref} />
 	</div>
@@ -158,7 +162,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	{#if !showIfIndex}<div class="small muted">ifIndex {r.if_index ?? '—'}</div>{/if}
 {/snippet}
 {#snippet age(r: InterfaceListRow)}
-	<AgeCell reading={r.current.age} lifecycle={r.current.lifecycle} />
+	<AgeCell reading={r.current.age} lifecycle={half ? undefined : r.current.lifecycle} />
 {/snippet}
 
 <DataTable
@@ -189,12 +193,12 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 		},
 		{ id: 'use', header: 'Use', under: 'in / out', cell: use, numeric: true, sorts: USE_SORTS },
 		...(graph ? [{ id: 'recent', header: RECENT_LABEL, cell: graph }] : []),
-		...(kiosk
+		...(tight
 			? []
 			: [{ id: 'packets', header: 'Packets', under: 'in / out', cell: packets, numeric: true }]),
 		{ id: 'errors', header: 'Errors', under: 'Drops', cell: errors, numeric: true },
-		{ id: 'capacity', header: 'Capacity', under: 'Source', cell: capacity },
-		...(compact || graph || kiosk
+		...(half ? [] : [{ id: 'capacity', header: 'Capacity', under: 'Source', cell: capacity }]),
+		...(compact || graph || tight
 			? []
 			: [
 					{
@@ -207,7 +211,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 		{
 			id: 'age',
 			header: 'Age',
-			under: 'Lifecycle',
+			under: half ? undefined : 'Lifecycle',
 			cell: age,
 			numeric: true
 		}

@@ -14,7 +14,7 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
 	import type { Snippet } from 'svelte';
-	import { canAnnotate, isAdmin } from '#lib/api/session.svelte.ts';
+	import { canAnnotate, canEditPages } from '#lib/api/session.svelte.ts';
 	import type { InterfaceDetail, InterfaceRow } from '#lib/api/types.ts';
 	import PinToDashboard from '#lib/dashboards/PinToDashboard.svelte';
 	import { portTimes } from '#lib/format/ports.ts';
@@ -86,7 +86,7 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 		{#each marks as m (m)}<span class="mark t-badge">{m}</span>{/each}
 		{#if i.if_alias}<span class="alias" title={i.if_alias}>{i.if_alias}</span>{/if}
 		<div class="actions">
-			{#if isAdmin()}
+			{#if canEditPages()}
 				<button
 					type="button"
 					aria-label="Pin to a dashboard"

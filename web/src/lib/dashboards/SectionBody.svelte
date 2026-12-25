@@ -10,6 +10,7 @@ Example: `<SectionBody {view} number={0} cards={[]} />`
 -->
 <script lang="ts">
 	import type { InterfaceListRow, SectionView, WidgetView } from '#lib/api/types.ts';
+	import { setHalfWidth } from '#lib/state/half-width.ts';
 	import BandsSection from './BandsSection.svelte';
 	import DeviceSection from './DeviceSection.svelte';
 	import InterfaceGraphs from './InterfaceGraphs.svelte';
@@ -34,6 +35,9 @@ Example: `<SectionBody {view} number={0} cards={[]} />`
 	const { view, number, cards }: Props = $props();
 	const FIRST = ['pinned_interfaces', 'interface_selection', 'device_selection', 'ranking'];
 	const page = frameOf();
+	// The grid makes the body anew when the width changes.
+	// svelte-ignore state_referenced_locally
+	setHalfWidth(view.width === 'half');
 	const device = $derived(page().device?.device_id ?? null);
 	const first = $derived(FIRST.includes(view.kind));
 </script>

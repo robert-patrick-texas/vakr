@@ -18,6 +18,7 @@ Example: `<SiteGraphs {view} number={0} />`
 	import { frameOf } from './page-frame.ts';
 	import SectionPager from './SectionPager.svelte';
 	import { SectionChoice } from './section-choice.svelte.ts';
+	import { beside } from './section-tools.svelte.ts';
 	import SiteGraph from './SiteGraph.svelte';
 	import { GRAPH_HEIGHT, POINTS } from './window.ts';
 
@@ -57,12 +58,14 @@ Example: `<SiteGraphs {view} number={0} />`
 	);
 	/** The room of a site before it is drawn. */
 	const room = $derived((many: number) => 34 + (height + HEAD) * choice.who.length + (wan ? Math.max(1, many) * (height + 2 * HEAD) : 0)); // prettier-ignore
+	beside(() => who);
 </script>
 
-<div class="line">
-	<span class="muted">The worst first. Every graph has the same width and the same time.</span>
-	<span class="end"><CollectorSwitch value={choice.who} together onChoose={choice.choose} /></span>
-</div>
+{#snippet who()}
+	<span class="muted order">The worst first</span>
+	<CollectorSwitch value={choice.who} together onChoose={choice.choose} />
+{/snippet}
+
 <div class={['sites', { full: view.width === 'full' }]}>
 	{#each sites as site, i (site.site_id ?? 'none')}
 		{const g = $derived(Math.floor(i / size))}
@@ -90,21 +93,15 @@ Example: `<SiteGraphs {view} number={0} />`
 />
 
 <style>
-	.line {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.2rem 0.8rem;
-		align-items: center;
-		margin-bottom: 0.3rem;
+	.order {
+		margin-right: 0.8rem;
 		font-size: 0.87rem;
-	}
-	.end {
-		margin-left: auto;
 	}
 	.sites {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: 0.6rem;
+		align-items: start;
 	}
 	@media (min-width: 60rem) {
 		.full {

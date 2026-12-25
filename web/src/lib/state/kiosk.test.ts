@@ -9,6 +9,7 @@ import {
 	PREFETCH_MS,
 	REFRESH_MIN_S,
 	RotationSchedule,
+	customPageOf,
 	dashboardIdOf,
 	kioskOptions,
 	pageTitle,
@@ -17,6 +18,7 @@ import {
 
 const q = (text: string) => new URLSearchParams(text);
 const BOARD = '0190a3c4-0000-7000-8000-00000000dddd';
+const DEVICE = '0190a3c4-0000-7000-8000-00000000eeee';
 
 describe('kioskOptions (DASH-T06: refresh never below the minimum)', () => {
 	it('defaults to each dashboard’s own interval and the 15 m window', () => {
@@ -126,5 +128,27 @@ describe('RotationSchedule (UI-013)', () => {
 		expect(s.prefetchDue()).toBe(false);
 		s.update(60_000 - PREFETCH_MS, true);
 		expect(s.prefetchDue()).toBe(true);
+	});
+});
+
+describe('a page for any device on the wall (E.63 #26)', () => {
+	it('takes a page for any device with its device after an @ (E.63 #26)', () => {
+		const entry = `dashboard:${BOARD}@${DEVICE}`;
+		expect(
+			rotationOptions(q(`pages=wan,${entry.toUpperCase().replace('DASHBOARD', 'dashboard')}`))
+		).toEqual({
+			pages: ['wan', entry],
+			dwellMs: 60_000
+		});
+		expect(customPageOf(entry)).toEqual({ id: BOARD, device: DEVICE });
+		expect(customPageOf(`dashboard:${BOARD}`)).toEqual({ id: BOARD, device: null });
+		for (const wrong of [
+			`dashboard:${BOARD}@`,
+			`dashboard:${BOARD}@x`,
+			`${entry}@${DEVICE}`,
+			'wan'
+		])
+			expect(customPageOf(wrong), wrong).toBeNull();
+		expect(dashboardIdOf(entry)).toBe(BOARD);
 	});
 });

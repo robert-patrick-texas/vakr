@@ -1,5 +1,5 @@
 /**
- * The dashboard editor's model: defaults, the E.31 bounds, ordering, and pinning (UI-004).
+ * The model of the page editor: defaults, bounds, ordering, and pinning (UI-004, E.31, E.61, E.63 #9).
  *
  * @packageDocumentation
  */
@@ -7,8 +7,6 @@ import { describe, expect, it } from 'vitest';
 import type { DashboardOut, WidgetIn } from '#lib/api/types.ts';
 import {
 	LIMITS,
-	emptyWidget,
-	filters,
 	fromDefinition,
 	move,
 	moveTo,
@@ -18,6 +16,8 @@ import {
 	toCreate,
 	toPatch
 } from './editor.ts';
+import { KINDS, kindName, type Kind } from './kinds.ts';
+import { emptySection, filters, sectionProblem } from './sections.ts';
 
 const IFACE = '0190a3c4-0000-7000-8000-00000000aaaa';
 const SITE = '0190a3c4-0000-7000-8000-00000000bbbb';
@@ -50,18 +50,18 @@ function stored(widgets: WidgetIn[]): DashboardOut {
 describe('problems (E.31 bounds before saving)', () => {
 	it('needs a name, and each widget its interfaces or a filter', () => {
 		const draft = newDraft();
-		draft.widgets.push(emptyWidget('pinned_interfaces'), emptyWidget('device_selection'));
+		draft.widgets.push(emptySection('pinned_interfaces'), emptySection('device_selection'));
 		expect(problems(draft)).toEqual([
-			'Give the dashboard a name.',
-			'Widget 1 (Pinned interfaces): pin at least one interface.',
-			'Widget 2 (Devices): choose at least one filter.'
+			'Give the page a name.',
+			'Section 1 (Pinned interfaces): pin at least one interface.',
+			'Section 2 (Devices by filters): choose at least one filter.'
 		]);
 	});
 	it('accepts a complete draft; a ranking needs no filter', () => {
 		const draft = { ...newDraft(), name: 'NOC' };
-		const chosen = emptyWidget('interface_selection');
+		const chosen = emptySection('interface_selection');
 		if (chosen.kind === 'interface_selection') chosen.criteria.site_id = SITE;
-		draft.widgets.push(chosen, emptyWidget('ranking'));
+		draft.widgets.push(chosen, emptySection('ranking'));
 		expect(problems(draft)).toEqual([]);
 	});
 	it('counts the region as a filter (META-014)', () => {
@@ -73,15 +73,15 @@ describe('problems (E.31 bounds before saving)', () => {
 	});
 	it('counts widgets and rankings against their limits', () => {
 		const draft = { ...newDraft(), name: 'NOC' };
-		draft.widgets = Array.from({ length: LIMITS.widgets + 1 }, () => emptyWidget('ranking'));
-		expect(problems(draft)).toContain(`At most ${LIMITS.widgets} widgets.`);
-		expect(problems(draft)).toContain(`At most ${LIMITS.rankings} ranking widgets.`);
+		draft.widgets = Array.from({ length: LIMITS.widgets + 1 }, () => emptySection('ranking'));
+		expect(problems(draft)).toContain(`At most ${LIMITS.widgets} sections.`);
+		expect(problems(draft)).toContain(`At most ${LIMITS.rankings} rankings.`);
 	});
 });
 
 describe('bodies', () => {
 	it('trims names and titles, and a patch carries the version it was based on', () => {
-		const top = emptyWidget('ranking');
+		const top = emptySection('ranking');
 		top.title = ' Top ';
 		const draft = { ...newDraft(), name: ' NOC ', widgets: [top] };
 		expect(toCreate(draft)).toMatchObject({ name: 'NOC', widgets: [{ title: 'Top' }] });
@@ -89,7 +89,7 @@ describe('bodies', () => {
 	});
 	it('edits a deep copy of the stored definition', () => {
 		const definition = stored([
-			{ ...emptyWidget('pinned_interfaces'), interfaces: [IFACE] } as WidgetIn
+			{ ...emptySection('pinned_interfaces'), interfaces: [IFACE] } as WidgetIn
 		]);
 		const draft = fromDefinition(definition);
 		const first = draft.widgets[0];
@@ -109,12 +109,12 @@ describe('move', () => {
 
 describe('pinInto (Pin to dashboard)', () => {
 	const full = {
-		...emptyWidget('pinned_interfaces'),
+		...emptySection('pinned_interfaces'),
 		interfaces: Array.from({ length: 50 }, (_, n) => `i${n}`)
 	};
 	it('adds to the first pinned widget with room, with the stored version', () => {
 		const result = pinInto(
-			stored([{ ...emptyWidget('pinned_interfaces'), interfaces: ['a'] } as WidgetIn]),
+			stored([{ ...emptySection('pinned_interfaces'), interfaces: ['a'] } as WidgetIn]),
 			IFACE
 		);
 		expect(result).toEqual({
@@ -126,7 +126,9 @@ describe('pinInto (Pin to dashboard)', () => {
 		expect('body' in result && result.body.widgets?.[1]).toMatchObject({ interfaces: [IFACE] });
 	});
 	it('refuses a second pin, and a dashboard without room', () => {
-		const once = stored([{ ...emptyWidget('pinned_interfaces'), interfaces: [IFACE] } as WidgetIn]);
+		const once = stored([
+			{ ...emptySection('pinned_interfaces'), interfaces: [IFACE] } as WidgetIn
+		]);
 		expect(pinInto(once, IFACE)).toEqual({ error: 'It is already pinned on NOC.' });
 		const packed = stored(Array.from({ length: LIMITS.widgets }, () => full as WidgetIn));
 		expect(pinInto(packed, IFACE)).toHaveProperty('error');
@@ -143,5 +145,46 @@ describe('moveTo (E.49 #17: the pinned list ordered by number)', () => {
 		expect(moveTo(['a', 'b', 'c'], 2, 0)).toEqual(['c', 'a', 'b']);
 		expect(moveTo(['a', 'b', 'c'], 1, Number.NaN)).toEqual(['a', 'b', 'c']);
 		expect(moveTo(['a', 'b', 'c'], 1, 1.5)).toEqual(['a', 'b', 'c']);
+	});
+});
+
+describe('kinds of section (E.61 #4, E.63 #9)', () => {
+	const every = Object.keys(KINDS) as Kind[];
+	it('gives each kind a new section with a title, a drawing, a width and a height', () => {
+		expect(every).toHaveLength(27);
+		for (const kind of every) {
+			const looks = KINDS[kind].looks?.map(([look]) => look) ?? ['standard'];
+			const made = emptySection(kind);
+			expect(made).toMatchObject({
+				kind,
+				title: KINDS[kind].name,
+				width: 'full',
+				height: 'middle'
+			});
+			expect(looks).toContain(made.look);
+		}
+	});
+	it('says what a section lacks, and nothing of one that is complete', () => {
+		const lacking = every.filter((kind) => sectionProblem(emptySection(kind)) !== null);
+		expect(lacking).toEqual([
+			'bands',
+			'pinned_interfaces',
+			'interface_selection',
+			'device_selection',
+			'site_facts',
+			'note'
+		]);
+		const graphs = { ...emptySection('interface_graphs'), which: 'chosen' } as WidgetIn;
+		expect(sectionProblem(graphs)).toBe('choose at least one interface.');
+	});
+	it('keeps a section about one device off a page for a set', () => {
+		const draft = { ...newDraft('set'), name: 'NOC', widgets: [emptySection('ping_graph')] };
+		expect(problems(draft)).toEqual([
+			'Section 1 (Ping graph): only a page for any device can hold it.'
+		]);
+		expect(problems({ ...draft, about: 'device' })).toEqual([]);
+	});
+	it('names a kind that this release does not know', () => {
+		expect(kindName('some_new_kind')).toBe('Some new kind');
 	});
 });

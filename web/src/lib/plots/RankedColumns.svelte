@@ -43,16 +43,24 @@ Example: `<RankedColumns ranks={ranked(rows, who, true)} {who} {order} end={200}
 	{/each}
 	{#each ranks as r, i (r.row.device_id)}
 		{const left = $derived(LEFT + i * wide)}
+		{const edge = $derived(
+			(j: number) => left + (wide - r.views.length * (thick + 2)) / 2 + j * (thick + 2)
+		)}
 		<Mark row={r.row} {who} state={r.far ? 'trouble' : 'well'}>
 			<rect class="hit" x={left} y={TOP} width={wide} height={H - TOP - 1} />
 			{#each r.views as p, j (p.collector_id)}
-				{const at = $derived(left + (wide - r.views.length * (thick + 2)) / 2 + j * (thick + 2))}
+				{#if placed(p) !== null}
+					<Bar position={p} place={order.indexOf(p.collector_id)} at={edge(j)} {thick} on={y} />
+				{/if}
+			{/each}
+		</Mark>
+		<!-- The words are the link's name already, so they stand beside it and not in it. -->
+		<g class="words" aria-hidden="true">
+			{#each r.views as p, j (p.collector_id)}
 				{#if placed(p) === null}
-					<text class="quiet" x={at + thick / 2} y={y(0) - 5} text-anchor="middle">
+					<text class="quiet" x={edge(j) + thick / 2} y={y(0) - 5} text-anchor="middle">
 						{markState(p) === 'none' ? '✖' : '?'}
 					</text>
-				{:else}
-					<Bar position={p} place={order.indexOf(p.collector_id)} {at} {thick} on={y} />
 				{/if}
 			{/each}
 			<text
@@ -62,6 +70,12 @@ Example: `<RankedColumns ranks={ranked(rows, who, true)} {who} {order} end={200}
 			>
 				{r.far ? '▲ ' : ''}{short(r.name)}
 			</text>
-		</Mark>
+		</g>
 	{/each}
 </PlotFrame>
+
+<style>
+	.words {
+		pointer-events: none;
+	}
+</style>

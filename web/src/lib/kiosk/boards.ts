@@ -28,7 +28,7 @@ import {
 import { dashboardViewQuery } from '#lib/query/reads-dashboards.ts';
 import { WAN_SORT } from '#lib/state/filters.ts';
 import {
-	dashboardIdOf,
+	customPageOf,
 	type KioskBoard,
 	type KioskPage,
 	type KioskWindow
@@ -122,11 +122,11 @@ export interface AheadRead {
  * @returns Keys and requests of `boardReads`, or the custom dashboard's one view.
  */
 export function aheadReads(board: KioskPage, s: BoardSettings): AheadRead[] {
-	const custom = dashboardIdOf(board);
+	const custom = customPageOf(board);
 	const reads =
 		custom === null
 			? boardReads(board as KioskBoard, s)
-			: [dashboardViewQuery(custom, s.refreshMs)];
+			: [dashboardViewQuery(custom.id, s.refreshMs, custom.device)];
 	return reads.map((r) => ({ queryKey: r.queryKey, queryFn: r.queryFn }));
 }
 

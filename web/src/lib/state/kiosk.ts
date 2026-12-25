@@ -26,7 +26,10 @@ const SECOND = 1000;
 /** The built-in dashboards a display can show, in the chooser's order. */
 export const KIOSK_BOARDS = ['overview', 'high-priority', 'wan', 'rankings'] as const;
 export type KioskBoard = (typeof KIOSK_BOARDS)[number];
-/** A rotation entry for a custom dashboard (UI-004): `dashboard:<uuid>`. */
+/**
+ * A rotation entry for a custom page (UI-004): `dashboard:<uuid>`, with `@<device uuid>` after it for
+ * a page for any device (E.63 #26).
+ */
 export const DASHBOARD_PREFIX = 'dashboard:';
 /** A page a display can show: a built-in dashboard or a custom one. */
 export type KioskPage = KioskBoard | `dashboard:${string}`;
@@ -81,9 +84,21 @@ export function isBoard(name: string): name is KioskBoard {
  * @returns The dashboard UUID, or null for a built-in dashboard or anything else.
  */
 export function dashboardIdOf(page: string): string | null {
+	return customPageOf(page)?.id ?? null;
+}
+
+/**
+ * Return the custom page that an entry names, with the device that it opens for.
+ *
+ * @param page - A rotation entry.
+ * @returns Both UUIDs in lower case; null for a built-in dashboard or anything else.
+ */
+export function customPageOf(page: string): { id: string; device: string | null } | null {
 	if (!page.startsWith(DASHBOARD_PREFIX)) return null;
-	const id = page.slice(DASHBOARD_PREFIX.length);
-	return UUID.test(id) ? id.toLowerCase() : null;
+	const [id = '', device, ...rest] = page.slice(DASHBOARD_PREFIX.length).toLowerCase().split('@');
+	if (!UUID.test(id) || rest.length > 0 || (device !== undefined && !UUID.test(device)))
+		return null;
+	return { id, device: device ?? null };
 }
 
 /**
@@ -170,11 +185,8 @@ export function rotationOptions(params: Params): RotationOptions {
 			error: `every must be a whole number of seconds from ${DWELL_MIN_S} to ${DWELL_MAX_S}.`
 		};
 	}
-	// Every name is a board or dashboard:<uuid> by now; the UUID is stored in lower case.
-	const pages = names.map((n): KioskPage => {
-		const id = dashboardIdOf(n);
-		return id === null ? (n as KioskBoard) : `${DASHBOARD_PREFIX}${id}`;
-	});
+	// Every name is a board or a custom page by now; its UUIDs are stored in lower case.
+	const pages = names.map((n) => (isBoard(n) ? n : (n.toLowerCase() as KioskPage)));
 	return { pages, dwellMs: (every ?? DWELL_DEFAULT_S) * SECOND };
 }
 

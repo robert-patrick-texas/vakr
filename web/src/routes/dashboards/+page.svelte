@@ -1,23 +1,27 @@
 <!--
 @component
-The dashboards: the built-in ones and the custom ones admins define (12.1 "Dashboards", UI-004,
-UI-008).
+The dashboards: the built-in ones, and the custom pages that operators make (12.1 "Dashboards", UI-004,
+UI-008, SEC-006; ADR-041).
 
-The built-in dashboards are the overview, rankings, high-priority
-interfaces, and WAN circuits. Custom dashboards pin interfaces across
-devices and show selections by region, site, tag, group, carrier, or WAN role;
-admins create and edit them here, everyone else views them. Public
+The built-in dashboards are the overview, rankings, high-priority interfaces, and WAN circuits. A custom
+page holds any sections of the standard pages, for a set of devices or for any device. Everybody sees every
+page; operators and admins make and change them, from nothing or from a copy of a standard page. Public
 dashboards (UI-007) come in a later release; the page says so.
 -->
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
-	import { isAdmin } from '#lib/api/session.svelte.ts';
+	import { canEditPages } from '#lib/api/session.svelte.ts';
 	import PageStatus from '#lib/components/PageStatus.svelte';
+	import CopyToPage from '#lib/dashboards/CopyToPage.svelte';
+	import { filterOptions } from '#lib/query/options.svelte.ts';
 	import { dashboardsQuery } from '#lib/query/reads-dashboards.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 
 	const custom = createQuery(() => dashboardsQuery());
 	const shown = $derived(pageState(custom, { isEmpty: (d) => d.rows.length === 0 }));
+	const catalog = filterOptions();
+	const sites = $derived(catalog.value.sites.filter((s) => !s.retired));
+	let site = $state('');
 </script>
 
 <svelte:head><title>Dashboards · vakr</title></svelte:head>
@@ -44,15 +48,16 @@ dashboards (UI-007) come in a later release; the page says so.
 
 <section aria-labelledby="custom-h">
 	<div class="heading">
-		<h2 id="custom-h">Custom dashboards</h2>
-		{#if isAdmin()}<a class="t-button" href="/dashboards/new">New dashboard</a>{/if}
+		<h2 id="custom-h">Custom pages</h2>
+		{#if canEditPages()}<a class="t-button" href="/dashboards/new">New page</a>{/if}
+		<span class="muted">Everybody sees every page, and every operator can change it.</span>
 	</div>
 	<PageStatus
 		state={shown}
-		label="Custom dashboards"
-		emptyText={isAdmin()
-			? 'No custom dashboards yet. Create one to pin interfaces across devices.'
-			: 'No custom dashboards yet. An admin can create them.'}
+		label="Custom pages"
+		emptyText={canEditPages()
+			? 'No custom pages yet. Make one, or copy a standard page.'
+			: 'No custom pages yet. An operator can make them.'}
 	>
 		{#snippet children(d)}
 			<ul class="custom">
@@ -64,7 +69,8 @@ dashboards (UI-007) come in a later release; the page says so.
 						{:else}
 							<a href="/dashboards/{b.id}">{b.name}</a>
 							<span class="muted">
-								{b.widgets} widget{b.widgets === 1 ? '' : 's'} · refreshes every {b.refresh_s} s
+								{b.about === 'device' ? 'for any device' : 'for a set of devices'} ·
+								{b.widgets} section{b.widgets === 1 ? '' : 's'} · refreshes every {b.refresh_s} s
 							</span>
 						{/if}
 						{#if b.description}<div class="muted">{b.description}</div>{/if}
@@ -74,6 +80,26 @@ dashboards (UI-007) come in a later release; the page says so.
 		{/snippet}
 	</PageStatus>
 </section>
+{#if canEditPages()}
+	<section aria-labelledby="copy-h">
+		<h2 id="copy-h">Start from a standard page</h2>
+		<p class="muted">The copy has every section of the page. The standard page stays as it is.</p>
+		<ul class="copies">
+			<li>Overview <CopyToPage of="overview" /></li>
+			<li>The page of a device <CopyToPage of="device" /></li>
+			<li>
+				<label>
+					The page of the site
+					<select bind:value={site}>
+						<option value="" disabled>Choose a site</option>
+						{#each sites as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
+					</select>
+				</label>
+				{#if site}<CopyToPage of="site" {site} />{/if}
+			</li>
+		</ul>
+	</section>
+{/if}
 <p class="muted">Public dashboards for anonymous viewers are not in this release.</p>
 
 <style>
@@ -86,10 +112,12 @@ dashboards (UI-007) come in a later release; the page says so.
 	}
 	.heading {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: baseline;
-		gap: var(--gap);
+		gap: 0.2rem var(--gap);
 	}
-	.custom {
+	.custom,
+	.copies {
 		list-style: none;
 		padding: 0;
 	}
@@ -99,5 +127,16 @@ dashboards (UI-007) come in a later release; the page says so.
 	.custom a {
 		font-size: 1.1rem;
 		margin-right: 0.6rem;
+	}
+	.copies {
+		display: grid;
+		gap: 0.5rem;
+		margin: 0;
+	}
+	.copies li {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.3rem 0.8rem;
+		align-items: center;
 	}
 </style>

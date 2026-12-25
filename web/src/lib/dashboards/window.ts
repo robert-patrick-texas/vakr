@@ -106,17 +106,24 @@ export function sliderStops(window: GraphWindow): number[] {
 	return Array.from({ length: many + 1 }, (_, i) => end - (many - i) * step);
 }
 
+/** The time that a page shows. */
+export interface PageTime {
+	window: GraphWindow;
+	/** The reader's preset; null for a custom range. */
+	preset: RangePreset | null;
+}
+
 /**
- * Give an answer for a closed window the preset that the page asked by: words such as "since" go
- * by it.
+ * Put an answer on the page's own window.
+ *
+ * The routes for several subjects start their window on a step of their grid, a little before the
+ * one that was asked for, and a closed window has no preset. With the page's window every graph has
+ * one time axis, and words such as "since" know that it ends now.
  *
  * @param view - The answer.
- * @param preset - The page's preset; null for a custom range.
- * @returns The answer, with that preset.
+ * @param page - The page's window and preset.
+ * @returns The answer, with that window.
  */
-export function withPreset<T extends { window: WindowView }>(
-	view: T,
-	preset: RangePreset | null
-): T {
-	return { ...view, window: { ...view.window, preset } };
+export function inWindow<T extends { window: WindowView }>(view: T, page: PageTime): T {
+	return { ...view, window: { ...view.window, ...page.window, preset: page.preset } };
 }

@@ -16,6 +16,7 @@
 import { keepPreviousData } from '@tanstack/svelte-query';
 import { api, unwrap } from '#lib/api/client.ts';
 import type { DashboardView } from '#lib/api/types.ts';
+import { LIMITS, fromDefinition, newDraft, type Draft } from '#lib/dashboards/editor.ts';
 import { FORM_RECORD, REFRESH } from './policy.ts';
 
 /** Dashboards the list reads at once: the API keeps at most 200 (E.31). */
@@ -89,5 +90,53 @@ export function dashboardViewQuery(
 		refetchInterval: (query: { state: { data: DashboardView | undefined } }) =>
 			viewInterval(query.state.data, overrideMs),
 		placeholderData: keepPreviousData
+	};
+}
+
+/** What a new page starts from: a standard page, or another custom page. */
+export type Start =
+	{ copy: 'overview' | 'device' } | { copy: 'site'; site: string } | { from: string };
+
+/**
+ * Read what a new page starts from.
+ *
+ * @param params - The address: `copy`, with `site` for a site's page, or `from`.
+ * @returns The start; null for an empty page.
+ */
+export function startOf(params: Pick<URLSearchParams, 'get'>): Start | null {
+	const [copy, site, from] = ['copy', 'site', 'from'].map((name) => params.get(name));
+	if (from) return { from };
+	if (copy === 'overview' || copy === 'device') return { copy };
+	return copy === 'site' && site ? { copy, site } : null;
+}
+
+/**
+ * The page that a new one starts from, with a name of its own (E.61 #18).
+ *
+ * @param start - A standard page, or a custom one.
+ * @returns Query options; the data is a draft with every section.
+ */
+export function startQuery(start: Start | null) {
+	return {
+		queryKey: ['page-start', start] as const,
+		queryFn: async (): Promise<Draft> => {
+			if (start === null) return newDraft();
+			if ('from' in start) {
+				const path = { dashboard_uuid: start.from };
+				const d = await unwrap(
+					api.GET('/api/v1/dashboards/{dashboard_uuid}', { params: { path } })
+				);
+				return { ...fromDefinition(d), name: `${d.name.slice(0, LIMITS.name - 6)}, copy` };
+			}
+			const params = {
+				path: { page: start.copy },
+				query: 'site' in start ? { site: start.site } : {}
+			};
+			const d = await unwrap(api.GET('/api/v1/dashboards/templates/{page}', { params }));
+			const { name, description, refresh_s, about, widgets } = d;
+			return { name, description, refresh_s, about, widgets: widgets ?? [] };
+		},
+		...FORM_RECORD,
+		staleTime: Infinity
 	};
 }

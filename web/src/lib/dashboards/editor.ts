@@ -1,33 +1,28 @@
 /**
- * The dashboard editor's model: drafts, widget defaults, bounds, and pinning (UI-004, E.31).
+ * The model of the page editor: drafts, bounds, order, and pinning (UI-004, E.31, E.63 #9).
  *
  * A draft is the API's own body shape, so what the editor saves is what it
- * shows. `problems` mirrors the E.31 bounds the API enforces, so the editor
+ * shows. `problems` mirrors the bounds the API enforces, so the editor
  * can say what is missing before saving; the API checks everything again,
  * including that every pinned interface and filter target exists.
  * `moveTo` puts a pinned interface at the place its number box says: the
- * list's order is the order the widget shows (E.49 #17).
- * `pinInto` adds one interface to a dashboard for the interface page's
- * "Pin to dashboard": into the first pinned widget with room, else a new
+ * list's order is the order the section shows (E.49 #17).
+ * `pinInto` adds one interface to a page for the interface page's
+ * "Pin to dashboard": into the first section of pinned interfaces with room, else a new
  * one.
  *
  * @example
  * ```ts
  * const draft = newDraft();
- * draft.widgets.push(emptyWidget('device_selection'));
- * problems(draft); // ['Widget 1 (Devices): choose at least one filter.']
+ * draft.widgets.push(emptySection('bands'));
+ * problems(draft); // ['Give the page a name.', 'Section 1 (Stacked bands): choose at least …']
  * ```
  *
  * @packageDocumentation
  */
-import type {
-	DashboardCreate,
-	DashboardOut,
-	DashboardPatch,
-	DeviceCriteriaIn,
-	InterfaceCriteriaIn,
-	WidgetIn
-} from '#lib/api/types.ts';
+import type { DashboardCreate, DashboardOut, DashboardPatch, WidgetIn } from '#lib/api/types.ts';
+import { KINDS, kindName } from './kinds.ts';
+import { emptySection, sectionProblem } from './sections.ts';
 
 /** Appendix E.31 and E.61 bounds, as the API enforces them. */
 export const LIMITS = {
@@ -46,32 +41,6 @@ export const LIMITS = {
 /** Refresh choices offered by the editor, seconds. */
 export const REFRESH_CHOICES = [15, 30, 60, 120, 300, 600, 1800, 3600] as const;
 
-/** The kinds that this editor can add and change. A page keeps every other section as it is. */
-export type WidgetKind =
-	'pinned_interfaces' | 'interface_selection' | 'device_selection' | 'ranking';
-
-/** The drawing, the width and the height that a new widget starts with (E.61). */
-const FRAME = { look: 'standard', width: 'full', height: 'middle' } as const;
-
-/** Each kind's name in the editor, and the default title of a new widget. */
-export const KIND_NAMES: Record<WidgetKind, string> = {
-	pinned_interfaces: 'Pinned interfaces',
-	interface_selection: 'Interfaces',
-	device_selection: 'Devices',
-	ranking: 'Ranking'
-};
-
-/**
- * Name the kind of a section, also of one that this editor can't change.
- *
- * @param kind - The kind.
- * @returns Its name, such as `Ranking`, or `Site graphs`.
- */
-export function kindName(kind: WidgetIn['kind']): string {
-	const words = kind.replaceAll('_', ' ');
-	return KIND_NAMES[kind as WidgetKind] ?? words.charAt(0).toUpperCase() + words.slice(1);
-}
-
 /** What the editor holds: the create body with every field present. */
 export interface Draft {
 	name: string;
@@ -82,48 +51,13 @@ export interface Draft {
 }
 
 /**
- * A new, empty dashboard.
+ * A new, empty page.
  *
+ * @param about - A set of devices, or any device.
  * @returns The draft.
  */
-export function newDraft(): Draft {
-	return { name: '', description: '', refresh_s: 60, widgets: [], about: 'set' };
-}
-
-/**
- * Empty interface criteria.
- *
- * @returns Criteria that filter nothing yet.
- */
-export function noInterfaceFilter(): InterfaceCriteriaIn {
-	return { wan_only: false };
-}
-
-/**
- * A new widget of one kind, with the E.31 defaults.
- *
- * @param kind - The kind.
- * @returns The widget.
- */
-export function emptyWidget(kind: WidgetKind): WidgetIn {
-	const base = { ...FRAME, title: KIND_NAMES[kind] };
-	switch (kind) {
-		case 'pinned_interfaces':
-			return { kind, ...base, interfaces: [], graphs: true };
-		case 'interface_selection':
-			return { kind, ...base, criteria: noInterfaceFilter(), limit: 25 };
-		case 'device_selection':
-			return { kind, ...base, criteria: {}, limit: 25 };
-		case 'ranking':
-			return {
-				kind,
-				...base,
-				ranking: 'utilization',
-				criteria: noInterfaceFilter(),
-				window: '15m',
-				limit: 10
-			};
-	}
+export function newDraft(about: DashboardOut['about'] = 'set'): Draft {
+	return { name: '', description: '', refresh_s: 60, widgets: [], about };
 }
 
 /**
@@ -139,35 +73,6 @@ export function fromDefinition(d: DashboardOut): Draft {
 }
 
 /**
- * Tell whether criteria filter anything.
- *
- * @param c - Interface or device criteria.
- * @returns True when at least one filter is set.
- */
-export function filters(c: InterfaceCriteriaIn | DeviceCriteriaIn): boolean {
-	const i = c as InterfaceCriteriaIn;
-	const places = c.region_id || c.site_id || c.tag_id || c.group_id;
-	return Boolean(places || i.carrier || i.wan_only || i.interest);
-}
-
-/**
- * Say what is wrong with one widget, if anything.
- *
- * @param w - The widget.
- * @returns The problem, or null.
- */
-function widgetProblem(w: WidgetIn): string | null {
-	if (w.title.trim() === '') return 'give it a title.';
-	if (w.kind === 'pinned_interfaces' && w.interfaces.length === 0) {
-		return 'pin at least one interface.';
-	}
-	if ((w.kind === 'interface_selection' || w.kind === 'device_selection') && !filters(w.criteria)) {
-		return 'choose at least one filter.';
-	}
-	return null;
-}
-
-/**
  * List what must change before the draft can be saved.
  *
  * @param d - The draft.
@@ -175,14 +80,17 @@ function widgetProblem(w: WidgetIn): string | null {
  */
 export function problems(d: Draft): string[] {
 	const found: string[] = [];
-	if (d.name.trim() === '') found.push('Give the dashboard a name.');
-	if (d.widgets.length > LIMITS.widgets) found.push(`At most ${LIMITS.widgets} widgets.`);
+	if (d.name.trim() === '') found.push('Give the page a name.');
+	if (d.widgets.length > LIMITS.widgets) found.push(`At most ${LIMITS.widgets} sections.`);
 	if (d.widgets.filter((w) => w.kind === 'ranking').length > LIMITS.rankings) {
-		found.push(`At most ${LIMITS.rankings} ranking widgets.`);
+		found.push(`At most ${LIMITS.rankings} rankings.`);
 	}
 	d.widgets.forEach((w, n) => {
-		const problem = widgetProblem(w);
-		if (problem) found.push(`Widget ${n + 1} (${w.title.trim() || kindName(w.kind)}): ${problem}`);
+		const problem =
+			d.about === 'set' && KINDS[w.kind].oneDevice
+				? 'only a page for any device can hold it.'
+				: sectionProblem(w);
+		if (problem) found.push(`Section ${n + 1} (${w.title.trim() || kindName(w.kind)}): ${problem}`);
 	});
 	return found;
 }
@@ -265,9 +173,9 @@ export function pinInto(
 	const room = pinned.find((w) => w.interfaces.length < LIMITS.pinned);
 	if (room) room.interfaces.push(interfaceId);
 	else if (widgets.length < LIMITS.widgets) {
-		widgets.push({ ...emptyWidget('pinned_interfaces'), interfaces: [interfaceId] } as WidgetIn);
+		widgets.push({ ...emptySection('pinned_interfaces'), interfaces: [interfaceId] } as WidgetIn);
 	} else {
-		return { error: `${d.name} has no room: ${LIMITS.widgets} widgets, every pinned one full.` };
+		return { error: `${d.name} has no room: ${LIMITS.widgets} sections, every pinned one full.` };
 	}
 	return { body: { version: d.version, widgets } };
 }

@@ -15,6 +15,7 @@ Example: `<PlotSection {view} number={3} />`
 	import CollectorSwitch from './CollectorSwitch.svelte';
 	import SectionPager from './SectionPager.svelte';
 	import { SectionChoice } from './section-choice.svelte.ts';
+	import { beside } from './section-tools.svelte.ts';
 	import { PLOT_HEIGHT } from './window.ts';
 
 	interface Props {
@@ -36,18 +37,20 @@ Example: `<PlotSection {view} number={3} />`
 		selection ? `${selection.total} ${selection.total === 1 ? 'device' : 'devices'}` : ''
 	);
 	const PER_SITE = { one: ', one for each site', two: ', the best and the worst two of each site', all: '' }; // prettier-ignore
+	beside(() => who);
 </script>
+
+{#snippet who()}
+	{#if view.look !== 'squares'}
+		<CollectorSwitch value={choice.who} together onChoose={choice.choose} />
+	{/if}
+{/snippet}
 
 {#if selection}
 	<div class="line">
 		<span class="muted" data-testid="plot-devices">
 			{many}: {selection.text}{PER_SITE[view.per_site ?? 'all']}
 		</span>
-		{#if view.look !== 'squares'}
-			<span class="end">
-				<CollectorSwitch value={choice.who} together onChoose={choice.choose} />
-			</span>
-		{/if}
 	</div>
 	{#if devices.length === 0}
 		<p class="muted">No device to draw.</p>
@@ -100,8 +103,5 @@ Example: `<PlotSection {view} number={3} />`
 		align-items: center;
 		margin-bottom: 0.3rem;
 		font-size: 0.87rem;
-	}
-	.end {
-		margin-left: auto;
 	}
 </style>

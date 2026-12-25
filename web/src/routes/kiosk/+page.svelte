@@ -76,7 +76,9 @@ their bounds (E.31), and lets the display forget its token.
 		<dd>
 			Show {ROTATE_MIN_PAGES} to {ROTATE_MAX_PAGES} dashboards in turn (a dashboard may appear more than
 			once), each for {DWELL_MIN_S} to {DWELL_MAX_S} s ({DWELL_DEFAULT_S} s by default). A custom dashboard
-			joins as <code>dashboard:&lt;uuid&gt;</code>, the ID in its kiosk address.
+			joins as <code>dashboard:&lt;uuid&gt;</code>, the ID in its kiosk address. One for any device
+			has
+			<code>@&lt;device uuid&gt;</code> after it.
 		</dd>
 	</dl>
 </section>

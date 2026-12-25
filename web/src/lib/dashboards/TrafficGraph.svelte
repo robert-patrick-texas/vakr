@@ -16,6 +16,7 @@ Example: `<TrafficGraph id="…" group={ids} name="core1 Gi0/0/1" use collector=
 	import { trafficsQuery } from '#lib/query/reads-sections.ts';
 	import { completenessNotes, pageState } from '#lib/state/page-state.ts';
 	import { frameOf } from './page-frame.ts';
+	import { inWindow } from './window.ts';
 
 	interface Props {
 		/** Interface UUID. */
@@ -39,7 +40,8 @@ Example: `<TrafficGraph id="…" group={ids} name="core1 Gi0/0/1" use collector=
 		...trafficsQuery(group, page().window, points, collector),
 		select: (graphs) => {
 			const found = graphs.find((g) => g.subject_id === id);
-			return found && use ? useGraph(found) : (found ?? null);
+			if (!found) return null;
+			return inWindow(use ? useGraph(found) : found, page());
 		}
 	}));
 	const unit = $derived(query.data?.available ? `, ${query.data.unit.display}` : '');

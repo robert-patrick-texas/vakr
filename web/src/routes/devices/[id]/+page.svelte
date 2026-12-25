@@ -28,6 +28,7 @@ when, and when it last answered.
 	import { readRange, rangeParams, type GraphRange } from '#lib/state/range.ts';
 	import { healthNotes, pageState } from '#lib/state/page-state.ts';
 	import { query as qs } from '#lib/links.ts';
+	import DevicePages from '#lib/dashboards/DevicePages.svelte';
 	import DelayNumbers from '#lib/components/DelayNumbers.svelte';
 	import DeviceFacts from '#lib/components/DeviceFacts.svelte';
 	import DeviceFigures from '#lib/components/DeviceFigures.svelte';
@@ -137,6 +138,7 @@ when, and when it last answered.
 		</section>
 
 		<div class="parts">
+			<DevicePages deviceId={id} />
 			<OpenPart title="About these graphs" note="numbers, notes, quality markers, CSV and JSON">
 				<DelayNumbers deviceId={id} {params} />
 			</OpenPart>

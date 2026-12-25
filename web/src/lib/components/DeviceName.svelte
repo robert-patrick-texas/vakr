@@ -10,6 +10,7 @@ Example: `<DeviceName id={row.device_id} name={row.name} />`
 -->
 <script lang="ts">
 	import { deviceHref } from '#lib/links.ts';
+	import { inHalfWidth } from '#lib/state/half-width.ts';
 	import { inKiosk } from '#lib/state/kiosk-context.ts';
 	import Link from './Link.svelte';
 
@@ -21,9 +22,12 @@ Example: `<DeviceName id={row.device_id} name={row.name} />`
 
 	const { id, name }: Props = $props();
 	const wall = inKiosk();
+	const half = inHalfWidth();
 </script>
 
-<span class={['device', { wall }]} title={name}><Link href={deviceHref(id)}>{name}</Link></span>
+<span class={['device', { wall, half }]} title={name}>
+	<Link href={deviceHref(id)}>{name}</Link>
+</span>
 
 <style>
 	/* The link and not the box around it is cut, so that its focus ring is whole. */
@@ -37,5 +41,9 @@ Example: `<DeviceName id={row.device_id} name={row.name} />`
 	}
 	.wall :global(span) {
 		max-width: 23em;
+	}
+	/* A section of half the page's width (E.63 #5). */
+	.half :global(:is(a, span)) {
+		max-width: 12em;
 	}
 </style>

@@ -23,6 +23,7 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 	import { statusWords } from '#lib/format/status.ts';
 	import { formatZoned, shortInstant } from '#lib/format/time.ts';
 	import { modelHref } from '#lib/links.ts';
+	import { inHalfWidth } from '#lib/state/half-width.ts';
 	import { inKiosk } from '#lib/state/kiosk-context.ts';
 	import DataTable from './DataTable.svelte';
 	import DeviceName from './DeviceName.svelte';
@@ -64,6 +65,8 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 
 	/** Nobody scrolls a wall: it leaves out the collector and the interval (E.59 #13). */
 	const kiosk = inKiosk();
+	/** A section of half the width has the state, the place and the ping alone (E.63 #5). */
+	const half = inHalfWidth();
 </script>
 
 {#snippet pick(r: DeviceRow)}
@@ -148,6 +151,40 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 	<div class="small">{@render observed(r.observed_serial_number)}</div>
 {/snippet}
 
+{const polled = $derived([
+	{
+		id: 'interfaces',
+		header: 'Interfaces',
+		under: 'Active/total',
+		cell: interfaces,
+		numeric: true
+	},
+	{
+		id: 'last',
+		header: 'Last poll',
+		under: 'Evidence age',
+		cell: lastPoll,
+		sorts: [
+			{
+				key: 'age',
+				label: 'Evidence age',
+				direction: 'descending',
+				words: 'never observed and oldest first'
+			}
+		]
+	},
+	...(kiosk
+		? []
+		: [
+				{
+					id: 'collector',
+					header: 'Collector',
+					under: hardware ? 'Interval, tags' : 'Interval',
+					cell: collector
+				}
+			]),
+	...(hardware ? [] : [{ id: 'tags', header: 'Tags', cell: tags }])
+] satisfies Column<DeviceRow>[])}
 <!-- The table builds its columns once, so a change of `hardware` builds a new one. -->
 {#key hardware}
 	<DataTable
@@ -197,38 +234,7 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 				: []),
 			{ id: 'icmp', header: 'ICMP', under: 'Loss', cell: icmp },
 			{ id: 'snmp', header: 'SNMP', under: 'Agent uptime', cell: snmp },
-			{
-				id: 'interfaces',
-				header: 'Interfaces',
-				under: 'Active/total',
-				cell: interfaces,
-				numeric: true
-			},
-			{
-				id: 'last',
-				header: 'Last poll',
-				under: 'Evidence age',
-				cell: lastPoll,
-				sorts: [
-					{
-						key: 'age',
-						label: 'Evidence age',
-						direction: 'descending',
-						words: 'never observed and oldest first'
-					}
-				]
-			},
-			...(kiosk
-				? []
-				: [
-						{
-							id: 'collector',
-							header: 'Collector',
-							under: hardware ? 'Interval, tags' : 'Interval',
-							cell: collector
-						}
-					]),
-			...(hardware ? [] : [{ id: 'tags', header: 'Tags', cell: tags }])
+			...(half ? [] : polled)
 		] satisfies Column<DeviceRow>[]}
 	/>
 {/key}

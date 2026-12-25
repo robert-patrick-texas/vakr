@@ -17,7 +17,7 @@ Example: `<Strips devices={shown} who={collectors} />`
 	import DeviceName from '#lib/components/DeviceName.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
 	import { frameOf } from '#lib/dashboards/page-frame.ts';
-	import { withPreset } from '#lib/dashboards/window.ts';
+	import { inWindow } from '#lib/dashboards/window.ts';
 	import { latencyQuery, perRequest, pingsQuery } from '#lib/query/reads-sections.ts';
 	import { groupsOf } from '#lib/query/recent-graphs.svelte.ts';
 	import { msText } from './marks.ts';
@@ -60,7 +60,7 @@ Example: `<Strips devices={shown} who={collectors} />`
 	 */
 	function strips(view: LatencyView | undefined) {
 		if (!view) return [];
-		const { window, positions } = withPreset(view, page().preset);
+		const { window, positions } = inWindow(view, page());
 		const span = timeSpan(window);
 		return positions
 			.filter((p) => who.includes(p.collector_id))
@@ -145,9 +145,12 @@ Example: `<Strips devices={shown} who={collectors} />`
 		font-size: 0.85em;
 		font-weight: 400;
 	}
+	.num {
+		white-space: nowrap;
+	}
 	.strip {
 		width: 45%;
-		min-width: 12rem;
+		min-width: 9rem;
 	}
 	.line {
 		display: grid;

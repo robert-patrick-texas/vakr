@@ -38,6 +38,8 @@ export interface Stack {
 	tops: (number | null)[][];
 	/** The highest sum. */
 	highest: number;
+	/** Stretches without a sum, because one of them was not measured, in Unix seconds. */
+	gaps: [number, number][];
 }
 
 /**
@@ -82,9 +84,14 @@ export function isMeasured(view: GraphView | undefined): boolean {
  *
  * @param circuits - The circuits, the lowest first.
  * @param flow - Which traffic.
+ * @param span - The window, in Unix seconds.
  * @returns The stack; circuits without any reading are left out.
  */
-export function stackOf(circuits: readonly Circuit[], flow: Flow): Stack {
+export function stackOf(
+	circuits: readonly Circuit[],
+	flow: Flow,
+	span: readonly [number, number]
+): Stack {
 	const inside = circuits.filter(({ view }) => isMeasured(view));
 	const values = inside.map(({ view }) => carried(view, flow));
 	const xs = [...(values[0]?.keys() ?? [])]
@@ -100,7 +107,31 @@ export function stackOf(circuits: readonly Circuit[], flow: Flow): Stack {
 			return below[i] ?? null;
 		})
 	);
-	return { xs, circuits: inside, own, tops, highest: Math.max(0, ...below) };
+	const gaps = gapsOf(xs, whole, span);
+	return { xs, circuits: inside, own, tops, highest: Math.max(0, ...below), gaps };
+}
+
+/**
+ * Find the stretches of the window that have no sum.
+ *
+ * @param xs - The times at which each circuit has a poll.
+ * @param whole - Whether each of them was measured there.
+ * @param span - The window.
+ * @returns Stretches; a step at an edge of the window, where no poll was due yet, is none.
+ */
+function gapsOf(
+	xs: readonly number[],
+	whole: readonly boolean[],
+	span: readonly [number, number]
+): [number, number][] {
+	const steps = xs.slice(1).map((x, i) => x - (xs[i] ?? x));
+	const step = [...steps].sort((a, b) => a - b)[steps.length >> 1] ?? 0;
+	const known = xs.filter((_, i) => whole[i]);
+	const edges = [span[0], ...known, span[1]];
+	return edges
+		.slice(1)
+		.map((x, i): [number, number] => [edges[i] ?? x, x])
+		.filter(([from, to]) => to - from > step * 2.5);
 }
 
 /** A unit for a scale of rates. */

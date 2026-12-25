@@ -21,6 +21,7 @@ Example: `<BandsSection {view} number={0} />`
 	import CollectorSwitch from './CollectorSwitch.svelte';
 	import { frameOf } from './page-frame.ts';
 	import { SectionChoice } from './section-choice.svelte.ts';
+	import { beside } from './section-tools.svelte.ts';
 	import { GRAPH_HEIGHT, isCounted, POINTS } from './window.ts';
 
 	interface Props {
@@ -78,21 +79,23 @@ Example: `<BandsSection {view} number={0} />`
 		}))
 	);
 	const stacks = $derived(
-		(FLOWS[view.look] ?? ['in']).map((flow) => ({ flow, stack: stackOf(circuits, flow) }))
+		(FLOWS[view.look] ?? ['in']).map((flow) => ({ flow, stack: stackOf(circuits, flow, span) }))
 	);
 	const top = $derived(Math.max(0, ...stacks.map((s) => s.stack.highest)));
 	const span = $derived(
 		[page().window.start, page().window.end].map((t) => Date.parse(t) / 1000) as [number, number]
 	);
 	const missing = $derived(circuits.filter((c) => !isMeasured(c.view)).map((c) => c.name));
+	beside(() => who);
 </script>
+
+{#snippet who()}
+	<CollectorSwitch value={choice.who} onChoose={choice.choose} />
+{/snippet}
 
 {#if rows.length === 0}
 	<p class="muted">No circuit to draw.</p>
 {:else}
-	<div class="line">
-		<CollectorSwitch value={choice.who} onChoose={choice.choose} />
-	</div>
 	<PageStatus state={shown} label="Traffic">
 		{#if missing.length > 0}
 			<p class="notice t-message t-attention" role="note">
@@ -119,10 +122,3 @@ Example: `<BandsSection {view} number={0} />`
 		<p class="muted">The volume is counted for at most 90 days.</p>
 	{/if}
 {/if}
-
-<style>
-	.line {
-		display: flex;
-		justify-content: flex-end;
-	}
-</style>

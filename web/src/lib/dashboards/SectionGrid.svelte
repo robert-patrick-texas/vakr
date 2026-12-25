@@ -7,30 +7,15 @@ The page, the editor and the wall display all render through this. A section has
 it; on a narrow screen a half is a whole. `controls` draws what the editor puts above a section.
 At most 12 graph cards of pinned interfaces stand on one page (UI-016, E.31), the first ones.
 
-Example: `<SectionGrid sections={[{ key: '0', number: 0, view }]} />`
+Example: `<SectionGrid sections={placedSections(view)} />`
 -->
-<script lang="ts" module>
-	import type { WidgetView } from '#lib/api/types.ts';
-
-	/** A section in its place. */
-	export interface Placed {
-		/** Its own key, which it keeps when it moves. */
-		key: string;
-		/** Its place in the page's answer, from 0. */
-		number: number;
-		title: string;
-		kind: string;
-		half: boolean;
-		/** What it shows; null while there is no answer for it. */
-		view: WidgetView | null;
-	}
-</script>
-
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { InterfaceListRow } from '#lib/api/types.ts';
 	import { openParts } from '#lib/state/open-parts.ts';
-	import SectionBody from './SectionBody.svelte';
+	import type { SectionDrag } from './drag.svelte.ts';
+	import type { Placed } from './placed.ts';
+	import SectionFrame from './SectionFrame.svelte';
 
 	interface Props {
 		sections: Placed[];
@@ -38,12 +23,15 @@ Example: `<SectionGrid sections={[{ key: '0', number: 0, view }]} />`
 		controls?: Snippet<[number]>;
 		/** What stands in the place of a section without an answer. */
 		waiting?: Snippet<[number]>;
+		/** What stands in the place of a section that was taken off. */
+		left?: Snippet<[number]>;
+		/** The drag of the editor, which marks where a section would go. */
+		drag?: SectionDrag | undefined;
 	}
 
-	const { sections, controls, waiting }: Props = $props();
+	const { sections, controls, waiting, left, drag }: Props = $props();
 	/** Graph cards on one page (UI-016, Appendix E.31). */
 	const CARDS_PER_PAGE = 12;
-	const id = $props.id();
 	openParts();
 	const cards = $derived(allocate(sections));
 
@@ -66,18 +54,18 @@ Example: `<SectionGrid sections={[{ key: '0', number: 0, view }]} />`
 
 <div class="sections">
 	{#each sections as s, n (s.key)}
-		<section
-			class={['section t-panel', { half: s.half }]}
-			aria-labelledby="{id}-{s.key}"
-			data-widget={s.kind}
-			data-section={n}
-		>
-			{@render controls?.(n)}
-			<h2 id="{id}-{s.key}">{s.title}</h2>
-			{#if s.view}
-				<SectionBody view={s.view} number={s.number} cards={cards[n] ?? []} />
-			{:else}{@render waiting?.(n)}{/if}
-		</section>
+		{#if s.gone}
+			<div class="left">{@render left?.(n)}</div>
+		{:else}
+			<SectionFrame
+				section={s}
+				place={n}
+				cards={cards[n] ?? []}
+				mark={drag?.lifted === s.key ? 'lifted' : drag?.drop?.at === n && drag.drop.side}
+				{controls}
+				{waiting}
+			/>
+		{/if}
 	{/each}
 </div>
 
@@ -87,18 +75,7 @@ Example: `<SectionGrid sections={[{ key: '0', number: 0, view }]} />`
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 0.7rem;
 	}
-	.section {
+	.left {
 		grid-column: 1 / -1;
-		min-width: 0;
-		padding: 0.5rem 0.8rem 0.7rem;
-	}
-	h2 {
-		margin: 0 0 0.2rem;
-		font-size: 1.05rem;
-	}
-	@media (min-width: 60rem) {
-		.half {
-			grid-column: auto;
-		}
 	}
 </style>

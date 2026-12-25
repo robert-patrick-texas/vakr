@@ -21,7 +21,7 @@ Example: `<SiteGraph {site} who={['…']} pings={ids} circuits={groups} wan … 
 	import { completenessNotes, pageState } from '#lib/state/page-state.ts';
 	import { frameOf } from './page-frame.ts';
 	import TrafficGraph from './TrafficGraph.svelte';
-	import { withPreset } from './window.ts';
+	import { inWindow } from './window.ts';
 
 	interface Props {
 		site: SiteGraphView;
@@ -76,14 +76,12 @@ Example: `<SiteGraph {site} who={['…']} pings={ids} circuits={groups} wan … 
 				{site.devices === 1 ? 'device' : 'devices'}, no trouble
 			</span>
 		{/if}
-		<span class="muted">
-			ping to <Link href={deviceHref(id)}>{site.device.name}</Link>
-		</span>
+		<span class="to">ping to <Link href={deviceHref(id)}>{site.device.name}</Link></span>
 	</p>
 	<PageStatus state={shown} label="Ping" emptyText="Not measured in this window.">
 		{#snippet children(answer)}
 			{#if answer}
-				{const view = $derived(withPreset(answer, page().preset))}
+				{const view = $derived(inWindow(answer, page()))}
 				{#each view.positions as p (p.collector_id)}
 					{#if who.includes(p.collector_id)}
 						<PingGraph
@@ -140,7 +138,10 @@ Example: `<SiteGraph {site} who={['…']} pings={ids} circuits={groups} wan … 
 		margin: 0;
 		font-size: 0.93rem;
 	}
+	.to {
+		margin-left: auto;
+	}
 	.circuit {
-		margin-top: 0.2rem;
+		margin-top: 0.1rem;
 	}
 </style>

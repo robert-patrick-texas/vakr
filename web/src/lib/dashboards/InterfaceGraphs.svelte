@@ -21,6 +21,7 @@ Example: `<InterfaceGraphs {view} number={4} />`
 	import { frameOf } from './page-frame.ts';
 	import SectionPager from './SectionPager.svelte';
 	import { SectionChoice } from './section-choice.svelte.ts';
+	import { beside } from './section-tools.svelte.ts';
 	import TrafficGraph from './TrafficGraph.svelte';
 	import { GRAPH_HEIGHT, POINTS } from './window.ts';
 
@@ -49,11 +50,13 @@ Example: `<InterfaceGraphs {view} number={4} />`
 	const nameOf = (r: InterfaceListRow) =>
 		page().device ? r.ref.name : `${r.ref.device} ${r.ref.name}`;
 	const groupOf = (id: string) => groups.find((g) => g.includes(id)) ?? [id];
+	beside(() => who);
 </script>
 
-<div class="line">
+{#snippet who()}
 	<CollectorSwitch value={choice.who} onChoose={choice.choose} />
-</div>
+{/snippet}
+
 {#each rows as r (r.ref.interface_id)}
 	{const id = $derived(r.ref.interface_id)}
 	<article class="one">
@@ -90,10 +93,6 @@ Example: `<InterfaceGraphs {view} number={4} />`
 />
 
 <style>
-	.line {
-		display: flex;
-		justify-content: flex-end;
-	}
 	.one {
 		margin-bottom: 0.4rem;
 	}

@@ -10,7 +10,7 @@ Example: `<KioskBoardView board="wan" settings={{ refreshMs: null, window: '15m'
 -->
 <script lang="ts">
 	import type { BoardSettings } from './boards.ts';
-	import { dashboardIdOf, type KioskPage, type RotationPosition } from '#lib/state/kiosk.ts';
+	import { customPageOf, type KioskPage, type RotationPosition } from '#lib/state/kiosk.ts';
 	import KioskDashboard from './KioskDashboard.svelte';
 	import KioskHighPriority from './KioskHighPriority.svelte';
 	import KioskOverview from './KioskOverview.svelte';
@@ -26,12 +26,19 @@ Example: `<KioskBoardView board="wan" settings={{ refreshMs: null, window: '15m'
 	}
 
 	const { board, settings, position = null, paused = false, onPause }: Props = $props();
-	const custom = $derived(dashboardIdOf(board));
+	const custom = $derived(customPageOf(board));
 </script>
 
 <div data-kiosk-board={board}>
 	{#if custom !== null}
-		<KioskDashboard id={custom} {settings} {position} {paused} {onPause} />
+		<KioskDashboard
+			id={custom.id}
+			device={custom.device}
+			{settings}
+			{position}
+			{paused}
+			{onPause}
+		/>
 	{:else if board === 'overview'}
 		<KioskOverview {settings} {position} {paused} {onPause} />
 	{:else if board === 'high-priority'}

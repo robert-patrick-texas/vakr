@@ -55,13 +55,12 @@ test('META-014, UI-009: every list filters by a region, inner regions included',
 test('META-014, UI-004: a dashboard widget filters by a region', async ({ page, request }) => {
 	const name = unique('e2e-region-board');
 	await signIn(page);
-	await page.goto('/dashboards/new');
+	await page.goto('/dashboards/new?about=set');
 	await settled(page);
 	await page.getByLabel('Name', { exact: true }).fill(name);
-	await page.getByLabel('Add a widget').selectOption('device_selection');
-	await page.getByRole('button', { name: 'Add', exact: true }).click();
-	await page.locator('#w0-region_id').selectOption('Americas > Central');
-	await page.getByRole('button', { name: 'Save' }).click();
+	await page.getByRole('button', { name: '+ Devices by filters' }).click();
+	await page.getByLabel('Region', { exact: true }).selectOption('Americas > Central');
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page).toHaveURL(/\/dashboards\/[0-9a-f-]{36}$/);
 	await settled(page);
 	const widget = page.locator('[data-widget="device_selection"]');

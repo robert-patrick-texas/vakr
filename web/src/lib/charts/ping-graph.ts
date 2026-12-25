@@ -195,7 +195,8 @@ function pingSeries(input: PingInput): uPlot.Series[] {
 			scale: 'loss',
 			stroke: palette.loss,
 			fill: palette.loss,
-			width: 1,
+			// No outline: a bar of 0% must leave no line.
+			width: 0,
 			paths: uPlot.paths.bars?.({ size: [0.9, 10, 2] }),
 			points: { show: false },
 			value: (_u, v) => formatValue(v, '%')

@@ -27,14 +27,16 @@ Example: `<KioskDashboard id={uuid} settings={{ refreshMs: null, window: '15m' }
 
 	interface Props {
 		id: string;
+		/** The device that a page for any device opens for. */
+		device?: string | null;
 		settings: BoardSettings;
 		position?: RotationPosition | null;
 		paused?: boolean;
 		onPause?: () => void;
 	}
 
-	const { id, settings, position = null, paused = false, onPause }: Props = $props();
-	const query = createQuery(() => dashboardViewQuery(id, settings.refreshMs));
+	const { id, device = null, settings, position = null, paused = false, onPause }: Props = $props();
+	const query = createQuery(() => dashboardViewQuery(id, settings.refreshMs, device));
 	const gone = $derived(query.error instanceof ApiFailure && query.error.kind === 'not_found');
 	const shown = $derived(
 		pageState(query, {
@@ -55,7 +57,7 @@ Example: `<KioskDashboard id={uuid} settings={{ refreshMs: null, window: '15m' }
 	</KioskNotice>
 {:else}
 	<KioskHeader
-		title={query.data?.name ?? 'Custom dashboard'}
+		title={[query.data?.name ?? 'Custom page', query.data?.device?.name].filter(Boolean).join(': ')}
 		updatedAt={query.dataUpdatedAt}
 		refreshMs={viewInterval(query.data, settings.refreshMs)}
 		{position}
@@ -64,7 +66,15 @@ Example: `<KioskDashboard id={uuid} settings={{ refreshMs: null, window: '15m' }
 	/>
 	<PageStatus state={shown} label="Dashboard">
 		{#snippet children(d)}
-			{#if d.widgets.length === 0}<p>This dashboard has no widgets yet.</p>{/if}
+			{#if d.widgets.length === 0}<p>This page has no sections yet.</p>{/if}
+			{#if d.about === 'device' && d.device === null}
+				<p class="notice t-message t-attention" data-testid="needs-device">
+					This page opens for one device. Add its ID to the address:
+					<code>?device=&lt;uuid&gt;</code>, or in a rotation
+					<code>dashboard:{d.dashboard_id}@&lt;uuid&gt;</code>. The page itself shows the whole
+					address.
+				</p>
+			{/if}
 			<PageBody view={d} stored range={{ preset: '24h' }}>
 				<SectionGrid sections={placedSections(d)} />
 			</PageBody>

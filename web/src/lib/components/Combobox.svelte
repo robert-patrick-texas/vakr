@@ -63,8 +63,9 @@ Example: `<Combobox label="Add devices" {options} onType={find} onPick={add} />`
 		clearTimeout(timer);
 		text = '';
 		open = false;
-		onType('');
+		// The owner looks the choice up among the options, which go with the text.
 		onPick(option.key);
+		onType('');
 		input.focus();
 	}
 
@@ -151,10 +152,12 @@ Example: `<Combobox label="Add devices" {options} onType={find} onPick={add} />`
 		display: inline-flex;
 		gap: 0.4rem;
 		align-items: center;
-		min-width: 0;
+		width: 22rem;
+		max-width: 100%;
 	}
 	input {
-		width: 22rem;
+		flex: 1;
+		min-width: 0;
 		padding: 0.2rem 0.5rem;
 	}
 	ul {

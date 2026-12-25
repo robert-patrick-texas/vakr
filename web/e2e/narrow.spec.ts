@@ -22,6 +22,9 @@ async function excess(page: Page): Promise<number> {
 	});
 }
 
+/** The editor of a new custom page. */
+const EDITOR = '/dashboards/new?about=set';
+
 /**
  * The list pages, the overview and the forms.
  *
@@ -36,7 +39,7 @@ function pages(): string[] {
 		`/sites/${sites['Chicago Data Center 1']}/edit`,
 		'/sites/regions/new',
 		`/sites/regions/${regions['Illinois']}/edit`,
-		'/dashboards/new'
+		EDITOR
 	];
 	const lists = ['/', '/devices', '/interfaces', '/wan', '/rankings', '/sites', '/high-priority'];
 	const browsing = `/devices?region=${regions['Illinois']}&site=${sites['Chicago Data Center 1']}`;
@@ -52,10 +55,9 @@ for (const width of [320, 375]) {
 		for (const path of pages()) {
 			await page.goto(path);
 			await settled(page);
-			if (path === '/dashboards/new') {
-				await page.getByLabel('Add a widget').selectOption('interface_selection');
-				await page.getByRole('button', { name: 'Add', exact: true }).click();
-			}
+			if (path === EDITOR)
+				for (const kind of ['Interfaces by filters', 'Devices on a plot', 'Stacked bands'])
+					await page.getByRole('button', { name: `+ ${kind}`, exact: true }).click();
 			const by = await excess(page);
 			if (by > 0) wide.push(`${path}: ${by} px`);
 		}

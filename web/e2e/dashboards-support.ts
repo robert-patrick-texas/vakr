@@ -42,17 +42,19 @@ export function sampleWidgets(): unknown[] {
  * @param request - Playwright's API context.
  * @param widgets - Widget bodies; `sampleWidgets()` by default.
  * @param refresh - Seconds between refreshes.
+ * @param about - A set of devices, or any device.
  * @returns The dashboard.
  */
 export async function newDashboard(
 	request: APIRequestContext,
 	widgets: unknown[] = sampleWidgets(),
-	refresh = 60
+	refresh = 60,
+	about: 'set' | 'device' = 'set'
 ): Promise<Made> {
 	const csrf = await adminCsrf(request);
 	const name = unique('board');
 	const made = await request.post('/api/v1/dashboards', {
-		data: { name, refresh_s: refresh, widgets },
+		data: { name, refresh_s: refresh, widgets, about },
 		headers: csrf
 	});
 	expect(made.status(), await made.text()).toBe(201);

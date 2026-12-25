@@ -24,7 +24,8 @@ Example: `<PingSection {view} number={2} deviceId={device.device_id} />`
 	import CollectorSwitch from './CollectorSwitch.svelte';
 	import { frameOf } from './page-frame.ts';
 	import { SectionChoice } from './section-choice.svelte.ts';
-	import { GRAPH_HEIGHT, withPreset } from './window.ts';
+	import { beside } from './section-tools.svelte.ts';
+	import { GRAPH_HEIGHT, inWindow } from './window.ts';
 
 	interface Props {
 		view: SectionView;
@@ -46,18 +47,20 @@ Example: `<PingSection {view} number={2} deviceId={device.device_id} />`
 		})
 	);
 	const height = $derived(GRAPH_HEIGHT[view.height]);
+	beside(() => who);
 </script>
 
-<div class="line">
+{#snippet who()}
 	<CollectorSwitch value={choice.who} together onChoose={choice.choose} />
-</div>
+{/snippet}
+
 <PageStatus
 	state={shown}
 	label="Reachability"
 	emptyText="No collector has latency data in this window."
 >
 	{#snippet children(answer)}
-		{const all = $derived(withPreset(answer, page().preset))}
+		{const all = $derived(inWindow(answer, page()))}
 		{const mine = $derived(all.positions.filter((p) => choice.who.includes(p.collector_id)))}
 		{const measured = $derived(mine.filter(hasReading))}
 		{#if view.kind === 'graph_numbers'}
@@ -101,10 +104,6 @@ Example: `<PingSection {view} number={2} deviceId={device.device_id} />`
 </PageStatus>
 
 <style>
-	.line {
-		display: flex;
-		justify-content: flex-end;
-	}
 	h3 {
 		width: max-content;
 		height: 1.5rem;

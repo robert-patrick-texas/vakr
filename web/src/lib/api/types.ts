@@ -153,3 +153,5 @@ export type Shadows = Schemas['Shadows'];
 export type SiteGraphView = Schemas['SiteGraphView'];
 export type VolumeBatchView = Schemas['VolumeBatchView'];
 export type VolumeView = Schemas['VolumeView'];
+/** A term of a selection of devices, as a section holds it (E.61 #7). */
+export type SectionTerm = NonNullable<Schemas['DevicesIn']['devices']>[number];

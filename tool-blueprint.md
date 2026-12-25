@@ -6467,7 +6467,7 @@ This round gives custom pages (ADR-041, E.61) their pages in the web UI: every k
 9. **The editor is the page itself,** at `/dashboards/{uuid}/edit`, for operators and admins. Each section has its controls above what it shows. The answer names each term of a selection (`selection.terms`), so a chip shows the name of today.
 10. **A preview follows the typing.** The sections that are complete go to `POST /dashboards/preview`; one that is not says what it lacks. A refused preview keeps the last good one, and says why.
 11. **A section moves in three ways:** by its handle with a pointer, with the arrow keys on that handle, and with two buttons. Each move says the new place. **Remove** takes a section off at once, and **Undo** stands in its place until the page is saved.
-12. **A version clash keeps what was typed.** The editor stays open with the draft. A person can save it as a new page, or open the version of the other person, which asks first.
+12. **A version clash keeps what was typed.** The editor stays open with the draft. A person can save it as a new page, or reload, which shows the version of the other person and drops the draft.
 13. **A copy starts from a template** (E.61 #18) or from another custom page. It opens in the editor and is stored with the first **Save**. The device page has the button **Copy to a custom page**, and the list of pages offers the same for each standard page.
 
 **The plots** (#14 to #20; E.60, MPOS-008, WEB-T09).

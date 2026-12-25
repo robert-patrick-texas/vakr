@@ -14,6 +14,7 @@ Example: `<ErrorsGraph id="…" name="Gi0/0/1" collector={null} points={150} hei
 	import { errorsQuery } from '#lib/query/reads-sections.ts';
 	import { completenessNotes, pageState } from '#lib/state/page-state.ts';
 	import { frameOf } from './page-frame.ts';
+	import { inWindow } from './window.ts';
 
 	interface Props {
 		/** Interface UUID. */
@@ -29,7 +30,10 @@ Example: `<ErrorsGraph id="…" name="Gi0/0/1" collector={null} points={150} hei
 	/** Room for the graph of the drops, under the errors. */
 	const DROPS = 90;
 	const page = frameOf();
-	const query = createQuery(() => errorsQuery(id, page().window, points, collector));
+	const query = createQuery(() => ({
+		...errorsQuery(id, page().window, points, collector),
+		select: (view) => inWindow(view, page())
+	}));
 	const shown = $derived(
 		pageState(query, {
 			isEmpty: (d) => d.available && !d.series.some((s) => s.points.some((p) => p.value !== null)),

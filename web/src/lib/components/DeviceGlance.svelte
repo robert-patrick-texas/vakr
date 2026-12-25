@@ -10,12 +10,11 @@ Example: `<DeviceGlance {row} {params} />`
 -->
 <script lang="ts">
 	import { page } from '$app/state';
-	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
+	import { createQuery } from '@tanstack/svelte-query';
 	import { masterZone } from '#lib/api/session.svelte.ts';
 	import type { DeviceRow } from '#lib/api/types.ts';
 	import { downWords, sinceWords } from '#lib/format/since.ts';
 	import NoteInPlace from '#lib/inventory/NoteInPlace.svelte';
-	import { deviceNotes } from '#lib/inventory/notes.ts';
 	import { deviceHref } from '#lib/links.ts';
 	import { deviceInterfacesQuery } from '#lib/query/reads.ts';
 	import type { GraphParams } from '#lib/query/reads-history.ts';
@@ -38,7 +37,6 @@ Example: `<DeviceGlance {row} {params} />`
 
 	const { row, params }: Props = $props();
 	const record = createQuery(() => deviceRecordQuery(row.device_id));
-	const notes = deviceNotes(useQueryClient(), () => row.device_id);
 	const interfaces = createQuery(() => deviceInterfacesQuery(row.device_id, { limit: FIRST }));
 	const shown = $derived(pageState(interfaces, { isEmpty: (d) => d.rows.length === 0 }));
 	const since = $derived.by(() => {
@@ -65,13 +63,13 @@ Example: `<DeviceGlance {row} {params} />`
 		<span>
 			tags
 			{#if record.data}
-				<NoteInPlace note="tags" of={row.name} record={record.data} {notes} />
+				<NoteInPlace kind="device" note="tags" of={row.name} record={record.data} />
 			{:else}{row.tags.join(', ') || '—'}{/if}
 		</span>
 		<span>
 			comment:
 			{#if record.data}
-				<NoteInPlace note="comment" of={row.name} record={record.data} {notes} />
+				<NoteInPlace kind="device" note="comment" of={row.name} record={record.data} />
 			{:else}{noteOf(pageState(record), () => '')}{/if}
 		</span>
 	</p>

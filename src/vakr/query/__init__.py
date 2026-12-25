@@ -60,7 +60,7 @@ from vakr.query.history import HistoryQueries
 from vakr.query.history_limits import RangePreset, RankingWindow
 from vakr.query.history_requests import GraphKind, GraphRequest, SourceChoice, TimeRange
 from vakr.query.jsonable import to_jsonable
-from vakr.query.listing import DeviceListRequest, DeviceSort, FreshnessFilter
+from vakr.query.listing import DeviceListRequest, DeviceSort, FreshnessFilter, StateFilter
 from vakr.query.overview import OverviewQueries
 from vakr.query.ranking_views import RankingRequest
 from vakr.query.rankings import RankingQueries
@@ -113,6 +113,7 @@ __all__ = [
     "Reading",
     "SourceChoice",
     "SourceUnavailableError",
+    "StateFilter",
     "StatusQueries",
     "StatusSource",
     "StatusView",

@@ -3,11 +3,12 @@
  * SEC-006, DB-003; Appendix E.56 #15, E.62 #23 to #25).
  *
  * Each change sends one field with the version that it is based on. The answer goes on the page at once,
- * and every list that shows the note is read again.
+ * and every list that shows the note is read again. The notes are those of one record for good: a page that
+ * goes on to another record makes new ones, so no text ever goes to a record that it was not typed for.
  *
  * @example
  * ```ts
- * const notes = deviceNotes(client, () => id);
+ * const notes = deviceNotes(client, id);
  * await notes.save('comment', 'rack 2', 7);
  * ```
  *
@@ -18,13 +19,13 @@ import { api, unwrap } from '#lib/api/client.ts';
 import { showSaved } from '#lib/query/records.ts';
 import { annotationQuery, deviceRecordQuery } from '#lib/query/reads-inventory.ts';
 import { names } from './bodies.ts';
-import type { Versioned } from './ValueInPlace.svelte';
+import type { Versioned } from './box-in-place.svelte.ts';
 
 /** The two notes that an operator writes. */
 export type Note = 'comment' | 'tags';
 
 /** What the notes of a record have in common. */
-interface Noted {
+export interface Noted {
 	id: string;
 	version: number;
 	comment: string;
@@ -40,12 +41,11 @@ export interface Notes {
 /**
  * One note of a record as text.
  *
- * @param record - The stored record; undefined while it is not read.
+ * @param record - The stored record.
  * @param note - Which note.
- * @returns The text with the record's version; null without a record.
+ * @returns The text with the record's version.
  */
-export function noteText(record: Noted | undefined, note: Note): Versioned | null {
-	if (!record) return null;
+export function noteText(record: Noted, note: Note): Versioned {
 	const value = note === 'tags' ? record.tags.join(', ') : record.comment;
 	return { value, version: record.version };
 }
@@ -81,7 +81,7 @@ function notesOf(
 ): Notes {
 	const shown = async (record: Noted, note: Note) => {
 		await showSaved(client, key, record);
-		return noteText(record, note) as Versioned;
+		return noteText(record, note);
 	};
 	return {
 		read: async (note) => shown(await get(), note),
@@ -97,19 +97,19 @@ function notesOf(
  * The notes of a device.
  *
  * @param client - The page's query client.
- * @param id - Gives the device's UUID.
+ * @param id - The device's UUID.
  * @returns The notes.
  */
-export function deviceNotes(client: QueryClient, id: () => string): Notes {
+export function deviceNotes(client: QueryClient, id: string): Notes {
 	return notesOf(
 		client,
 		'device-record',
 		['device', 'devices', 'dashboard-view'],
-		() => deviceRecordQuery(id()).queryFn(),
+		() => deviceRecordQuery(id).queryFn(),
 		(body) =>
 			unwrap(
 				api.PATCH('/api/v1/devices/{device_uuid}', {
-					params: { path: { device_uuid: id() } },
+					params: { path: { device_uuid: id } },
 					body
 				})
 			)
@@ -120,19 +120,19 @@ export function deviceNotes(client: QueryClient, id: () => string): Notes {
  * The notes of an interface.
  *
  * @param client - The page's query client.
- * @param id - Gives the interface's UUID.
+ * @param id - The interface's UUID.
  * @returns The notes.
  */
-export function interfaceNotes(client: QueryClient, id: () => string): Notes {
+export function interfaceNotes(client: QueryClient, id: string): Notes {
 	return notesOf(
 		client,
 		'annotation',
 		['interface', 'interfaces', 'device-interfaces', 'high-priority', 'wan', 'dashboard-view'],
-		() => annotationQuery(id()).queryFn(),
+		() => annotationQuery(id).queryFn(),
 		(body) =>
 			unwrap(
 				api.PATCH('/api/v1/interfaces/{interface_uuid}/annotation', {
-					params: { path: { interface_uuid: id() } },
+					params: { path: { interface_uuid: id } },
 					body
 				})
 			)

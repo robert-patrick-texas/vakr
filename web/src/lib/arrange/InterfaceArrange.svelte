@@ -20,7 +20,7 @@ Example: `<InterfaceArrange {deviceId} />`
 	import { orderedInterfacesQuery } from '#lib/query/reads-sites.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 	import Arrange from './Arrange.svelte';
-	import type { ArrangeRow, OrderSave } from './arranger.svelte.ts';
+	import type { ArrangeRow, OrderSave } from './parts.ts';
 
 	/** Interfaces in one change (E.49 #12). */
 	const MOST = 1000;

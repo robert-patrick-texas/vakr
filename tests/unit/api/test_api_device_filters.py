@@ -14,14 +14,15 @@ Example:
     $ uv run pytest tests/unit/api/test_api_device_filters.py
 """
 
+from collections import Counter
 from dataclasses import replace
 
 from tests.unit.api.api_testkit import ApiKit
-from vakr.domain.enums import InterestClass
+from vakr.domain.enums import AdminState, IcmpState, InterestClass, SnmpState
 from vakr.domain.interfaces import InterfaceAnnotation
 from vakr.domain.users import Role
-from vakr.query import DeviceListRequest, FreshnessFilter
-from vakr.query.listing import freshness_of
+from vakr.query import DeviceListRequest, FreshnessFilter, StateFilter
+from vakr.query.listing import freshness_of, state_of
 
 
 def names(client: object, **params: object) -> list[str]:
@@ -116,6 +117,48 @@ def test_freshness_of_classifies_rows_and_requests_default_to_no_filter() -> Non
     assert [freshness_of(r) for r in view.rows] == [FreshnessFilter.NEVER]
     assert DeviceListRequest().freshness == frozenset()
     assert DeviceListRequest().collector is None
+
+
+def test_e62_7_each_state_of_the_overview_opens_the_devices_that_it_counts() -> None:
+    """E.62 #7, UI-008: ``state`` puts each device in one figure, and the counts follow it.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = ApiKit.create()
+    fleet = kit.fleet
+    fleet.poll(fleet.device("dead"), icmp=IcmpState.UNREACHABLE, snmp=SnmpState.TIMEOUT)
+    fleet.poll(fleet.device("lossy"), icmp=IcmpState.IMPAIRED)
+    fleet.poll(fleet.device("deaf"), snmp=SnmpState.TIMEOUT)
+    fleet.poll(fleet.device("old"), ago=900)
+    fleet.poll(fleet.device("worked-on", own_admin_state=AdminState.MAINTENANCE))
+    fleet.device("off", own_admin_state=AdminState.DISABLED)
+    fleet.poll(fleet.device("well"))
+    client = kit.socket_client(Role.OPERATOR)
+    found = {state.value: names(client, state=state.value) for state in StateFilter}
+    assert {state: sorted(rows) for state, rows in found.items()} == {
+        "down": ["dead"], "degraded": ["deaf", "lossy"], "unknown": ["old"],
+        "maintenance": ["worked-on"], "ok": ["well"], "not_polled": ["off"],
+    }  # fmt: skip
+    counted = Counter[StateFilter]()
+    by_label = {r.status.label: r.status
+                for r in kit.context.overview.device_list(DeviceListRequest()).rows}  # fmt: skip
+    for s in client.get("/api/v1/overview").json()["devices"]["by_status"]:
+        counted[state_of(by_label[s["label"]])] += s["count"]
+    assert counted == {StateFilter(state): len(rows) for state, rows in found.items()}
+    both = client.get("/api/v1/devices", params={"state": ["down", "unknown"]}).json()
+    assert both["counts"] == {"attention": 2, "active": 0, "offline": 0}
+    # Latency against usual takes the same filters (E.60 #5).
+    slow = client.get("/api/v1/latency", params={"state": "down"}).json()
+    assert [row["name"] for row in slow["rows"]] == ["dead"]
+    bad = client.get("/api/v1/devices", params={"state": "purple"})
+    assert (bad.status_code, bad.json()["fields"][0]["field"]) == (422, "state.0")
 
 
 def test_ui017_a_device_lists_its_interfaces_by_interest_in_priority_order() -> None:

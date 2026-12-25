@@ -84,6 +84,38 @@ test('E.62 #21: Previous and Next go through the list that the person came from'
 	);
 });
 
+test('E.62 #21, S-9: a device that was opened by a search or by its address has no such buttons', async ({
+	page
+}) => {
+	const { devices } = fixtures();
+	await signIn(page);
+	const steps = page.getByRole('navigation', { name: 'The list you came from' });
+	const title = page.getByRole('heading', { level: 1 });
+	await page.goto('/devices?sort=name');
+	await settled(page);
+	await page.getByRole('link', { name: 'access2', exact: true }).click();
+	await steps.getByRole('link', { name: /Next/ }).click();
+	await expect(steps).toContainText('Devices, 2 of 10');
+	const box = page.getByLabel('Search devices, interfaces, sites, circuits');
+	await box.fill('branch7'); // it is in that list too
+	await box.press('Enter');
+	await expect(title).toHaveText('branch7');
+	await expect(steps).toHaveCount(0);
+	await page.goto(`/devices/${devices['branch9']}`);
+	await expect(title).toHaveText('branch9');
+	await expect(steps).toHaveCount(0);
+	// Back, and a reload, come to a page that was opened from the list.
+	await page.goBack();
+	await page.goBack();
+	await expect(title).toHaveText('access10');
+	await expect(steps).toContainText('Devices, 2 of 10');
+	await page.reload();
+	await expect(steps).toContainText('Devices, 2 of 10');
+	await page.goBack();
+	await expect(title).toHaveText('access2');
+	await expect(steps).toContainText('Devices, 1 of 10');
+});
+
 test('E.62 #21: what was opened or said on one device does not follow to the next', async ({
 	page
 }) => {

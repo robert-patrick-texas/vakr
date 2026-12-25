@@ -5,7 +5,8 @@ The devices of a site as a narrow list, one of them chosen (UI-005, UI-009, UI-0
 
 The list is one stop of the Tab key: the arrow keys go from row to row, and the device under the
 keyboard is chosen a moment later. A line that opens holds many devices of one kind. The state is
-narrow: "✖ Down" in red, else the sign, with the reason under the name.
+narrow: "✖ Down" in red, else the sign, with the reason under the name. The name has the whole width where it
+needs it: the loss and the delay then go under it. A name that is longer still is cut in its middle.
 
 Example: `<DeviceList {groups} {chosen} onChoose={pick} isOpen={…} onToggle={…} />`
 -->
@@ -17,6 +18,7 @@ Example: `<DeviceList {groups} {chosen} onChoose={pick} isOpen={…} onToggle={�
 	import type { DeviceGroup } from '#lib/sites/groups.ts';
 	import { inTrouble } from '#lib/sites/groups.ts';
 	import GroupLine from './GroupLine.svelte';
+	import MiddleCut from './MiddleCut.svelte';
 
 	/** How long the keyboard rests on a row before the device is read. */
 	const REST_MS = 250;
@@ -66,11 +68,15 @@ Example: `<DeviceList {groups} {chosen} onChoose={pick} isOpen={…} onToggle={�
 						{r.status.label}
 					</span>{/if}
 			</span>
-			<span class="name">
-				<span title={r.name}>
-					{#if r.key_device}<span aria-hidden="true">★ </span><span class="sr-only">
+			<span class="facts">
+				<span class="name">
+					{#if r.key_device}<span aria-hidden="true">★&nbsp;</span><span class="sr-only">
 							Key device
-						</span>{/if}{r.name}
+						</span>{/if}<MiddleCut text={r.name} />
+				</span>
+				<span class="nums">
+					<span class="num">{r.loss.value === null ? '—' : r.loss.text}</span>
+					<span class="num">{r.latency.value === null ? '—' : r.latency.text}</span>
 				</span>
 				{#if inTrouble(r) && r.status.color !== 'red'}
 					<span class="why" aria-hidden="true">
@@ -78,8 +84,6 @@ Example: `<DeviceList {groups} {chosen} onChoose={pick} isOpen={…} onToggle={�
 					</span>
 				{/if}
 			</span>
-			<span class="num">{r.loss.value === null ? '—' : r.loss.text}</span>
-			<span class="num">{r.latency.value === null ? '—' : r.latency.text}</span>
 		</button>
 	</li>
 {/snippet}
@@ -119,7 +123,7 @@ Example: `<DeviceList {groups} {chosen} onChoose={pick} isOpen={…} onToggle={�
 	}
 	.device {
 		display: grid;
-		grid-template-columns: 3.9rem minmax(0, 1fr) max-content max-content;
+		grid-template-columns: 3.9rem minmax(0, 1fr);
 		gap: 0.5rem;
 		align-items: center;
 		width: 100%;
@@ -156,16 +160,27 @@ Example: `<DeviceList {groups} {chosen} onChoose={pick} isOpen={…} onToggle={�
 	.gray {
 		color: var(--ink-neutral);
 	}
-	.name > span {
-		display: block;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+	/* The numbers stand beside a short name, and go under one that needs their room. */
+	.facts {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 0.6rem;
+		min-width: 0;
 	}
-	.name > span > span {
-		display: inline;
+	.name {
+		display: flex;
+		flex: 1 1 auto;
+		min-width: 0;
+		max-width: 100%;
+	}
+	.nums {
+		display: flex;
+		flex: none;
+		gap: 0.6rem;
+		margin-left: auto;
 	}
 	.why {
+		width: 100%;
 		color: var(--ink-secondary);
 		font-size: 0.87em;
 	}

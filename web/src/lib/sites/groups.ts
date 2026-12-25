@@ -3,7 +3,9 @@
  *
  * Up to 30 devices are one list. With more, the devices in trouble come first, and more than five of
  * one kind with the same fault are one line. The key devices with no trouble follow, and then one
- * closed line for each kind. A closed line says how many it holds, so nothing is hidden without a word.
+ * closed line for each kind. The devices that nobody polls stand last, in lines of their own: they are in
+ * no trouble, and nobody knows that they are OK. A closed line says how many it holds, so nothing is hidden
+ * without a word.
  *
  * @example
  * ```ts
@@ -86,6 +88,14 @@ export function sorted(rows: readonly DeviceRow[], sort: SiteSort): DeviceRow[] 
 export const inTrouble = (row: DeviceRow): boolean => row.status.bucket === 'attention';
 
 /**
+ * Tell whether vakr leaves a device alone: it is disabled, retired or in maintenance.
+ *
+ * @param row - The device.
+ * @returns True in the Offline bucket.
+ */
+export const notPolled = (row: DeviceRow): boolean => row.status.bucket === 'offline';
+
+/**
  * Name the kind of a device.
  *
  * @param row - The device.
@@ -156,7 +166,7 @@ export function folded(rows: readonly DeviceRow[], sort: SiteSort, find: string)
 	);
 	if (list.length === 0) return [];
 	if (rows.length <= ONE_LIST) return [{ key: 'all', title: null, heading: null, rows: list }];
-	const calm = list.filter((r) => !inTrouble(r));
+	const calm = list.filter((r) => !inTrouble(r) && !notPolled(r));
 	const key = calm.filter((r) => r.key_device);
 	const groups = troubleGroups(list.filter(inTrouble));
 	if (key.length > 0)
@@ -175,6 +185,14 @@ export function folded(rows: readonly DeviceRow[], sort: SiteSort, find: string)
 			heading: null,
 			rows: some
 		});
+	// The device list has them by severity, so Maintenance and Disabled keep one order.
+	for (const [label, some] of Map.groupBy(list.filter(notPolled), (r) => r.status.label))
+		groups.push({
+			key: `offline ${label}`,
+			title: `${some.length} ${some.length === 1 ? 'device' : 'devices'}`,
+			heading: null,
+			rows: some
+		});
 	return groups;
 }
 
@@ -183,11 +201,17 @@ export function folded(rows: readonly DeviceRow[], sort: SiteSort, find: string)
  *
  * @param held - The parts as they stood.
  * @param rows - The devices of the newest answer.
+ * @param keep - Devices that stay even when they left, for somebody types in a box of them.
  * @returns The same parts with the new rows.
  */
-export function refreshed(held: readonly DeviceGroup[], rows: readonly DeviceRow[]): DeviceGroup[] {
+export function refreshed(
+	held: readonly DeviceGroup[],
+	rows: readonly DeviceRow[],
+	keep: readonly (string | null)[] = []
+): DeviceGroup[] {
 	const now = new Map(rows.map((r) => [r.device_id, r]));
-	return held.map((g) => ({ ...g, rows: g.rows.flatMap((r) => now.get(r.device_id) ?? []) }));
+	const renewed = (r: DeviceRow) => now.get(r.device_id) ?? (keep.includes(r.device_id) ? [r] : []);
+	return held.map((g) => ({ ...g, rows: g.rows.flatMap(renewed) }));
 }
 
 /**

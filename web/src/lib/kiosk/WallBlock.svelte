@@ -15,14 +15,16 @@ Example: `<WallBlock title="WAN circuits, fullest first"><tr data-fit>…</tr></
 		title: string;
 		/** Rows that the answer itself does not have, beyond those that did not fit. */
 		more?: number;
-		/** Rows of the block, each with `data-fit`. */
+		/** What the count in the heading counts, where it is not the rows, such as `devices`. */
+		of?: string;
+		/** Rows of the block, each with `data-fit`, and `data-count` where one stands for many. */
 		children: Snippet;
 		/** Always shown, under the rows. */
 		foot?: Snippet;
 		testid?: string;
 	}
 
-	const { title, more = 0, children, foot, testid }: Props = $props();
+	const { title, more = 0, of, children, foot, testid }: Props = $props();
 	const id = $props.id();
 	let hidden = $state(0);
 	const rest = $derived(hidden + more);
@@ -30,8 +32,8 @@ Example: `<WallBlock title="WAN circuits, fullest first"><tr data-fit>…</tr></
 
 <section class="block t-panel" aria-labelledby={id} data-testid={testid}>
 	<h2 {id}>
-		{title}
-		{#if rest > 0}<span class="muted">and {rest} more</span>{/if}
+		<span class="title">{title}</span>
+		{#if rest > 0}<span class="muted rest">and {rest} more{of ? ` ${of}` : ''}</span>{/if}
 	</h2>
 	<div class="rows" {@attach fitRows((n) => (hidden = n))}>{@render children()}</div>
 	{@render foot?.()}
@@ -46,14 +48,22 @@ Example: `<WallBlock title="WAN circuits, fullest first"><tr data-fit>…</tr></
 		padding: 0.3em 0.6em;
 		overflow: hidden;
 	}
+	/* The count is whole; the title gives way. */
 	h2 {
+		display: flex;
+		gap: 0.3em;
+		align-items: baseline;
 		margin: 0 0 0.15em;
-		overflow: hidden;
-		font-size: 1.1em;
-		text-overflow: ellipsis;
+		font-size: 1.02em;
 		white-space: nowrap;
 	}
-	h2 span {
+	.title {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.rest {
+		flex: none;
 		font-size: 0.85em;
 		font-weight: 400;
 	}

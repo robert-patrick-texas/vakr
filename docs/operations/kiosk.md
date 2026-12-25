@@ -26,7 +26,7 @@ The four built-in dashboards of the [web UI](web-ui.md), without the navigation 
 
 Nobody scrolls a wall, so its tables have fewer columns than the pages and fit a screen 1265 pixels wide ([E.59](../../tool-blueprint.md#e59-lists-of-devices-interfaces-and-circuits)). The interface tables leave out packets, addresses and `ifIndex`. The devices leave out collector and interval. The WAN circuits leave out the small graph. The pages show all of them.
 
-**The overview is one screen** from 1366 × 768 up, and never scrolls. Each block shows as many rows as fit, the worst first, and its heading says how many more there are. The other dashboards have the whole lists, so a rotation of the four shows everything.
+**The overview is one screen** from 1366 × 768 up, and never scrolls. Each block shows as many rows as fit, the worst first, and its heading says how many more devices, sites or ports there are. Where a name is too long for its place, its middle is cut; the state and the use are always whole. The other dashboards have the whole lists, so a rotation of the four shows everything.
 
 Each dashboard says when its data arrived, in the master time zone, and how often it refreshes: "Data as of 14:05:09 EST · refreshes every 30 s". A refresh updates the rows in place; nothing flashes or reloads. After `time.timezone` changes, reload each display: it keeps the old zone until then.
 

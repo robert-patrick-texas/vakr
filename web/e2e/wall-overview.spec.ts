@@ -7,6 +7,7 @@ import { asEnterprise } from './enterprise.ts';
 import { newToken, setUp, shown } from './kiosk-support.ts';
 import { sideways } from './laptop-support.ts';
 import { expect, test } from './support.ts';
+import { LONGER, WORDS, longNames } from './wide-rows.ts';
 
 const SCREENS = [
 	{ width: 1920, height: 1080 },
@@ -76,6 +77,76 @@ test('E.62 #26: what does not fit is counted, and the worst comes first', async 
 	await expect(page.getByTestId('wall-devices').locator('tbody tr').first()).toContainText(
 		'branch3'
 	);
+});
+
+test('E.62 #26, S-5: with long names and ports down, the names give way and no state is cut', async ({
+	page,
+	request
+}) => {
+	const { token } = await newToken(request);
+	await setUp(page, token);
+	const cut: string[] = [];
+	for (const [screen, word] of SCREENS.flatMap((s) => WORDS.map((w) => [s, w] as const))) {
+		await page.setViewportSize(screen);
+		await longNames(page, word, LONGER);
+		await page.goto('/kiosk/overview');
+		await shown(page);
+		await expect(page.locator('[data-link]', { hasText: word }).first()).toBeVisible();
+		// A short name has the room that it needs, and is whole.
+		const short = page.getByTestId('wall-devices').locator('.cut[title="branch3"]');
+		expect(await short.locator('.head').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+		expect(await short.locator('.tail').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+		const found = await page.locator('main section tr:visible').evaluateAll((rows) =>
+			rows.flatMap((row) => {
+				const block = row.closest('section') as HTMLElement;
+				const edge = block.getBoundingClientRect().right;
+				const title = block.querySelector('h2')?.textContent.trim();
+				const cells = [...row.querySelectorAll('td')];
+				return cells
+					.filter((cell) => {
+						const wide = cell.getBoundingClientRect().right > edge + 0.5;
+						// A name may be cut, with "…"; the other cells are whole.
+						const lost = !cell.matches('.cut') && cell.scrollWidth > cell.clientWidth + 1;
+						return wide || lost;
+					})
+					.map((cell) => `${title}: ${cell.textContent.trim().slice(0, 30)}`);
+			})
+		);
+		cut.push(...found.map((f) => `${screen.width}, ${word}, ${f}`));
+	}
+	expect([...new Set(cut)]).toEqual([]);
+	// What is left of a name is still a name: both of its ends.
+	await page.setViewportSize({ width: 1366, height: 768 });
+	const names = page.locator('section', { hasText: 'High-priority interfaces' }).locator('td.both');
+	const box = await names.first().boundingBox();
+	expect(box?.width).toBeGreaterThan(110);
+	const tail = names.first().locator('.tail');
+	await expect(tail).toHaveText(LONGER.slice(-8));
+	expect(await tail.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+test('E.62 #26, S-9: the heading counts the devices that did not fit, not the lines', async ({
+	page,
+	request
+}) => {
+	const { token } = await newToken(request);
+	await setUp(page, token);
+	await asEnterprise(page);
+	await page.setViewportSize({ width: 1366, height: 768 });
+	await page.goto('/kiosk/overview');
+	await shown(page);
+	const block = page.getByTestId('wall-devices');
+	const counts = async (rows: string) =>
+		(
+			await block
+				.locator(rows)
+				.evaluateAll((all) => all.map((r) => Number((r as HTMLElement).dataset['count'])))
+		).reduce((n, one) => n + one, 0);
+	await page.setViewportSize({ width: 1366, height: 560 });
+	await expect(block.locator('tbody tr[hidden]')).not.toHaveCount(0);
+	const hidden = await counts('tbody tr[hidden]');
+	expect(hidden + (await counts('tbody tr:not([hidden])'))).toBe(185);
+	await expect(block.getByRole('heading')).toContainText(`and ${hidden} more devices`);
 });
 
 test('E.62 #27, DASH-T06: two requests for each refresh, and a wrong view is refused in words', async ({

@@ -4,7 +4,9 @@ The devices of one site: **Split** has the list at the left and the chosen devic
 opens a device in its place (UI-005, UI-009, UI-013; Appendix E.62 #9 to #12, #15 and #18).
 
 The address holds the view, the order and the chosen device; the browser keeps the view. The list keeps
-its order while a person is in it. **Arrange** is there in our order alone, and says so elsewhere.
+its order while a person is in it, and so does the chosen device while a person is in its panel or types in
+a box there. A choice that would take an open box away waits until the box is saved. **Arrange** is there in
+our order alone, and says so elsewhere.
 
 Example: `<SiteDevices site={site} answer={devices} />`
 -->
@@ -14,18 +16,27 @@ Example: `<SiteDevices site={site} answer={devices} />`
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { announce } from '#lib/a11y/announce.svelte.ts';
 	import { canSetOrder } from '#lib/api/session.svelte.ts';
-	import type { SiteOut } from '#lib/api/types.ts';
+	import type { DeviceRow, SiteOut } from '#lib/api/types.ts';
 	import SiteArrange from '#lib/arrange/SiteArrange.svelte';
 	import { devicesHref, query as qs } from '#lib/links.ts';
 	import type { SiteDevices as Answer } from '#lib/query/reads-sites.ts';
-	import { SHOWN_AT_ONCE, SITE_SORTS, folded, type DeviceGroup } from '#lib/sites/groups.ts';
-	import { HeldList } from '#lib/sites/held.svelte.ts';
+	import {
+		SHOWN_AT_ONCE,
+		SITE_SORTS,
+		folded,
+		refreshed,
+		sameOrder,
+		type DeviceGroup
+	} from '#lib/sites/groups.ts';
+	import { Held, Presence } from '#lib/sites/held.svelte.ts';
 	import { asChoice, keepChoice, keptChoice } from '#lib/state/choice.ts';
+	import { leaveFor, leaving } from '#lib/state/leaving.svelte.ts';
 	import { rangeParams, readRange } from '#lib/state/range.ts';
 	import { leavesTrail, type TrailRow } from '#lib/state/trail.ts';
 	import DeviceGlance from './DeviceGlance.svelte';
 	import DeviceList from './DeviceList.svelte';
 	import DeviceRows from './DeviceRows.svelte';
+	import OrderHeld from './OrderHeld.svelte';
 	import ViewSwitch from './ViewSwitch.svelte';
 
 	const VIEWS = [
@@ -64,10 +75,17 @@ Example: `<SiteDevices site={site} answer={devices} />`
 	const range = $derived(rangeParams(readRange(params)));
 	let find = $state('');
 	let arranging = $state(false);
-	const list = new HeldList(
-		() => folded(answer.rows, sort, find),
-		() => answer.rows,
-		() => `${sort} ${find}`
+	const byId = $derived(new Map(answer.rows.map((r) => [r.device_id, r])));
+	const inList = new Presence();
+	const inPanel = new Presence();
+	const list = new Held<DeviceGroup[]>(
+		{
+			fresh: () => folded(answer.rows, sort, find),
+			renewed: (held) => refreshed(held, answer.rows, leaving.records),
+			same: sameOrder,
+			choice: () => `${sort} ${find}`
+		},
+		() => inList.inside || leaving.open
 	);
 	const open = new SvelteSet<string>();
 	const more = new SvelteMap<string, number>();
@@ -78,39 +96,40 @@ Example: `<SiteDevices site={site} answer={devices} />`
 	const lists = {
 		isOpen,
 		shownOf,
-		onToggle: (g: DeviceGroup) => void (open.delete(g.key) || open.add(g.key)),
+		onToggle: (g: DeviceGroup) => void leaveFor(() => void (open.delete(g.key) || open.add(g.key))),
 		onMore: (g: DeviceGroup) => void more.set(g.key, shownOf(g) + SHOWN_AT_ONCE)
 	};
-	const byId = $derived(new Map(answer.rows.map((r) => [r.device_id, r])));
 	const asked = $derived(byId.get(params.get('device') ?? '') ?? null);
-	const first = $derived((list.groups.find(isOpen) ?? list.groups[0])?.rows[0] ?? null);
-	/** Split always shows one device: the first of the list until a person chooses. */
-	const chosen = $derived(view === 'split' ? (asked ?? first) : asked);
+	const first = $derived((list.value.find(isOpen) ?? list.value[0])?.rows[0] ?? null);
+	// Split always shows one device: the first of the list until a person chooses. It stays while a person is
+	// in its panel: a refresh never puts another device under the hands of somebody who types.
+	const panel = new Held<DeviceRow | null>(
+		{
+			fresh: () => (view === 'split' ? (asked ?? first) : asked),
+			renewed: (row) => row && (byId.get(row.device_id) ?? row),
+			same: (a, b) => a?.device_id === b?.device_id,
+			choice: () => `${view} ${params.get('device') ?? ''}`
+		},
+		() => inPanel.inside || leaving.open
+	);
+	const chosen = $derived(panel.value);
 	const words = $derived(SITE_SORTS.find(([s]) => s === sort)?.[1] ?? '');
-	const found = $derived(list.groups.reduce((n, g) => n + g.rows.length, 0));
+	const found = $derived(list.value.reduce((n, g) => n + g.rows.length, 0));
 
 	/**
-	 * Write a choice to the address, and keep the rest of it.
+	 * Write a choice to the address, and keep the rest of it. An open box is saved first.
 	 *
 	 * @param next - The parts that change; null takes one away.
+	 * @param also - What else changes with it.
 	 */
-	function navigate(next: Record<string, string | null>): void {
-		const now = Object.fromEntries(params.entries());
-		void goto(`/sites/${site.id}${qs({ ...now, ...next })}`, { replace: true, reset: false });
+	function navigate(next: Record<string, string | null>, also?: () => void): void {
+		void leaveFor(() => {
+			also?.();
+			const now = Object.fromEntries(params.entries());
+			void goto(`/sites/${site.id}${qs({ ...now, ...next })}`, { replace: true, reset: false });
+		});
 	}
 </script>
-
-<!-- Below the list and in sight: above it, it would push the rows from under the pointer. -->
-{#snippet held()}
-	<p class="held" role="status" data-testid="order-held">
-		{#if list.waits}
-			<span class="t-panel">
-				The order is held while you are in the list.
-				<button type="button" onclick={list.renew}>Show the new order</button>
-			</span>
-		{/if}
-	</p>
-{/snippet}
 
 <div class="tools">
 	<h2 id="devices-h">Devices</h2>
@@ -119,9 +138,10 @@ Example: `<SiteDevices site={site} answer={devices} />`
 		choices={VIEWS}
 		value={view}
 		onChoose={(next) => {
-			kept = next;
-			keepChoice(VIEW_KEY, next);
-			navigate({ view: next });
+			navigate({ view: next }, () => {
+				kept = next;
+				keepChoice(VIEW_KEY, next);
+			});
 		}}
 	/>
 	<ViewSwitch
@@ -129,8 +149,7 @@ Example: `<SiteDevices site={site} answer={devices} />`
 		choices={SITE_SORTS}
 		value={sort}
 		onChoose={(next) => {
-			arranging = false;
-			navigate({ sort: next === 'worst' ? null : next });
+			navigate({ sort: next === 'worst' ? null : next }, () => (arranging = false));
 		}}
 	/>
 	<label class="find">
@@ -139,7 +158,8 @@ Example: `<SiteDevices site={site} answer={devices} />`
 			type="search"
 			placeholder="Find a device here"
 			maxlength="256"
-			bind:value={find}
+			value={find}
+			oninput={({ currentTarget }) => void leaveFor(() => (find = currentTarget.value))}
 			disabled={arranging}
 		/>
 	</label>
@@ -159,7 +179,7 @@ Example: `<SiteDevices site={site} answer={devices} />`
 				aria-disabled={sort !== 'ours'}
 				aria-describedby={sort === 'ours' ? undefined : 'arrange-why'}
 				onclick={() => {
-					if (sort === 'ours') arranging = !arranging;
+					if (sort === 'ours') void leaveFor(() => (arranging = !arranging));
 					else announce('Arrange works in our order.');
 				}}
 			>
@@ -183,36 +203,38 @@ Example: `<SiteDevices site={site} answer={devices} />`
 		{@attach leavesTrail('device', () => ({
 			label: `${words} at ${site.name}`,
 			href: `/sites/${site.id}${page.url.search}`,
-			rows: list.groups.flatMap((g) => g.rows.map((r): TrailRow => [r.device_id, r.name]))
+			rows: list.value.flatMap((g) => g.rows.map((r): TrailRow => [r.device_id, r.name]))
 		}))}
 	>
 		{#if view === 'split'}
 			<div class="split">
-				<div {@attach list.watch}>
+				<div {@attach inList.watch}>
 					<DeviceList
-						groups={list.groups}
+						groups={list.value}
 						chosen={chosen?.device_id ?? null}
 						onChoose={(device) => navigate({ device })}
 						{...lists}
 					/>
-					{@render held()}
+					<OrderHeld {list} />
 				</div>
-				{#if chosen}
-					{#key chosen.device_id}
-						<div class="t-panel card"><DeviceGlance row={chosen} params={range} /></div>
-					{/key}
-				{/if}
+				<div {@attach inPanel.watch}>
+					{#if chosen}
+						{#key chosen.device_id}
+							<div class="t-panel card"><DeviceGlance row={chosen} params={range} /></div>
+						{/key}
+					{/if}
+				</div>
 			</div>
 		{:else}
-			<div {@attach list.watch}>
+			<div {@attach inList.watch}>
 				<DeviceRows
-					groups={list.groups}
+					groups={list.value}
 					chosen={chosen?.device_id ?? null}
 					params={range}
 					onChoose={(device) => navigate({ device })}
 					{...lists}
 				/>
-				{@render held()}
+				<OrderHeld {list} />
 			</div>
 		{/if}
 	</div>
@@ -244,20 +266,6 @@ Example: `<SiteDevices site={site} answer={devices} />`
 	}
 	[aria-disabled='true'] {
 		opacity: 0.65;
-	}
-	.held {
-		position: sticky;
-		bottom: 0.3rem;
-		margin: 0;
-		font-size: 0.87rem;
-	}
-	.held span {
-		display: inline-block;
-		margin-top: 0.3rem;
-		padding: 0.2rem 0.6rem;
-	}
-	.held button {
-		padding: 0.1rem 0.5rem;
 	}
 	.split {
 		display: grid;

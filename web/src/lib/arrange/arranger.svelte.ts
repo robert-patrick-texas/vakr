@@ -2,9 +2,10 @@
  * What an arranged list does with a move: on the screen, to vakr, and back (UI-005, UI-011, LIFE-007,
  * DB-003; Appendix E.62 #15 to #17).
  *
- * A move is saved at once, in one request, with a way to undo it. While a row is lifted, or a save is on
- * its way, the list shows the order to come; when the save ends, it shows the rows that were read again.
- * After a refusal those are the rows as somebody else left them.
+ * A move is saved at once, in one request, with a way to undo it. From the moment that a row is lifted the
+ * list keeps the rows as they stood then: its place and the numbers that the request names both rest on what
+ * the screen showed, so another person's change is refused and never written over. When the save ends, the
+ * list shows the rows that were read again. After a refusal those are the rows as somebody else left them.
  *
  * @example
  * ```ts
@@ -15,37 +16,17 @@
  * @packageDocumentation
  */
 import { announce } from '#lib/a11y/announce.svelte.ts';
-import { moved, numbersFor, seenFor, type Placeable } from './moves.ts';
+import { follow, placeAt } from './dragging.ts';
+import { moved, numbersFor, seenFor } from './moves.ts';
+import type { ArrangeRow, ArrangerParts, OrderSave } from './parts.ts';
 import { orderRefusal } from './refusal.ts';
-
-/** A row with what stands beside its name. */
-export interface ArrangeRow extends Placeable {
-	/** A few words, such as its kind or its description. */
-	about: string;
-}
-
-/** One change: the new numbers, and those that the page showed. */
-export interface OrderSave {
-	numbers: Record<string, number | null>;
-	seen: Record<string, number | null>;
-}
-
-/** Where a list comes from and goes to. */
-export interface ArrangerParts {
-	/** Every row in our order, band by band. */
-	rows: () => ArrangeRow[];
-	/** The most rows that one request may name. */
-	most: () => number;
-	/** Sends a change, and reads the rows again before it ends, also when it is refused. */
-	save: () => (change: OrderSave) => Promise<void>;
-	/** Puts the keyboard on a control of a row. */
-	focus: (id: string, control: string) => Promise<void>;
-}
 
 /** The state of one arranged list. */
 export class Arranger {
 	readonly #parts: ArrangerParts;
 	#draft = $state.raw<ArrangeRow[] | null>(null);
+	/** The rows as they stood when a row was lifted. */
+	#from = $state.raw<ArrangeRow[] | null>(null);
 	/** The row that is lifted by a key or dragged. */
 	lifted = $state<string | null>(null);
 	/** A save is on its way. */
@@ -69,10 +50,20 @@ export class Arranger {
 	/**
 	 * The rows as the screen shows them.
 	 *
-	 * @returns The order to come while there is one, else the stored one.
+	 * @returns The order to come while there is one, else the stored one, which stands still while a row is
+	 * lifted.
 	 */
 	get list(): ArrangeRow[] {
-		return this.#draft ?? this.#parts.rows();
+		return this.#draft ?? this.#shown;
+	}
+
+	/**
+	 * The stored order that the screen shows.
+	 *
+	 * @returns The rows from the moment of lifting, or the newest ones.
+	 */
+	get #shown(): ArrangeRow[] {
+		return this.#from ?? this.#parts.rows();
 	}
 
 	/**
@@ -120,11 +111,12 @@ export class Arranger {
 		} catch (error) {
 			this.said = null;
 			this.undo = null;
-			const nameOf = (id: string) => this.#parts.rows().find((r) => r.id === id)?.name;
+			// By the rows that the change rests on: a device that moved away is in no list that is read now.
+			const nameOf = (id: string) => change.rows.find((r) => r.id === id)?.name;
 			this.refused = orderRefusal(error, nameOf);
 			announce(`Not saved. ${this.refused}`);
 		} finally {
-			this.#draft = null;
+			this.#draft = this.#from = null;
 			this.busy = false;
 		}
 	}
@@ -138,7 +130,8 @@ export class Arranger {
 	 * @returns When it is saved or refused, and the keyboard is back.
 	 */
 	async moveTo(row: ArrangeRow, place: number, control: string): Promise<void> {
-		const rows = this.#parts.rows().map((r, i) => (r.number === null ? { ...r, rank: i } : r));
+		const shown = this.#shown;
+		const rows = shown.map((r, i) => (r.number === null ? { ...r, rank: i } : r));
 		const next = moved(rows, row.id, place);
 		const band = this.bandOf(row, next);
 		const numbers = numbersFor(band, row.id);
@@ -146,25 +139,81 @@ export class Arranger {
 		const changes = Object.keys(numbers);
 		const most = this.#parts.most();
 		if (changes.length === 0 || changes.length > most) {
-			this.#draft = null;
+			this.#draft = this.#from = null;
 			if (changes.length > 0) this.refused = `A row can move to the first ${most} places.`;
 			announce(this.refused ?? `${row.name} stays at place ${at}.`);
 			return this.#parts.focus(row.id, control);
 		}
 		this.#draft = next;
-		const seen = seenFor(this.bandOf(row, rows), numbers, most);
-		const before = Object.fromEntries(changes.map((id) => [id, seen[id] ?? null]));
-		const back = { numbers: before, seen: { ...seen, ...numbers } };
+		this.#from = shown;
 		void this.#parts.focus(row.id, control);
 		const words = `${row.name} is at place ${at} of ${band.length} now. Saved.`;
-		await this.#send({ numbers, seen }, words, back);
+		await this.#change(this.bandOf(row, rows), numbers, words);
 		await this.#parts.focus(row.id, control);
+	}
+
+	/**
+	 * Send numbers with what the page showed, and note how to undo them.
+	 *
+	 * @param rows - The rows that the change rests on.
+	 * @param numbers - The numbers that change.
+	 * @param words - What to say when they are saved.
+	 */
+	async #change(
+		rows: readonly ArrangeRow[],
+		numbers: OrderSave['numbers'],
+		words: string
+	): Promise<void> {
+		const seen = seenFor(rows, numbers, this.#parts.most());
+		const before = Object.fromEntries(Object.keys(numbers).map((id) => [id, seen[id] ?? null]));
+		const back = { numbers: before, seen: { ...seen, ...numbers }, rows };
+		await this.#send({ numbers, seen, rows }, words, back);
+	}
+
+	/**
+	 * How many rows have a number of our order.
+	 *
+	 * @returns The count; without one the standard order stands.
+	 */
+	get numbered(): number {
+		return this.list.filter((r) => r.number !== null).length;
+	}
+
+	/**
+	 * Take every number away, so that the standard order comes back, with a way to undo it.
+	 *
+	 * @returns When it is saved or refused.
+	 */
+	clear = async (): Promise<void> => {
+		const rows = this.#shown;
+		const most = this.#parts.most();
+		if (this.busy || this.lifted !== null) return;
+		if (this.numbered === 0)
+			return void announce('No row has a number: this is the standard order.');
+		if (this.numbered > most) {
+			this.refused = `${this.numbered} rows have a number, and one change clears ${most} at most.`;
+			return void announce(`Not saved. ${this.refused}`);
+		}
+		const numbers = Object.fromEntries(
+			rows.filter((r) => r.number !== null).map((r) => [r.id, null])
+		);
+		await this.#change(rows, numbers, 'Our order is cleared. The standard order is back.');
+	};
+
+	/**
+	 * Lift a row, and keep every row as it stands now.
+	 *
+	 * @param row - The row.
+	 */
+	#lift(row: ArrangeRow): void {
+		this.#from = this.#parts.rows();
+		this.lifted = row.id;
 	}
 
 	/** Put a lifted row back where it was. */
 	#putBack(): void {
 		this.lifted = null;
-		this.#draft = null;
+		this.#draft = this.#from = null;
 	}
 
 	/**
@@ -184,7 +233,7 @@ export class Arranger {
 			this.lifted = null;
 			void this.moveTo(row, place, 'handle');
 		} else if (press) {
-			this.lifted = row.id;
+			this.#lift(row);
 			announce(`${row.name} is lifted. The arrow keys move it, Space puts it down.`);
 		} else if (step) {
 			this.#shift(row, step);
@@ -217,28 +266,23 @@ export class Arranger {
 	 * @param row - The row.
 	 */
 	drag(event: PointerEvent, row: ArrangeRow): void {
-		if (event.button !== 0 || this.busy) return;
+		if (event.button !== 0 || this.busy || this.lifted !== null) return;
+		this.#lift(row);
 		const from = this.placeOf(row);
-		const over = (e: PointerEvent) => {
-			const under = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('tr');
-			const target = this.list.find((r) => r.id === under?.dataset['row']);
-			if (!target || target.id === row.id || target.band !== row.band) return;
-			this.lifted = row.id;
-			this.#draft = moved(this.list, row.id, this.placeOf(target));
-		};
-		const watch = new AbortController();
-		const { signal } = watch;
-		const stop = (save: boolean) => {
-			watch.abort();
-			const place = this.placeOf(row);
-			this.lifted = null;
-			if (save && place !== from) void this.moveTo(row, place, 'handle');
-			else this.#putBack();
-		};
-		// On the window: the handle's own row moves while it is dragged.
-		window.addEventListener('pointermove', over, { signal });
-		window.addEventListener('pointerup', () => stop(true), { signal });
-		window.addEventListener('pointercancel', () => stop(false), { signal });
-		window.addEventListener('keydown', (e) => e.key === 'Escape' && stop(false), { signal });
+		follow(event, {
+			over: (y) => {
+				const ids = this.bandOf(row).map((r) => r.id);
+				const boxes = this.#parts.boxes().filter((box) => ids.includes(box.id));
+				const place = placeAt(boxes, ids, row.id, y);
+				if (place !== this.placeOf(row)) this.#draft = moved(this.list, row.id, place);
+			},
+			atEnd: this.#parts.more,
+			end: (save) => {
+				const place = this.placeOf(row);
+				this.lifted = null;
+				if (save && place !== from) void this.moveTo(row, place, 'handle');
+				else this.#putBack();
+			}
+		});
 	}
 }

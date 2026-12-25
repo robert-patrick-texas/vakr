@@ -12863,6 +12863,19 @@
         "title": "StateCount",
         "type": "object"
       },
+      "StateFilter": {
+        "description": "The device list's filter by state: the figures of the overview (E.62 #7).\n\nEach device is in one of them, so a figure and the list that it opens have the same count.",
+        "enum": [
+          "down",
+          "degraded",
+          "unknown",
+          "maintenance",
+          "ok",
+          "not_polled"
+        ],
+        "title": "StateFilter",
+        "type": "string"
+      },
       "StateSegment": {
         "description": "A stretch with one ``admin/oper`` status, or without samples.\n\nAttributes:\n    start: Segment start (UTC).\n    end: Segment end (UTC).\n    admin: ``ifAdminStatus`` name; ``None`` when unknown or not reported.\n    oper: ``ifOperStatus`` name; ``None`` when unknown or not reported.\n    samples: Samples in the segment; 0 for a stretch without samples.",
         "properties": {
@@ -15903,6 +15916,22 @@
               ],
               "description": "Only devices this collector (position) has evidence for.",
               "title": "Collector"
+            }
+          },
+          {
+            "description": "Only devices in these states (E.62 #7).",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Only devices in these states (E.62 #7).",
+              "items": {
+                "$ref": "#/components/schemas/StateFilter"
+              },
+              "maxItems": 6,
+              "title": "State",
+              "type": "array"
             }
           }
         ],
@@ -22551,6 +22580,22 @@
               ],
               "description": "Only devices this collector (position) has evidence for.",
               "title": "Collector"
+            }
+          },
+          {
+            "description": "Only devices in these states (E.62 #7).",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Only devices in these states (E.62 #7).",
+              "items": {
+                "$ref": "#/components/schemas/StateFilter"
+              },
+              "maxItems": 6,
+              "title": "State",
+              "type": "array"
             }
           },
           {

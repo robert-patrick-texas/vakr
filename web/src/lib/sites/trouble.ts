@@ -23,6 +23,8 @@ export const MANY_AT_SITE = 3;
 export interface Placed {
 	row: TroubleRow;
 	site: SiteSummary;
+	/** The newest answer does not have it here: the order is held, and the row waits to go. */
+	gone?: true;
 }
 
 /** What every line has. */
@@ -49,6 +51,14 @@ export type TroubleLine =
  * @returns True for every kind of Unknown.
  */
 export const isUnknown = (label: string): boolean => /^(Ping: )?Unknown\b/.test(label);
+
+/**
+ * Tell whether a state says that somebody works on the device. vakr still polls it (E.2 row 2).
+ *
+ * @param label - The API's label, such as `Maintenance (collection continues)`.
+ * @returns True for Maintenance.
+ */
+export const isMaintenance = (label: string): boolean => /^(Ping: )?Maintenance\b/.test(label);
 
 /**
  * The state shared by devices, as a line shows it.
@@ -145,4 +155,74 @@ export function troubleLines(sites: readonly SiteSummary[]): TroubleLine[] {
 export function lineSince(line: TroubleLine): string | null {
 	const times = line.named.flatMap(({ row }) => row.status_since ?? []);
 	return times.sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null;
+}
+
+/** A line on the screen, which may stand for something that is not in the newest answer. */
+export type ShownLine = TroubleLine & {
+	/** The newest answer has no such line: the order is held, and the line waits to go. */
+	gone?: true;
+};
+
+/**
+ * Put new values into things whose order is held: none moves. What is new stands last, and what is over
+ * stays, marked, until the order is let go.
+ *
+ * @param held - The things as they stood.
+ * @param fresh - The things of the newest answer.
+ * @param keyOf - Tells one from another.
+ * @returns The things to show.
+ */
+function renewed<T extends object>(
+	held: readonly T[],
+	fresh: readonly T[],
+	keyOf: (one: T) => string
+): (T & { gone?: true })[] {
+	const now = new Map(fresh.map((one) => [keyOf(one), one]));
+	const had = new Set(held.map(keyOf));
+	return [
+		...held.map((one) => now.get(keyOf(one)) ?? { ...one, gone: true as const }),
+		...fresh.filter((one) => !had.has(keyOf(one)))
+	];
+}
+
+const deviceOf = (one: Placed) => one.row.device_id;
+
+/**
+ * Put new values into lines whose order is held, and into the devices of each line.
+ *
+ * @param held - The lines as they stood.
+ * @param fresh - The lines of the newest answer.
+ * @returns The lines to show.
+ */
+export function renewedLines(
+	held: readonly ShownLine[],
+	fresh: readonly TroubleLine[]
+): ShownLine[] {
+	const before = new Map(held.map((line) => [line.key, line.named]));
+	return renewed<ShownLine>(held, fresh, (line) => line.key).map((line) => ({
+		...line,
+		named: line.gone
+			? line.named
+			: renewed(before.get(line.key) ?? line.named, line.named, deviceOf)
+	}));
+}
+
+/**
+ * Tell whether two lists show the same lines in the same places.
+ *
+ * @param a - A list.
+ * @param b - Another one.
+ * @param open - Whether a line shows its devices.
+ * @returns True when nothing would move.
+ */
+export function sameLines(
+	a: readonly ShownLine[],
+	b: readonly ShownLine[],
+	open: (line: ShownLine) => boolean
+): boolean {
+	const text = (lines: readonly ShownLine[]) =>
+		lines
+			.map((line) => [line.key, line.gone, ...(open(line) ? line.named.map(deviceOf) : [])].join())
+			.join(';');
+	return text(a) === text(b);
 }

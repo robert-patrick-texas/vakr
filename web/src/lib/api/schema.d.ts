@@ -7953,6 +7953,14 @@ export interface components {
             label: string;
         };
         /**
+         * StateFilter
+         * @description The device list's filter by state: the figures of the overview (E.62 #7).
+         *
+         *     Each device is in one of them, so a figure and the list that it opens have the same count.
+         * @enum {string}
+         */
+        StateFilter: "down" | "degraded" | "unknown" | "maintenance" | "ok" | "not_polled";
+        /**
          * StateSegment
          * @description A stretch with one ``admin/oper`` status, or without samples.
          *
@@ -9760,6 +9768,8 @@ export interface operations {
                 freshness?: components["schemas"]["FreshnessFilter"][];
                 /** @description Only devices this collector (position) has evidence for. */
                 collector?: string | null;
+                /** @description Only devices in these states (E.62 #7). */
+                state?: components["schemas"]["StateFilter"][];
             };
             header?: never;
             path?: never;
@@ -13560,6 +13570,8 @@ export interface operations {
                 freshness?: components["schemas"]["FreshnessFilter"][];
                 /** @description Only devices this collector (position) has evidence for. */
                 collector?: string | null;
+                /** @description Only devices in these states (E.62 #7). */
+                state?: components["schemas"]["StateFilter"][];
                 /** @description Only these devices, up to 100; repeat the parameter. */
                 device?: string[];
                 /** @description unusual: the worst first; delay: the highest first; name. */

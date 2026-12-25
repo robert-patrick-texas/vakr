@@ -10,7 +10,11 @@ import {
 	calmMark,
 	deviceSquares,
 	hurtText,
+	inPlace,
 	kindLines,
+	renewedBoard,
+	sameBoard,
+	shortAttention,
 	siteBoard,
 	sizeOf,
 	troubleKey
@@ -36,6 +40,32 @@ it('puts the most devices Down first, and the others by their size', () => {
 it('does not call a site OK where nobody polls', () => {
 	expect(calmMark(site('Empty', [])).label).toBe('no device');
 	expect(calmMark(site('Mesa', [['OK', 1]])).icon).toBe('✔');
+	const works = 'Maintenance (collection continues)';
+	expect(calmMark(site('Mesa', [[works, 1]])).label).toBe(works);
+});
+
+it('keeps every place while the order is held, and shows trouble where it stands', () => {
+	const before = siteBoard([
+		site('Bad', [['Down', 1]]),
+		site('A', [['OK', 1]]),
+		site('B', [['OK', 1]])
+	]);
+	const now = [
+		site('A', [
+			['Down', 3],
+			['OK', 1]
+		]),
+		site('B', [['OK', 1]]),
+		site('Bad', [['OK', 1]])
+	];
+	const held = renewedBoard(before, now);
+	expect(sameBoard(held, before)).toBe(true);
+	expect(sameBoard(held, siteBoard(now))).toBe(false);
+	expect(held.hurt.map((s) => [s.name, shortAttention(s.states)])).toEqual([['Bad', 'none of 1']]);
+	expect(held.calm[0]?.[1].map((s) => calmMark(s).label)).toEqual(['Down', 'OK']);
+	const id = (one: { id: string }) => one.id;
+	const squares = inPlace([{ id: 'x' }, { id: 'y' }], [{ id: 'z' }, { id: 'y' }, { id: 'x' }], id);
+	expect(squares.map(id)).toEqual(['x', 'y', 'z']);
 });
 
 it('draws the trouble first, and takes it from the newer read', () => {

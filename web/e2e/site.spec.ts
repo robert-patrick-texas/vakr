@@ -55,8 +55,8 @@ test('E.62 #10, #14: 47 devices fold: trouble first, then a closed line for each
 	const words = (await items.allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim());
 	expect(words.map((t) => t.replace(/ since .*/, '').replace(/ \d.*(%|ms)$/, ''))).toEqual([
 		expect.stringMatching(/8 switches Down$/),
-		expect.stringMatching(/hou-acc-05 packet loss/),
-		expect.stringMatching(/hou-rtr-02 high latency/),
+		expect.stringMatching(/hou-acc-05 .*packet loss$/),
+		expect.stringMatching(/hou-rtr-02 .*high latency$/),
 		expect.stringMatching(/1 firewall no trouble/),
 		expect.stringMatching(/1 router no trouble/),
 		expect.stringMatching(/29 switches no trouble/),

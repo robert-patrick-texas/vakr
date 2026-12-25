@@ -45,7 +45,7 @@ Example: `<StateFigures {overview} />`
 	{#each figures as f (f.name)}
 		<div data-figure={f.name}>
 			<dt>{f.name}</dt>
-			<dd class="value"><Link href={devicesHref({ bucket: [f.bucket] })}>{f.count}</Link></dd>
+			<dd class="value"><Link href={devicesHref({ state: [f.state] })}>{f.count}</Link></dd>
 			<dd class="note" title={f.note}>{f.note}</dd>
 		</div>
 	{/each}

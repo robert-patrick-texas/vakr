@@ -34,6 +34,22 @@ it('puts trouble first, joins more than five of a kind, then the key devices and
 	expect(folded(five, 'name', '')[0]?.rows).toHaveLength(7);
 });
 
+it('gives the devices that nobody polls lines of their own, also the key devices among them', () => {
+	const rows = [
+		...large,
+		...Array.from({ length: 2 }, (_, i) => device(`m${i}`, 'Maintenance (collection continues)')),
+		device('k9', 'Disabled', { key_device: true }),
+		device('off', 'Disabled')
+	];
+	const parts = folded(rows, 'worst', '');
+	expect(parts.slice(-3).map((g) => [g.title, g.rows[0]?.status.label])).toEqual([
+		['1 device, kind not known', 'OK'],
+		['2 devices', 'Maintenance (collection continues)'],
+		['2 devices', 'Disabled']
+	]);
+	expect(parts.find((g) => g.heading)?.rows.map((r) => r.name)).toEqual(['core1']);
+});
+
 it('finds in every part, by name and by address', () => {
 	const found = folded(large, 'worst', 'ACC2 ');
 	expect(found.flatMap((g) => g.rows.map((r) => r.name))).toEqual(['acc2']);
@@ -61,6 +77,9 @@ it('holds the order while the values change', () => {
 	]);
 	expect(sameOrder(held, folded(now, 'worst', ''))).toBe(false);
 	expect(sameOrder(held, before)).toBe(true);
+	// A device that left the site goes, unless somebody types in a box of it.
+	expect(refreshed(before, [device('b')])[0]?.rows.map((r) => r.name)).toEqual(['b']);
+	expect(refreshed(before, [device('b')], ['a'])[0]?.rows.map((r) => r.name)).toEqual(['a', 'b']);
 });
 
 it('writes kinds in words', () => {

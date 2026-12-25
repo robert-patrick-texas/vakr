@@ -16,9 +16,8 @@ it('sends one field with the version', () => {
 	expect(noteBody('tags', '', 7)).toEqual({ version: 7, tags: [] });
 });
 
-it('writes a stored note as text, and says nothing of a record that is not read', () => {
+it('writes a stored note as text', () => {
 	const record = { id: 'a', version: 3, comment: 'x', tags: ['a', 'b'] };
 	expect(noteText(record, 'tags')).toEqual({ value: 'a, b', version: 3 });
 	expect(noteText(record, 'comment')).toEqual({ value: 'x', version: 3 });
-	expect(noteText(undefined, 'comment')).toBeNull();
 });

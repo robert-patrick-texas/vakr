@@ -15,7 +15,7 @@
  * @packageDocumentation
  */
 import type { DeviceRow, KindCount, SiteSummary, StateCount, TroubleRow } from '#lib/api/types.ts';
-import { isUnknown } from './trouble.ts';
+import { isMaintenance, isUnknown } from './trouble.ts';
 
 /** From this many devices on, a site is not a small one. */
 export const DOZENS_FROM = 12;
@@ -91,6 +91,17 @@ export function attentionText(states: readonly StateCount[]): string | null {
 }
 
 /**
+ * The same in the room of a tile.
+ *
+ * @param states - The devices by state.
+ * @returns Such as `2 of 6, 1 unknown`, or how many devices there are when none needs a look.
+ */
+export function shortAttention(states: readonly StateCount[]): string {
+	const all = states.reduce((n, s) => n + s.count, 0);
+	return attentionText(states)?.replace(' in trouble', '') ?? `none of ${all}`;
+}
+
+/**
  * Say how many sites have trouble, and how many only have devices that nobody can judge.
  *
  * @param hurt - The sites with a tile.
@@ -125,14 +136,68 @@ export function siteBoard(sites: readonly SiteSummary[]): Board {
 }
 
 /**
- * What a site with no trouble shows on its one square.
+ * Put new values into a board whose order is held: no tile and no square moves.
+ *
+ * @param held - The board as it stood.
+ * @param sites - The sites of the newest answer.
+ * @returns The same places with the new values; a site that is gone is left out.
+ */
+export function renewedBoard(held: Board, sites: readonly SiteSummary[]): Board {
+	const now = new Map(sites.map((s) => [s.site_id, s]));
+	const fresh = (some: readonly SiteSummary[]) => some.flatMap((s) => now.get(s.site_id) ?? []);
+	return {
+		hurt: fresh(held.hurt),
+		calm: held.calm.map(([size, list]) => [size, fresh(list)])
+	};
+}
+
+/**
+ * Tell whether two boards have the same sites in the same places.
+ *
+ * @param a - A board.
+ * @param b - Another one.
+ * @returns True when nothing would move.
+ */
+export function sameBoard(a: Board, b: Board): boolean {
+	const text = ({ hurt, calm }: Board) =>
+		[hurt, ...calm.map(([, list]) => list)].map((s) => s.map((x) => x.site_id).join()).join(';');
+	return text(a) === text(b);
+}
+
+/**
+ * Put new values into squares or lines whose order is held. What is new stands last.
+ *
+ * @param held - The things as they stood.
+ * @param fresh - The things of the newest answer.
+ * @param keyOf - Tells one from another.
+ * @returns The things to show; one that is gone is left out.
+ */
+export function inPlace<T>(
+	held: readonly T[],
+	fresh: readonly T[],
+	keyOf: (one: T) => string
+): T[] {
+	const now = new Map(fresh.map((one) => [keyOf(one), one]));
+	const had = new Set(held.map(keyOf));
+	return [
+		...held.flatMap((one) => now.get(keyOf(one)) ?? []),
+		...fresh.filter((one) => !had.has(keyOf(one)))
+	];
+}
+
+/**
+ * What a site shows on its one square.
  *
  * @param site - The site.
- * @returns OK, or that nobody polls a device there: that is no trouble, and not OK either.
+ * @returns Its trouble, if any; else OK, or that nobody polls a device there: that is no trouble, and not OK either.
  */
 export function calmMark(site: SiteSummary): Mark {
-	const ok = site.states.find((s) => s.color === 'green');
-	if (ok) return ok;
+	// The order of the board may be held while trouble comes: the square shows it where it stands.
+	const shown =
+		site.states.find((s) => s.bucket === 'attention') ??
+		site.states.find((s) => s.color === 'green') ??
+		site.states.find((s) => isMaintenance(s.label));
+	if (shown) return shown;
 	const label = site.devices === 0 ? 'no device' : 'no device is polled';
 	return { label, color: 'gray', icon: '○' };
 }

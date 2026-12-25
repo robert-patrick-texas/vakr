@@ -21,19 +21,26 @@ Example: `<SiteTile {site} />`
 		attentionText,
 		barParts,
 		deviceSquares,
+		inPlace,
 		kindLines,
+		shortAttention,
 		sizeOf,
-		troubleKey
+		troubleKey,
+		type DeviceSquare,
+		type KindLine
 	} from '#lib/sites/board.ts';
 	import { NO_KIND } from '#lib/sites/groups.ts';
+	import { Held } from '#lib/sites/held.svelte.ts';
 	import { inKiosk } from '#lib/state/kiosk-context.ts';
 	import Square from './Square.svelte';
 
 	interface Props {
 		site: SiteSummary;
+		/** A person is on the board: nothing moves. */
+		still?: boolean;
 	}
 
-	const { site }: Props = $props();
+	const { site, still = false }: Props = $props();
 	const wall = inKiosk();
 	const large = $derived(sizeOf(site.devices) === 'many');
 	const id = $derived(site.site_id);
@@ -41,8 +48,35 @@ Example: `<SiteTile {site} />`
 		...siteNamesQuery(id ?? '', troubleKey(site)),
 		enabled: !large && id !== null && !wall
 	}));
-	const squares = $derived(large ? [] : deviceSquares(site, names.data?.rows));
-	const others = $derived(site.devices - squares.length);
+	const squareId = (s: DeviceSquare) => s.id;
+	const freshSquares = $derived(large ? [] : deviceSquares(site, names.data?.rows));
+	const squares = new Held<DeviceSquare[]>(
+		{
+			fresh: () => freshSquares,
+			renewed: (held) => inPlace(held, freshSquares, squareId),
+			same: () => true
+		},
+		() => still
+	);
+	const kindId = (line: KindLine) => line.kind.kind;
+	const freshKinds = $derived(large ? kindLines(site) : []);
+	const kinds = new Held<KindLine[]>(
+		{
+			fresh: () => freshKinds,
+			// A kind whose trouble is over keeps its line, or the lines below would move up.
+			renewed: (held) => [
+				...held.map(
+					(line) =>
+						freshKinds.find((now) => kindId(now) === kindId(line)) ??
+						({ ...line, squares: null, states: [] } satisfies KindLine)
+				),
+				...freshKinds.filter((now) => !held.some((line) => kindId(line) === kindId(now)))
+			],
+			same: () => true
+		},
+		() => still
+	);
+	const others = $derived(site.devices - squares.value.length);
 	const href = $derived(id === null ? devicesHref({ bucket: ['attention'] }) : siteHref(id));
 	const words = $derived(site.states.map((s) => `${s.count} ${s.label}`).join(', '));
 </script>
@@ -50,14 +84,14 @@ Example: `<SiteTile {site} />`
 <div
 	class={['tile t-panel', { large }]}
 	role="group"
-	aria-label="{site.name}, {attentionText(site.states)}"
+	aria-label="{site.name}, {attentionText(site.states) ?? 'no trouble'}"
 	data-site={site.name}
 	data-fit
 	{@attach roving()}
 >
 	<p class="name">
 		{#if wall}{site.name}{:else}<a {href} data-stop title={site.region}>{site.name}</a>{/if}
-		<span class="muted">{site.trouble_total} of {site.devices}</span>
+		<span class="muted">{shortAttention(site.states)}</span>
 	</p>
 	{#if large}
 		<div class="bar" role="img" aria-label={words} title={words}>
@@ -65,7 +99,7 @@ Example: `<SiteTile {site} />`
 				<span class={part.state.color} style:flex-grow={part.share}></span>
 			{/each}
 		</div>
-		{#each kindLines(site) as line (line.kind.kind)}
+		{#each kinds.value as line (line.kind.kind)}
 			<div class="kind">
 				<span>{line.kind.known ? line.kind.kind.replaceAll('-', ' ') : NO_KIND}</span>
 				{#if line.squares}
@@ -81,7 +115,7 @@ Example: `<SiteTile {site} />`
 								<span aria-hidden="true">{s.icon}</span>
 								{s.count}<span class="sr-only">{` ${s.label}`}</span>
 							</b>
-						{/each}
+						{:else}<span class="muted">no trouble</span>{/each}
 					</span>
 				{/if}
 				<span class="muted of">of {line.kind.devices}</span>
@@ -89,7 +123,7 @@ Example: `<SiteTile {site} />`
 		{/each}
 	{:else}
 		<div class="squares">
-			{#each squares as s (s.id)}
+			{#each squares.value as s (s.id)}
 				<Square href={deviceHref(s.id)} name={s.name} state={s.state} large={s.trouble} />
 			{/each}
 			{#if others > 0}<span class="muted rest">and {others} more</span>{/if}

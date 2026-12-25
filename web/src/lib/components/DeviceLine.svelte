@@ -50,6 +50,8 @@ Example: `<DeviceLine id={r.device_id} name={r.name} status={r.status} since={nu
 		patterns: string;
 		/** Inside a line that opened. */
 		inside?: boolean;
+		/** The order is held, and the newest list has no such device. */
+		gone?: boolean | undefined;
 		/** Stands for the name, where a press on it does something else than open the page. */
 		title?: Snippet;
 	}
@@ -67,16 +69,17 @@ Example: `<DeviceLine id={r.device_id} name={r.name} status={r.status} since={nu
 		pinged,
 		patterns,
 		inside = false,
+		gone = false,
 		title
 	}: Props = $props();
 	const words = $derived(delayWords(delay));
 </script>
 
-<tr data-device={name} class={{ inside }}>
+<tr data-device={name} class={{ inside, gone }}>
 	<td><StatusBadge narrow color={status.color} icon={status.icon} label={status.label} /></td>
 	<td>
 		{#if title}{@render title()}{:else}<DeviceName {id} {name} />{/if}
-		<div class="muted small">{about}</div>
+		<div class="muted small">{gone ? 'not in the new list' : about}</div>
 	</td>
 	{#if site}
 		<td>
@@ -108,6 +111,9 @@ Example: `<DeviceLine id={r.device_id} name={r.name} status={r.status} since={nu
 	}
 	.line {
 		white-space: nowrap;
+	}
+	.gone {
+		opacity: 0.6;
 	}
 	.inside td:first-child {
 		padding-left: 1.4rem;

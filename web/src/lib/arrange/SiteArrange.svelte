@@ -16,7 +16,7 @@ Example: `<SiteArrange {site} rows={devices.rows} />`
 	import type { DeviceRow, SiteOut } from '#lib/api/types.ts';
 	import { kindOf, sorted } from '#lib/sites/groups.ts';
 	import Arrange from './Arrange.svelte';
-	import type { ArrangeRow, OrderSave } from './arranger.svelte.ts';
+	import type { ArrangeRow, OrderSave } from './parts.ts';
 	import { orderRefusal } from './refusal.ts';
 
 	/** Devices in one change (E.60 #21). */
@@ -39,7 +39,15 @@ Example: `<SiteArrange {site} rows={devices.rows} />`
 			about: `${kindOf(r).replaceAll('-', ' ')}, ${r.address}`
 		}))
 	);
-	const keys = $derived(new Set(rows.filter((r) => r.key_device).map((r) => r.device_id)));
+	/**
+	 * The devices that had a star when the page showed them.
+	 *
+	 * @param change - The change, with the rows that it rests on.
+	 * @param ids - The devices asked about, as the keys of an object.
+	 * @returns Their UUIDs.
+	 */
+	const starred = (change: OrderSave, ids: object): string[] =>
+		change.rows.filter((r) => r.band === KEY && r.id in ids).map((r) => r.id);
 	let refused = $state<string | null>(null);
 
 	/** Read every list that shows the order again. */
@@ -65,7 +73,7 @@ Example: `<SiteArrange {site} rows={devices.rows} />`
 						devices: change.numbers,
 						key,
 						seen: change.seen,
-						seen_key: Object.keys(change.seen).filter((id) => keys.has(id))
+						seen_key: starred(change, change.seen)
 					}
 				})
 			);
@@ -80,11 +88,11 @@ Example: `<SiteArrange {site} rows={devices.rows} />`
 	 * @param row - The device.
 	 */
 	async function star(row: ArrangeRow): Promise<void> {
-		const on = !keys.has(row.id);
+		const on = row.band !== KEY;
 		const numbers = { [row.id]: row.number };
 		refused = null;
 		try {
-			await send({ numbers, seen: numbers }, on ? [row.id] : []);
+			await send({ numbers, seen: numbers, rows: [row] }, on ? [row.id] : []);
 			announce(`${row.name} is ${on ? 'a key device now' : 'no key device any more'}.`);
 		} catch (error) {
 			refused = orderRefusal(error, () => row.name);
@@ -100,21 +108,17 @@ Example: `<SiteArrange {site} rows={devices.rows} />`
 	caption="Order of the devices of {site.name}"
 	rows={list}
 	most={MOST}
-	save={(change) =>
-		send(
-			change,
-			Object.keys(change.numbers).filter((id) => keys.has(id))
-		)}
+	save={(change) => send(change, starred(change, change.numbers))}
 >
 	{#snippet mark(row)}
 		<button
 			type="button"
 			class="star"
-			aria-pressed={keys.has(row.id)}
+			aria-pressed={row.band === KEY}
 			aria-label="Key device: {row.name}"
 			onclick={() => void star(row)}
 		>
-			<span aria-hidden="true">{keys.has(row.id) ? '★' : '☆'}</span> Key
+			<span aria-hidden="true">{row.band === KEY ? '★' : '☆'}</span> Key
 		</button>
 	{/snippet}
 </Arrange>

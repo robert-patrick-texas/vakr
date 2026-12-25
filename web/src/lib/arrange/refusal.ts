@@ -11,6 +11,9 @@
 import { ApiFailure } from '#lib/api/errors.ts';
 import { refusalOf } from '#lib/inventory/edit-forms.ts';
 
+/** What the API says of a device that moved to another site (E.60 #21). */
+const ELSEWHERE = 'the device is not at this site';
+
 /** Names that the notice writes out. */
 const NAMED = 5;
 
@@ -23,17 +26,26 @@ const NAMED = 5;
  */
 export function orderRefusal(error: unknown, nameOf: (id: string) => string | undefined): string {
 	const refusal = refusalOf(error, 'order');
-	const others = Object.keys(refusal.fields)
-		.filter((field) => field.startsWith('seen.'))
-		.map((field) => nameOf(field.slice('seen.'.length)) ?? 'a row that is gone');
-	if (others.length > 0) {
-		const more = others.length - NAMED;
-		const names = [...others.slice(0, NAMED), ...(more > 0 ? [`${more} more`] : [])];
-		const listed = new Intl.ListFormat('en').format(names);
-		return (
-			`Somebody else changed the order of ${listed} since you began. ` +
+	const seen = Object.entries(refusal.fields).filter(([field]) => field.startsWith('seen.'));
+	if (seen.length > 0) {
+		const listed = (some: typeof seen) => {
+			const names = some.map(([field]) => nameOf(field.slice('seen.'.length)) ?? 'a row');
+			const more = names.length - NAMED;
+			return new Intl.ListFormat('en').format([
+				...names.slice(0, NAMED),
+				...(more > 0 ? [`${more} more`] : [])
+			]);
+		};
+		const gone = seen.filter(([, why]) => why === ELSEWHERE);
+		const changed = seen.filter(([, why]) => why !== ELSEWHERE);
+		return [
+			gone.length > 0 && `${listed(gone)} left this site since you began.`,
+			changed.length > 0 &&
+				`Somebody else changed the order of ${listed(changed)} since you began.`,
 			'The list shows their order now: make your move again if you still want it.'
-		);
+		]
+			.filter(Boolean)
+			.join(' ');
 	}
 	if (error instanceof ApiFailure && error.kind === 'forbidden')
 		return "Your role can't change the order.";

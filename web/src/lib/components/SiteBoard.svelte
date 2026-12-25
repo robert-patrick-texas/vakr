@@ -4,7 +4,8 @@ Every site as squares, each as large as its trouble (UI-008, UI-009, UI-011; App
 
 The sites in trouble have a tile, the worst first, 12 at a time. A site with no trouble is one square, in
 a row with the sites of its size. The line above the board says the name and the state of the square
-under the pointer or the keyboard. One read draws it all: `GET /site-summaries`.
+under the pointer or the keyboard. One read draws it all: `GET /site-summaries`. No tile and no square moves
+while a person is on the board; each one shows its new state where it stands.
 
 Example: `<SiteBoard view={answer} />`
 -->
@@ -18,9 +19,14 @@ Example: `<SiteBoard view={answer} />`
 		calmMark,
 		devicesText,
 		hurtText,
-		siteBoard
+		renewedBoard,
+		sameBoard,
+		siteBoard,
+		type Board
 	} from '#lib/sites/board.ts';
+	import { Held, Presence } from '#lib/sites/held.svelte.ts';
 	import { inKiosk } from '#lib/state/kiosk-context.ts';
+	import OrderHeld from './OrderHeld.svelte';
 	import SiteTile from './SiteTile.svelte';
 	import Square from './Square.svelte';
 
@@ -30,10 +36,22 @@ Example: `<SiteBoard view={answer} />`
 
 	const { view }: Props = $props();
 	const wall = inKiosk();
-	const board = $derived(siteBoard(view.sites));
+	const there = new Presence();
+	/** On a wall nobody is there, wherever the pointer lies. */
+	const inside = () => !wall && there.inside;
+	const fresh = $derived(siteBoard(view.sites));
+	const list = new Held<Board>(
+		{
+			fresh: () => fresh,
+			renewed: (held) => renewedBoard(held, view.sites),
+			same: sameBoard
+		},
+		inside
+	);
+	const board = $derived(list.value);
 	const places = $derived(view.sites.filter((s) => s.site_id !== null).length);
 	const calm = $derived(
-		board.calm.flatMap(([, list]) => list).filter((s) => s.site_id !== null).length
+		fresh.calm.flatMap(([, some]) => some).filter((s) => s.site_id !== null).length
 	);
 	let most = $state(TILES);
 	let says = $state('');
@@ -68,19 +86,22 @@ Example: `<SiteBoard view={answer} />`
 	}
 </script>
 
-<div class="board t-panel" data-testid="site-board" {@attach follow}>
+<div class="board t-panel" data-testid="site-board" {@attach follow} {@attach there.watch}>
 	<p class="line">
 		<span>
 			{view.devices.toLocaleString('en')}
 			{view.devices === 1 ? 'device' : 'devices'} at {places}
-			{places === 1 ? 'site' : 'sites'}. {hurtText(board.hurt)}
+			{places === 1 ? 'site' : 'sites'}. {hurtText(fresh.hurt)}
 		</span>
 		<!-- The square itself is heard; this is for the eye. -->
 		<b class="says" aria-hidden="true" data-testid="board-says">{says}</b>
 	</p>
 	{#if board.hurt.length > 0}
 		<div class="tiles">
-			{#each board.hurt.slice(0, most) as site (site.site_id ?? '')}<SiteTile {site} />{/each}
+			{#each board.hurt.slice(0, most) as site (site.site_id ?? '')}<SiteTile
+					{site}
+					still={inside()}
+				/>{/each}
 		</div>
 		{#if board.hurt.length > most}
 			{#if wall}
@@ -99,11 +120,11 @@ Example: `<SiteBoard view={answer} />`
 				{calm}
 				{calm === 1 ? 'site' : 'sites'} with no trouble, one square for each site
 			</h3>
-			{#each board.calm as [size, list] (size)}
+			{#each board.calm as [size, some] (size)}
 				<div class="calm" role="group" aria-label={SIZE_WORDS[size]} {@attach roving()}>
 					<span class="muted">{SIZE_WORDS[size]}</span>
 					<span class="squares">
-						{#each list as site (site.site_id ?? '')}
+						{#each some as site (site.site_id ?? '')}
 							<Square
 								href={site.site_id === null ? devicesHref({}) : siteHref(site.site_id)}
 								name={site.site_id === null ? 'Devices without a site' : site.name}
@@ -116,6 +137,7 @@ Example: `<SiteBoard view={answer} />`
 			{/each}
 		</div>
 	{/if}
+	{#if !wall}<OrderHeld {list} />{/if}
 </div>
 
 <style>

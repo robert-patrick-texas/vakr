@@ -12,13 +12,12 @@ no choice to make, for a viewer and for a retired device, the button reads **Sta
 Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(view)} {zone} />`
 -->
 <script lang="ts">
-	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
+	import { createQuery } from '@tanstack/svelte-query';
 	import { canAnnotate, canSetState } from '#lib/api/session.svelte.ts';
 	import type { DeviceAnswer, Reading } from '#lib/api/types.ts';
 	import { downWords, sinceWords, type LastAnswer } from '#lib/format/since.ts';
 	import DeviceState from '#lib/inventory/DeviceState.svelte';
 	import NoteInPlace from '#lib/inventory/NoteInPlace.svelte';
-	import { deviceNotes } from '#lib/inventory/notes.ts';
 	import SourceLink from '#lib/inventory/SourceLink.svelte';
 	import { devicesHref } from '#lib/links.ts';
 	import type { Rediscovery } from '#lib/operations/rediscovery.svelte.ts';
@@ -39,7 +38,6 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 	const { detail, deviceId, rediscovery, last, zone }: Props = $props();
 	const row = $derived(detail.row);
 	const record = createQuery(() => deviceRecordQuery(deviceId));
-	const notes = deviceNotes(useQueryClient(), () => deviceId);
 	/** From the device's own answer: the record behind the change in place may fail to load (E.58 #3). */
 	const comment = $derived(
 		String(
@@ -101,7 +99,7 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 		<span class="mono whole">{row.address}</span>
 		<span class="tags" title={row.tags.join(', ') || null}>
 			tags
-			<NoteInPlace note="tags" of={row.name} record={record.data} {notes}>
+			<NoteInPlace kind="device" note="tags" of={row.name} record={record.data}>
 				{#each row.tags as t (t)}<a class="tag" href={devicesHref({ search: t })}>
 						{t}
 					</a>{:else}—{/each}
@@ -110,7 +108,7 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 		<span class="comment">
 			comment:
 			{#if record.data}
-				<NoteInPlace note="comment" of={row.name} record={record.data} {notes} />
+				<NoteInPlace kind="device" note="comment" of={row.name} record={record.data} />
 			{:else}
 				<span title={comment || null}>{comment || '—'}</span>
 			{/if}

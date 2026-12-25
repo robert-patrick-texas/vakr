@@ -12,7 +12,7 @@ Dependencies:
     vakr.query: The filter enums.
 
 Safety:
-    Repeatable parameters are bounded (at most 3 values each); unknown
+    Repeatable parameters are bounded (at most one value for each choice); unknown
     values are refused with the 422 envelope (SEC-019).
 
 Example:
@@ -29,10 +29,14 @@ from fastapi import Query
 from vakr.api.params import Interest, collector_id
 from vakr.domain.enums import InterestClass, StatusBucket
 from vakr.domain.ids import CollectorId
-from vakr.query import FreshnessFilter
+from vakr.query import FreshnessFilter, StateFilter
 
 DeviceCollector = Annotated[
     UUID | None, Query(description="Only devices this collector (position) has evidence for.")
+]
+DeviceStates = Annotated[
+    list[StateFilter],
+    Query(max_length=len(StateFilter), description="Only devices in these states (E.62 #7)."),
 ]
 
 
@@ -45,12 +49,14 @@ class DeviceFilter:
         include_retired: Also list retired devices.
         freshness: Only these freshness classes; empty means all.
         collector: Only devices this collector has evidence for.
+        states: Only devices in these states; empty means all.
     """
 
     buckets: frozenset[StatusBucket]
     include_retired: bool
     freshness: frozenset[FreshnessFilter]
     collector: CollectorId | None
+    states: frozenset[StateFilter] = frozenset()
 
 
 def device_filter(
@@ -58,6 +64,7 @@ def device_filter(
     include_retired: bool = False,
     freshness: Annotated[list[FreshnessFilter], Query(max_length=3)] = [],  # noqa: B006
     collector: DeviceCollector = None,
+    state: DeviceStates = [],  # noqa: B006
 ) -> DeviceFilter:
     """Read the state filters of the device list.
 
@@ -66,6 +73,7 @@ def device_filter(
         include_retired: Also list retired devices.
         freshness: Only ``fresh``, ``stale``, or ``never`` observed devices (repeatable).
         collector: Only devices this collector (position) has evidence for.
+        state: Only devices that these figures of the overview count (repeatable, E.62 #7).
 
     Returns:
         DeviceFilter: The filters.
@@ -74,7 +82,7 @@ def device_filter(
         None
     """
     return DeviceFilter(frozenset(bucket), include_retired, frozenset(freshness),
-                        collector_id(collector))  # fmt: skip
+                        collector_id(collector), frozenset(state))  # fmt: skip
 
 
 @dataclass(frozen=True, slots=True)

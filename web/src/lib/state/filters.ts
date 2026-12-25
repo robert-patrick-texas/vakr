@@ -62,6 +62,16 @@ export const ADMIN_STATE_LABELS: Record<(typeof ADMIN_STATES)[number], string> =
 export const WAN_SORT = 'attention_utilization' satisfies InterfaceSort;
 const LIFECYCLES = ['active', 'inactive', 'stale', 'retired'] as const;
 const FRESHNESS = ['fresh', 'stale', 'never'] as const;
+/** The states of a device as the overview counts them, with their words (E.62 #7). */
+export const DEVICE_STATES = [
+	['down', 'Down'],
+	['degraded', 'Degraded'],
+	['unknown', 'Unknown'],
+	['maintenance', 'Maintenance'],
+	['ok', 'OK'],
+	['not_polled', 'Not polled']
+] as const;
+const STATE_VALUES = DEVICE_STATES.map(([value]) => value);
 
 /**
  * Return a value if it is one of the allowed ones.
@@ -106,9 +116,11 @@ export function pageSize(params: Params): number {
 export function readDeviceFilters(params: Params): DeviceQuery {
 	const buckets = params.getAll('bucket').filter((b) => oneOf(b, BUCKETS) !== null);
 	const freshness = params.getAll('freshness').filter((f) => oneOf(f, FRESHNESS) !== null);
+	const states = params.getAll('state').filter((s) => oneOf(s, STATE_VALUES) !== null);
 	return {
 		search: (params.get('search') ?? '').slice(0, MAX_TEXT),
 		bucket: buckets as DeviceQuery['bucket'],
+		state: states as DeviceQuery['state'],
 		freshness: freshness as DeviceQuery['freshness'],
 		collector: uuid(params, 'collector'),
 		sort: oneOf(params.get('sort'), DEVICE_SORTS) ?? 'status',

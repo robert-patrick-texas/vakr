@@ -1,7 +1,7 @@
 <!--
 @component
 The device list's controls (12.3), in one row (E.59 #10): search, state, site, and **More
-filters**, which opens the rest: freshness, region, tag, group, collector, carrier, operator, and
+filters**, which opens the rest: one state, as the overview counts them (E.62 #7), freshness, region, tag, group, collector, carrier, operator, and
 admin state; retired devices; page size; density; and the hardware columns, off at first (E.46 #67). Operators come from hirdir, so their filter shows only
 where a device has one (META-016).
 
@@ -16,6 +16,7 @@ Example: `<DeviceFilters filters={f} options={o} operators={[]} onChange={apply}
 	import {
 		ADMIN_STATE_LABELS,
 		ADMIN_STATES,
+		DEVICE_STATES,
 		PAGE_SIZES,
 		type FilterOptions
 	} from '#lib/state/filters.ts';
@@ -39,6 +40,7 @@ Example: `<DeviceFilters filters={f} options={o} operators={[]} onChange={apply}
 	/** The filters in use that the row does not show. */
 	const used = $derived(
 		(filters.freshness?.length ? 1 : 0) +
+			(filters.state?.length ? 1 : 0) +
 			(filters.include_retired ? 1 : 0) +
 			(
 				['region', 'tag', 'group', 'collector', 'carrier', 'operator', 'admin_state'] as const
@@ -130,6 +132,19 @@ Example: `<DeviceFilters filters={f} options={o} operators={[]} onChange={apply}
 	</div>
 	{#if open}
 		<div class="row t-panel more" data-testid="more-filters-panel">
+			<fieldset class="row">
+				<legend>State in detail</legend>
+				{#each DEVICE_STATES as [value, text] (value)}
+					<label>
+						<input
+							type="checkbox"
+							checked={filters.state?.includes(value)}
+							onchange={() => set({ state: toggle(filters.state, value) })}
+						/>
+						{text}
+					</label>
+				{/each}
+			</fieldset>
 			<fieldset class="row">
 				<legend>Freshness</legend>
 				{#each freshness as [value, text] (value)}

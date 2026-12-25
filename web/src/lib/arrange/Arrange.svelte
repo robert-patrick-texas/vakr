@@ -5,7 +5,8 @@ LIFE-007, DB-003; Appendix E.62 #15 to #17).
 
 Each move is saved at once in one request, all or nothing, with **Undo**. On the handle, Space or Enter
 lifts the row, the arrow keys move it, Space or Enter puts it down, and Escape puts it back; each step is
-said aloud. A row moves only inside its band. When the save is refused the row goes back, and the reason
+said aloud. A row that is held at the edge of the window scrolls the page. **Clear our order** takes every
+number away, with Undo. A row moves only inside its band. When the save is refused the row goes back, and the reason
 stands above the list with the names of the rows that somebody else changed. `Arranger` holds all that.
 
 Example: `<Arrange caption="Devices of Depot" {rows} most={600} save={send} />`
@@ -13,7 +14,8 @@ Example: `<Arrange caption="Devices of Depot" {rows} most={600} save={send} />`
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
 	import { announce } from '#lib/a11y/announce.svelte.ts';
-	import { Arranger, type ArrangeRow, type OrderSave } from './arranger.svelte.ts';
+	import { Arranger } from './arranger.svelte.ts';
+	import type { ArrangeRow, OrderSave } from './parts.ts';
 
 	/** Rows shown at first, and how many more each press adds (E.62). */
 	const ROWS = 40;
@@ -38,7 +40,13 @@ Example: `<Arrange caption="Devices of Depot" {rows} most={600} save={send} />`
 		rows: () => rows,
 		most: () => most,
 		save: () => save,
-		focus: focusRow
+		focus: focusRow,
+		boxes: () =>
+			[...body.querySelectorAll<HTMLElement>('tr[data-row]')].map((row) => {
+				const { top, bottom } = row.getBoundingClientRect();
+				return { id: row.dataset['row'] ?? '', top, bottom };
+			}),
+		more: () => void (matching.length > shown && (shown += ROWS))
 	});
 	const text = $derived(find.trim().toLowerCase());
 	const matching = $derived(
@@ -151,8 +159,16 @@ Example: `<Arrange caption="Devices of Depot" {rows} most={600} save={send} />`
 		</label>
 	</div>
 	<div class="said" data-testid="arrange-status">
+		<button
+			type="button"
+			aria-disabled={order.numbered === 0 || order.busy}
+			title={order.numbered === 0 ? 'No row has a number: this is the standard order.' : null}
+			onclick={() => void order.clear()}
+		>
+			Clear our order
+		</button>
 		{#if order.said}
-			{order.said}
+			<span>{order.said}</span>
 			{#if order.undo}
 				<button type="button" disabled={order.busy} onclick={order.takeBack}>Undo</button>
 			{/if}
@@ -223,8 +239,11 @@ Example: `<Arrange caption="Devices of Depot" {rows} most={600} save={send} />`
 		min-height: 1.9rem;
 	}
 	.said button {
-		margin-left: 0.5rem;
+		margin-right: 0.5rem;
 		padding: 0.1rem 0.6rem;
+	}
+	[aria-disabled='true'] {
+		opacity: 0.65;
 	}
 	table {
 		width: auto;

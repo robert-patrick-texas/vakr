@@ -6,6 +6,7 @@ Three or more devices of one site with the same fault are one line that opens; s
 nobody can judge, over all sites and last. Each device shows the loss and the delay as each collector
 sees them, since when it is Down, and its pings of the last 24 hours. Those two come from reads of
 their own, for the devices in sight alone. Without them the list stands, and a cell says why it is empty.
+No line moves while a person is in the list.
 
 Example: `<TroubleNames view={answer} />`
 -->
@@ -18,9 +19,19 @@ Example: `<TroubleNames view={answer} />`
 	import { siteHref } from '#lib/links.ts';
 	import { STRIPS_PER_REQUEST, dayPingsQuery, delaysQuery } from '#lib/query/reads-sites.ts';
 	import { groupsOf } from '#lib/query/recent-graphs.svelte.ts';
-	import { lineSince, troubleLines, type Placed, type TroubleLine } from '#lib/sites/trouble.ts';
+	import { Held, Presence } from '#lib/sites/held.svelte.ts';
+	import {
+		lineSince,
+		renewedLines,
+		sameLines,
+		troubleLines,
+		type Placed,
+		type ShownLine,
+		type TroubleLine
+	} from '#lib/sites/trouble.ts';
 	import { leavesTrail, type TrailRow } from '#lib/state/trail.ts';
 	import DeviceLine, { pingedOf } from './DeviceLine.svelte';
+	import OrderHeld from './OrderHeld.svelte';
 	import SinceText from './SinceText.svelte';
 	import StatusBadge from './StatusBadge.svelte';
 
@@ -30,10 +41,19 @@ Example: `<TroubleNames view={answer} />`
 
 	const { view }: Props = $props();
 	const patterns = $props.id();
-	const lines = $derived(troubleLines(view.sites));
+	const open = new SvelteSet<string>();
+	const there = new Presence();
+	const list = new Held<ShownLine[]>(
+		{
+			fresh: () => troubleLines(view.sites),
+			renewed: (held) => renewedLines(held, troubleLines(view.sites)),
+			same: (a, b) => sameLines(a, b, (line) => open.has(line.key))
+		},
+		() => there.inside
+	);
+	const lines = $derived(list.value);
 	let most = $state(STRIPS_PER_REQUEST);
 	const shown = $derived(lines.slice(0, most));
-	const open = new SvelteSet<string>();
 	const now = $derived(new Date(view.generated_at));
 	const visible = $derived(
 		shown.flatMap((line) => (line.kind === 'device' || open.has(line.key) ? line.named : []))
@@ -74,9 +94,10 @@ Example: `<TroubleNames view={answer} />`
 	}
 </script>
 
-{#snippet device({ row, site }: Placed, inside: boolean)}
+{#snippet device({ row, site, gone }: Placed, inside: boolean)}
 	<DeviceLine
 		{inside}
+		{gone}
 		id={row.device_id}
 		name={row.name}
 		status={row.status}
@@ -97,6 +118,7 @@ Example: `<TroubleNames view={answer} />`
 {:else}
 	<div
 		class="table-wrap"
+		{@attach there.watch}
 		{@attach leavesTrail('device', () => ({
 			label: 'Devices in trouble',
 			href: '/?view=names',
@@ -118,12 +140,14 @@ Example: `<TroubleNames view={answer} />`
 			<tbody>
 				{#each shown as line (line.key)}
 					{#if line.kind === 'device'}
-						{@render device({ row: line.row, site: line.site }, false)}
+						{@render device({ row: line.row, site: line.site, gone: line.gone }, false)}
 					{:else}
-						<tr data-line={line.kind}>
+						<tr data-line={line.kind} class={{ gone: line.gone }}>
 							<td><StatusBadge narrow {...line.state} color={line.state.color as 'red'} /></td>
 							<td>
-								<b>{many(line)}</b>
+								<b>{many(line)}</b>{#if line.gone}<span class="muted">
+										, not in the new list
+									</span>{/if}
 								<div class="muted small">
 									{line.kind === 'unknown'
 										? 'this says nothing of the devices'
@@ -173,6 +197,7 @@ Example: `<TroubleNames view={answer} />`
 			</tbody>
 		</table>
 	</div>
+	<OrderHeld {list} />
 	{#if lines.length > most}
 		<button type="button" onclick={() => (most += STRIPS_PER_REQUEST)}>
 			Show {Math.min(STRIPS_PER_REQUEST, lines.length - most)} more of {lines.length - most} lines
@@ -193,5 +218,8 @@ Example: `<TroubleNames view={answer} />`
 	}
 	table {
 		font-size: 0.93em;
+	}
+	.gone {
+		opacity: 0.6;
 	}
 </style>

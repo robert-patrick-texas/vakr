@@ -38,7 +38,7 @@ The bar at the top has every section, a search box, your name and role, the rele
 | Page | Address | What it shows |
 |---|---|---|
 | Overview | `/` | The [counts by state, and the devices in trouble](#the-overview) by name or every site as squares. Then the WAN circuits (down first, then the fullest) and the high-priority interfaces, five of each at first, top utilization and top errors for 15 minutes to 24 hours, recent events (devices and watched ports that went down or came back in the last 24 hours, but not in a planned maintenance; "found down" means that nobody saw the moment; restarts, rediscoveries, identity reviews, telemetry loss), and collector and database health. **Browse** opens the quick filters by carrier, region, site, tag, and group. Retired sites, regions and circuits are not offered there. |
-| Devices | `/devices` | Every device in Attention, Active, Offline/Retired order (blueprint 7.7), with state, address, site, ICMP and loss, SNMP, agent uptime, interfaces, last poll, evidence age, collector, tags, and interval. Search, and filter by state and site; **More filters** has freshness, region, tag, group, collector, carrier, and admin state, and the operator where hirdir has given one. Sort by state, name, site, or age. The page size and compact rows are under **More filters** too. **Show hardware** there adds the vendor, PID and serial number that each device reports, and the model that vakr finds in hirdir's catalog ([hardware](#a-devices-hardware)); it is off at first. A model's name links to the list of the devices of that model. The list reads the catalog at most every 5 minutes, so a new catalog shows there within that time. The filters stay in the address, so you can bookmark or share a view. |
+| Devices | `/devices` | Every device in Attention, Active, Offline/Retired order (blueprint 7.7), with state, address, site, ICMP and loss, SNMP, agent uptime, interfaces, last poll, evidence age, collector, tags, and interval. Search, and filter by state and site; **More filters** has the exact state (Down, Degraded, Unknown, Maintenance, OK, Not polled), freshness, region, tag, group, collector, carrier, and admin state, and the operator where hirdir has given one. Sort by state, name, site, or age. The page size and compact rows are under **More filters** too. **Show hardware** there adds the vendor, PID and serial number that each device reports, and the model that vakr finds in hirdir's catalog ([hardware](#a-devices-hardware)); it is off at first. A model's name links to the list of the devices of that model. The list reads the catalog at most every 5 minutes, so a new catalog shows there within that time. The filters stay in the address, so you can bookmark or share a view. |
 | A device | `/devices/<uuid>` | The [state, the figures, the ping strips and the delay graph](#the-page-of-one-device) first, then the interfaces, then the rest in parts that open. **Table** lists the Primary interfaces in full, High priority ones first, the others on request (searchable, 25 per page, sticky and WAN circuits first, optionally **Only not yet classified**), and the [Ignored](policies.md#ignored-interfaces) ones on request (25 per page), each with its [`ifIndex`](#a-devices-interfaces); **Graphs** shows a [small traffic graph](#small-interface-graphs) per interface, 12 per page, and none for an Ignored one. |
 | Add a device | `/devices/new` | The device form (admins): name, poll address, site, SNMP credential name, tags, groups, admin state, intervals, reachability, address family, and comment. **Several devices** adds a list of names and addresses at once. See [adding and changing devices](#adding-and-changing-devices). |
 | Edit a device | `/devices/<uuid>/edit` | The same form on a stored device, and **Retire device** (admins). An operator has the tags and the comment alone. |
@@ -75,7 +75,7 @@ Device states use the colours of blueprint 12.8: red for confirmed trouble (✖ 
 
 ## The overview
 
-**The strip at the top** has the devices by state, how many have fresh, old or no evidence, the WAN circuits that use 80% or more, and vakr itself. Under each figure stand the states that it holds. A figure opens the matching list.
+**The strip at the top** has the devices by state, how many have fresh, old or no evidence, the WAN circuits that use 80% or more, and vakr itself. Under each figure stand the states that it holds. A figure opens the list of the same devices.
 
 **View** has two choices. Your browser keeps the last one, and the address holds it, so a link shows what you see.
 
@@ -89,6 +89,7 @@ Device states use the colours of blueprint 12.8: red for confirmed trouble (✖ 
   - A site in trouble has a tile, the one with the most devices Down first. With up to 60 devices, each device is a square: large in trouble, small for the others. With more, a bar shows the whole site, and each kind of device in trouble has a line.
   - Every square has a sign beside its colour: ✖ Down, ▲ degraded, ? Unknown, ✔ OK, ○ not polled. The line above the squares names the one under the pointer or the keyboard.
   - **Tab** goes from tile to tile, and the arrow keys from square to square. **Enter** opens the device or the site.
+- **Nothing moves under your pointer.** While you are in the names or on the squares, the states change where they stand. A line below says that a new order waits.
 
 ## The page of one site
 
@@ -96,9 +97,9 @@ Device states use the colours of blueprint 12.8: red for confirmed trouble (✖ 
 2. **Its WAN circuits:** those that are down first, then the fullest, each with its last 24 hours.
 3. **Its devices,** in two views. **Split** has the list at the left and the chosen device at the right: its state, its pings and delay, and its first interfaces. **Rows** is a table; press a name to open the device in its place.
 
-**A site with more than 30 devices is folded.** Devices in trouble stand first. More than five of one kind with the same fault are one line. The key devices follow, then one line for each kind with no trouble. Press a line to open it: it shows 25 devices at a time. **Find a device here** looks in all of them.
+**A site with more than 30 devices is folded.** Devices in trouble stand first. More than five of one kind with the same fault are one line. The key devices follow, then one line for each kind with no trouble. Devices that nobody polls stand last, in lines of their own, with the reason. Press a line to open it: it shows 25 devices at a time. **Find a device here** looks in all of them.
 
-**Sort** has **Worst first**, **Our order** and **Name**. While your pointer or your keyboard is in the list, the values change and no row moves. **Show the new order** takes the new order at once.
+**Sort** has **Worst first**, **Our order** and **Name**. While your pointer or your keyboard is in the list, the values change and no row moves. **Show the new order** takes the new order at once. The device at the right stays too while you are in its panel.
 
 ### Arranging a list
 
@@ -106,25 +107,28 @@ Operators and admins arrange the devices of a site, and [the interfaces of a dev
 
 | To move a row | Do this |
 |---|---|
-| Anywhere | Drag its handle ⠿ |
+| Anywhere | Drag its handle ⠿. Hold it near the edge of the window to scroll |
 | One place | Press ▲ or ▼ |
 | Far | Press …, type the place, and press Enter. **Find a row** finds it first |
 | By keyboard | On the handle, press Space, move with the arrow keys, and press Space again. Escape puts the row back |
 
 - **Each move is saved at once.** **Undo** takes the last one back.
+- **Clear our order** takes every number away, and the standard order is back: by name, the key devices first. The stars stay. **Undo** brings your order back.
 - **☆ Key** marks a key device of the site. Key devices stand above the others, and a row moves among those of its own mark.
 - **If somebody else changed the order meanwhile,** nothing changes. The page names the rows, and shows their order. Make your move again if you still want it.
 - In **Worst first**, trouble still comes first, and our order decides the rest. **Arrange** is off in the other two orders, and says so.
 
 ## Finding your way
 
-The pages of a site, a device and an interface start with their place, such as "Americas > Central › Dallas DC1 › core1". Each part is a link, and the time range goes along. If you opened the page from a list, **Previous** and **Next** go through that list in its order. The list's name leads back to it.
+The pages of a site, a device and an interface start with their place, such as "Americas > Central › Dallas DC1 › core1". Each part is a link, and the time range goes along. If you opened the page from a list, **Previous** and **Next** go through that list in its order. The list's name leads back to it. A page that you found by a search or by its address has no such buttons.
 
 ## Changing a comment or a tag
 
 On the page of a device or an interface, and beside a site's list, operators and admins press the comment or the ✎ beside the tags. **Enter** saves, and so does leaving the box. **Escape** leaves the value as it was, and **Shift** with **Enter** adds a line. Tags have a comma between them. After a save, **Undo** puts the old value back.
 
 If vakr refuses the text, the box stays open with the reason and with what you typed. If somebody else changed the record meanwhile, the page shows their value. Press Enter to save yours in its place, or Escape to keep theirs. **Edit** still opens the whole form.
+
+**Nothing that you typed is lost without a word.** If you press a link or choose another device, vakr saves the text first and then goes on. If the text can't be saved, the page stays and says why. Then correct it, or press **Leave without saving**. The browser's **Back** saves nothing: the page asks you first.
 
 ## The page of one device
 

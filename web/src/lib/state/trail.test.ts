@@ -4,20 +4,31 @@
  * @packageDocumentation
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { TRAIL_ROWS, noteTrail, stepsAt } from './trail.ts';
+import { TRAIL_ROWS, noteStep, noteTrail, stepsAt, type TrailRow } from './trail.ts';
 
 const kept = new Map<string, string>();
+// The browser's history: the test goes to an entry by its name.
+const at = (key: string) => vi.stubGlobal('navigation', { currentEntry: { key } });
+const ROWS: TrailRow[] = [
+	['a', 'x'],
+	['b', 'y'],
+	['c', 'z']
+];
+const LIST = { label: 'Worst first at Depot', href: '/sites/1', rows: ROWS };
+
 beforeEach(() => {
 	kept.clear();
 	vi.stubGlobal('sessionStorage', {
 		getItem: (k: string) => kept.get(k) ?? null,
 		setItem: (k: string, v: string) => kept.set(k, v)
 	});
+	at('list');
 });
 
 describe('stepsAt', () => {
 	it('gives the place and the neighbors in the order of the list', () => {
-		noteTrail('device', { label: 'Worst first at Depot', href: '/sites/1', rows: [['a', 'x'], ['b', 'y'], ['c', 'z']] }); // prettier-ignore
+		noteTrail('device', LIST, 'b');
+		at('one');
 		expect(stepsAt('device', 'b')).toEqual({
 			label: 'Worst first at Depot',
 			href: '/sites/1',
@@ -26,19 +37,48 @@ describe('stepsAt', () => {
 			before: ['a', 'x'],
 			after: ['c', 'z']
 		});
-		expect(stepsAt('device', 'a')?.before).toBeNull();
-		expect(stepsAt('device', 'd')).toBeNull();
 		expect(stepsAt('interface', 'b')).toBeNull();
+		noteStep('device', 'a');
+		at('two');
+		expect(stepsAt('device', 'a')?.before).toBeNull();
+		at('three');
+		expect(stepsAt('device', 'd')).toBeNull();
 	});
 
+	it('is for the pages that were opened from the list, and for no other of its rows', () => {
+		noteTrail('device', LIST, 'b');
+		at('one');
+		expect(stepsAt('device', 'b')?.place).toBe(2);
+		at('search'); // the same device, and another one, by a search or an address
+		expect(stepsAt('device', 'b')).toBeNull();
+		expect(stepsAt('device', 'c')).toBeNull();
+		at('one'); // Back, or a reload
+		expect(stepsAt('device', 'b')?.place).toBe(2);
+	});
+
+	it('forgets a row that was pressed and never opened', () => {
+		noteTrail('device', LIST, 'b');
+		at('search');
+		expect(stepsAt('device', 'c')).toBeNull();
+		expect(stepsAt('device', 'b')).toBeNull();
+	});
+
+	it('shows them on every row where the browser can tell no entry from another', () => {
+		vi.stubGlobal('navigation', undefined);
+		noteTrail('device', LIST, 'b');
+		expect(stepsAt('device', 'c')?.place).toBe(3);
+	});
+});
+
+describe('noteTrail', () => {
 	it('notes a bounded number of rows, and is silent about storage that is broken or blocked', () => {
 		const rows = Array.from({ length: TRAIL_ROWS + 1 }, (_, i) => [`d${i}`, 'n'] as const);
-		noteTrail('device', { label: 'All', href: '/devices', rows });
+		noteTrail('device', { label: 'All', href: '/devices', rows }, 'd1');
 		expect(stepsAt('device', 'd1')?.count).toBe(TRAIL_ROWS);
 		kept.set('vakr.trail.device', '{');
 		expect(stepsAt('device', 'd1')).toBeNull();
 		vi.stubGlobal('sessionStorage', undefined);
-		noteTrail('device', { label: 'All', href: '/devices', rows });
+		noteTrail('device', { label: 'All', href: '/devices', rows }, 'd1');
 		expect(stepsAt('device', 'd1')).toBeNull();
 	});
 });

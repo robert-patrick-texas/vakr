@@ -9,7 +9,8 @@
  * @packageDocumentation
  */
 import type { StateCount } from '#lib/api/types.ts';
-import { isUnknown } from './trouble.ts';
+import type { DeviceQuery } from '#lib/query/reads.ts';
+import { isMaintenance, isUnknown } from './trouble.ts';
 
 /** One figure of the strip. */
 export interface StateFigure {
@@ -17,14 +18,14 @@ export interface StateFigure {
 	count: number;
 	/** Each of the API's states in it, with its count. */
 	note: string;
-	/** The part of the device list that holds them. */
-	bucket: 'attention' | 'active' | 'offline';
+	/** The filter of the device list that finds the same devices. */
+	state: NonNullable<DeviceQuery['state']>[number];
 }
 
 type Name = 'Down' | 'Degraded' | 'Unknown' | 'Maintenance' | 'OK' | 'Not polled';
 
 /**
- * The figure that a state belongs to.
+ * The figure that a state belongs to, by the same rule as the API's `state` filter (`state_of`).
  *
  * @param s - A state with its count.
  * @returns The figure's name.
@@ -33,17 +34,17 @@ function nameOf(s: StateCount): Name {
 	if (s.color === 'red') return 'Down';
 	if (s.color === 'green') return 'OK';
 	if (isUnknown(s.label)) return 'Unknown';
-	if (s.label === 'Maintenance') return 'Maintenance';
+	if (isMaintenance(s.label)) return 'Maintenance';
 	return s.bucket === 'offline' ? 'Not polled' : 'Degraded';
 }
 
-const BUCKETS: Record<Name, StateFigure['bucket']> = {
-	Down: 'attention',
-	Degraded: 'attention',
-	Unknown: 'attention',
-	Maintenance: 'offline',
-	OK: 'active',
-	'Not polled': 'offline'
+const STATES: Record<Name, StateFigure['state']> = {
+	Down: 'down',
+	Degraded: 'degraded',
+	Unknown: 'unknown',
+	Maintenance: 'maintenance',
+	OK: 'ok',
+	'Not polled': 'not_polled'
 };
 
 /**
@@ -60,8 +61,8 @@ function noteOf(name: Name, mine: readonly StateCount[], all: number): string {
 	if (mine.length === 1 && only.label === name) return name === 'Down' ? 'no answer' : `of ${all}`;
 	return mine
 		.map((s) => {
-			// "Unknown" stands above it already.
-			const text = s.label.replace(/^Unknown — /, '');
+			// "Unknown" and "Maintenance" stand above it already.
+			const text = s.label.replace(/^Unknown — /, '').replace(/^Maintenance \((.*)\)$/, '$1');
 			return mine.length > 1 ? `${s.count} ${text}` : text;
 		})
 		.join(', ');
@@ -75,9 +76,9 @@ function noteOf(name: Name, mine: readonly StateCount[], all: number): string {
  */
 export function stateFigures(states: readonly StateCount[]): StateFigure[] {
 	const all = states.reduce((n, s) => n + s.count, 0);
-	return (Object.keys(BUCKETS) as Name[]).map((name) => {
+	return (Object.keys(STATES) as Name[]).map((name) => {
 		const mine = states.filter((s) => nameOf(s) === name);
 		const count = mine.reduce((n, s) => n + s.count, 0);
-		return { name, count, note: noteOf(name, mine, all), bucket: BUCKETS[name] };
+		return { name, count, note: noteOf(name, mine, all), state: STATES[name] };
 	});
 }

@@ -4,7 +4,7 @@ Where a page is: region, site, device, interface, each a link, with Previous and
 that the person came from (12.1, UI-009, UI-017; Appendix E.62 #19 to #21).
 
 The time range of the address goes along with each link. A region leads to the page Sites, at that
-region. A page that was not opened from a list has no Previous and no Next.
+region. A page that was not opened from a list, but by a search or its address, has no Previous and no Next.
 
 The site is found by its name and its region's path. Until the sites are read, both are plain text.
 
@@ -16,7 +16,7 @@ Example: `<Places site="Depot" region="Americas" name={row.name} kind="device" {
 	import { deviceHref, interfaceHref, siteHref } from '#lib/links.ts';
 	import { sitesQuery } from '#lib/query/reads-catalog.ts';
 	import { keptRange } from '#lib/state/range.ts';
-	import { stepsAt, type TrailKind } from '#lib/state/trail.ts';
+	import { noteStep, stepsAt, type TrailKind, type TrailRow } from '#lib/state/trail.ts';
 
 	interface Props {
 		/** The name of the site; null where there is none. */
@@ -43,6 +43,12 @@ Example: `<Places site="Depot" region="Americas" name={row.name} kind="device" {
 		kind === 'interface' ? interfaceHref(to, range) : deviceHref(to, range);
 </script>
 
+{#snippet step([to, title]: TrailRow, rel: 'prev' | 'next', words: string)}
+	<a class="step" {rel} href={hrefOf(to)} {title} onclick={() => kind && noteStep(kind, to)}>
+		{words}
+	</a>
+{/snippet}
+
 <div class="places" data-testid="places">
 	<nav aria-label="Place">
 		<ol>
@@ -68,14 +74,8 @@ Example: `<Places site="Depot" region="Americas" name={row.name} kind="device" {
 			<span class="muted">
 				<a href={steps.href}>{steps.label}</a>, {steps.place} of {steps.count}
 			</span>
-			{#if steps.before}
-				<a class="step" rel="prev" href={hrefOf(steps.before[0])} title={steps.before[1]}>
-					‹ Previous
-				</a>
-			{/if}
-			{#if steps.after}
-				<a class="step" rel="next" href={hrefOf(steps.after[0])} title={steps.after[1]}>Next ›</a>
-			{/if}
+			{#if steps.before}{@render step(steps.before, 'prev', '‹ Previous')}{/if}
+			{#if steps.after}{@render step(steps.after, 'next', 'Next ›')}{/if}
 		</nav>
 	{/if}
 </div>

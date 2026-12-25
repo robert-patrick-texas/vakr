@@ -13,7 +13,7 @@ what was typed in it, and the page asks before it is left with unsaved text (E.5
 Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 -->
 <script lang="ts">
-	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
+	import { createQuery } from '@tanstack/svelte-query';
 	import type { Snippet } from 'svelte';
 	import { canAnnotate, isAdmin } from '#lib/api/session.svelte.ts';
 	import type { InterfaceDetail, InterfaceRow } from '#lib/api/types.ts';
@@ -22,7 +22,6 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 	import { TIERS, markerWord } from '#lib/format/tiers.ts';
 	import AnnotationPanel from '#lib/inventory/AnnotationPanel.svelte';
 	import NoteInPlace from '#lib/inventory/NoteInPlace.svelte';
-	import { interfaceNotes } from '#lib/inventory/notes.ts';
 	import SourceLink from '#lib/inventory/SourceLink.svelte';
 	import { interfacesHref } from '#lib/links.ts';
 	import { annotationQuery } from '#lib/query/reads-inventory.ts';
@@ -63,7 +62,6 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 		]
 	);
 	const annotation = createQuery(() => annotationQuery(interfaceId));
-	const notes = interfaceNotes(useQueryClient(), () => interfaceId);
 	const title = $derived(`${detail.current?.ref.device ?? ''} ${i.if_name || i.if_descr}`.trim());
 	const tags = $derived(noteOf(pageState(annotation), (a) => a.tags.join(', ') || '—'));
 	const times = $derived(portTimes(current.link, zone, new Date(detail.generated_at)));
@@ -142,13 +140,13 @@ Example: `<InterfaceHead detail={d} interfaceId={id} {zone}>…</InterfaceHead>`
 		<span class="tags" title={tags}>
 			tags
 			{#if annotation.data}
-				<NoteInPlace note="tags" of={title} record={annotation.data} {notes} />
+				<NoteInPlace kind="interface" note="tags" of={title} record={annotation.data} />
 			{:else}{tags}{/if}
 		</span>
 		<span class="comment" title={i.comment || null}>
 			comment:
 			{#if annotation.data}
-				<NoteInPlace note="comment" of={title} record={annotation.data} {notes} />
+				<NoteInPlace kind="interface" note="comment" of={title} record={annotation.data} />
 			{:else}{i.comment || '—'}{/if}
 		</span>
 	</p>

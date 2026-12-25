@@ -3,7 +3,7 @@
  *
  * Nobody scrolls a wall. The block has the height that the screen gives it, and a row marked `data-fit`
  * that would not be whole in it is hidden. One marked `data-fit="quiet"` is hidden too but not counted,
- * for what it says stands in the block already. The rows are measured again when they or the block change.
+ * for what it says stands in the block already. A row that stands for many has `data-count`. The rows are measured again when they or the block change.
  *
  * @example
  * ```svelte
@@ -16,7 +16,7 @@
 /**
  * Make an attachment that hides the rows that do not fit.
  *
- * @param tell - Called with the number of hidden rows, when it changes.
+ * @param tell - Called with how many the hidden rows stand for, when it changes.
  * @returns The attachment.
  */
 export function fitRows(tell: (hidden: number) => void): (block: HTMLElement) => () => void {
@@ -30,7 +30,9 @@ export function fitRows(tell: (hidden: number) => void): (block: HTMLElement) =>
 			const first = rows.findIndex((row) => row.getBoundingClientRect().bottom > end + 0.5);
 			const cut = first < 0 ? [] : rows.slice(first);
 			for (const row of cut) row.hidden = true;
-			const hidden = cut.filter((row) => row.dataset['fit'] !== 'quiet').length;
+			const hidden = cut
+				.filter((row) => row.dataset['fit'] !== 'quiet')
+				.reduce((n, row) => n + Number(row.dataset['count'] ?? 1), 0);
 			if (hidden !== last) tell((last = hidden));
 		};
 		const size = new ResizeObserver(settle);

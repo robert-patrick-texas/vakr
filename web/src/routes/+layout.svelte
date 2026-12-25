@@ -22,6 +22,7 @@ full screen (UI-013), so a wall display never lands on a sign-in form.
 	import { createQueryClient } from '#lib/query/policy.ts';
 	import { loadSession, onSessionEnd, session } from '#lib/api/session.svelte.ts';
 	import { describeFailure } from '#lib/api/errors.ts';
+	import { holdNavigations } from '#lib/state/leaving.svelte.ts';
 	import { announcement } from '#lib/a11y/announce.svelte.ts';
 	import { api, unwrap } from '#lib/api/client.ts';
 	import AppNav from '#lib/components/AppNav.svelte';
@@ -34,6 +35,7 @@ full screen (UI-013), so a wall display never lands on a sign-in form.
 	const onLogin = $derived(page.url.pathname === '/login');
 	const kiosk = $derived(page.url.pathname === '/kiosk' || page.url.pathname.startsWith('/kiosk/'));
 	let checked = false;
+	holdNavigations();
 
 	/**
 	 * Send a signed-out browser to the sign-in page, keeping where it was.

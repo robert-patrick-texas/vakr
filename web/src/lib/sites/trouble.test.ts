@@ -5,7 +5,7 @@
  */
 import { expect, it } from 'vitest';
 import { NOBODY, many, site, trouble } from './testkit.ts';
-import { lineSince, troubleLines } from './trouble.ts';
+import { lineSince, renewedLines, sameLines, troubleLines } from './trouble.ts';
 
 it('joins three devices of one site with one fault, and names fewer one by one', () => {
 	const lines = troubleLines([
@@ -67,4 +67,31 @@ it('gives the first time that is known, and none where nobody knows it', () => {
 	expect(line && lineSince(line)).toBe('2026-12-24T14:00:00Z');
 	const [none] = troubleLines([site('Mesa', [['Down', 1]], many(1, 'Down'))]);
 	expect(none && lineSince(none)).toBeNull();
+});
+
+it('moves no line while the order is held: what is over stays, marked, and what is new stands last', () => {
+	const at = (rows: [string, string][]) =>
+		troubleLines([
+			site(
+				'Elm',
+				rows.map(([, label]) => [label, 1]),
+				rows.map(([name, label]) => trouble(name, label))
+			)
+		]);
+	const before = at([
+		['a', 'Down'],
+		['b', 'Packet loss']
+	]);
+	const now = at([
+		['c', 'Packet loss'],
+		['b', 'Down']
+	]);
+	const held = renewedLines(before, now);
+	expect(held.map((l) => [l.key, l.state.label, l.gone ?? false])).toEqual([
+		['a', 'Down', true],
+		['b', 'Down', false],
+		['c', 'Packet loss', false]
+	]);
+	expect(sameLines(held, now, () => false)).toBe(false);
+	expect(sameLines(renewedLines(before, before), before, () => true)).toBe(true);
 });

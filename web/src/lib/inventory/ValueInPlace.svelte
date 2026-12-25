@@ -5,150 +5,90 @@ A value that is changed where it stands (UI-011, DB-003, SEC-006; Appendix E.62 
 A press on the value opens a box. Enter saves, and so does leaving the box; Shift and Enter add a line, and
 Escape leaves the value as it was. A value that was not changed sends nothing. After a save the page says so,
 with **Undo**. A refusal stays at the value, with the reason and the text that was typed. When somebody else
-changed the record in the meantime, their value is shown and Enter saves over it.
+changed the record in the meantime, their value is shown and Enter saves over it. A person who goes on to
+another page is held until the text is saved, and may leave without it. `BoxInPlace` has the rules.
 
-`save` sends the text with the version that it is based on, and answers with the record as it is stored.
-Where the person may not write, the value is plain text.
+`target` is one value of one record. Where the person may not write, the value is plain text.
 
-Example: `<ValueInPlace name="Comment" of="core1" value={r.comment} version={r.version} {save} {read} />`
+Example: `<ValueInPlace name="Comment" of="core1" {target} editable />`
 -->
-<script lang="ts" module>
-	/** One value of a record, and the version of the record. */
-	export interface Versioned {
-		value: string;
-		version: number;
-	}
-</script>
-
 <script lang="ts">
-	import { tick, type Snippet } from 'svelte';
-	import { announce } from '#lib/a11y/announce.svelte.ts';
-	import { ApiFailure } from '#lib/api/errors.ts';
-	import { guardUnsaved } from '#lib/state/unsaved.ts';
-	import { refusalOf } from './edit-forms.ts';
+	import { onDestroy, tick, type Snippet } from 'svelte';
+	import { holdFor, leaveNow, leaving } from '#lib/state/leaving.svelte.ts';
+	import { BoxInPlace, type Target } from './box-in-place.svelte.ts';
+
+	/** How long a page waits before it says that vakr has not answered (E.62). */
+	const NO_ANSWER_MS = 4000;
 
 	interface Props {
 		/** What the value is, such as `Comment`. */
 		name: string;
 		/** Whose it is, for a screen reader. */
 		of: string;
-		/** The newest record; null while it is not read, and the value then can't be changed. */
-		record: Versioned | null;
+		/** The value with its record; null while it is not read, and the value then can't be changed. */
+		target: Target | null;
 		/** Whether this person may change it. */
 		editable: boolean;
-		save: (value: string, version: number) => Promise<Versioned>;
-		/** Reads the record again. */
-		read: () => Promise<Versioned>;
 		/** The value as the page draws it, such as tags that are links; the text itself when left out. */
 		children?: Snippet;
 		/** Under the box, such as how to write several names. */
 		hint?: string;
 	}
 
-	const { name, of, record, editable, save, read, children, hint }: Props = $props();
+	const { name, of, target, editable, children, hint }: Props = $props();
 	const id = $props.id();
-	let open = $state(false);
-	let text = $state('');
-	let busy = $state(false);
-	/** The record that the typed text is based on. */
-	let base: Versioned = { value: '', version: 0 };
-	let refused = $state<string | null>(null);
-	/** What was refused: leaving the box does not send the same again. */
-	let sent: string | null = null;
-	let said = $state<string | null>(null);
-	let before = $state.raw<Versioned | null>(null);
-	let box: HTMLTextAreaElement | null = $state(null);
+	let root: HTMLSpanElement | null = $state(null);
+	let area: HTMLTextAreaElement | null = $state(null);
 	let button: HTMLButtonElement | null = $state(null);
-	guardUnsaved(() => open && refused !== null && text.trim() !== base.value);
+	/** The button that leaves the page without the text. */
+	let way: HTMLButtonElement | null = $state(null);
+	const box = new BoxInPlace({ name: () => name, focus });
+	const shown = $derived(target?.record.value ?? '');
+	/** What was said of another record does not stand at this one. */
+	const said = $derived(box.said !== null && box.target?.id === target?.id ? box.said : null);
+	const held = $derived(box.unsaved() ? leaving.held : 'no');
+	let late = $state(false);
 
-	/** Open the box on the newest value. */
-	async function begin(): Promise<void> {
-		if (!record) return;
-		base = record;
-		text = record.value;
-		refused = said = sent = null;
-		open = true;
+	/**
+	 * Put the keyboard in the box, or on the value.
+	 *
+	 * @param where - Which of the two.
+	 */
+	async function focus(where: 'box' | 'value'): Promise<void> {
 		await tick();
-		box?.focus();
-		box?.select();
+		if (where === 'value') return button?.focus();
+		area?.focus();
+		if (!box.refused) area?.select();
 	}
+
+	onDestroy(box.remove);
+	$effect(() => {
+		if (box.open) return holdFor(box);
+	});
+	$effect(() => {
+		if (held === 'stayed') area?.focus();
+		if (held !== 'asking') return;
+		const timer = setTimeout(() => (late = true), NO_ANSWER_MS);
+		return () => {
+			clearTimeout(timer);
+			late = false;
+		};
+	});
 
 	/**
-	 * Close the box.
+	 * Save once the keyboard has left the box and its buttons.
 	 *
-	 * @param keyboard - Put the keyboard back on the value.
+	 * @param event - Where the keyboard went.
 	 */
-	async function close(keyboard: boolean): Promise<void> {
-		open = false;
-		refused = null;
-		await tick();
-		if (keyboard) button?.focus();
-	}
-
-	/**
-	 * Say why the value was not saved. After somebody else's change, read theirs, so that the next Enter
-	 * saves over it by choice.
-	 *
-	 * @param error - What the request threw.
-	 */
-	async function explain(error: unknown): Promise<void> {
-		const refusal = refusalOf(error, 'record');
-		if (error instanceof ApiFailure && refusal.conflict) {
-			try {
-				base = await read();
-				refused = `Somebody else changed this record since you began. ${name} is "${base.value || 'empty'}" now. Enter saves yours in its place, Escape leaves theirs.`;
-			} catch {
-				refused =
-					'Somebody else changed this record since you began, and it could not be read again.';
-			}
-		} else {
-			refused = [...new Set([refusal.summary, ...Object.values(refusal.fields)])].join(' ');
-		}
-		announce(`Not saved. ${refused}`);
-	}
-
-	/**
-	 * Save what was typed.
-	 *
-	 * @param keyboard - The person pressed Enter, so the keyboard stays here.
-	 */
-	async function commit(keyboard: boolean): Promise<void> {
-		const value = text.trim();
-		if (busy || !open || (!keyboard && value === sent)) return;
-		if (value === base.value) return close(keyboard);
-		busy = true;
-		sent = value;
-		try {
-			const from = base;
-			const now = await save(value, base.version);
-			before = { value: from.value, version: now.version };
-			said = `${name} saved.`;
-			announce(said);
-			await close(keyboard);
-		} catch (error) {
-			await explain(error);
-			if (keyboard) box?.focus();
-		} finally {
-			busy = false;
-		}
-	}
-
-	/** Put the value of before back, on the version that the save gave. */
-	async function takeBack(): Promise<void> {
-		if (!before) return;
-		busy = true;
-		try {
-			await save(before.value, before.version);
-			said = 'The change is undone.';
-			announce(said);
-		} catch (error) {
-			said = `Not undone. ${refusalOf(error, 'record').summary}`;
-			announce(said);
-		} finally {
-			before = null;
-			busy = false;
-			button?.focus();
-		}
+	function left(event: FocusEvent): void {
+		// The button that opened the box is gone by now, and took the keyboard with it: that is no leaving.
+		const { target: from, relatedTarget: to } = event;
+		if (!box.open || (from !== area && from !== way) || root?.contains(to as Node | null)) return;
+		// Once the browser is done: a box that the page takes away is out of it by then, and never saves.
+		// Where another window took the keyboard, the box still has the page's: nobody left it.
+		queueMicrotask(() => {
+			if (root?.isConnected && !root.contains(document.activeElement)) void box.settle();
+		});
 	}
 
 	/**
@@ -159,64 +99,87 @@ Example: `<ValueInPlace name="Comment" of="core1" value={r.comment} version={r.v
 	function keys(event: KeyboardEvent): void {
 		if (event.key === 'Escape') {
 			event.preventDefault();
-			void close(true);
+			void box.close(true);
 		} else if (event.key === 'Enter' && !event.shiftKey) {
 			event.preventDefault();
-			void commit(true);
+			void box.commit(true);
 		}
 	}
 </script>
 
-<span class="in-place" data-value={name} data-open={open || undefined}>
-	{#if open}
+<span
+	class="in-place"
+	data-value={name}
+	data-open={box.open || undefined}
+	bind:this={root}
+	onfocusout={left}
+>
+	{#if box.open}
 		<textarea
-			rows={Math.min(4, text.split('\n').length)}
+			rows={Math.min(4, box.text.split('\n').length)}
 			maxlength="4096"
-			aria-label="{name} of {of}"
-			aria-describedby={refused ? `${id}-why` : `${id}-hint`}
-			aria-invalid={refused !== null}
-			readonly={busy}
-			bind:value={text}
-			bind:this={box}
-			onkeydown={keys}
-			onblur={() => {
-				// Another window took the keyboard, and the box still has the page's: nobody left it.
-				if (document.activeElement !== box) void commit(false);
-			}}></textarea>
-		{#if refused}
+			aria-label="{name} of {box.target?.of}"
+			aria-describedby={box.refused ? `${id}-why` : `${id}-hint`}
+			aria-invalid={box.refused !== null}
+			readonly={box.busy()}
+			bind:value={box.text}
+			bind:this={area}
+			onkeydown={keys}></textarea>
+		{#if box.refused}
 			<span id="{id}-why" class="why t-message t-error" data-testid="value-refused">
 				<b>Not saved.</b>
-				{refused}
+				{box.refused}
 			</span>
 		{:else}
 			<span id="{id}-hint" class="muted hint">
 				{hint ? `${hint} ` : ''}Enter saves, Escape cancels.
 			</span>
 		{/if}
+		<span role="status" class="waits" data-testid="page-waits">
+			{#if held === 'asking'}
+				{late ? 'vakr has not answered yet. The text may not be saved.' : 'Saving…'}
+			{:else if held === 'stayed'}
+				This page stays open: the text is not saved.
+			{/if}
+		</span>
+		{#if held === 'stayed' || late}
+			<!-- The keyboard stays in the box: a press here is not a way of leaving it. -->
+			<button
+				type="button"
+				bind:this={way}
+				onpointerdown={(e) => e.preventDefault()}
+				onclick={leaveNow}
+			>
+				{held === 'stayed' ? 'Leave without saving' : 'Leave now'}
+			</button>
+		{/if}
 	{:else}
 		{@render children?.()}
-		{#if editable && record}
+		{#if editable && target}
 			<button
 				type="button"
 				class="value"
-				aria-label="Change {name.toLowerCase()} of {of}{children
-					? ''
-					: `: ${record.value || 'none'}`}"
-				title={children ? null : record.value || null}
+				aria-label="Change {name.toLowerCase()} of {of}{children ? '' : `: ${shown || 'none'}`}"
+				title={children ? null : shown || null}
 				bind:this={button}
-				onclick={() => void begin()}
+				onclick={() => void box.begin(target)}
 			>
-				{#if !children}<span class="text">{record.value || '—'}</span>{/if}
+				{#if !children}<span class="text">{shown || '—'}</span>{/if}
 				<span class="pen" aria-hidden="true">✎</span>
 			</button>
 		{:else if !children}
-			<span title={record?.value || null}>{record?.value || '—'}</span>
+			<span title={shown || null}>{shown || '—'}</span>
 		{/if}
 		{#if said}
 			<span class="said" data-testid="value-saved">
 				{said}
-				{#if before}
-					<button type="button" class="undo" disabled={busy} onclick={() => void takeBack()}>
+				{#if box.before}
+					<button
+						type="button"
+						class="undo"
+						disabled={box.busy()}
+						onclick={() => void box.takeBack()}
+					>
 						Undo
 					</button>
 				{/if}
@@ -268,9 +231,13 @@ Example: `<ValueInPlace name="Comment" of="core1" value={r.comment} version={r.v
 		padding: 0.1rem 0.5rem;
 		white-space: normal;
 	}
-	.hint {
+	.hint,
+	.waits {
 		margin-left: 0.4rem;
 		font-size: 0.9em;
+	}
+	.waits {
+		white-space: normal;
 	}
 	.said {
 		margin-left: 0.4rem;

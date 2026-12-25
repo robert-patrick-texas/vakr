@@ -18,6 +18,8 @@ Example: `<SiteHead {site} rows={devices.rows} />`
 	import SourceLink from '#lib/inventory/SourceLink.svelte';
 	import { devicesHref, interfacesHref } from '#lib/links.ts';
 	import { attentionText, devicesText } from '#lib/sites/board.ts';
+	import { notPolled } from '#lib/sites/groups.ts';
+	import { isMaintenance } from '#lib/sites/trouble.ts';
 	import StatusBadge from './StatusBadge.svelte';
 
 	interface Props {
@@ -32,7 +34,7 @@ Example: `<SiteHead {site} rows={devices.rows} />`
 	);
 	const worst = $derived(rows?.[0]?.status ?? null);
 	const operators = $derived([...new Set((rows ?? []).flatMap((r) => r.operator ?? []))].sort());
-	const polled = $derived((rows ?? []).some((r) => r.status.bucket !== 'offline'));
+	const polled = $derived((rows ?? []).some((r) => !notPolled(r) || isMaintenance(r.status.label)));
 	const zone = $derived(site.time_zone && knownZone(site.time_zone) ? site.time_zone : null);
 	let now = $state(new Date());
 	onMount(() => {

@@ -67,7 +67,7 @@ Example: `<KioskOverview settings={{ refreshMs: null, window: '15m', view: 'name
 					{#if board.kind !== 'ready'}
 						<WallBlock title="Devices by site"><p>{noteOf(board, () => '')}</p></WallBlock>
 					{:else if settings.view === 'squares'}
-						<WallBlock title="Devices by site" testid="wall-devices">
+						<WallBlock title="Devices by site" of="sites" testid="wall-devices">
 							<SiteBoard view={board.data} />
 						</WallBlock>
 					{:else}
@@ -131,7 +131,7 @@ Example: `<KioskOverview settings={{ refreshMs: null, window: '15m', view: 'name
 		grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
 	}
 	.lower {
-		grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr);
+		grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.05fr) minmax(0, 1.05fr) minmax(0, 1.15fr);
 	}
 	.upper > :global(*),
 	.lower > :global(*) {

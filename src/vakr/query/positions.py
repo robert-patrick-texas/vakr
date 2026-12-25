@@ -143,12 +143,13 @@ def every_position(
         reported = collector_state(snap.health.get(c.id), now, settings)
         j = judge(device, snap.states.get(key), reported, snap.resets.get(key), settings, now)
         seen.append(Seen(c, _relabel(j, snap, c.id)))
-    fallback = _relabel(judge(device, None, None, None, settings, now), snap)
-    seen = in_position_order(seen or [Seen(None, fallback)])
+    if not seen:  # no collector: what is known without evidence, such as the device's own state
+        seen.append(Seen(None, _relabel(judge(device, None, None, None, settings, now), snap)))
+    seen = in_position_order(seen)
     positions = [
         PositionStatus(x.collector.position, x.judgement.status) for x in seen if x.collector
     ]
-    found = combine(positions, fallback.status)
+    found = combine(positions, seen[0].judgement.status)  # its own status only without a position
     if not snap.available:
         found = replace(found, status=telemetry_unavailable(found.status))
     return seen, found

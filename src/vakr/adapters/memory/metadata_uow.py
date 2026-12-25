@@ -32,6 +32,7 @@ from vakr.adapters.memory.metadata_interfaces import (
     MemoryAuditRepository,
     MemoryInterfaceRepository,
 )
+from vakr.adapters.memory.metadata_inventory_copy import MemoryInventoryCopyReader
 from vakr.adapters.memory.metadata_inventory_values import MemoryInventoryValueRepository
 from vakr.adapters.memory.metadata_keywords import MemoryKeywordRepository
 from vakr.adapters.memory.metadata_kiosk import MemoryKioskTokenRepository
@@ -72,6 +73,7 @@ class MemoryUnitOfWork:
         dashboards: Custom dashboards.
         operations: Admin operations (E.32).
         inventory_values: Object-set values, their reads and history (ADR-038).
+        inventory_copy: What keeps a process's copy of the inventory true (E.61).
         model_catalog: The copy of the model catalog (ADR-038 phase 1b).
         keywords: Description keywords that admins keep (E.48).
         places: Our order of the devices at a site (E.60).
@@ -113,6 +115,7 @@ class MemoryUnitOfWork:
         self.dashboards = MemoryDashboardRepository(self._tx)
         self.operations = MemoryOperationRepository(self._tx)
         self.inventory_values = MemoryInventoryValueRepository(self._tx)
+        self.inventory_copy = MemoryInventoryCopyReader(self._tx)
         self.model_catalog = MemoryModelCatalogRepository(self._tx)
         self.keywords = MemoryKeywordRepository(self._tx)
         self.places = MemoryPlaceRepository(self._tx)

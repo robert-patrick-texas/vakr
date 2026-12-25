@@ -15,6 +15,7 @@ from tests.contract.contract_arrangement import ArrangementContract
 from tests.contract.contract_auth_sessions import AuthSessionsContract
 from tests.contract.contract_auth_users import AuthUsersContract
 from tests.contract.contract_dashboards import DashboardsContract
+from tests.contract.contract_inventory_copy import InventoryCopyContract
 from tests.contract.contract_inventory_drop import InventoryDropContract
 from tests.contract.contract_inventory_values import InventoryValuesContract
 from tests.contract.contract_keywords import KeywordsContract
@@ -75,6 +76,10 @@ class TestSqliteMetadataRegions(MetadataRegionsContract):
 
 class TestSqliteInventoryValues(InventoryValuesContract):
     """ADR-038, META-001, DISC-008: object-set values on SQLite."""
+
+
+class TestSqliteInventoryCopy(InventoryCopyContract):
+    """E.29, E.61: what keeps a process's copy of the inventory true, on SQLite."""
 
 
 class TestSqliteInventoryDrop(InventoryDropContract):

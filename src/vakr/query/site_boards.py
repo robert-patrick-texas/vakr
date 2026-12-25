@@ -25,12 +25,12 @@ from vakr.domain.device_terms import UNKNOWN_KIND
 from vakr.domain.enums import StatusBucket
 from vakr.domain.ids import DeviceId, SiteId
 from vakr.domain.inventory import Device
-from vakr.inventory.catalog_watch import CatalogWatch
 from vakr.logic.natural import natural_key
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.query.delays import Select
 from vakr.query.device_kinds import kind_of
 from vakr.query.device_order import ordered
+from vakr.query.hardware_memory import HardwareMemory
 from vakr.query.hardware_rows import types_seen
 from vakr.query.listing import DeviceListRequest, DeviceSort, bucket_counts
 from vakr.query.overview_parts import state_counts
@@ -93,14 +93,14 @@ class SiteBoards:
     """Every site at a glance, over the ports."""
 
     def __init__(self, select: Select, dated: Dated, metadata: MetadataUnitOfWorkFactory,
-                 catalog: CatalogWatch) -> None:  # fmt: skip
+                 hardware: HardwareMemory) -> None:  # fmt: skip
         """Bind the service.
 
         Args:
             select: Judges the devices.
             dated: Adds since when to the rows that are listed by name.
             metadata: Opens a metadata unit of work; only reads are made.
-            catalog: The process's copy of the model catalog.
+            hardware: What the process knows of each device's model.
 
         Returns:
             None
@@ -109,7 +109,7 @@ class SiteBoards:
             None
         """
         self._select, self._dated = select, dated
-        self._metadata, self._catalog = metadata, catalog
+        self._metadata, self._hardware = metadata, hardware
 
     def view(self) -> SiteBoardView:
         """Return every site in use, with its counts and its trouble.
@@ -162,7 +162,7 @@ class SiteBoards:
         Raises:
             StorageError: If the metadata store cannot be read.
         """
-        seen = types_seen(self._metadata, rows, self._catalog)
+        seen = types_seen(self._metadata, rows, self._hardware)
         return {r.device_id: kind_of(devices[r.device_id], seen) for r in rows}
 
 

@@ -23,9 +23,9 @@ The API says which devices are far from their usual latency, how much traffic a 
 
 ### Changed
 
-- **Lists of many devices answer much faster** (STATE-001, Appendix E.60 decision 18). With 2,600 devices at two collectors the device list took more than 6 s in a test, and takes 0.8 s now. With 100 devices it is a little faster too.
+- **Lists of many devices answer much faster** (STATE-001, UI-008, Appendix E.60 decision 18, Appendix E.61 decisions 22 to 24). With 2,600 devices at two collectors the device list took more than 6 s in a test, and takes 0.6 s now. The overview, the site summaries and the latency view take 1 s or less there. With 100 devices the overview takes 0.2 s, and the device list a few hundredths of a second. `vakr-api` uses about 5 MB more memory for it, and at most 20 MB.
 
-- **A dashboard with many sections answers within its time** (DASH-010, Appendix E.61 decisions 13 and 16). One answer reads each device once, where each section read them again. With a full day of data, the largest dashboard took 2.2 s, and takes about 0.6 s now.
+- **A dashboard with many sections answers within its time** (DASH-010, Appendix E.61 decisions 13 and 16). One answer reads each device once, where each section read them again. With a full day of data, the largest dashboard took 2.2 s, and takes about 0.4 s now.
 
 ### Fixed
 

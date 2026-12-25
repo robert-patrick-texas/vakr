@@ -30,7 +30,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
 from vakr.domain.catalog import Collector, Tag
-from vakr.domain.enums import InterfaceLifecycle, ObservationType, UptimeContinuity
+from vakr.domain.enums import ObservationType, UptimeContinuity
 from vakr.domain.errors import StorageError
 from vakr.domain.ids import CollectorId, DeviceId, SiteId, TagId
 from vakr.domain.inventory import Device, Site
@@ -40,7 +40,7 @@ from vakr.domain.region_tree import RegionTree
 from vakr.domain.series import TimeWindow
 from vakr.domain.site_order import DevicePlace
 from vakr.domain.state import CurrentDeviceState
-from vakr.ports.metadata import DeviceFilter, InterfaceFilter, MetadataUnitOfWork
+from vakr.ports.metadata import MetadataUnitOfWork
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.settings import QuerySettings
 from vakr.query.storage_status import refusing
@@ -107,19 +107,17 @@ def read_inventory(
     uow: MetadataUnitOfWork,
     settings: QuerySettings,
     *,
-    include_retired: bool = False,
     devices: bool = True,
-    count: bool = False,
 ) -> Inventory:
-    """Read devices, sites, regions, tags, collectors, and optionally interface counts.
+    """Read devices in use, sites, regions, tags, collectors and our order, without counts.
+
+    A list of devices takes its inventory from the copy in memory, with the counts
+    (``catalog_index.IndexCache.inventory``).
 
     Args:
         uow: An open unit of work; nothing is written.
         settings: Read bounds.
-        include_retired: Also read ``RETIRED`` devices (7.5).
         devices: Read devices at all; the detail view reads its one device itself.
-        count: Also count interfaces per device (one bounded scan), and read each
-            device's newest lifecycle transition (one bounded query).
 
     Returns:
         Inventory: The records.
@@ -128,26 +126,11 @@ def read_inventory(
         StorageError: If the metadata store cannot be read.
     """
     limits = settings.limits
-    where = DeviceFilter(include_retired=include_retired)
-    found, truncated = (
-        pages(lambda p: uow.devices.list_page(p, where), limits.max_devices)
-        if devices
-        else ([], False)
-    )
+    found, truncated = pages(uow.devices.list_page, limits.max_devices) if devices else ([], False)
     sites, _ = pages(uow.sites.list_page, limits.max_sites)
     regions, _ = pages(uow.regions.list_page, limits.max_sites)
     tags, _ = pages(uow.tags.list_page, limits.max_devices)
     collectors, _ = pages(uow.collectors.list_page, MAX_PAGE_LIMIT)
-    counts: dict[DeviceId, tuple[int, int]] = {}
-    counts_truncated, changes = False, {}
-    if count:
-        changes = uow.interfaces.last_changes(limits.max_devices)
-        interfaces, counts_truncated = pages(
-            lambda p: uow.interfaces.list_page(p, InterfaceFilter()), limits.max_interfaces_counted
-        )
-        for i in interfaces:
-            active, total = counts.get(i.device_id, (0, 0))
-            counts[i.device_id] = (active + (i.lifecycle is InterfaceLifecycle.ACTIVE), total + 1)
     return Inventory(
         tuple(found),
         truncated,
@@ -155,10 +138,7 @@ def read_inventory(
         RegionTree(regions),
         {t.id: t for t in tags},
         tuple(collectors),
-        counts,
-        counts_truncated,
-        changes,
-        {p.device_id: p for p in uow.places.list_all(limit=limits.max_sites)},
+        places={p.device_id: p for p in uow.places.list_all(limit=limits.max_sites)},
     )
 
 

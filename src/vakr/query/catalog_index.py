@@ -1,24 +1,20 @@
 """A bounded in-memory index of the inventory, reused until metadata changes (12.1, 12.9).
 
-Global search, the global interface list, rankings, and the overview all
-need the whole inventory: names to match, sites, regions and carriers to group
-by, annotations to filter on. At MVP scale (100 devices, a few thousand
-discovered interfaces) one bounded read of every repository is cheap, and
-``MetadataUnitOfWork.change_counter`` tells when it is stale, so
-``IndexCache`` keeps the last index and rereads only after a change
-(collectors are not counted, so they are always reread; there are few).
-Reads stop at the E.29 bounds (5,000 devices, 20,000 interfaces, 10,000
-sites and as many regions) and say so with ``truncated`` rather than growing
-without limit.
+Search, the interface list, rankings and the overview all need the whole inventory: names
+to match, sites, regions and carriers to group by, annotations to filter on. ``IndexCache``
+keeps the last index: the store's stamp tells when it is out of date, and then only the
+interfaces that changed are decoded again (E.61 #22). All that judges devices takes its
+inventory from the same copy (``IndexCache.inventory``). Collectors and our order are not
+in the stamp, so they are always reread; there are few. Reads stop at the bounds of E.29
+and say so with ``truncated``.
 
 A region filter means the sites in that region and in every region inside it
 (META-014). ``sites_at`` works those sites out once for each request.
 
-Create one cache per process and share it; it is thread-safe.
-
+Share one cache in each process; it is thread-safe.
 Dependencies:
-    vakr.ports.metadata: Repositories and the change counter.
-    vakr.query.snapshot, settings: Bounded paging and limits.
+    vakr.ports.metadata: Repositories, the stamp, and what changed.
+    vakr.query.snapshot, settings: The inventory record, bounded paging, and limits.
 
 Safety:
     Read-only. Records carry credential *names* only; views built from the
@@ -32,10 +28,11 @@ Example:
 
 import threading
 from dataclasses import dataclass, field, replace
-from typing import Any, Protocol
-from uuid import UUID
+from datetime import datetime
+from typing import Any
 
 from vakr.domain.catalog import Collector, Group, Tag
+from vakr.domain.enums import AdminState
 from vakr.domain.errors import NotFoundError
 from vakr.domain.ids import DeviceId, GroupId, InterfaceId, RegionId, SiteId, TagId
 from vakr.domain.interfaces import Interface
@@ -45,46 +42,12 @@ from vakr.domain.region_tree import RegionRef, RegionTree
 from vakr.logic.natural import natural_key
 from vakr.ports.metadata import (
     DeviceFilter,
-    InterfaceFilter,
+    InventoryStamp,
     MetadataUnitOfWork,
     MetadataUnitOfWorkFactory,
 )
 from vakr.query.settings import QuerySettings
-from vakr.query.snapshot import pages
-
-
-class Named(Protocol):
-    """A record with a UUID and a display name (tags, groups)."""
-
-    @property
-    def id(self) -> UUID:
-        """The record's UUID.
-
-        Args:
-            None
-
-        Returns:
-            UUID: The ID.
-
-        Raises:
-            None
-        """
-        ...
-
-    @property
-    def name(self) -> str:
-        """The record's display name.
-
-        Args:
-            None
-
-        Returns:
-            str: The name.
-
-        Raises:
-            None
-        """
-        ...
+from vakr.query.snapshot import Inventory, pages
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,7 +63,12 @@ class CatalogIndex:
         groups: Groups by ID.
         collectors: Collectors in natural position order.
         truncated: True when more devices, interfaces, sites or regions exist than were read.
-        stamp: The change counter the index was read at.
+        stamp: What the store said of the inventory when the index was read.
+        devices_cut: True when more devices exist than were read, so that the device list
+            must read those that it wants itself.
+        counts: ``(active, total)`` interfaces of each device, retired ones left out.
+        counts_cut: True when interfaces were too many to count.
+        last_changes: Each device's newest lifecycle transition (TUI-002).
         order: The place of each interface in the one order (E.49 #9), worked out when a
             list first asks. It lives as long as the inventory does not change.
     """
@@ -113,7 +81,11 @@ class CatalogIndex:
     groups: dict[GroupId, Group]
     collectors: tuple[Collector, ...]
     truncated: bool
-    stamp: int
+    stamp: InventoryStamp
+    devices_cut: bool = False
+    counts: dict[DeviceId, tuple[int, int]] = field(default_factory=dict)
+    counts_cut: bool = False
+    last_changes: dict[DeviceId, datetime] = field(default_factory=dict)
     order: dict[InterfaceId, Any] = field(default_factory=dict, compare=False, repr=False)
 
     def site_of(self, interface: Interface) -> Site | None:
@@ -205,13 +177,14 @@ def read_collectors(uow: MetadataUnitOfWork) -> tuple[Collector, ...]:
     return tuple(sorted(found, key=lambda c: (natural_key(c.position), c.name, str(c.id))))
 
 
-def read_index(uow: MetadataUnitOfWork, settings: QuerySettings, stamp: int) -> CatalogIndex:
+def read_index(uow: MetadataUnitOfWork, settings: QuerySettings,
+               held: CatalogIndex | None = None) -> CatalogIndex:  # fmt: skip
     """Read the bounded index in one unit of work.
 
     Args:
         uow: An open unit of work; nothing is written.
         settings: Read bounds (E.29).
-        stamp: The change counter seen in this unit of work.
+        held: The last index: an interface of it that did not change is not decoded again.
 
     Returns:
         CatalogIndex: The index.
@@ -219,33 +192,29 @@ def read_index(uow: MetadataUnitOfWork, settings: QuerySettings, stamp: int) -> 
     Raises:
         StorageError: If the store cannot be read.
     """
-    limits = settings.limits
+    limits, copy = settings.limits, uow.inventory_copy
+    stamp, known = copy.stamp(), ()
+    if held is not None and held.stamp.replaced == stamp.replaced:
+        known = held.interfaces
     devices, more_devices = pages(
         lambda p: uow.devices.list_page(p, DeviceFilter(include_retired=True)), limits.max_devices
     )
-    interfaces, more_interfaces = pages(
-        lambda p: uow.interfaces.list_page(p, InterfaceFilter(include_retired=True)),
-        limits.max_interfaces_counted,
-    )
+    interfaces, more_interfaces = copy.interfaces(known, limits.max_interfaces_counted)
+    counts, counts_cut = copy.interface_counts(limits.max_interfaces_counted)
     sites, more_sites = pages(uow.sites.list_page, limits.max_sites)
     regions, more_regions = pages(uow.regions.list_page, limits.max_sites)
     tags, _ = pages(uow.tags.list_page, limits.max_devices)
     groups, _ = pages(uow.groups.list_page, limits.max_devices)
     return CatalogIndex(
-        {d.id: d for d in devices},
-        tuple(interfaces),
-        {s.id: s for s in sites},
-        RegionTree(regions),
-        {t.id: t for t in tags},
-        {g.id: g for g in groups},
-        read_collectors(uow),
-        more_devices or more_interfaces or more_sites or more_regions,
-        stamp,
-    )
+        {d.id: d for d in devices}, interfaces, {s.id: s for s in sites}, RegionTree(regions),
+        {t.id: t for t in tags}, {g.id: g for g in groups}, read_collectors(uow),
+        more_devices or more_interfaces or more_sites or more_regions, stamp,
+        more_devices, counts, counts_cut, uow.interfaces.last_changes(limits.max_devices),
+    )  # fmt: skip
 
 
 class IndexCache:
-    """The last ``CatalogIndex``, reread when the change counter moves."""
+    """The last ``CatalogIndex``, brought up to date when the store's stamp moves."""
 
     def __init__(
         self, metadata: MetadataUnitOfWorkFactory, settings: QuerySettings | None = None
@@ -268,7 +237,7 @@ class IndexCache:
         self._index: CatalogIndex | None = None
 
     def get(self) -> CatalogIndex:
-        """Return a current index, rereading only after a metadata change.
+        """Return a current index, reading again only what a metadata change touched.
 
         Args:
             None
@@ -280,13 +249,52 @@ class IndexCache:
             StorageError: If the metadata store cannot be read.
         """
         with self._metadata() as uow:
-            stamp = uow.change_counter()
-            with self._lock:
-                cached = self._index
-            if cached is not None and cached.stamp == stamp:
-                index = replace(cached, collectors=read_collectors(uow))
-            else:
-                index = read_index(uow, self._settings, stamp)
+            return self._current(uow)
+
+    def inventory(self, *, include_retired: bool = False) -> Inventory:
+        """Return what the device list needs, from the same copy (E.61 #22).
+
+        Args:
+            include_retired: Also return ``RETIRED`` devices (7.5).
+
+        Returns:
+            Inventory: The records, each in repository order, with every count.
+
+        Raises:
+            StorageError: If the metadata store cannot be read.
+        """
+        limits, cut = self._settings.limits, False
+        with self._metadata() as uow:
+            index = self._current(uow)
+            places = uow.places.list_all(limit=limits.max_sites)
+            found = [d for d in index.devices.values()
+                     if include_retired or d.admin_state is not AdminState.RETIRED]  # fmt: skip
+            if index.devices_cut:  # the copy may lack a device in use
+                where = DeviceFilter(include_retired=include_retired)
+                found, cut = pages(lambda p: uow.devices.list_page(p, where), limits.max_devices)
+        return Inventory(
+            tuple(found), cut, index.sites, index.regions, index.tags,
+            tuple(sorted(index.collectors, key=lambda c: c.name)),
+            index.counts, index.counts_cut, index.last_changes, {p.device_id: p for p in places},
+        )  # fmt: skip
+
+    def _current(self, uow: MetadataUnitOfWork) -> CatalogIndex:
+        """Return the index as a unit of work sees the store; one thread at a time reads it.
+
+        Args:
+            uow: An open unit of work.
+
+        Returns:
+            CatalogIndex: The index.
+
+        Raises:
+            StorageError: If the metadata store cannot be read.
+        """
         with self._lock:
+            held = self._index
+            if held is not None and held.stamp == uow.inventory_copy.stamp():
+                index = replace(held, collectors=read_collectors(uow))
+            else:
+                index = read_index(uow, self._settings, held)
             self._index = index
         return index

@@ -32,7 +32,7 @@ from typing import NamedTuple
 from vakr.domain.interfaces import Interface
 from vakr.logic.link_state import LinkLevel, LinkWord
 from vakr.query.catalog_index import CatalogIndex
-from vakr.query.catalog_scope import interface_ref, ref_key
+from vakr.query.catalog_scope import place_key, ref_key
 from vakr.query.catalog_views import InterfaceListRow
 from vakr.query.interface_links import silent, watched
 from vakr.query.interface_order import OrderKey, order_key
@@ -204,7 +204,7 @@ def _in_order(
         None
     """
     if sort is InterfaceSort.NAME:
-        return sorted(chosen, key=lambda i: ref_key(interface_ref(index, i)))
+        return sorted(chosen, key=lambda i: place_key(index, i))
     if sort in _MEASURED:
         measured = {r.ref.interface_id: r for r in rows.of(chosen)}
         in_order = sorted(chosen, key=lambda i: _largest(measured[i.id], sort))

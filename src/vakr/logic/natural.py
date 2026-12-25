@@ -18,15 +18,20 @@ Example:
 """
 
 import re
+from functools import lru_cache
 
 _DIGITS = re.compile(r"([0-9]+)")
+_KEPT = 16_384
+"""Names whose key is kept: every device and port name of the largest inventory (E.61 #24)."""
 
 
+@lru_cache(maxsize=_KEPT)
 def natural_key(text: str) -> tuple[tuple[str | int, ...], str]:
     """Return a sort key that orders digit runs numerically.
 
     Splitting on digit runs always alternates text, number, text, so two
-    keys only ever compare text with text and numbers with numbers.
+    keys only ever compare text with text and numbers with numbers. The keys of the names
+    asked for last are kept: one answer compares the same names many times.
 
     Args:
         text: A display name.

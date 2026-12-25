@@ -14,6 +14,7 @@ from tests.contract.contract_auth_users import AuthUsersContract
 from tests.contract.contract_changes import ChangesContract
 from tests.contract.contract_dashboards import DashboardsContract
 from tests.contract.contract_interface_status import InterfaceStatusContract
+from tests.contract.contract_inventory_copy import InventoryCopyContract
 from tests.contract.contract_inventory_drop import InventoryDropContract
 from tests.contract.contract_inventory_values import InventoryValuesContract
 from tests.contract.contract_keywords import KeywordsContract
@@ -113,6 +114,10 @@ class TestMemoryInterfaceStatus(InterfaceStatusContract):
 
 class TestMemoryInventoryValues(InventoryValuesContract):
     """ADR-038, META-001, DISC-008: object-set values in memory."""
+
+
+class TestMemoryInventoryCopy(InventoryCopyContract):
+    """E.29, E.61: what keeps a process's copy of the inventory true, on the memory adapter."""
 
 
 class TestMemoryInventoryDrop(InventoryDropContract):

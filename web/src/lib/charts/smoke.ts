@@ -48,15 +48,19 @@ export interface Smoke {
 }
 
 /**
- * The step of a loss.
+ * The step of a loss, chosen from the loss as the words show it: with one decimal. The stored steps of a long
+ * window are rounded, so a true 20% can come as 20.025. No loss and no answer are exact: a single lost
+ * probe is never "no loss", and a single answer never "no answer".
  *
  * @param loss - Percent of the probes; null or undefined where nothing was measured.
  * @returns 0 for no loss, to 4 for no answer; null for "not measured", which is neither.
  */
 export function lossStep(loss: number | null | undefined): number | null {
 	if (loss == null) return null;
+	if (loss <= 0) return 0;
 	if (loss >= 100) return NO_ANSWER;
-	const step = STEP_ENDS.findIndex((end) => loss <= end);
+	// The words round with `toFixed` too (`formatValue`), so the two never differ.
+	const step = STEP_ENDS.findIndex((end) => end > 0 && Number(loss.toFixed(1)) <= end);
 	return step < 0 ? STEP_ENDS.length : step;
 }
 

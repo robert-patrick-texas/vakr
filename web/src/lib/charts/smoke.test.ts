@@ -10,7 +10,7 @@ import type { PositionLatency, Series, Unit } from '#lib/api/types.ts';
 import { delayPart } from './latency.ts';
 import { newestPoll, pollWords, spreadWords } from './latency-words.ts';
 import type { Palette } from './palette.ts';
-import { epoch } from './series.ts';
+import { epoch, formatValue } from './series.ts';
 import {
 	NO_ANSWER,
 	STEP_NAMES,
@@ -67,7 +67,15 @@ const long = delayPart({ ...position, smoke_mode: 'median_envelope', probes: [],
 describe('E.71: the steps of a loss', () => {
 	it.each([
 		[0, 0], [0.3, 1], [20, 1], [20.1, 2], [40, 2], [60, 2], [60.1, 3], [80, 3], [99.9, 3], [100, 4]
-	])('%s%% is step %s', (loss, step) => expect(lossStep(loss)).toBe(step)); // prettier-ignore
+	])('a loss of %s is step %s', (loss, step) => expect(lossStep(loss)).toBe(step)); // prettier-ignore
+	it.each([
+		[20.025, 1, '20.0 %'], [20.049, 1, '20.0 %'], [20.06, 2, '20.1 %'], [60.025, 2, '60.0 %'], [60.05, 2, '60.0 %'], [60.06, 3, '60.1 %']
+	])('a loss of %s is step %s, as its words "%s" say', (loss, step, words) => {
+		expect([lossStep(loss), formatValue(loss, '%')]).toEqual([step, words]);
+	}); // prettier-ignore
+	it('never rounds a lost probe away, nor the only answer', () => {
+		expect([0.001, 0.04, 99.96, 99.999].map(lossStep)).toEqual([1, 1, 3, 3]);
+	});
 	it('has no step where nothing was measured: neither "no loss" nor "no answer" (invariant 1)', () => {
 		expect([lossStep(null), lossStep(undefined)]).toEqual([null, null]);
 	});
@@ -96,6 +104,12 @@ describe('E.71: the smoke', () => {
 		expect(smoke.shades[0]?.map((s) => s?.map((v) => v.toFixed(1)))).toEqual([['0.9', '1.3'], undefined, ['1.1', '1.5']]); // prettier-ignore
 		expect(smoke.steps).toEqual([1, null, 0]);
 		expect(stretches(smoke, (i) => smoke.median[i] != null)).toEqual([[0, 0], [2, 2]]); // prettier-ignore
+	});
+	it('draws no median whose loss is not known: it would read as "no loss" (invariant 1)', () => {
+		const data = { ...part.data, loss: part.data.loss.with(0, null).with(1, undefined) };
+		const { median, steps, shades } = smokeOf(data, false, 60);
+		expect([median, steps].map((column) => column.slice(0, 3))).toEqual([[null, null, 1.2], [null, null, 2]]); // prettier-ignore
+		expect(shades.map((shade) => shade.slice(0, 2))).toEqual([[null, null], [null, null]]); // prettier-ignore
 	});
 	it('leaves a time without a poll empty, however long it is', () => {
 		const edges = pointEdges([0, 60, 121, 600], 60);
@@ -160,6 +174,12 @@ describe('WEB-T09, invariant 1: what stands on the canvas', () => {
 			// Nobody answered: no stroke, and a mark as wide as the poll. The missing poll has nothing at all.
 			['mark', 240, 186, 60, 14]
 		]); // prettier-ignore
+	});
+	it('has no number and no line of the delay on the foot, and keeps those from 0 on', () => {
+		const axis = smokeOptions(input).axes?.[1];
+		const splits = [-0.5, 0, 0.5, 1];
+		for (const filter of [axis?.filter, axis?.grid?.filter])
+			expect(filter?.({} as uPlot, splits, 1, 24, 0.5)).toEqual([null, 0, 0.5, 1]);
 	});
 	it('takes one path for each shade and each colour, however many polls there are', () => {
 		expect(drawn(input).fills).toBe(2 + 5);

@@ -61,13 +61,13 @@ Example: `<Bar position={p} place={0} across at={10} thick={11} on={x} />`
 
 <style>
 	.c0 {
-		--mark: var(--series-4);
+		--mark: var(--series-latency-1);
 	}
 	.c1 {
-		--mark: var(--series-3);
+		--mark: var(--series-latency-2);
 	}
 	.c2 {
-		--mark: var(--series-out);
+		--mark: var(--series-4);
 	}
 	.own {
 		fill: color-mix(in srgb, var(--mark) 50%, var(--surface));

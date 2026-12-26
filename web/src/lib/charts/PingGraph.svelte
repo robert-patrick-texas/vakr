@@ -15,7 +15,7 @@ Example: `<PingGraph position={p} rtt={view.rtt_unit} window={view.window} now={
 	import { timeSpan } from './plot-area.ts';
 	import { plotRoom } from './plot-room.ts';
 	import { formatValue } from './series.ts';
-	import { readPalette } from './uplot-options.ts';
+	import { readPalette } from './palette.ts';
 	import UPlotCanvas from './UPlotCanvas.svelte';
 
 	interface Props {

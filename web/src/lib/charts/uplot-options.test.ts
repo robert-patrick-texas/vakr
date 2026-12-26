@@ -6,7 +6,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type uPlot from 'uplot';
 import { referenceHook } from './reference-lines.ts';
-import { bandHook, liveOptions, type ChartOptions, type Palette } from './uplot-options.ts';
+import type { Palette } from './palette.ts';
+import { bandHook, liveOptions, type ChartOptions } from './uplot-options.ts';
 
 /**
  * Options that note which answer drew, with a scale that reaches `top`.

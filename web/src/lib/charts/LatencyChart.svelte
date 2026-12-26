@@ -27,7 +27,7 @@ Example: `<LatencyChart positions={measured} rtt={view.rtt_unit} window={view.wi
 	import { newestText, oldText } from './newest.ts';
 	import { formatValue } from './series.ts';
 	import { nearestSample } from './page-graph.ts';
-	import { readPalette } from './uplot-options.ts';
+	import { readPalette } from './palette.ts';
 
 	interface Props {
 		/** The collectors with a reading in the window. */

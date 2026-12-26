@@ -41,13 +41,13 @@ Example: `<Shape state="well" collector={0} x={10} y={10} />`
 
 <style>
 	.c0 {
-		--mark: var(--series-4);
+		--mark: var(--series-latency-1);
 	}
 	.c1 {
-		--mark: var(--series-3);
+		--mark: var(--series-latency-2);
 	}
 	.c2 {
-		--mark: var(--series-out);
+		--mark: var(--series-4);
 	}
 	.own {
 		fill: var(--mark);

@@ -96,7 +96,7 @@ $ cd web && npm run gen:api        # regenerate the TypeScript types
 
 ## Themes
 
-The seven themes, the style of buttons, boxes, tables, messages and badges, and the theme menu come from `texas2step-themes`, a repository that other tools share ([Appendix E.53](../../tool-blueprint.md#e53-themes-of-the-web-ui)). `web/static/themes/` holds a copy, whole and unchanged. `SOURCE` names its version and commit. **Never edit the copy:** `scripts/themes.test.js` compares it with `SHA256SUMS` and fails.
+The nine themes, the style of buttons, boxes, tables, messages and badges, and the theme menu come from `texas2step-themes`, a repository that other tools share ([Appendix E.53](../../tool-blueprint.md#e53-themes-of-the-web-ui)). `web/static/themes/` holds a copy, whole and unchanged. `SOURCE` names its version and commit. **Never edit the copy:** `scripts/themes.test.js` compares it with `SHA256SUMS` and fails.
 
 To change a colour or add a theme, change it in `texas2step-themes` and build it there. Then, in that repository, renew the copy and look at vakr's pages:
 
@@ -111,9 +111,10 @@ Rules for vakr's own styles:
 
 - Take each colour, corner and font from a theme variable, such as `var(--ink-muted)` or `var(--radius-small)`. Write no colour out, and give none a second value for dark: each theme has its own.
 - Use the shared style first, and add a rule only for what vakr needs of its own, such as a size or a place.
+- A line of a graph takes the colour of what it measures and of its direction ([Appendix E.70](../../tool-blueprint.md#e70-colours-of-the-graphs-and-two-themes-for-colorblind-readers)): use `seriesColor()`. Give errors and dropped packets a graph each, because amber and orange are close.
 - Words take an `ink` colour, on a canvas too. An `edge`, a `status` or a `series` colour is for lines and marks: words in it can't be read in every theme.
 - A new pair of colours goes in the tables of `scripts/themes.test.js`, which measures it in every theme that the copy holds.
-- What is drawn on a canvas keeps its old colours, so it must draw again when the theme changes. Take the colours from `readPalette()` or `themeColor()` in `uplot-options.ts`: an effect or a `$derived` that reads them runs again on `themechange`.
+- What is drawn on a canvas keeps its old colours, so it must draw again when the theme changes. Take the colours from `readPalette()` or `themeColor()` in `palette.ts`: an effect or a `$derived` that reads them runs again on `themechange`.
 - Give no element a `transition` that `prefers-reduced-motion` only shortens: a colour read just after a change of theme is then the old one.
 - A page with no navigation bar gets the menu from `ThemeCorner.svelte`. A kiosk page gets none.
 
@@ -198,7 +199,7 @@ CI runs the suite on the runner itself (`VAKR_E2E_CONTAINER=0`): nothing else st
 | `page-graphs-custom.spec.ts` | Packets and states on the time axis of the traffic (E.63 #29), the sum of a stack and its volume, the counts of a choice, and a refresh that blanks nothing |
 | `page-wall.spec.ts` | A wall display with every kind of section has no link and no control (E.63 #26), and pinned cards follow the slider of a page |
 | `page-scale.spec.ts` | A page with the graphs of 86 sites: the first graph, the requests at one time and in all, the canvases and the memory. The limits are in E.63 |
-| `pages-a11y.spec.ts` | Axe on the pages, the editor and the plots, in the seven themes |
+| `pages-a11y.spec.ts` | Axe on the pages, the editor and the plots, in every theme |
 | `device-focus.spec.ts` | The keyboard's place after each step on the device pages and on many devices (UI-011, WEB-T08) |
 | `auth.spec.ts`, `navigation.spec.ts`, `reviews.spec.ts` | Sign-in and an ended session, navigation and search (UI-017), the dashboards, collector health, the admin's review decision with CSRF |
 | `circuits.spec.ts` | A circuit's rates (E.41): the capacity line for each direction, the direction of each rate on the interface page, two capacities in WAN circuits and rankings at a narrow and a wide width, the mark of use over the capacity, and search by either circuit ID. The seeded `core1` `Gi0/0/1` has unequal rates, `core1` `Gi0/0/2` equal ones, and `edge-a` `Gi0/0/0` a port speed of 1000 Mb/s, no download rate and an upload rate of 40 |

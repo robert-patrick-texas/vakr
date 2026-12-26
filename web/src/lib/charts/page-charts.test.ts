@@ -18,7 +18,7 @@ import {
 	pingOptions
 } from './ping-graph.ts';
 import { epoch } from './series.ts';
-import type { Palette } from './uplot-options.ts';
+import type { Palette } from './palette.ts';
 import { useGraph } from './use-graph.ts';
 
 const MS = { base: 'us', display: 'ms', divisor: 1000 };

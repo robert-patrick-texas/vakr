@@ -6,7 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import { ariaSort, sortedBy, sortsOf, type Column } from './table.ts';
 import { stateColor, timelineItems, type TimelineStyle } from '#lib/charts/echarts-timeline.ts';
-import { MARKER_LETTER, withAlpha } from '#lib/charts/uplot-options.ts';
+import { withAlpha } from '#lib/charts/palette.ts';
+import { MARKER_LETTER } from '#lib/charts/uplot-options.ts';
 
 const cell = (() => null) as unknown as Column<unknown>['cell'];
 

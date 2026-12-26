@@ -79,7 +79,7 @@ The owner asked for an alternative: SvelteKit for the pages, keeping FastAPI; uP
 
 ### Themes (UI-018, amendment of 2026-12-21)
 
-22. **Seven shared themes, from a pinned copy** (Appendix E.53).
+22. **Nine shared themes, from a pinned copy** (Appendix E.53; two of them for colorblind readers since E.70).
     * The files come from `texas2step-themes` and are kept whole and unchanged in `web/static/themes/`, with their sums and their source. The pages name colours, corners and fonts by the theme's variables alone, so a new theme needs no change in vakr.
     * They are plain CSS and one script, not Svelte components, because tools with another framework use the same files.
     * The script and the stylesheets are files of vakr's own origin in the page's head. So decision 12 holds, decision 13's policy does not change, and decision 21's budget counts them.

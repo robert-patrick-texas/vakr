@@ -30,7 +30,8 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	import { referenceHook } from './reference-lines.ts';
 	import { alignSeries, formatValue, shadedBands, unitOf } from './series.ts';
 	import { sparkText } from './spark.ts';
-	import { bandHook, readPalette, seriesStyle, timeAxis, zonedDate } from './uplot-options.ts';
+	import { readPalette } from './palette.ts';
+	import { bandHook, seriesStyle, timeAxis, zonedDate } from './uplot-options.ts';
 
 	interface Props {
 		view: GraphView;

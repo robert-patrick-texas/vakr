@@ -1,6 +1,6 @@
 /**
- * Custom pages for everybody: axe on every kind of plot and graph and on the editor, in all seven
- * themes, and both laptops without a sideways scroll (WEB-T08, WEB-T09, WEB-T12, UI-011, E.58 #1;
+ * Custom pages for everybody: axe on every kind of plot and graph and on the editor, in every
+ * theme, and both laptops without a sideways scroll (WEB-T08, WEB-T09, WEB-T12, UI-011, E.58 #1;
  * Appendix E.63 #5, #19, #20).
  *
  * @packageDocumentation
@@ -13,7 +13,10 @@ import type { Server } from './servers.ts';
 import { expect, settled, test } from './support.ts';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-const THEMES = ['light', 'dark', 'america', 'energy', 'federal', 'military', 'texas'] as const;
+const THEMES = [
+	...(['light', 'dark', 'lightcb', 'darkcb'] as const),
+	...(['america', 'energy', 'federal', 'military', 'texas'] as const)
+];
 /** What reads the colours and the sizes of a theme; the other rules run once. */
 const COLOURS = ['color-contrast', 'link-in-text-block', 'target-size'];
 const LOOKS = [
@@ -107,7 +110,7 @@ async function faults(page: Page, name: string): Promise<string[]> {
 	return found;
 }
 
-test('WEB-T08, WEB-T12: axe finds no WCAG A/AA violation in the plots, in all seven themes', async ({
+test('WEB-T08, WEB-T12: axe finds no WCAG A/AA violation in the plots, in every theme', async ({
 	page,
 	campus
 }) => {
@@ -121,7 +124,7 @@ test('WEB-T08, WEB-T12: axe finds no WCAG A/AA violation in the plots, in all se
 	expect(await faults(page, 'the plots')).toEqual([]);
 });
 
-test('WEB-T08, WEB-T12: axe finds no WCAG A/AA violation in the graphs and the editor, in all seven themes', async ({
+test('WEB-T08, WEB-T12: axe finds no WCAG A/AA violation in the graphs and the editor, in every theme', async ({
 	page,
 	campus
 }) => {

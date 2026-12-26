@@ -1,11 +1,11 @@
 // texas2step themes: the types of theme.js, which puts one object on window.
 
 /** The id of a theme, or "system" for the device's light or dark. */
-type ThemeId = "system" | "light" | "dark" | "america" | "energy" | "federal" | "military" | "texas";
+type ThemeId = "system" | "light" | "dark" | "lightcb" | "darkcb" | "america" | "energy" | "federal" | "military" | "texas";
 
 interface ThemeApi {
   /** What the menu offers, in its order. The first is "system". */
-  readonly list: readonly { id: ThemeId; label: string; scheme?: "light" | "dark" }[];
+  readonly list: readonly { id: ThemeId; label: string; scheme?: "light" | "dark"; colorblind?: boolean }[];
   /** What the reader chose, or the page's default. */
   readonly chosen: ThemeId;
   /** The theme on the page now: never "system". */

@@ -15,7 +15,7 @@ const COPY = new URL('../static/themes/', import.meta.url);
 const SOURCE = new URL('../src/', import.meta.url);
 /** Every theme the copy holds, so that a new one is measured too. */
 const THEMES = [
-	...readFileSync(new URL('themes.css', COPY), 'utf8').matchAll(/^\[data-theme="(\w+)"\]/gm)
+	...readFileSync(new URL('themes.css', COPY), 'utf8').matchAll(/^\[data-theme="([\w-]+)"\]/gm)
 ].map(([, id]) => id);
 
 const PLAIN = ['--page', '--surface', '--surface-alt', '--fill-selected', 'row under the pointer'];
@@ -54,10 +54,13 @@ const EDGES = {
 	'--focus-ring': PLAIN,
 	'--action': PLAIN,
 	'--ink-link': PLAIN,
-	'--series-in': ['--page', '--surface'],
-	'--series-out': ['--page', '--surface'],
-	'--series-3': ['--page', '--surface'],
-	'--series-4': ['--page', '--surface'],
+	...Object.fromEntries(
+		[
+			...['in', 'out', '3', '4', '5', '6', 'error-in', 'error-out', 'drop-in', 'drop-out'],
+			...['latency-1', 'latency-2']
+		].map((line) => [`--series-${line}`, ['--page', '--surface']])
+	),
+	...Object.fromEntries([1, 2, 3, 4].map((n) => [`--loss-scale-${n}`, ['--page', '--surface']])),
 	'--header-edge-control': HEADER,
 	'--header-ink': HEADER
 };
@@ -230,9 +233,15 @@ describe('the copy of the shared themes', () => {
 		expect(Object.fromEntries(found)).toEqual(listed);
 	});
 
-	it('holds the seven themes', () => {
-		const seven = ['light', 'dark', 'america', 'energy', 'federal', 'military', 'texas'];
-		expect(THEMES).toEqual(expect.arrayContaining(seven));
+	it('holds the nine themes, and measures every one that the menu offers', () => {
+		const nine = [
+			...['light', 'dark', 'lightcb', 'darkcb'],
+			...['america', 'energy', 'federal', 'military', 'texas']
+		];
+		expect(THEMES).toEqual(expect.arrayContaining(nine));
+		const menu = /THEMES = (\[.*?\]);/.exec(readFileSync(new URL('theme.js', COPY), 'utf8'));
+		const offered = JSON.parse(menu?.[1] ?? '[]').map(({ id }) => id);
+		expect(offered.filter((id) => id !== 'system').sort()).toEqual([...THEMES].sort());
 		for (const id of THEMES) expect(readTheme(id).size, id).toBeGreaterThan(100);
 	});
 });

@@ -22,7 +22,7 @@ Example: `<StatusTimeline view={timeline} />`
 	import { plotRoom } from './plot-room.ts';
 	import { clock } from './ping.ts';
 	import { epoch } from './series.ts';
-	import { readPalette, themeColor } from './uplot-options.ts';
+	import { readPalette, themeColor } from './palette.ts';
 
 	interface Props {
 		view: TimelineView;

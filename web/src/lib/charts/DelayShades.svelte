@@ -170,18 +170,18 @@ Example: `<DelayShades positions={measured} rtt={view.rtt_unit} window={view.win
 		vertical-align: -1px;
 	}
 	.s1 {
-		fill: color-mix(in srgb, var(--series-4) 14%, var(--surface));
+		fill: color-mix(in srgb, var(--series-latency-1) 14%, var(--surface));
 	}
 	.s2 {
-		fill: color-mix(in srgb, var(--series-4) 34%, var(--surface));
+		fill: color-mix(in srgb, var(--series-latency-1) 34%, var(--surface));
 	}
 	.s3 {
-		fill: color-mix(in srgb, var(--series-4) 56%, var(--surface));
+		fill: color-mix(in srgb, var(--series-latency-1) 56%, var(--surface));
 	}
 	.s4 {
-		fill: color-mix(in srgb, var(--series-4) 78%, var(--surface));
+		fill: color-mix(in srgb, var(--series-latency-1) 78%, var(--surface));
 	}
 	.s5 {
-		fill: var(--series-4);
+		fill: var(--series-latency-1);
 	}
 </style>

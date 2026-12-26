@@ -17,15 +17,8 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 	import { plotRoom } from './plot-room.ts';
 	import { formatValue } from './series.ts';
 	import UPlotCanvas from './UPlotCanvas.svelte';
-	import {
-		bandHook,
-		readPalette,
-		themeColor,
-		timeAxis,
-		withAlpha,
-		zonedDate,
-		type ChartOptions
-	} from './uplot-options.ts';
+	import { readPalette, themeColor, withAlpha } from './palette.ts';
+	import { bandHook, timeAxis, zonedDate, type ChartOptions } from './uplot-options.ts';
 
 	interface Props {
 		stack: Stack;

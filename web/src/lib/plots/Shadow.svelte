@@ -54,13 +54,13 @@ Example: `<Shadow position={p} mode="shadow" {centre} {radius} {angle} {scale} c
 
 <style>
 	.c0 {
-		--mark: var(--series-4);
+		--mark: var(--series-latency-1);
 	}
 	.c1 {
-		--mark: var(--series-3);
+		--mark: var(--series-latency-2);
 	}
 	.c2 {
-		--mark: var(--series-out);
+		--mark: var(--series-4);
 	}
 	.wedge {
 		fill: var(--mark);

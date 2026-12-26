@@ -19,14 +19,8 @@ import { oldText } from './newest.ts';
 import { atNewest, pageGraph } from './page-graph.ts';
 import { LOSS_AXIS, PLOT_LEFT } from './plot-area.ts';
 import { formatValue } from './series.ts';
-import {
-	POSITION_DASH,
-	timeAxis,
-	withAlpha,
-	zonedDate,
-	type ChartOptions,
-	type Palette
-} from './uplot-options.ts';
+import { withAlpha, type Palette } from './palette.ts';
+import { POSITION_DASH, timeAxis, zonedDate, type ChartOptions } from './uplot-options.ts';
 
 /** How the delay is drawn: the median alone, or with its range. */
 export type DelayDrawing = 'line' | 'range';

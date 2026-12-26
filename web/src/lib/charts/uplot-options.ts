@@ -16,11 +16,11 @@
  *
  * @packageDocumentation
  */
-import { createSubscriber } from 'svelte/reactivity';
 import uPlot from 'uplot';
 import type { Series } from '#lib/api/types.ts';
 import type { Band } from './series.ts';
 import { formatInstant } from '#lib/format/time.ts';
+import { seriesColor, withAlpha, type Palette } from './palette.ts';
 
 /** The letter drawn on each kind of marker band. */
 export const MARKER_LETTER: Record<Band['kind'], string> = {
@@ -38,24 +38,6 @@ export const POSITION_DASH: number[][] = [[], [2, 3], [10, 3, 2, 3]];
 
 /** A chart's options; the canvas gives the width. */
 export type ChartOptions = Omit<uPlot.Options, 'width'>;
-
-/** Colours read from the theme that the page shows. */
-export interface Palette {
-	inbound: string;
-	outbound: string;
-	other: string[];
-	/** The delay of each collector, in the order of the answer (E.58 #14). */
-	delay: string[];
-	/** Lost probes. */
-	loss: string;
-	muted: string;
-	/** Words that may stand on a marker's band, where `muted` is too faint. */
-	words: string;
-	grid: string;
-	band: string;
-	gap: string;
-	smoke: string;
-}
 
 /**
  * Options that look the draw hooks, the scale ranges and the legend's words up at each draw.
@@ -108,49 +90,8 @@ export function layoutOf(o: ChartOptions): string {
 	]);
 }
 
-const followTheme = createSubscriber((update) => {
-	addEventListener('themechange', update);
-	return () => removeEventListener('themechange', update);
-});
-
-/**
- * Read a theme's colour for a canvas, which cannot name a CSS variable itself.
- *
- * An effect or a `$derived` that calls this runs again when the page changes its theme, and
- * stops listening when its component goes.
- *
- * @param name - The variable, such as `--ink-good`.
- * @returns Its value now.
- */
-export function themeColor(name: string): string {
-	followTheme();
-	return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-}
-
-/**
- * Read the chart colours; they follow the theme as `themeColor` does.
- *
- * @returns The palette.
- */
-export function readPalette(): Palette {
-	return {
-		inbound: themeColor('--series-in'),
-		outbound: themeColor('--series-out'),
-		other: [themeColor('--series-3'), themeColor('--series-4')],
-		delay: ['--series-4', '--series-3', '--series-5', '--series-6'].map(themeColor),
-		loss: themeColor('--edge-error'),
-		muted: themeColor('--ink-muted'),
-		words: themeColor('--ink-secondary'),
-		grid: themeColor('--chart-grid'),
-		band: themeColor('--band'),
-		gap: themeColor('--band-gap'),
-		smoke: themeColor('--smoke')
-	};
-}
-
 /**
  * Style one series: direction decides solid or dashed, position decides the dash rhythm.
- * Dropped packets have the two other series colours, so they never read as errors (E.57).
  *
  * @param s - The API series.
  * @param index - Its index in the answer.
@@ -166,16 +107,10 @@ export function seriesStyle(
 ): uPlot.Series {
 	const inbound = s.metric.startsWith('in_');
 	const outbound = s.metric.startsWith('out_');
-	// Dropped packets share the errors graph, so they take colours of their own and no fill.
+	// Dropped packets have no fill, so they never read as errors (E.57).
 	const drops = s.metric.endsWith('_discards');
 	const dash = outbound ? [7, 4] : (POSITION_DASH[positions.indexOf(s.position)] ?? []);
-	const other = palette.other[drops && outbound ? 1 : drops ? 0 : index % palette.other.length];
-	const stroke =
-		drops || !(inbound || outbound)
-			? (other ?? palette.muted)
-			: inbound
-				? palette.inbound
-				: palette.outbound;
+	const stroke = seriesColor(s.metric, index, palette);
 	return {
 		label: s.label,
 		stroke,
@@ -184,20 +119,6 @@ export function seriesStyle(
 		fill: inbound && !drops ? withAlpha(stroke, 0.12) : undefined,
 		spanGaps: false
 	};
-}
-
-/**
- * Make a translucent version of a colour for fills.
- *
- * @param color - `#rrggbb` or any CSS colour.
- * @param alpha - Opacity, 0 to 1.
- * @returns An `rgba()` colour, or the colour unchanged when it is not `#rrggbb`.
- */
-export function withAlpha(color: string, alpha: number): string {
-	const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color);
-	if (!m) return color;
-	const [r, g, b] = [m[1], m[2], m[3]].map((h) => parseInt(h ?? '0', 16));
-	return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
 /**

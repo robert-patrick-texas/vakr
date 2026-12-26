@@ -200,7 +200,7 @@ Graphs follow blueprint 12.6:
 - **Time zone.** Times are in the master time zone (`time.timezone`, America/New_York by default), named with the numbers of the graphs, or once above a group of small graphs, with the site's zone when it differs. The site's zone is information only. After `time.timezone` changes, reload open pages: they keep the old zone until then.
 - **Resolution.** With the numbers of the graphs: native samples, native samples in buckets, or 15-minute rollups (used beyond 30 days). Points are capped at 1,200 per series; when the cap applies, the page says so.
 - **Missing data.** A missing or invalid value is a break in the line, never a drop to zero. Shaded stretches mark quality problems, each with a letter: G gap, B invalid counter baseline, R agent restart, D counter discontinuity, P partial collection, C collector trouble, O above capacity. **Quality markers** lists them with the reason. The small graphs in a table have the shade without the letters: point at one, and its title says what is shaded. The last step of a graph is no gap while its next poll is not due yet.
-- **Inbound and outbound.** Inbound is a solid line over a light fill; outbound is a dashed line. Two collector positions differ by dash pattern as well. Each position is its own series; vakr never merges them.
+- **Inbound and outbound.** Inbound is a solid line over a light fill; outbound is a dashed line. Traffic is green in and blue out, errors are dark red in and amber out, and dropped packets are purple in and orange out. Two collector positions differ by dash pattern as well. Each position is its own series; vakr never merges them.
 - **Latency.** One graph with a line for each collector: the median, which breaks where all probes were lost, and the loss as bars against the right-hand axis. With **Line and range**, every probe's round-trip time is a dot (the "smoke"). Beyond 1,200 polls, a band spans the lowest to highest median instead of the dots.
 - **Capacity.** On traffic graphs, the **Show … capacity** box draws the capacity line, or one line for each direction when they differ. Each line's label names its direction, its rate, and where the rate comes from.
 - **One cursor for the page.** Point at a graph, a ping strip or the state timeline: the same moment is marked in all of them, and each legend shows its values there. With nothing marked, the legends show the newest measured values. Values older than a poll interval have their time: "At: 17:14" in front of them, or "at 17:14" beside one. They are the last ones that vakr has, and not the current ones.
@@ -259,12 +259,13 @@ Each row of the High-priority page, and of the WAN page, has a small graph of th
 A theme changes how the pages look: the colours, the type and the corners. It never changes what a page shows or what a colour means. Red still means a failure, amber a warning or an unknown state, and green a healthy one, each with its icon and words.
 
 1. Choose the theme button, at the right end of the bar. On the sign-in page it is in the top right corner.
-2. Choose **Light**, **Dark**, **America**, **Energy**, **Federal**, **Military** or **Texas**. The page changes at once.
+2. Choose **Light**, **Dark**, **Light-cb**, **Dark-cb**, **America**, **Energy**, **Federal**, **Military** or **Texas**. The page changes at once.
 
+- **Light-cb and Dark-cb are for colorblind readers.** Their lines and states keep apart for red-green and for blue-yellow blindness. In the other themes some colours can look alike, but each state has its icon and words, and each line has its own style.
 - **Match system** is the choice until you make one: Light, or Dark while your device asks for dark.
 - **The browser keeps your choice,** and nothing is sent to vakr. Another browser or another device has its own choice. Signing out does not change it.
 - **If your browser blocks storage,** it cannot keep a choice. There is no theme button then, and the page follows your device.
-- **A page prints in Light,** whatever the theme.
+- **A page prints in Light,** whatever the theme. From Light-cb and Dark-cb it prints in Light-cb.
 - **A wall display** gets its theme when you set it up ([kiosk displays](kiosk.md#setting-a-display-up)).
 
 ## Keyboard and screen readers

@@ -1,5 +1,5 @@
 /**
- * The theme menu and the seven shared themes (WEB-T12, UI-018; Appendix E.53): the choice, where it
+ * The theme menu and the nine shared themes (WEB-T12, UI-018; Appendix E.53): the choice, where it
  * is kept, the keyboard, a browser that blocks storage, the graphs, and the kiosk.
  *
  * @packageDocumentation

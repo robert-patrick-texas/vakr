@@ -36,10 +36,8 @@ async function faults(page: Page, name: string): Promise<string[]> {
 	return found;
 }
 
-test('WEB-T08, WEB-T12: axe finds no WCAG A/AA violation in the other five themes', async ({
-	page
-}) => {
-	test.slow(); // 60 checks in one test: 30 s on a host with other work
+test('WEB-T08, WEB-T12: axe finds no WCAG A/AA violation in the other themes', async ({ page }) => {
+	test.slow(); // 90 checks in one test: 30 s on a host with other work
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.goto('/login');
 	await expect(page.getByLabel('Username')).toBeVisible();

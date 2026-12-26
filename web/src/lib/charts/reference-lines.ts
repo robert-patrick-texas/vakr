@@ -9,7 +9,7 @@
  * @packageDocumentation
  */
 import type uPlot from 'uplot';
-import type { Palette } from './uplot-options.ts';
+import type { Palette } from './palette.ts';
 
 /** One line, in the display unit; `kind` is `capacity`, `capacity_in`, or `capacity_out`. */
 export interface ReferenceLine {

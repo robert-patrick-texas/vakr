@@ -6,9 +6,16 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ## Unreleased
 
-The lists of interfaces, the WAN circuits, the custom pages and the first overview of a minute answer faster, above all on a large network with many unused ports. One small migration of the telemetry runs at this update.
+The lists of interfaces, the WAN circuits, the custom pages and the first overview of a minute answer faster, above all on a large network with many unused ports. Two new themes are for colorblind readers, and the graphs have new colours. One small migration of the telemetry runs at this update.
+
+### New
+
+- **Two themes for colorblind readers, Light-cb and Dark-cb** (UI-018, Appendix E.70). Their lines and states keep apart for red-green and for blue-yellow blindness. A page prints in Light-cb from either of them.
 
 ### Changed
+
+- **The graphs have new colours** (UI-018, Appendix E.70). Traffic is green in and blue out, errors are dark red in and amber out, and dropped packets are purple in and orange out. The median latency is green, and lime green from a second collector. Light themes have the darker shade of each colour and dark themes the lighter one. Inbound stays a solid line and outbound a dashed one.
+- **The buttons of Light and Dark are blue** (UI-018, Appendix E.70). They were violet.
 
 - **The lists in the order of traffic or of use answer faster** (UI-006, Appendix E.66, Appendix E.69). vakr now keeps one small row for each port with its newest sample and its last traffic, and no longer looks through 30 days of results for a port that is down. In a test with 78,000 interfaces and 30 days of results they took 4.6 to 4.9 s, and take 0.6 to 0.7 s now. The list of interfaces as the page opens took 3.2 s, and takes 0.8 s.
 - **Custom pages with many sections answer faster** (UI-004, DASH-010, Appendix E.67, Appendix E.69). All sections of a page share one choice of ports, and one state of the inventory. In the same test a page with 22 tables took 16.5 s, and takes 1.6 s now.

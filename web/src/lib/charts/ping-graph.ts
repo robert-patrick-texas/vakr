@@ -16,14 +16,8 @@ import { newestText, oldText, sharedTime } from './newest.ts';
 import { atNewest, pageGraph } from './page-graph.ts';
 import { PLOT_LEFT } from './plot-area.ts';
 import { epoch, formatValue, shadedBands } from './series.ts';
-import {
-	bandHook,
-	timeAxis,
-	withAlpha,
-	zonedDate,
-	type ChartOptions,
-	type Palette
-} from './uplot-options.ts';
+import { withAlpha, type Palette } from './palette.ts';
+import { bandHook, timeAxis, zonedDate, type ChartOptions } from './uplot-options.ts';
 
 type Column = (number | null | undefined)[];
 

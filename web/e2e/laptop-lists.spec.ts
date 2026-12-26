@@ -26,7 +26,7 @@ const LISTS = [
 ] as const;
 
 test('E.59 #1, UI-018: no list scrolls sideways at 1265 px in any theme', async ({ page }) => {
-	test.slow(); // six lists in seven themes
+	test.slow(); // six lists in nine themes
 	await signIn(page);
 	await longNames(page);
 	await page.setViewportSize(NARROWER);
@@ -36,7 +36,7 @@ test('E.59 #1, UI-018: no list scrolls sideways at 1265 px in any theme', async 
 		await settled(page);
 		await expect(page.getByRole('link', { name: LONG }).first()).toBeVisible();
 		const themes = await page.evaluate(() => window.theme.list.map((t) => t.id));
-		expect(themes.length).toBeGreaterThanOrEqual(7);
+		expect(themes.length).toBeGreaterThanOrEqual(9);
 		for (const theme of themes) {
 			await page.evaluate((id) => window.theme.choose(id), theme);
 			await page.evaluate(() => document.fonts.ready);

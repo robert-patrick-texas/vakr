@@ -46,6 +46,8 @@ $ journalctl -u vakr-collector -n 20 | grep collector.reload
 5. Ingestion writes whatever is left in the spool to the database. If the database can't take it now, it stays in the spool for the next start.
 6. The rate baselines are saved (see below), and the databases are closed.
 
+A stop soon after a start can find the [build of the newest samples](#what-the-collector-does-while-it-runs) still running. Step 5 then tries for 10 seconds, and else leaves the results in the spool, and step 6 waits for the build before it closes the databases. Everything is on disk by then, so nothing is lost if systemd ends the process first.
+
 The unit allows 120 seconds for this. A stop is planned to take `scheduler.shutdown_grace` plus 45 seconds, and the grace is at most 60 seconds. That budget is not a hard limit. The log line `collector stopped in N s` reports how long the stop took, and it is a warning when the stop went over the budget.
 
 ## Startup checks
@@ -75,6 +77,7 @@ One condition only produces a warning, because collection still works:
 - **Derives rates** from consecutive samples of each interface, using the actual time between them. The first sample of an interface has counters but no rates (`BASELINE_FIRST_SAMPLE`), and so does the sample after a counter reset or an agent restart. Missing data stays missing, never 0.
 - **Reports its own health** once at start, and then at least once per poll interval. A collector that stops reporting shows as unavailable in the views, and its devices as unknown, never as down.
 - **Pauses polling when the spool is full.** At EXHAUSTED, due polls are recorded as not attempted (unknown) until ingestion catches up. See [the spool guide](spool.md).
+- **Builds the row of each interface's newest sample** at its start, which the lists read ([how telemetry is stored](database.md#how-telemetry-is-stored)). Polling begins at once and does not wait for it. The results stand in the spool until the build has ended, and then go into the database. Maintenance and the pull from the other position wait too. The build takes a moment at 1,600 interfaces, and about 6 s at 78,000. Add about 5 ms for each interface and collector that is up and carried no traffic in the stored days.
 - **Maintains the telemetry database**: every 15 minutes it moves staged rows into their day tables and projects the newly complete quarter-hours for long rankings ([ranking projection](rollups.md#ranking-projection)), and every hour it rolls up each complete quarter-hour and then runs the retention pass. Native data expires only once a rollup covers it; see [Rollups and native-data retention](rollups.md).
 
 To see what the collector would do with one device right now, run a single diagnostic cycle. It uses the same configuration and plan, writes nothing, and is safe to run beside the service:
@@ -129,7 +132,7 @@ $ journalctl -u vakr-collector | grep 'collector.preflight_failed'
 | `collector.spool_refused` | The spool refused observations. A telemetry-loss incident records exactly what (see [the spool guide](spool.md)). |
 | `ingest.write_failed` | The telemetry database refused a write. Observations stay in the spool and are retried. |
 | `telemetry.move_failed`, `telemetry.projection_failed`, `telemetry.retention_failed` | A maintenance pass failed. It runs again later, and no data is lost. |
-| `telemetry.newest_built`, `telemetry.newest_failed` | At its start the collector built the row of each interface's newest sample, or could not. After a failure collection goes on and every list stays right, but lists may answer slower until the next start (see [how telemetry is stored](database.md#how-telemetry-is-stored)). |
+| `telemetry.newest_built`, `telemetry.newest_failed` | After its start the collector built the row of each interface's newest sample, or could not. After a failure collection goes on and every list stays right, but lists may answer slower until the next start (see [how telemetry is stored](database.md#how-telemetry-is-stored)). |
 | `telemetry.usual_behind` | The hourly pass over the usual latency of each device stopped at its time budget; the next one goes on (see [the usual latency](rollups.md#the-usual-latency)). |
 | `telemetry.rollups`, `telemetry.rollups_behind`, `telemetry.rollups_late` | What the hourly rollup pass did, whether it stopped at its bounds with backlog left, and how many quarter-hours it did again for results that came late (see [rollups](rollups.md)). |
 | `collector.checkpoint_failed` | The rate baselines could not be saved. A restart now would cost one rate interval. |

@@ -32,6 +32,9 @@ MOVE_LAG = timedelta(minutes=2)
 MOVE_INTERVAL = timedelta(minutes=15)
 """How often the service loop should call ``maintain`` (E.21)."""
 
+MOVE_STEP = timedelta(minutes=5)
+"""Most results that one transaction of a move takes, by their time (E.69 #9)."""
+
 MOVER_LAG_WARN = 2 * MOVE_INTERVAL
 """Health warns when the oldest staged row is older than this (E.21: 30 min)."""
 

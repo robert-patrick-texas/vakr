@@ -27,8 +27,10 @@ import asyncio
 import contextlib
 import logging
 from datetime import datetime
+from functools import partial
 from typing import Any
 
+from vakr.app.collector.newest_build import after
 from vakr.collectors.snmp import PollPlan, plan_from_discovery
 from vakr.config.node import node_settings
 from vakr.discovery import DiscoveryResult
@@ -101,6 +103,8 @@ def _resync(service: Any) -> Resync | None:
 async def replication_loops(service: Any) -> None:
     """Run the metadata pull (a peer) and the observation pull (both roles) side by side.
 
+    The observation pull writes to the telemetry, so it waits for the build at the start (E.69).
+
     Args:
         service: The running collector service.
 
@@ -112,7 +116,8 @@ async def replication_loops(service: Any) -> None:
     """
     from vakr.app.collector.observation_loop import observation_pull_loop
 
-    await asyncio.gather(metadata_pull_loop(service), observation_pull_loop(service))
+    pull = after(service.newest, service.loops_stop, partial(observation_pull_loop, service))
+    await asyncio.gather(metadata_pull_loop(service), pull)
 
 
 async def metadata_pull_loop(service: Any) -> None:

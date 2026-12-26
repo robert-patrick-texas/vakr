@@ -10,8 +10,8 @@
 --   to a release without this schema needs nothing: SQLite keeps the index right for it, and the
 --   marks tell this release that samples came which the rows do not know.
 -- data-volume: The index covers the samples in staging, about 17 minutes of them: about 1 s at
---   78,000 interfaces and two collectors. Afterwards about 55 bytes for each port and collector:
---   0.2 MB at 1,600 interfaces, 8.5 MB at 78,000.
+--   78,000 interfaces and two collectors. Afterwards about 70 bytes for each port and collector:
+--   0.2 MB at 1,600 interfaces and two collectors, 11 MB at 78,000.
 -- test-impact: MIG-001, MIG-002 (a database at schema 7 with rows, migrated twice), the additive
 --   check, the older-reader compat test, and the plans of the queries that use the index.
 -- compat: additive
@@ -37,9 +37,10 @@ CREATE TABLE port_newest (
 ) STRICT, WITHOUT ROWID;
 
 -- What the store looked like after the last write that kept port_newest right: the staging
--- boundary, the last number of the replication log, and the cursor of each partner. Every write
--- of samples and every move changes one of them in its own transaction, also by a release that
--- does not know these tables. With another value here, or none, the rows are not used.
+-- boundary, the last number of the replication log, and the cursor of each partner with the time
+-- when it was set. Every write of samples and every move changes one of them in its own
+-- transaction, also by a release that does not know these tables. With another value here, or
+-- none, the rows are not used.
 CREATE TABLE port_newest_mark (
     name  TEXT    NOT NULL PRIMARY KEY,
     value INTEGER NOT NULL

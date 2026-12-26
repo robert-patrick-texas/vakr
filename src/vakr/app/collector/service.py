@@ -42,7 +42,7 @@ from vakr.app.collector.discovery_start import remember_reads
 from vakr.app.collector.icmp_step import CollectorIcmpStep
 from vakr.app.collector.maintenance import RollupHook, TelemetryUpkeep
 from vakr.app.collector.metrics_loop import metrics_loop
-from vakr.app.collector.newest_build import build_newest
+from vakr.app.collector.newest_build import after, build_newest
 from vakr.app.collector.operations import OperationWatcher
 from vakr.app.collector.pipeline import SpoolPump
 from vakr.app.collector.plans import PlanBook
@@ -74,7 +74,7 @@ class CollectorService:
     """The running collector; one per process and collector identity (6.2).
 
     Attributes:
-        parts: What the preflight opened.
+        parts, newest: What the preflight opened; the build that telemetry writes wait for.
         scheduler, discovery, ingester, pump, upkeep, replanner, operations: The parts at work.
         plans, baselines, tally: Shared working state.
         resources: Reads the CPU and memory of each health report.
@@ -204,8 +204,8 @@ class CollectorService:
         Raises:
             None
         """
-        await build_newest(self.parts.telemetry)  # before the first write (E.69)
-        await self.ingester.start()
+        self.newest = asyncio.create_task(build_newest(self.parts.telemetry))  # E.69 #4
+        await self.ingester.start(after=self.newest)
         await remember_reads(self.parts.inventory, self.parts.uow_factory, self.discovery)
         try:
             await self.replanner.replan()
@@ -249,7 +249,7 @@ class CollectorService:
             "scheduler": self.scheduler.run(),
             "spool pump": self.pump.run(),
             "discovery": self.discovery.run(),
-            "telemetry upkeep": self.upkeep.run(),
+            "telemetry upkeep": after(self.newest, self.loops_stop, self.upkeep.run),
             "inventory watch": self.replanner.watch(self.loops_stop, t.change_poll_s),
             "operations watch": self.operations.watch(self.loops_stop, t.change_poll_s),
             "baseline checkpoint": repeat(

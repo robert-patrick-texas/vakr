@@ -19,7 +19,7 @@ The lists of interfaces, the WAN circuits, the custom pages and the first overvi
 ### Additional Notes
 
 - **One migration runs at the update** (Appendix E.69): `0008_port_newest.sql` adds an index and two small tables to the telemetry. It is additive, so a rollback needs nothing.
-- **The collector builds the new rows at each start,** before its first write. If that fails, it says so in its log (`telemetry.newest_failed`), goes on collecting, and every answer stays right.
+- **The collector builds the new rows at each start.** Polling does not wait for it, and the results stand in the spool until the build has ended. That is a moment on a small network, and some seconds or more on a large one. If the build fails, it says so in its log (`telemetry.newest_failed`), goes on collecting, and every answer stays right.
 
 ## 0.22.0 - 2026-12-25
 

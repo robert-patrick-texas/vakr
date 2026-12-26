@@ -2,8 +2,8 @@
 
 ADR-021 relies on one invariant: a native row is in its staging table
 exactly when ``ts_us >= staging_boundary_us``, and in its day partition
-otherwise, because the mover copies, deletes, and advances the boundary in
-one transaction. These tests pin it (STATE-001), including with concurrent
+otherwise, because each step of the mover copies, deletes, and advances the
+boundary in one transaction. These tests pin it (STATE-001), including with concurrent
 readers, and check what it buys: replays are no-ops across a move
 (STORE-009), late rows land directly in their day partition, partitions
 appear at UTC midnight, and a crash between a flush and a move loses
@@ -16,11 +16,16 @@ Example:
     $ uv run pytest tests/unit/adapters/sqlite/telemetry/test_telemetry_staging.py
 """
 
+import itertools
+import sqlite3
 import subprocess
 import sys
 import textwrap
 import threading
+import time
+from datetime import timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 from tests.contract import contract_samples as s
 from tests.unit.adapters.sqlite.telemetry.telemetry_testkit import (
@@ -33,7 +38,9 @@ from tests.unit.adapters.sqlite.telemetry.telemetry_testkit import (
     write,
 )
 from vakr.adapters.sqlite.connection import SqliteSettings
-from vakr.adapters.sqlite.telemetry import SqliteTelemetry, SqliteTelemetryStore
+from vakr.adapters.sqlite.telemetry import SqliteTelemetry, SqliteTelemetryStore, maintenance
+from vakr.adapters.sqlite.telemetry.layout import MOVED_FAMILIES
+from vakr.adapters.sqlite.telemetry.port_newest import marks_right
 from vakr.domain.enums import ObservationType
 from vakr.domain.ids import CollectorId, InterfaceId, new_id
 from vakr.domain.observations import InterfaceObservation
@@ -370,4 +377,118 @@ def test_maintain_never_moves_back_and_truncates_the_wal(tmp_path: Path) -> None
     assert not again.checkpoint_busy
     wal = store.path.with_name(f"{store.path.name}-wal")
     assert not wal.exists() or wal.stat().st_size == 0
+    store.close()
+
+
+def test_e69_9_a_move_goes_in_steps_of_five_minutes_of_results(tmp_path: Path) -> None:
+    """E.69 #9, STATE-001: each step is one transaction; time without results costs none.
+
+    Args:
+        tmp_path: Directory for the file.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    store = open_store(tmp_path)
+    backend, iface = SqliteTelemetry(store), new_id(InterfaceId)
+    backend.build_newest()
+    lost = s.sample(_DEV, iface, _COL, T0 - timedelta(days=1000))  # of a wrong clock
+    write(backend, [lost, *_samples(range(30), iface)])
+    steps: list[tuple[int, int, int]] = []
+    real = maintenance.set_state
+
+    def noted(conn: sqlite3.Connection, name: str, value: int) -> None:
+        """Set the boundary, and look at the file as a reader does before the commit.
+
+        Args:
+            conn: The connection.
+            name: The state.
+            value: The boundary.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        steps.append(_where(store.path))  # what the step before left
+        real(conn, name, value)
+
+    with patch.object(maintenance, "set_state", noted):
+        report = backend.maintain(T0 + 30 * MINUTE)
+    steps.append(_where(store.path))
+    moved = [after[2] - before[2] for before, after in itertools.pairwise(steps)]
+    assert moved == [1, 5, 5, 5, 5, 5, 3]
+    assert (report.moved, report.boundary) == (29, T0 + 28 * MINUTE)
+    assert all(staged + parted == 31 for _, staged, parted in steps)
+    with store.reading() as conn:
+        assert marks_right(conn)
+    store.close()
+
+
+def test_e69_9_a_batch_that_waits_is_stored_between_two_steps(tmp_path: Path) -> None:
+    """E.69 #9, STORE-003: new results do not wait for the end of a long move.
+
+    Args:
+        tmp_path: Directory for the file.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    store = open_store(tmp_path)
+    backend, iface = SqliteTelemetry(store), new_id(InterfaceId)
+    write(backend, _samples(range(120), iface))
+    done: list[str] = []
+    real = maintenance._move
+
+    def slow(conn: sqlite3.Connection, family: str, target: int) -> int:
+        """Move one family, but only once the batch waits for the write lock.
+
+        Args:
+            conn: The connection.
+            family: The family.
+            target: The boundary.
+
+        Returns:
+            int: Rows moved.
+
+        Raises:
+            None
+        """
+        deadline = time.monotonic() + 10
+        while "stored" not in done and not store._gate.waiting:
+            assert time.monotonic() < deadline
+            time.sleep(0.001)
+        done.append(family)
+        return real(conn, family, target)
+
+    def batch() -> None:
+        """Store a batch once the move has begun.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        while not store._gate.held:
+            time.sleep(0.001)
+        write(backend, _samples(range(121, 122), iface))
+        done.append("stored")
+
+    late = threading.Thread(target=batch)
+    late.start()
+    with patch.object(maintenance, "_move", slow):
+        assert backend.maintain(T0 + 122 * MINUTE).moved == 120
+    late.join()
+    assert done.index("stored") < len(done) - len(MOVED_FAMILIES)
     store.close()

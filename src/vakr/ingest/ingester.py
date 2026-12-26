@@ -97,12 +97,14 @@ class Ingester:
         self._nap: asyncio.Future[None] | None = None  # the backoff or idle wait a stop ends
         self._cycling = asyncio.Lock()
         self._stopping = False
+        self._now_us = lambda: to_epoch_us(spool.clock.now_utc())  # epoch microseconds (UTC)
 
-    async def start(self, *, run: bool = True) -> None:
+    async def start(self, *, run: bool = True, after: asyncio.Future[None] | None = None) -> None:
         """Position after the durable offset, free stored segments, and start the loop.
 
         Args:
             run: Start the background loop; ``False`` lets tests call ``cycle``.
+            after: What the loop's first cycle waits for; a stop ends the wait, and not that.
 
         Returns:
             None
@@ -120,7 +122,7 @@ class Ingester:
         await asyncio.to_thread(reader.release, self.status.acked_seq)
         self._reader = reader
         if run:
-            self._task = asyncio.create_task(self._run(reader), name="vakr-ingest")
+            self._task = asyncio.create_task(self._run(reader, after), name="vakr-ingest")
 
     def begin_stop(self) -> None:
         """Start no new write cycle, and end any backoff or idle wait at once (16.4 step 1).
@@ -210,7 +212,7 @@ class Ingester:
             await asyncio.to_thread(publish_status, self.spool, self.health())
         return len(batch.frames) if batch is not None and done else 0
 
-    async def _run(self, reader: SpoolReader) -> None:
+    async def _run(self, reader: SpoolReader, after: asyncio.Future[None] | None) -> None:
         """Flush on the interval, or at once while ``max_rows`` records wait.
 
         A backlog is therefore written in full batches back to back, while a
@@ -218,6 +220,7 @@ class Ingester:
 
         Args:
             reader: The started reader, to count the records waiting.
+            after: What the first cycle waits for, if anything.
 
         Returns:
             None
@@ -226,6 +229,9 @@ class Ingester:
             None
         """
         spool = self.spool
+        if after is not None and not self._stopping:
+            self._nap = asyncio.shield(after)  # begin_stop cancels the shield alone
+            await asyncio.wait([self._nap])
         while not self._stopping:
             deadline = spool.clock.monotonic() + spool.settings.ingest_interval_s
             while not self._stopping and reader.waiting < self.max_rows:
@@ -284,17 +290,3 @@ class Ingester:
             self.status.succeeded(result)
             return True
         return False
-
-    def _now_us(self) -> int:
-        """Current time in epoch microseconds.
-
-        Args:
-            None
-
-        Returns:
-            int: Microseconds since the Unix epoch (UTC).
-
-        Raises:
-            None
-        """
-        return to_epoch_us(self.spool.clock.now_utc())

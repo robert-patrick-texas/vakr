@@ -15,6 +15,13 @@
 6. Write the final rate-baseline checkpoint, so the next start resumes rates.
 7. Close the adapters and both databases.
 
+A stop during the build at the start (E.69) keeps this order. The upkeep and
+the partner's pull then never start. The last write of step 5 waits for the
+write lock as any other, at most ``lock_wait_ms``; without it the results stay
+in the spool for the next start. Step 7 waits for the end of the build: its
+thread cannot be cancelled, and it reads the telemetry. By then everything is
+on disk, so a kill at the unit's timeout loses nothing.
+
 A part that ended before the stop, or fails during it, is logged once, and
 the run exits 1.
 The steps are bounded by ``scheduler.shutdown_grace`` plus the adapters'
@@ -83,6 +90,7 @@ async def shut_down(service: CollectorService, tasks: dict[str, asyncio.Task[Non
     await service.parts.spool.close()
     await service.ingester.stop()
     await write_checkpoint(service)
+    await service.newest
     await service.parts.close()
     took = service.clock.monotonic() - began
     budget = service.parts.scheduler.shutdown_grace_s + service.timings.stop_budget_s

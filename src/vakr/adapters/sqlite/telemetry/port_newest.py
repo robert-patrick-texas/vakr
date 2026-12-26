@@ -10,8 +10,9 @@ reads them.
 
 **The marks.** An older release writes samples and not the rows. ``port_newest_mark`` holds what
 the store looked like after the last write that kept the rows right: the staging boundary, the
-last number of the replication log, and the cursor of each partner. Every write of samples and
-every move changes one of them, in any release. With other marks nobody reads or writes the
+last number of the replication log, and the cursor of each partner with the time when it was set:
+a cursor can go back and reach the same number again. Every write of samples and every move
+changes one of them, in any release. With other marks nobody reads or writes the
 rows until the next ``rebuild``, and the reads look through the samples (``many``).
 
 Dependencies:
@@ -53,7 +54,8 @@ _IN, _OUT, _FLAGS = map(all_columns(FAMILY).index, ("in_bps", "out_bps", "qualit
 _STORE = (
     f"SELECT name, value FROM telemetry_state WHERE name = '{BOUNDARY}' "
     "UNION ALL SELECT name, seq FROM sqlite_sequence WHERE name = 'repl_log' "
-    "UNION ALL SELECT 'repl_cursor ' || hex(source_collector), last_seq FROM repl_cursor"
+    "UNION ALL SELECT 'repl_cursor ' || hex(source_collector), last_seq FROM repl_cursor "
+    "UNION ALL SELECT 'repl_cursor_at ' || hex(source_collector), updated_us FROM repl_cursor"
 )
 """What each write of samples and each move changes; ``sqlite_sequence`` outlives a purge."""
 _INSERT = (
@@ -128,7 +130,7 @@ def note(conn: sqlite3.Connection, samples: Iterable[Row]) -> None:
     """Write the rows of ports that got samples; without right marks, do nothing.
 
     Call it inside ``following``, before the log and the cursors change. A sample that was
-    stored before changes nothing.
+    stored before has the values of its first copy, so it changes nothing.
 
     Args:
         conn: Connection holding the write lock.

@@ -197,7 +197,7 @@ def test_cfgm_t06_an_old_inventory_reads_the_same_before_and_after_the_upgrade(
     assert _files(root) == untouched  # reading writes nothing
     code, out = _run(capsys, "config", "upgrade")
     assert code == 0
-    assert f"upgraded 2 file(s) to config_version {next_version}" in out
+    assert f"upgraded 2 files to config_version {next_version}" in out
     assert '-ip = "192.0.2.10"  # loopback 0\n+address = "192.0.2.10"  # loopback 0\n' in out
     expected = OLD_INVENTORY.replace("notes =", "description =").replace("ip =", "address =")
     expected = expected.replace("capacity_mbps = 100 ", "capacity_override_bps = 100000000 ")
@@ -316,7 +316,7 @@ def test_cfgm_t06_old_policies_read_the_same_before_and_after_the_upgrade(
     assert path.read_text() == OLD_POLICIES  # reading writes nothing
     code, out = _run(capsys, "config", "upgrade")
     assert code == 0
-    assert f"upgraded 2 file(s) to config_version {next_version}" in out
+    assert f"upgraded 2 files to config_version {next_version}" in out
     expected = OLD_POLICIES.replace("port_label", "ifalias")
     assert path.read_text() == f"config_version = {next_version}\n\n{expected}"
     assert read_policy(root.config_dir)[0] == before
@@ -403,7 +403,7 @@ def test_cfgm_t08_a_dry_run_writes_nothing(
     Raises:
         None
     """
-    assert "1 file(s) would change" in _run(capsys, "config", "upgrade", "--dry-run")[1]
+    assert "1 file would change" in _run(capsys, "config", "upgrade", "--dry-run")[1]
     path = root.config_dir / "inventory.toml"
     path.write_text(OLD_INVENTORY)
     before = _files(root)
@@ -411,7 +411,7 @@ def test_cfgm_t08_a_dry_run_writes_nothing(
     assert code == 0
     assert f"+++ {path} (after)\n@@ " in out
     assert f"+config_version = {next_version}\n" in out
-    assert "2 file(s) would change; nothing written" in out
+    assert "2 files would change; nothing written" in out
     assert _files(root) == before
 
 

@@ -77,7 +77,7 @@ def test_validate_and_show_effective(
     assert 'profile.name = "compact"  # default' in out
     _dropin(root, '[update]\nchannel = "stable"\n')
     assert main(["config", "validate", "--config-dir", str(root.config_dir)]) == 0
-    assert "configuration valid: 2 operator file(s)" in capsys.readouterr().out
+    assert "configuration valid: 2 operator files" in capsys.readouterr().out
     assert main(["config", "show-effective"]) == 0
     assert tomllib.loads(capsys.readouterr().out)["update"]["channel"] == "stable"
 
@@ -102,7 +102,7 @@ def test_upgrade_records_release_and_refuses_invalid_config(
     assert "+config_version = 5" in capsys.readouterr().out
     assert not (root.state_dir / "config-state.json").exists()
     assert main(["config", "upgrade"]) == 0
-    assert "upgraded 1 file(s)" in capsys.readouterr().out
+    assert "upgraded 1 file to " in capsys.readouterr().out
     assert site.read_text().startswith("config_version = 5\n\n# no version yet\n[update]\n")
     state = json.loads((root.state_dir / "config-state.json").read_text())
     assert (state["current_version"], state["previous_version"]) == (get_version(), None)
@@ -144,7 +144,7 @@ def test_new_options_uses_previous_release_and_annotates(
     first = (root.config_dir / "config.toml").read_bytes()
     assert b"# New in " in first
     assert main(["config", "new-options", "--annotate"]) == 0
-    assert "annotated 0 option(s)" in capsys.readouterr().out
+    assert "annotated 0 options" in capsys.readouterr().out
     assert (root.config_dir / "config.toml").read_bytes() == first
     state.write_text("{not json")
     assert main(["config", "new-options"]) == 0

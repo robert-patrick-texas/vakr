@@ -319,7 +319,7 @@ def test_e48_device_rediscover_is_all_or_none_and_names_each_refusal(
     store.close()
     code, out = run(capsys, "device", "rediscover", "core1", "quiet", "nosuch")
     assert code == 1
-    assert "nothing queued; 2 device(s) refused" in out
+    assert "nothing queued; 2 devices refused" in out
     assert "quiet has no SNMP credential" in out
     assert "no device nosuch" in out
     code, out = run(capsys, "inventory", "operations", "--json")

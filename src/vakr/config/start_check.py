@@ -19,7 +19,7 @@ Safety:
 
 Example:
     $ sudo vakr config validate
-    configuration valid: 1 operator file(s), config_version 3
+    configuration valid: 1 operator file, config_version 3
 """
 
 from collections.abc import Sequence

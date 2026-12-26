@@ -57,7 +57,7 @@ def test_time_t02_an_empty_zone_at_version_one_becomes_new_york(
     site.write_text('config_version = 1\n\n[time]\ntimezone = ""  # the host\'s\n')
     assert load_effective_config(root.config_dir).get("time.timezone") == "America/New_York"
     assert main(["config", "upgrade"]) == 0
-    assert "upgraded 1 file(s) to config_version 5" in capsys.readouterr().out
+    assert "upgraded 1 file to config_version 5" in capsys.readouterr().out
     text = site.read_text()
     assert 'timezone = "America/New_York"  # the host\'s' in text
     assert tomllib.loads(text)["config_version"] == 5

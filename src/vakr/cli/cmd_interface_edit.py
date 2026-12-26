@@ -28,7 +28,7 @@ Safety:
 
 Example:
     $ sudo vakr interface tag edge1.example.net Gi0/0/0 Gi0/0/1 --add uplink
-    tagged 2 interface(s), 0 already so
+    tagged 2 interfaces, 0 already so
 """
 
 import argparse
@@ -42,6 +42,7 @@ from vakr.domain.circuits import RATE_FIELDS, mbps_from_text
 from vakr.domain.enums import CircuitType, InterestClass
 from vakr.domain.errors import NotFoundError
 from vakr.domain.interfaces import Interface
+from vakr.domain.plurals import counted
 from vakr.inventory.edits.annotation_tiers import set_tiers
 from vakr.inventory.edits.annotations import AnnotationEditor
 from vakr.inventory.edits.records import find_device, find_interface
@@ -220,7 +221,7 @@ def run_tag(args: argparse.Namespace) -> int:
         )
     finally:
         store.close()
-    print(f"tagged {len(done.changed)} interface(s), {len(done.unchanged)} already so")
+    print(f"tagged {counted(len(done.changed), 'interface')}, {len(done.unchanged)} already so")
     return EXIT_OK
 
 
@@ -247,5 +248,5 @@ def run_tier(args: argparse.Namespace) -> int:
                          actor=local_actor())  # fmt: skip
     finally:
         store.close()
-    print(f"set {len(done.changed)} interface(s), {len(done.unchanged)} already so")
+    print(f"set {counted(len(done.changed), 'interface')}, {len(done.unchanged)} already so")
     return EXIT_OK

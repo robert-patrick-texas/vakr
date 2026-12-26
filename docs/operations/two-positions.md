@@ -193,7 +193,7 @@ role peer, position east
 primary https://vakr-west.example.net (west)
 newest metadata pull: 2026-10-27 08:04:10 EDT (20 s ago)
 newest role change: demote at 2026-10-27 08:03:01 EDT by cli:alice (sudo)
-resynced at 2026-10-27 08:03:15 EDT from https://vakr-west.example.net: 3 local row(s) discarded, 2 metadata edit(s) here since 2026-10-27 05:58:12 EDT; backup /var/lib/vakr/backups/metadata-20261027T080315-0400.db
+resynced at 2026-10-27 08:03:15 EDT from https://vakr-west.example.net: 3 local rows discarded, 2 metadata edits here since 2026-10-27 05:58:12 EDT; backup /var/lib/vakr/backups/metadata-20261027T080315-0400.db
   discarded replaced device edge-sw1
   discarded removed device lab-r7
   edit 2026-10-27 07:20:05 EDT cli:bob (sudo) device.create: ...

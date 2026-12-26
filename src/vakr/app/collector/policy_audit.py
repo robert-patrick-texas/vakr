@@ -29,6 +29,7 @@ from uuid import UUID
 from vakr.auth.audit import record
 from vakr.domain.errors import DomainError
 from vakr.domain.paging import PageRequest
+from vakr.domain.plurals import counted
 from vakr.policy.files import POLICIES_FILE
 from vakr.policy.rules import Policy
 from vakr.ports.clock import Clock
@@ -108,5 +109,5 @@ def _summary(policy: Policy, digest: str | None) -> str:
     """
     if digest is None:
         return f"{POLICIES_FILE} removed: no rules now"
-    count = len(policy.rules)
-    return f"{POLICIES_FILE}: {count} rule{'' if count == 1 else 's'} now, SHA-256 {digest[:12]}"
+    rules = counted(len(policy.rules), "rule")
+    return f"{POLICIES_FILE}: {rules} now, SHA-256 {digest[:12]}"

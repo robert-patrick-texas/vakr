@@ -44,6 +44,7 @@ from vakr.credentials import (
     FileCredentialProvider,
 )
 from vakr.domain.errors import StorageError
+from vakr.domain.plurals import counted
 from vakr.policy.errors import PolicyError
 from vakr.ports.migrations import MigrationError, SchemaTooNewError
 
@@ -240,7 +241,7 @@ def check_credentials(provider: FileCredentialProvider) -> str | None:
         ) from None
     except CredentialFileError as exc:
         raise PreflightError(
-            "credentials", f"invalid {provider.path}: {len(exc.issues)} problem(s); {hint}"
+            "credentials", f"invalid {provider.path}: {counted(len(exc.issues), 'problem')}; {hint}"
         ) from None
     return None
 

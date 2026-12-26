@@ -300,13 +300,13 @@ vakr uses the second. The analysis can refuse an unusual pattern that would have
 vakr policy validate /etc/vakr/policies.toml
 ```
 
-This checks the policies file and the description keywords in the effective configuration (`--config-dir`, default `/etc/vakr`). It prints `policies valid: 4 rule(s) in /etc/vakr/policies.toml; 3 description keyword(s)` and exits 0, or lists every problem with its file and path and exits 1:
+This checks the policies file and the description keywords in the effective configuration (`--config-dir`, default `/etc/vakr`). It prints `policies valid: 4 rules in /etc/vakr/policies.toml; 3 description keywords` and exits 0, or lists every problem with its file and path and exits 1:
 
 ```text
 vakr policy: bad.toml: interface_policy.rules[0].match.ifalias[0]: nested quantifier: a repeated part that can overlap what follows it sits inside another repeat, which can take exponential time; simplify it or make the inner repeat possessive (*+, ++)
 vakr policy: bad.toml: interface_policy.rules[0].action: expected one of: include, exclude
 vakr policy: bad.toml: interface_policy.rules[0].settings.polling_interval: must be between 30s and 1h
-vakr policy: 3 problem(s) found
+vakr policy: 3 problems found
 ```
 
 ### `vakr policy explain`

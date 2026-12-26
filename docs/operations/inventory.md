@@ -136,7 +136,7 @@ inventory.toml: 1 create, 1 update, 1 disable, 3 unchanged
   create device core2.example.net: 192.0.2.30 at site dal1
   update device sw1.example.net: interval_s: 60 -> 120
   disable device old-sw.example.net: no longer in inventory.toml; polling stops, history is kept
-waiting (1 annotation(s) not applied yet):
+waiting (1 annotation not applied yet):
   edge1.example.net Gi0/0/0: API-managed; run `vakr interface claim edge1.example.net Gi0/0/0` to let inventory.toml govern it (E.19)
 ```
 
@@ -286,12 +286,12 @@ report_token = "hirdir-report"    # its name in [secrets], never the token itsel
 
 ```text
 $ sudo vakr inventory report --dry-run
-the report would have 3 device(s); nothing was sent
+the report would have 3 devices; nothing was sent
   exa-rtr-01: online, seen 2026-12-14 07:00:12 EST
   exa-rtr-02: unreachable, seen 2026-12-14 07:00:09 EST
   exa-sw-01: no status
 $ sudo vakr inventory report
-reported 3 device(s) to hirdir: 1 online, 1 unreachable, 1 no status
+reported 3 devices to hirdir: 1 online, 1 unreachable, 1 no status
 ```
 
 4. Turn on [the timer](#every-hour-by-itself), which sends the report every hour.
@@ -543,9 +543,9 @@ $ sudo vakr interface annotate edge1.example.net Gi0/0/0 --carrier ""     # clea
 $ sudo vakr interface tag edge1.example.net Gi0/0/4 Gi0/0/5 --add uplink --remove legacy
 $ sudo vakr interface tier edge1.example.net Gi1/0/7 Gi1/0/8 --tier ignored
 $ sudo vakr interface tier edge1.example.net Gi1/0/7 --unignore
-tagged 2 interface(s), 0 already so
+tagged 2 interfaces, 0 already so
 $ sudo vakr interface order edge1.example.net Gi0/0/1=10 Gi0/0/2=20 Gi0/0/3=
-set 3 interface(s), 0 already so
+set 3 interfaces, 0 already so
 ```
 
 The annotation fields are the file's: `interest` (below), `sticky`, `wan_circuit`, `not_wan_circuit` (off the WAN page, whatever a [keyword](policies.md#keywords-on-the-keywords-page) says; `--not-wan-circuit` on the command line), `carrier`, `carrier_circuit_id`, `enterprise_circuit_id`, `circuit_type`, `port_mbps`, `down_mbps`, `up_mbps`, `capacity_override_bps`, `comment`, and vakr `tags`. **vakr tags are kept apart from description tags**: a later description change never removes them, and removing a vakr tag never touches a description tag.

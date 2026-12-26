@@ -73,7 +73,7 @@ On every start the collector checks its spool before polling. Each finding is lo
 
 ```console
 $ journalctl -u vakr-collector | grep 'telemetry loss'
-telemetry loss (unclean_stop): 1904 observation(s) (estimate), sequence 88231-None, classes device_poll,icmp,interface,snmp_device: the previous collector run stopped without closing the spool; ...
+telemetry loss (unclean_stop): 1904 observations (estimate), sequence 88231-None, classes device_poll,icmp,interface,snmp_device: the previous collector run stopped without closing the spool; ...
 ```
 
 | Kind | What happened | What to do |

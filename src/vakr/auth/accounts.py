@@ -28,6 +28,7 @@ from vakr.auth.audit import record
 from vakr.credentials.secret import Secret
 from vakr.domain.hidden import require_typed_name
 from vakr.domain.ids import UserId, new_id
+from vakr.domain.plurals import counted
 from vakr.domain.users import Role, User, canonical_username
 
 
@@ -108,7 +109,7 @@ class UserAdmin(AccountQueries):
             )
             uow.users.update(changed)
             ended = uow.sessions.delete_for_user(current.id)
-            summary = f"changed the password of {name}; {ended} session(s) ended"
+            summary = f"changed the password of {name}; {counted(ended, 'session')} ended"
             record(uow, "user.password", current.id, summary, at=now, actor=actor,
                    request_id=request_id)  # fmt: skip
             uow.commit()
@@ -141,7 +142,7 @@ class UserAdmin(AccountQueries):
             ended = 0 if enabled else uow.sessions.delete_for_user(current.id)
             keep_an_admin(uow)
             verb, action = ("enabled", "user.enable") if enabled else ("disabled", "user.disable")
-            summary = f"{verb} {current.username}; {ended} session(s) ended"
+            summary = f"{verb} {current.username}; {counted(ended, 'session')} ended"
             record(uow, action, current.id, summary, at=now, actor=actor, request_id=request_id)
             uow.commit()
         return stored
@@ -174,7 +175,7 @@ class UserAdmin(AccountQueries):
             keep_an_admin(uow)
             summary = (
                 f"changed {current.username} from {current.role.value} to {role.value}; "
-                f"{ended} session(s) ended"
+                f"{counted(ended, 'session')} ended"
             )
             record(uow, "user.role", current.id, summary, at=now, actor=actor,
                    request_id=request_id)  # fmt: skip
@@ -199,7 +200,7 @@ class UserAdmin(AccountQueries):
         with self._uow() as uow:
             current = require_user(uow, username)
             ended = uow.sessions.delete_for_user(current.id)
-            summary = f"ended {ended} session(s) of {current.username}"
+            summary = f"ended {counted(ended, 'session')} of {current.username}"
             record(uow, "user.revoke_sessions", current.id, summary, at=now, actor=actor,
                    request_id=request_id)  # fmt: skip
             uow.commit()

@@ -18,7 +18,7 @@ Safety:
 
 Example:
     $ vakr config upgrade --dry-run
-    dry run: 0 file(s) would change; nothing written
+    dry run: 0 files would change; nothing written
 """
 
 import argparse

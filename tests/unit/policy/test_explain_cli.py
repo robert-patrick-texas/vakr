@@ -182,7 +182,7 @@ def test_validate_reports_success_and_every_problem(
     )
     assert (status, out) == (
         0,
-        f"policies valid: 4 rule(s) in {POLICIES}; 3 description keyword(s)\n"
+        f"policies valid: 4 rules in {POLICIES}; 3 description keywords\n"
         # E.25 #10 (Option A): rule settings are explained but not applied yet.
         "warning: interface_policy.rules[2] (wan-fast-poll): polling_interval is not applied "
         "yet: the MVP polls whole devices; set `interval` on the device in inventory.toml\n",
@@ -200,7 +200,7 @@ def test_validate_reports_success_and_every_problem(
     )
     assert "interface_policy.rules[0].action: expected one of: include, exclude" in err
     assert "settings.polling_interval: must be between 30s and 1h" in err
-    assert err.endswith("vakr policy: 3 problem(s) found\n")
+    assert err.endswith("vakr policy: 3 problems found\n")
 
 
 def test_unsafe_keyword_in_configuration_fails_validation(

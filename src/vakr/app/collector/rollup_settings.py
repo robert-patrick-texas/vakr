@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from vakr.domain.paging import MAX_PAGE_LIMIT
+from vakr.domain.plurals import counted
 from vakr.domain.rollups import ROLLUP_SETTLE, bucket_start
 from vakr.domain.timestamps import EPOCH, from_epoch_us
 from vakr.ingest import Ingester
@@ -122,18 +123,17 @@ def log_pass(report: RollupPass) -> None:
     """
     if report.buckets:
         _LOG.info(
-            "rolled up %d bucket(s) of 15 minutes, up to %s; %d subject bucket(s) held "
-            "fewer samples than scheduled",
-            report.buckets,
+            "rolled up %s of 15 minutes, up to %s; %s held fewer samples than scheduled",
+            counted(report.buckets, "bucket"),
             "nothing" if report.frontier is None else report.frontier.isoformat(),
-            report.thin,
+            counted(report.thin, "subject bucket"),
             extra={"event_id": "telemetry.rollups"},
         )
     if report.late:
         _LOG.info(
-            "%d of these bucket(s) were rolled up again, because results came after their "
-            "first rollup, for example from the other position",
-            report.late,
+            "%s rolled up again, because results came after the first rollup, for example "
+            "from the other position",
+            counted(report.late, "bucket"),
             extra={"event_id": "telemetry.rollups_late"},
         )
     if report.stopped != "caught_up" and report.frontier is not None:

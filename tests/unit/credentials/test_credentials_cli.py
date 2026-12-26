@@ -83,7 +83,7 @@ def test_check_unsafe_file_strict_and_dev(
     assert "expected: mode 0640, owner root:vakr" in err
     with caplog.at_level(logging.WARNING, logger="vakr.credentials.provider"):
         assert main(["credentials", "check", "--dev"]) == 0
-    assert "(development mode, 1 permission problem(s) tolerated)" in capsys.readouterr().out
+    assert "(development mode, 1 permission problem tolerated)" in capsys.readouterr().out
     assert "readable by others (mode 0644); expected 0640 (strict mode refuses this)" in caplog.text
 
 

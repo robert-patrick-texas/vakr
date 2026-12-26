@@ -187,7 +187,7 @@ def test_meta023_the_report_is_sent_and_remembered(
         Status.WARNING, True)  # fmt: skip
     code, out, err = run(capsys, "report")
     assert (code, err) == (0, "")
-    assert out == "reported 3 device(s) to hirdir: 1 online, 1 unreachable, 1 no status\n"
+    assert out == "reported 3 devices to hirdir: 1 online, 1 unreachable, 1 no status\n"
     assert statuses(hirdir) == ["online", "unreachable", None]
     found = check_source()
     assert (found.status, ", reported 3 devices 20" in found.summary) == (Status.OK, True)
@@ -222,7 +222,7 @@ def test_meta023_a_dry_run_sends_nothing(
     code, out, err = run(capsys, "report", "--dry-run")
     assert (code, err) == (0, "")
     lines = out.splitlines()
-    assert lines[0] == "the report would have 3 device(s); nothing was sent"
+    assert lines[0] == "the report would have 3 devices; nothing was sent"
     assert lines[1].startswith("  r1: online, seen 20")
     assert lines[1][-3:] in ("EST", "EDT")  # the master time zone (TIME-002)
     assert lines[3] == "  r3: no status"
@@ -263,7 +263,7 @@ def test_e43_refused_rows_are_named_by_the_health_check(
         "inventory pull` and `report`, or correct them in hirdir")  # fmt: skip
     hirdir.refused, hirdir.fields = {}, {"not_reported": 4}
     out = run(capsys, "report")[1]
-    assert out.endswith("hirdir marks 4 device(s) as no longer reported by vakr\n")
+    assert out.endswith("hirdir marks 4 devices as no longer reported by vakr\n")
     assert check_source().status is Status.OK
 
 
@@ -285,7 +285,7 @@ def test_meta023_sync_reports_last(
     """
     code, out, err = run(capsys, "sync", "--unattended")
     assert (code, err, len(hirdir.files)) == (0, "", 1)
-    assert out.endswith("reported 3 device(s) to hirdir: 1 online, 1 unreachable, 1 no status\n")
+    assert out.endswith("reported 3 devices to hirdir: 1 online, 1 unreachable, 1 no status\n")
     text = (root / "etc/vakr/config.toml").read_text()
     configure(root, text + 'apply = "auto"\n')
     says(root, 3, (1, 2))  # two of three would stop: the plan waits for a person
@@ -294,7 +294,7 @@ def test_meta023_sync_reports_last(
     assert (len(hirdir.files), [r["hid"] for r in hirdir.files[-1]["records"]]) == (2, [H(3)])
     (root / "bundle.json").write_text("cut off")
     code, out, err = run(capsys, "sync", "--unattended")
-    assert (code, out.startswith("reported 1 device(s)"), "the pull failed" in err) == (
+    assert (code, out.startswith("reported 1 device"), "the pull failed" in err) == (
         1, True, True)  # fmt: skip
     assert len(hirdir.files) == 3
     hirdir.instead = {"preview": [Route(403)]}
@@ -659,7 +659,7 @@ def test_e43_one_file_failed_and_the_other_was_refused_in_part(
     hirdir.instead, hirdir.refused = {"preview": [Route(500)]}, {H(2): "no"}
     code, out, err = run(capsys, "report")
     assert (code, err) == (1, "vakr: the report failed: items: hirdir answered 500\n")
-    assert out.splitlines() == ["reported 1 device(s) to hirdir, and not the others",
+    assert out.splitlines() == ["reported 1 device to hirdir, and not the others",
                                 "hirdir did not take 1 of them:", "  r2: no"]  # fmt: skip
     assert "items: hirdir answered 500 (last good one: never); hirdir did not take 1 device" in \
         check_source().summary  # fmt: skip

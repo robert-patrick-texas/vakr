@@ -41,6 +41,7 @@ from vakr.cli.inventory_support import (
 from vakr.cli.node_guard import refused_on_peer
 from vakr.config.loader import load_effective_config
 from vakr.domain.interfaces import Interface
+from vakr.domain.plurals import counted
 from vakr.inventory.model import FILE_OWNER
 from vakr.inventory.source.join import Joined, confirm
 from vakr.inventory.source.kept import keep_fresh
@@ -278,7 +279,7 @@ def run_adopt(args: argparse.Namespace) -> int:
     finally:
         store.close()
     left(InstallPaths.from_environment().state_dir)
-    said = ", ".join(f"{n} {kind}{'s' if n != 1 else ''}" for kind, n in done.items())
+    said = ", ".join(counted(n, kind) for kind, n in done.items())
     emit(args, [f"vakr manages {said} again; each device keeps its state" if said
                 else "nothing in vakr belongs to hirdir"], {"adopted": dict(done)})  # fmt: skip
     return EXIT_OK

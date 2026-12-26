@@ -189,7 +189,7 @@ def test_meta013_interface_annotate_and_tag(root: Path, capsys: pytest.CaptureFi
     cleared = json.loads(text)
     assert (cleared["up_mbps"], cleared["circuit_type"], cleared["down_mbps"]) == (None, None, 100)
     code, text = run(capsys, "interface", "tag", "edge1", "Gi0/0/0", "Gi0/0/1", "--add", "core")
-    assert (code, text.strip()) == (0, "tagged 2 interface(s), 0 already so")
+    assert (code, text.strip()) == (0, "tagged 2 interfaces, 0 already so")
     code, text = run(capsys, "interface", "tag", "edge1", "Gi0/0/1", "Gi0/0/9", "--add", "x")
     assert code == 1
     assert "managed by inventory.toml" in text

@@ -16,6 +16,7 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
+from vakr.domain.plurals import counted
 from vakr.inventory.source.render import plain
 from vakr.inventory.source.report import DEGRADED, ONLINE, UNREACHABLE, ReportFile
 from vakr.inventory.source.send import Delivered
@@ -59,8 +60,8 @@ def report_lines(done: Delivered) -> list[str]:
     if not done.files:
         return [NOTHING]
     said = ", ".join(f"{n} {status}" for status, n in _counts(done.files).items())
-    lines = [f"reported {done.rows} device(s) to hirdir: {said}" if done.error is None else
-             f"reported {done.rows} device(s) to hirdir, and not the others"]  # fmt: skip
+    lines = [f"reported {counted(done.rows, 'device')} to hirdir: {said}" if done.error is None else
+             f"reported {counted(done.rows, 'device')} to hirdir, and not the others"]  # fmt: skip
     lines += unread_lines(done.unread)
     if done.refused:
         lines.append(f"hirdir did not take {done.refused} of them:")
@@ -70,7 +71,7 @@ def report_lines(done: Delivered) -> list[str]:
     if later := sum(one.later for one in done.taken):
         lines.append(f"{later} changed in hirdir meanwhile; the next report has them again")
     if gone := sum(one.gone for one in done.taken):
-        lines.append(f"hirdir marks {gone} device(s) as no longer reported by vakr")
+        lines.append(f"hirdir marks {counted(gone, 'device')} as no longer reported by vakr")
     return lines
 
 
@@ -107,7 +108,7 @@ def row_lines(files: tuple[ReportFile, ...], unread: str | None,
     rows = [row for file in files for row in file.rows]
     if not rows:
         return [NOTHING]
-    lines = [f"the report would have {len(rows)} device(s); nothing was sent",
+    lines = [f"the report would have {counted(len(rows), 'device')}; nothing was sent",
              *unread_lines(unread)]  # fmt: skip
     for row in rows:
         seen = f", seen {when(row.observed_at)}" if row.status and row.observed_at else ""

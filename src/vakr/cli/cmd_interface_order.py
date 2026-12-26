@@ -20,7 +20,7 @@ Safety:
 
 Example:
     $ sudo vakr interface order edge1.example.net Gi0/0/1=10 Gi0/0/2=20 Gi0/0/3=
-    set 3 interface(s), 0 already so
+    set 3 interfaces, 0 already so
 """
 
 import argparse
@@ -31,6 +31,7 @@ from vakr.cli.cmd_interface_edit import interfaces_of
 from vakr.cli.inventory_support import EXIT_OK, guarded, local_actor, require_store
 from vakr.cli.node_guard import refused_on_peer
 from vakr.domain.interest import MAX_DISPLAY_RANK, MIN_DISPLAY_RANK
+from vakr.domain.plurals import counted
 from vakr.inventory.edits.annotation_order import set_order
 from vakr.ports.clock import SystemClock
 
@@ -101,5 +102,5 @@ def run_order(args: argparse.Namespace) -> int:
         done = set_order(factory, SystemClock(), found[0].device_id, pairs, actor=local_actor())
     finally:
         store.close()
-    print(f"set {len(done.changed)} interface(s), {len(done.unchanged)} already so")
+    print(f"set {counted(len(done.changed), 'interface')}, {len(done.unchanged)} already so")
     return EXIT_OK

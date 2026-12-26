@@ -19,7 +19,7 @@ Safety:
 
 Example:
     $ vakr config validate
-    configuration valid: 1 operator file(s), config_version 1
+    configuration valid: 1 operator file, config_version 1
 """
 
 import argparse
@@ -146,7 +146,8 @@ def validate(args: argparse.Namespace, *, every: bool = False) -> int:
             print(f"note: {path} is at config_version {version}; run `vakr config upgrade`")
     for note in old_record_notes(config, config_dir):
         print(note)
-    print(f"configuration valid: {len(result.versions)} operator file(s), config_version {current}")
+    files = counted(len(result.versions), "operator file")
+    print(f"configuration valid: {files}, config_version {current}")
     return 0
 
 
@@ -214,7 +215,8 @@ def _annotate(args: argparse.Namespace, paths: InstallPaths, options: Sequence) 
         return 1
     for change in result.changes:
         print(f"annotated {change.path}")
-    print(f"annotated {len(added)} option(s); {len(options) - len(added)} already set or noted")
+    done = counted(len(added), "option")
+    print(f"annotated {done}; {len(options) - len(added)} already set or noted")
     return 0
 
 

@@ -52,6 +52,7 @@ from vakr.domain.enums import ReachabilityStrategy
 from vakr.domain.ids import OperationId
 from vakr.domain.inventory import Device
 from vakr.domain.operations import Operation, OperationState
+from vakr.domain.plurals import counted
 from vakr.operations import OperationService, limits, operation_service, refusal
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
@@ -176,7 +177,9 @@ def run_rediscover(args: argparse.Namespace) -> int:
             found = [(text, find_device(uow, text)) for text in args.devices]
         service = request_service(store)
         if refused := _refused(found, service.default_strategy):
-            print(f"vakr: nothing queued; {len(refused)} device(s) refused:", file=sys.stderr)
+            print(
+                f"vakr: nothing queued; {counted(len(refused), 'device')} refused:", file=sys.stderr
+            )
             print("\n".join(f"  {why}" for why in refused), file=sys.stderr)
             return EXIT_INVALID
         ids = [d.id for _, d in found if d]

@@ -328,12 +328,12 @@ def test_user_commands_manage_accounts_with_audit(
     assert (code, text.strip()) == (0, "added operator account bob")
     assert _run(capsys, "user", "add", "bob", "--role", "admin")[0] == 1  # exists; no prompt
     prompts.answers = [typed[2], typed[2]]
-    assert "0 session(s) ended" in _run(capsys, "user", "passwd", "bob")[1]
+    assert "0 sessions ended" in _run(capsys, "user", "passwd", "bob")[1]
     steps = [
         (("disable", "bob"), 0, "bob: disabled"),
         (("enable", "bob"), 0, "bob: enabled"),
         (("role", "bob", "admin"), 0, "role is now admin"),
-        (("revoke-sessions", "bob"), 0, "ended 0 session(s)"),
+        (("revoke-sessions", "bob"), 0, "ended 0 sessions"),
         (("disable", "alice"), 0, "alice: disabled"),
         (("disable", "bob"), 1, "at least one enabled admin"),
         (("role", "bob", "operator"), 1, "at least one enabled admin"),

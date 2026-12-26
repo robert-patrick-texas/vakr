@@ -37,6 +37,7 @@ from vakr.cli.common import SubParsers
 from vakr.cli.inventory_support import StorageUnavailableError, open_store, tell
 from vakr.config.loader import ConfigError, load_effective_config
 from vakr.domain.errors import StorageError
+from vakr.domain.plurals import counted
 from vakr.lifecycle.configmerge import may_exist
 from vakr.paths import InstallPaths
 from vakr.policy.engine import explain
@@ -196,7 +197,7 @@ def _report(problems: Sequence[object]) -> int:
     """
     for problem in problems:
         print(f"vakr policy: {problem}", file=sys.stderr)
-    print(f"vakr policy: {len(problems)} problem(s) found", file=sys.stderr)
+    print(f"vakr policy: {counted(len(problems), 'problem')} found", file=sys.stderr)
     return 1
 
 
@@ -265,8 +266,8 @@ def run_validate(args: argparse.Namespace) -> int:
         problems.extend(exc.issues)
     if problems:
         return _report(problems)
-    rules = len(policy.rules)
-    print(f"policies valid: {rules} rule(s) in {args.file}; {keywords} description keyword(s)")
+    rules, words = counted(len(policy.rules), "rule"), counted(keywords, "description keyword")
+    print(f"policies valid: {rules} in {args.file}; {words}")
     for note in unapplied_settings(policy):  # Option A: the MVP polls whole devices
         print(f"warning: {note}")
     known = {r.object_set.name for r in packaged_sets()}

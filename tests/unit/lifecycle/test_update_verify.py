@@ -238,7 +238,7 @@ def test_offline_file_refusals(tmp_path: Path, signer: Signer) -> None:
     files.signature.unlink()
     unsigned = h.updater.install_files(V("7.2.0"), Request(), files, yes)
     assert unsigned.status == "refused"
-    assert "missing file(s)" in unsigned.message
+    assert "missing file:" in unsigned.message
     assert "SHA256SUMS.sig" in unsigned.message
     bad_version = Artifacts(
         files.package.with_name("vakr_x.y_amd64.deb"), files.sums, files.signature

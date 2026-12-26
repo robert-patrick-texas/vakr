@@ -23,6 +23,7 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from vakr.domain.plurals import counted
 from vakr.lifecycle.configmerge.lines import line_of
 
 _NAMES_LINE = re.compile(r"\(line \d+\)$")
@@ -96,7 +97,7 @@ class PolicyError(ValueError):
         """
         self.issues = tuple(issues)
         lines = "\n".join(str(issue) for issue in self.issues)
-        super().__init__(f"invalid policy input ({len(self.issues)} problem(s)):\n{lines}")
+        super().__init__(f"invalid policy input ({counted(len(self.issues), 'problem')}):\n{lines}")
 
 
 def raise_if_any(issues: Sequence[PolicyIssue]) -> None:

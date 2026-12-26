@@ -67,7 +67,8 @@ class UpgradeError(Exception):
             None
         """
         self.issues = tuple(issues)
-        super().__init__(f"{len(self.issues)} problem(s); operator files unchanged")
+        found = "1 problem" if len(self.issues) == 1 else f"{len(self.issues)} problems"
+        super().__init__(f"{found}; operator files unchanged")
 
 
 @dataclass(frozen=True, slots=True)

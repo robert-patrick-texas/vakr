@@ -32,6 +32,7 @@ from vakr.config import project
 from vakr.domain.circuits import bps_to_mbps
 from vakr.domain.enums import AdminState
 from vakr.domain.inventory import Site
+from vakr.domain.plurals import counted
 from vakr.domain.regions import Region
 from vakr.inventory.csv_codec import write_rows
 from vakr.inventory.csv_columns import ANNOTATION_COLUMNS, DEVICE_COLUMNS, DEVICES
@@ -235,9 +236,9 @@ def export_toml(found: ExportSet, kind: str | None) -> str:
     # Without the annotations, applying a partial export as inventory.toml would release claims.
     usage = ("an --owner file export is also an inventory.toml" if kind is None
              else f"only {kind}: not a whole inventory.toml")  # fmt: skip
-    lines = [f"# vakr inventory export (owner {found.owner}): {len(regions)} region(s), "
-             f"{len(sites)} site(s), "
-             f"{len(devices)} device(s), {len(notes)} annotation(s).",
+    lines = [f"# vakr inventory export (owner {found.owner}): {counted(len(regions), 'region')}, "
+             f"{counted(len(sites), 'site')}, "
+             f"{counted(len(devices), 'device')}, {counted(len(notes), 'annotation')}.",
              f"# Plan it with `vakr inventory import FILE`; {usage}.",
              f"config_version = {project.catalog().config_version}", ""]  # fmt: skip
     for r in regions:

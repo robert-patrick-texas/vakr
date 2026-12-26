@@ -46,6 +46,7 @@ from vakr.cli.user_support import (
     user_lines,
     user_row,
 )
+from vakr.domain.plurals import counted
 from vakr.domain.users import Role, canonical_username
 
 _ROLES = [r.value for r in Role]
@@ -188,7 +189,7 @@ def run_passwd(args: argparse.Namespace) -> int:
         ended = admin.set_password(name, prompt_new_password(admin, name), actor=cli_actor())
     finally:
         store.close()
-    print(f"changed the password of {name}; {ended} session(s) ended")
+    print(f"changed the password of {name}; {counted(ended, 'session')} ended")
     return EXIT_OK
 
 
@@ -210,7 +211,7 @@ def _change(args: argparse.Namespace, what: str) -> int:
         admin, actor = user_admin(store), cli_actor()
         if what == "revoke":
             ended = admin.revoke_sessions(args.username, actor=actor)
-            message = f"ended {ended} session(s)"
+            message = f"ended {counted(ended, 'session')}"
         elif what == "role":
             user = admin.set_role(args.username, Role(args.role), actor=actor)
             message = f"role is now {user.role.value}; its sessions ended"

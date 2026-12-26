@@ -28,6 +28,7 @@ from datetime import datetime, tzinfo
 from typing import Any
 
 from vakr.config.node import NodeSettings
+from vakr.domain.plurals import counted
 from vakr.paths import InstallPaths
 from vakr.query.text import age_text, shown
 from vakr.replication import role_record, status
@@ -133,8 +134,8 @@ def _report_lines(report: dict[str, Any], zone: tzinfo) -> list[str]:
         None
     """
     lines = [f"resynced at {shown(report.get('at'), zone)} from {report.get('primary_url')}: "
-             f"{report.get('discarded_total', 0)} local row(s) discarded, "
-             f"{report.get('edits_total', 0)} metadata edit(s) here since "
+             f"{counted(report.get('discarded_total', 0), 'local row')} discarded, "
+             f"{counted(report.get('edits_total', 0), 'metadata edit')} here since "
              f"{shown(report.get('fork_at'), zone, 'an unknown fork point')}; backup "
              f"{report.get('backup') or 'not needed'}"]  # fmt: skip
     rows, edits = _list(report, "discarded"), _list(report, "edits")

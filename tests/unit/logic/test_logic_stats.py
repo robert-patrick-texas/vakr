@@ -162,7 +162,7 @@ def test_missing_statistics_are_errors_not_zero(call: Callable[[], object]) -> N
     Raises:
         None
     """
-    with pytest.raises(ValueError, match=r"need at least|percent|positive"):
+    with pytest.raises(ValueError, match=r"or more values|percent|positive"):
         call()
 
 

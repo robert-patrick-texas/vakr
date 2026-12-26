@@ -54,11 +54,11 @@ def test_e49_16_interface_order_numbers_many_and_clears_one(
     finally:
         opened.close()
     code, text = run(capsys, *ORDER, "Gi0/0/0=20", "Gi0/0/1=1000000")
-    assert (code, text.strip()) == (0, "set 2 interface(s), 0 already so")
+    assert (code, text.strip()) == (0, "set 2 interfaces, 0 already so")
     code, text = run(capsys, *ORDER, "Gi0/0/0=", "Gi0/0/9=1")
     assert (code, "managed by inventory.toml" in text) == (1, True), text
     code, text = run(capsys, *ORDER, "Gi0/0/0=", "Gi0/0/1=1000000")
-    assert (code, text.strip()) == (0, "set 1 interface(s), 1 already so")
+    assert (code, text.strip()) == (0, "set 1 interface, 1 already so")
     for wrong in ("Gi0/0/0", "=5", "Gi0/0/0=-1", "Gi0/0/0=1000001", "Gi0/0/0=x"):
         with pytest.raises(SystemExit) as usage:
             run(capsys, *ORDER, wrong)

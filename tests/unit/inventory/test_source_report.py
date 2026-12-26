@@ -558,7 +558,7 @@ def test_e45_a_dry_run_shows_the_state_or_says_why_not() -> None:
     """
     bare = Row("r1", H(1), "k1")
     assert row_lines((ReportFile("items", (bare,)),), None, str) == [
-        "the report would have 1 device(s); nothing was sent",
+        "the report would have 1 device; nothing was sent",
         "  r1: no status",
         NO_OWN_STATE,
     ]

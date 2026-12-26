@@ -36,6 +36,7 @@ from vakr.cli.selfupdate_extras import new_options_lines, update_hooks
 from vakr.cli.times import zone_of
 from vakr.cli.tls_strict import FALLBACK
 from vakr.config.loader import EffectiveConfig, load_effective_config
+from vakr.domain.plurals import counted
 from vakr.health.lifecycle_checks import (
     check_update,  # noqa: F401 - re-export for callers
     unfinished_installation,
@@ -113,7 +114,7 @@ def run(args: argparse.Namespace) -> int:
         config = load_effective_config(paths.config_dir, strict=False)
         if config.issues:
             print(
-                f"vakr: warning: {len(config.issues)} configuration problem(s); "
+                f"vakr: warning: {counted(len(config.issues), 'configuration problem')}; "
                 "continuing so an update can fix them (see `vakr config validate`)",
                 file=sys.stderr,
             )

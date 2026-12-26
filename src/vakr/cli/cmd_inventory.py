@@ -58,6 +58,7 @@ from vakr.cli.inventory_support import (
 )
 from vakr.cli.inventory_sync import register_sync
 from vakr.cli.node_guard import refused_on_peer
+from vakr.domain.plurals import counted
 from vakr.inventory.apply import apply_inventory
 from vakr.inventory.errors import InventoryError, render_issues
 from vakr.inventory.plan import make_plan
@@ -162,8 +163,8 @@ def run_validate(args: argparse.Namespace) -> int:
     if found.problems:
         raise InventoryError(inv.source, found.problems)
     lines = [*warning_lines(inv.source, found), *note, f"{inv.source}: valid "
-             f"({len(inv.sites)} site(s), {len(inv.devices)} device(s), "
-             f"{len(inv.annotations)} annotation(s))"]  # fmt: skip
+             f"({counted(len(inv.sites), 'site')}, {counted(len(inv.devices), 'device')}, "
+             f"{counted(len(inv.annotations), 'annotation')})"]  # fmt: skip
     emit(args, lines, {"source": inv.source, "found": True, "valid": True,
                         "warnings": render_issues(inv.source, found.warnings)})  # fmt: skip
     return EXIT_OK

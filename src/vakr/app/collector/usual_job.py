@@ -31,6 +31,7 @@ from datetime import datetime, timedelta
 from vakr.app.collector.build import CollectorParts
 from vakr.app.collector.maintenance import RollupHook
 from vakr.app.collector.rollup_job import collector_job
+from vakr.domain.plurals import counted
 from vakr.ingest import Ingester
 from vakr.ports.clock import Clock
 from vakr.ports.telemetry.usual import UsualLatency
@@ -90,14 +91,16 @@ class UsualJob:
                 break
             if self._monotonic() >= deadline:
                 _LOG.info(
-                    "worked out the usual latency of %d device(s) and stopped at the time "
+                    "worked out the usual latency of %s and stopped at the time "
                     "budget; the next hourly pass takes the rest",
-                    done,
+                    counted(done, "device"),
                     extra={"event_id": "telemetry.usual_behind"},
                 )
                 break
         self.last = done
-        _LOG.debug("usual latency: %d figure(s)", done, extra={"event_id": "telemetry.usual"})
+        _LOG.debug(
+            "usual latency: %s", counted(done, "figure"), extra={"event_id": "telemetry.usual"}
+        )
         return done
 
 

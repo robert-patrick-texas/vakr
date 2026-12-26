@@ -170,7 +170,7 @@ def test_files_of_the_previous_release_upgrade_in_one_run(
     before = read()
     assert {name: path.read_text() for name, path in paths.items()} == files
     assert main(["config", "upgrade"]) == 0
-    assert "upgraded 3 file(s) to config_version 5" in capsys.readouterr().out
+    assert "upgraded 3 files to config_version 5" in capsys.readouterr().out
     assert paths["config.toml"].read_text() == CONFIG.replace("= 2 ", "= 5 ")
     regions = '[[regions]]\nname = "US-South"\n\n'
     assert paths["inventory.toml"].read_text() == _renamed(regions + INVENTORY)

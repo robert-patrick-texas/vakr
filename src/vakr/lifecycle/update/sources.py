@@ -184,7 +184,8 @@ def copy_given(files: Artifacts, directory: Path, names: AssetNames) -> Artifact
     """
     given = (files.package, files.sums, files.signature)
     if missing := [str(p) for p in given if not p.is_file()]:
-        raise VerificationError(f"missing file(s): {', '.join(missing)}")
+        noun = "file" if len(missing) == 1 else "files"
+        raise VerificationError(f"missing {noun}: {', '.join(missing)}")
     return cache.copy_in(files, directory, names)
 
 

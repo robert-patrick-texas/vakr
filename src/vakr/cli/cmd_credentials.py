@@ -35,6 +35,7 @@ from vakr.credentials.errors import (
 )
 from vakr.credentials.provider import FileCredentialProvider
 from vakr.credentials.summary import CredentialSummary
+from vakr.domain.plurals import counted
 
 EXIT_OK = 0
 EXIT_PROBLEMS = 1
@@ -88,7 +89,7 @@ def run_check(args: argparse.Namespace) -> int:
     provider.forget()
     mode = "strict permission checks passed"
     if args.dev:
-        mode = f"development mode, {tolerated} permission problem(s) tolerated"
+        mode = f"development mode, {counted(tolerated, 'permission problem')} tolerated"
     print(f"{provider.path}: OK ({mode})")
     _print_table(entries)
     for entry in entries:

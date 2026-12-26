@@ -105,7 +105,7 @@ def test_cfg008_validate_plan_apply_list(root: Path, capsys: pytest.CaptureFixtu
     write_inventory(root / "etc/vakr")
     code, text = _run(capsys, "inventory", "validate", "--dev")
     assert code == 0
-    assert "inventory.toml: valid (1 site(s), 2 device(s), 1 annotation(s))" in text
+    assert "inventory.toml: valid (1 site, 2 devices, 1 annotation)" in text
     code, text = _run(capsys, "inventory", "plan", "--dev")
     assert code == 0
     assert "everything would be created" in text

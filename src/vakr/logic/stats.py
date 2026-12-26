@@ -55,7 +55,7 @@ def _require(values: Sequence[object], minimum: int) -> None:
         ValueError: If fewer than ``minimum`` values are given.
     """
     if len(values) < minimum:
-        raise ValueError(f"need at least {minimum} value(s), got {len(values)}")
+        raise ValueError(f"need {minimum} or more values, got {len(values)}")
 
 
 def mean_half_even(values: Sequence[int]) -> int:

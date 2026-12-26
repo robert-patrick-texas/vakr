@@ -24,7 +24,7 @@ Safety:
 
 Example:
     $ vakr config upgrade --dry-run
-    dry run: 0 file(s) would change; nothing written
+    dry run: 0 files would change; nothing written
 """
 
 import argparse
@@ -38,6 +38,7 @@ from vakr.config import project
 from vakr.config.commands import print_warnings, report
 from vakr.config.loader import EffectiveConfig
 from vakr.config.records import MAX_FILE_BYTES, stated_version
+from vakr.domain.plurals import counted
 from vakr.domain.renamed_keys import former
 from vakr.lifecycle.configmerge import (
     Issue,
@@ -190,11 +191,11 @@ def run_upgrade(args: argparse.Namespace) -> int:
               f"`vakr config upgrade {OUTSIDE}`")  # fmt: skip
     print_warnings(_advice(layout.config_dir, result.left))
     if result.dry_run:
-        print(f"dry run: {len(result.changes)} file(s) would change; nothing written")
+        print(f"dry run: {counted(len(result.changes), 'file')} would change; nothing written")
         return 0
     if result.changes:
         count = len(result.changes)
-        print(f"upgraded {count} file(s) to config_version {catalog.config_version}")
+        print(f"upgraded {counted(count, 'file')} to config_version {catalog.config_version}")
         print(f"backup: {result.backup}")
     else:
         print(f"configuration already at config_version {catalog.config_version}")

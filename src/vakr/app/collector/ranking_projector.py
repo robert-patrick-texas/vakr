@@ -47,6 +47,7 @@ from datetime import datetime, timedelta
 
 from vakr.app.collector.build import CollectorParts
 from vakr.app.collector.rollup_settings import SETTLE, complete_end, spool_pending
+from vakr.domain.plurals import counted
 from vakr.domain.rollups import ROLLUP_BUCKET_SECONDS, bucket_start
 from vakr.domain.series import TimeWindow
 from vakr.domain.timestamps import require_utc
@@ -187,11 +188,11 @@ def _log(report: ProjectionPass) -> None:
     """
     if report.projected or report.forgot:
         _LOG.info(
-            "projected %d bucket(s) of 15 minutes for rankings (%d interface partials); "
-            "%d complete bucket(s) of the last 25 h are still read from native samples",
-            report.projected,
-            report.partials,
-            report.remaining,
+            "projected %s of 15 minutes for rankings (%s); still read from native samples: "
+            "%s of the last 25 h",
+            counted(report.projected, "bucket"),
+            counted(report.partials, "interface partial"),
+            counted(report.remaining, "complete bucket"),
             extra={"event_id": "telemetry.ranking_projection"},
         )
     if report.stopped != "caught_up":

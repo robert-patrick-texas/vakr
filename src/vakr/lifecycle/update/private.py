@@ -224,5 +224,6 @@ def prepare(kit: Toolkit) -> None:
         check_private_dir(layout.backups_dir)
     moved = adopt_legacy(layout)
     if moved:
-        kit.emit("update.storage.adopted", f"moved {len(moved)} file(s) from "
+        files = "1 file" if len(moved) == 1 else f"{len(moved)} files"
+        kit.emit("update.storage.adopted", f"moved {files} from "
                  f"{layout.legacy_backups_dir} into {layout.state_file.parent}")  # fmt: skip

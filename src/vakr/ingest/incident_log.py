@@ -29,6 +29,7 @@ import threading
 from collections import deque
 from pathlib import Path
 
+from vakr.domain.plurals import counted
 from vakr.ingest.fileops import FileOps, write_all
 from vakr.ingest.incidents import (
     LOG_FILE,
@@ -120,8 +121,9 @@ class IncidentLog:
             None
         """
         _LOG.error(
-            "telemetry loss (%s): %s observation(s)%s, sequence %s-%s, classes %s: %s",
-            incident.kind.value, incident.estimated, "" if incident.exact else " (estimate)",
+            "telemetry loss (%s): %s%s, sequence %s-%s, classes %s: %s",
+            incident.kind.value, counted(incident.estimated, "observation"),
+            "" if incident.exact else " (estimate)",
             incident.first_seq, incident.last_seq, ",".join(incident.classes) or "unknown",
             incident.detail, extra={"event_id": "spool.loss", "incident": incident.incident_id},
         )  # fmt: skip

@@ -45,6 +45,7 @@ from pathlib import Path
 from typing import Any
 
 from vakr.domain.paging import PageRequest
+from vakr.domain.plurals import counted
 from vakr.ports.metadata.replica import ApplyResult
 from vakr.replication import role_record
 
@@ -206,9 +207,10 @@ class Resync:
             report = {**report, "state": "done"}
             role_record.write_json(self._dir / role_record.REPORT_FILE, report)
         (self._dir / role_record.RESYNC_FILE).unlink(missing_ok=True)
-        _LOG.warning("resynced metadata from the new primary: %s local row(s) discarded, "
-                     "%s edit(s) since the fork point; see vakr node status",
-                     report.get("discarded_total"), report.get("edits_total"),
+        _LOG.warning("resynced metadata from the new primary: %s discarded, "
+                     "%s since the fork point; see vakr node status",
+                     counted(int(report.get("discarded_total", 0)), "local row"),
+                     counted(int(report.get("edits_total", 0)), "edit"),
                      extra={"event_id": "replication.resync_done"})  # fmt: skip
         return report
 

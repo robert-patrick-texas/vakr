@@ -20,6 +20,7 @@ Example:
 
 from typing import Any
 
+from vakr.domain.plurals import counted
 from vakr.inventory.errors import render_issues
 from vakr.inventory.plan_model import Change, InventoryPlan
 from vakr.inventory.validate import Findings
@@ -58,7 +59,7 @@ def plan_lines(plan: InventoryPlan) -> list[str]:
     lines = [f"{plan.source}: {plan.summary}"]
     lines.extend(_change_line(c) for c in plan.changes)
     if plan.waiting:
-        lines.append(f"waiting ({len(plan.waiting)} annotation(s) not applied yet):")
+        lines.append(f"waiting ({counted(len(plan.waiting), 'annotation')} not applied yet):")
         lines.extend(f"  {w.entry.device} {w.entry.ifname}: {w.reason}" for w in plan.waiting)
     return lines
 

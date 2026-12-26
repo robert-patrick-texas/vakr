@@ -24,6 +24,7 @@ from enum import IntEnum
 
 from vakr.discovery.model import DiscoveredInterface, DiscoveryResult, SubtableStatus
 from vakr.domain.enums import SnmpVersion
+from vakr.domain.plurals import counted
 from vakr.ports.snmp import SnmpStats
 
 UNKNOWN = "?"
@@ -91,7 +92,7 @@ def effort_text(stats: SnmpStats) -> str:
         f"{stats.retries} retries, {stats.elapsed_s:.2f} s waiting"
     )
     if stats.size_reductions:
-        text += f"; request size reduced {stats.size_reductions} time(s) after tooBig"
+        text += f"; request size reduced {counted(stats.size_reductions, 'time')} after tooBig"
     return text
 
 

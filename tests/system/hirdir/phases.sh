@@ -20,7 +20,7 @@ no_poll_missed() {
 all_taken() {
     # all_taken NODE COUNT: hirdir took every row of a report.
     local out
-    out=$(on "$1" vakr inventory report) && grep -qF "reported $2 device(s)" <<<"$out" &&
+    out=$(on "$1" vakr inventory report) && grep -qF "reported $2 device" <<<"$out" &&
         ! grep -qF "did not take" <<<"$out"
 }
 says_nothing_of() {
@@ -291,7 +291,7 @@ losing_the_primary() {
     check "west is promoted" promote_west
     check "west's unit applies nothing before a person did" fails sync_once west
     check "and says so" unit_said west "nobody has applied a plan on this node yet"
-    check "its report reached hirdir" unit_said west "reported 6 device(s)"
+    check "its report reached hirdir" unit_said west "reported 6 devices"
     on west install -m 0644 /work/fleet/after.toml /etc/vakr/inventory.toml
     check "a person applies the plan on west" on west vakr inventory apply
     check "then west's unit works alone" sync_once west

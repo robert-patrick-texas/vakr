@@ -58,13 +58,13 @@ def test_meta011_interface_tier_ignores_many_and_takes_them_back(
     finally:
         opened.close()
     code, text = run(capsys, *TIER, "Gi0/0/0", "Gi0/0/1", "--tier", "ignored")
-    assert (code, text.strip()) == (0, "set 2 interface(s), 0 already so")
+    assert (code, text.strip()) == (0, "set 2 interfaces, 0 already so")
     code, text = run(capsys, *TIER, "Gi0/0/1", "Gi0/0/7", "--tier", "ignored")
     assert (code, "it carries a circuit, so it can't be ignored" in text) == (1, True), text
     code, text = run(capsys, *TIER, "Gi0/0/0", "Gi0/0/9", "--unignore")
     assert (code, "managed by inventory.toml" in text) == (1, True), text
     code, text = run(capsys, *TIER, "Gi0/0/0", "Gi0/0/1", "--unignore")
-    assert (code, text.strip()) == (0, "set 2 interface(s), 0 already so")
+    assert (code, text.strip()) == (0, "set 2 interfaces, 0 already so")
     code, text = run(capsys, "interface", "annotate", "edge1", "Gi0/0/7", "--interest", "ignored")
     assert (code, "interest: it carries a circuit" in text) == (1, True), text
     code, text = run(capsys, "interface", "annotate", "edge1", "Gi0/0/0", "--interest", "ignored")

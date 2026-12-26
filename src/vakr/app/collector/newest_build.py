@@ -30,6 +30,7 @@ import time
 from collections.abc import Callable, Coroutine
 from typing import Any, Protocol
 
+from vakr.domain.plurals import counted
 from vakr.domain.timestamps import to_epoch_us
 from vakr.ports.clock import Clock
 
@@ -120,8 +121,8 @@ async def _build(telemetry: NewestRows) -> None:
         )
         return
     _LOG.info(
-        "built the newest sample of each interface: %d row(s) in %.1f s",
-        rows,
+        "built the newest sample of each interface: %s in %.1f s",
+        counted(rows, "row"),
         time.monotonic() - began,
         extra={"event_id": "telemetry.newest_built"},
     )

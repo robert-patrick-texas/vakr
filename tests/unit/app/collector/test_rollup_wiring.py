@@ -103,7 +103,7 @@ def test_ret009_passes_report_thin_buckets_and_backlog(caplog: pytest.LogCapture
         log_pass(RollupPass(0, 0, 0, None, s.T0, "caught_up"))
     events = [getattr(r, "event_id", None) for r in caplog.records]
     assert events == ["telemetry.rollups", "telemetry.rollups_behind"]
-    assert "3 subject bucket(s) held fewer samples" in caplog.records[0].getMessage()
+    assert "3 subject buckets held fewer samples" in caplog.records[0].getMessage()
     assert "48.0 h of complete buckets remain" in caplog.records[1].getMessage()
     assert "bucket limit" in caplog.records[1].getMessage()
 

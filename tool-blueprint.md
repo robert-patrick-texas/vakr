@@ -6804,16 +6804,20 @@ The owner, 2026-12-25: "write the plan for the next round, newest sample per por
 8. **A poll that was not made says nothing of the traffic** (invariant 2). The read of the last traffic counted the rates of such a sample; vakr writes none, so no answer changes. Both reads now follow the rule of the newest sample.
 9. **The move to the day tables goes in steps** (changes E.21). The index makes the move longer: at 78,000 interfaces, one transaction for all of it took longer than the 10 s that a write waits for the lock (E.20). A batch of new results then failed and came again. Now one transaction moves at most 5 minutes of results (`MOVE_STEP`) and sets the boundary for them, as a move every 5 minutes would do, so no read changes. A batch that waits goes in between two steps. A step starts at the oldest result in staging, so time without results costs no step. The checkpoint comes once, after the last step.
 
-**Times** (2026-12-26; 78,000 interfaces, 30 days stored, 40% of the ports unused):
+**Times** (2026-12-26; 78,000 interfaces, 30 days stored, 40% of the ports unused; median of 3 runs; "before" has E.66 to E.68; the two costs are on a disk, on the network without day tables):
 
-| Answer | before | index alone | now |
-|---|---|---|---|
-| By traffic, by use | | | |
-| Interfaces as the page opens (`attention`) | | | |
-| Custom page, 22 tables | | | |
-| Custom page, 24 sections | | | |
-| 12 WAN graphs | | | |
-| Cost: writing one minute of results | | | |
-| Cost: the move to the day tables, every 15 minutes | | | |
+| Answer | before | index alone | now | In a browser, before | now |
+|---|---|---|---|---|---|
+| By traffic, by use | 2.6 s | 2.5 s, 2.6 s | 0.6 s, 0.7 s | 3.0 to 3.7 s | 1.5 to 2.0 s |
+| Interfaces as the page opens (`attention`) | 2.3 s | 2.4 s | 0.7 s | 3.2 to 3.3 s | 1.6 to 1.8 s |
+| `attention_utilization` | 7.1 s | 7.4 s | 4.2 s | no page has it over all interfaces | |
+| Custom page, 22 tables | 7.7 s | 1.7 s | 1.3 s | 7.4 to 7.8 s | 1.5 to 1.9 s |
+| Custom page, 24 sections | 5.2 s | 1.9 s | 1.7 s | not measured | |
+| 12 WAN graphs; in a browser, the WAN page | 8.2 s | 0.07 s | 0.07 s | 5.3 to 5.8 s | 0.9 to 1.5 s |
+| Overview, new minute | 2.8 s | 2.2 s | 2.2 s | 4.2 to 4.5 s | 3.4 to 3.7 s |
+| Cost: writing one minute of results | 2.1 s | 2.9 s | 3.4 s | | |
+| Cost: the move to the day tables, every 15 minutes | 7.8 s | 10.5 s | 12.4 s, in three steps | | |
+
+At 100 devices with 1,600 interfaces a minute of results takes 0.07 s to write (0.04 s before), and the move 0.18 s (0.12 s before). No list or page is slower there. Every answer of the benchmark is the same, byte for byte, as before on five networks: 18,200 and 78,000 interfaces, 78,000 with 30 days stored, the same with 40% of the ports unused, and 100 devices with both. So are the WAN graphs. No network of the benchmark has a damaged sample, so #6 changes none of these answers.
 
 **Gaps.** The first overview of a minute (E.68) and a page with 24 plots of latency are not faster. `attention_utilization` over all interfaces, and a list of one state, are faster but still take more than 2 s: they check the whole sample of every port. After a build that failed, and between an update and the end of the first build, the lists take as long as before. New results are not on the pages until the build has ended. It takes about 6 s at 78,000 interfaces, and about 5 ms more for each port and collector that is up and carried no traffic in the stored days, because the search for the last traffic then reads all its samples. On a large network with many such ports that can be minutes. After about a minute `vakr check health` then warns that ingestion is behind, or that the collector does not report. A stop in that time can reach the `TimeoutStopSec` of 120 s, and systemd then ends the process. Nothing is lost, because everything is on disk by then.

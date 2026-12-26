@@ -10,16 +10,17 @@ The lists of interfaces, the WAN circuits, the custom pages and the first overvi
 
 ### Changed
 
-- **The lists in the order of traffic or of use answer faster** (UI-006, Appendix E.66, Appendix E.69). vakr now keeps one small row for each port with its newest sample and its last traffic, and no longer looks through 30 days of results for a port that is down. The list of interfaces as the page opens gains from it too.
-- **Custom pages with many sections answer faster** (UI-004, DASH-010, Appendix E.67, Appendix E.69). All sections of a page share one choice of ports, and one state of the inventory.
-- **The graphs of the WAN circuits, and every other graph, find their newest results at once** (DASH-010, Appendix E.69 decision 1). Each graph read the last 17 minutes of all ports.
-- **The first overview of each minute answers faster** (DASH-003, DASH-004, Appendix E.68). The rankings run beside the rest of the overview.
+- **The lists in the order of traffic or of use answer faster** (UI-006, Appendix E.66, Appendix E.69). vakr now keeps one small row for each port with its newest sample and its last traffic, and no longer looks through 30 days of results for a port that is down. In a test with 78,000 interfaces and 30 days of results they took 4.6 to 4.9 s, and take 0.6 to 0.7 s now. The list of interfaces as the page opens took 3.2 s, and takes 0.8 s.
+- **Custom pages with many sections answer faster** (UI-004, DASH-010, Appendix E.67, Appendix E.69). All sections of a page share one choice of ports, and one state of the inventory. In the same test a page with 22 tables took 16.5 s, and takes 1.6 s now.
+- **The graphs of the WAN circuits, and every other graph, find their newest results at once** (DASH-010, Appendix E.69 decision 1). Each graph read the last 17 minutes of all ports. In a test with 78,000 interfaces the WAN page took 7 to 9 s in a browser, and takes about 1 s now.
+- **The first overview of each minute answers faster** (DASH-003, DASH-004, Appendix E.68). The rankings run beside the rest of the overview. In the same test it took 4.3 s, and takes 2.2 s now.
 - **A damaged result no longer hides the values of a whole list** (UI-006, Appendix E.69 decision 6). In the order of traffic or of use, only the page of the list that shows the damaged port now says "unavailable" and why. Before, one such result anywhere in the list did this on every page.
 
 ### Additional Notes
 
 - **One migration runs at the update** (Appendix E.69): `0008_port_newest.sql` adds an index and two small tables to the telemetry. It is additive, so a rollback needs nothing.
 - **The collector builds the new rows at each start.** Polling does not wait for it, and the results stand in the spool until the build has ended. That is a moment on a small network, and some seconds or more on a large one. If the build fails, it says so in its log (`telemetry.newest_failed`), goes on collecting, and every answer stays right.
+- **vakr does a little more work for each result,** to keep the index and the rows. In a test with 100 devices and 1,600 interfaces it writes a minute of results in 0.07 s, where it took 0.04 s. With 78,000 interfaces it takes 3.4 s, where it took 2.1 s.
 
 ## 0.22.0 - 2026-12-25
 

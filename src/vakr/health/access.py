@@ -44,6 +44,43 @@ def readable(path: Path) -> bool:
     return os.access(path, os.R_OK)
 
 
+def unread(name: str, path: Path) -> CheckResult | None:
+    """Judge a file or a folder that this account may not read (E.73 #4).
+
+    Args:
+        name: The check's name.
+        path: What the check needs.
+
+    Returns:
+        CheckResult | None: UNKNOWN, with what to do; ``None`` when this account can read it, or
+        knows that there is none. Root may read every file.
+
+    Raises:
+        None
+    """
+    if os.geteuid() == 0 or readable(path):
+        return None
+    return CheckResult(name, Status.UNKNOWN, f"this account can't read {path}; run as root")
+
+
+def refused(name: str, exc: Exception) -> CheckResult | None:
+    """Judge an error of a file, if the reason is that this account may not read it (E.73 #4).
+
+    Args:
+        name: The check's name.
+        exc: The error; one of a file names it.
+
+    Returns:
+        CheckResult | None: As ``unread``; ``None`` for any other error.
+
+    Raises:
+        None
+    """
+    if not isinstance(exc, PermissionError) or not isinstance(exc.filename, str):
+        return None
+    return unread(name, Path(exc.filename))
+
+
 def unread_database(name: str, path: Path, why: Exception) -> CheckResult:
     """Judge a database that a check could not read.
 
@@ -59,6 +96,4 @@ def unread_database(name: str, path: Path, why: Exception) -> CheckResult:
     Raises:
         None
     """
-    if os.geteuid() != 0 and not readable(path):
-        return CheckResult(name, Status.UNKNOWN, f"this account can't read {path}; run as root")
-    return CheckResult(name, Status.CRITICAL, f"cannot read {path}: {why}")
+    return unread(name, path) or CheckResult(name, Status.CRITICAL, f"cannot read {path}: {why}")

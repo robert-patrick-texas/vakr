@@ -44,6 +44,7 @@ from vakr.config.loader import load_effective_config
 from vakr.domain.errors import StorageError
 from vakr.domain.rollups import ROLLUP_BUCKET_SECONDS
 from vakr.domain.timestamps import from_epoch_us, to_epoch_us
+from vakr.health.access import refused, unread
 from vakr.health.model import CheckResult, PerfDatum, Status
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
@@ -84,9 +85,11 @@ def check_rollups() -> CheckResult:
         now = SystemClock().now_utc()
         vitals = measure_rollups(path, to_epoch_us(complete_end(now, None, SETTLE)))
     except StorageError as exc:
-        return CheckResult(NAME, Status.UNKNOWN, f"cannot read {path}: {exc}")
+        why = f"cannot read {path}: {exc}"
+        return unread(NAME, path) or CheckResult(NAME, Status.UNKNOWN, why)
     except (OSError, ValueError) as exc:
-        return CheckResult(NAME, Status.UNKNOWN, f"cannot read configuration: {type(exc).__name__}")
+        why = f"cannot read configuration: {type(exc).__name__}"
+        return refused(NAME, exc) or CheckResult(NAME, Status.UNKNOWN, why)
     return judge(vitals, to_epoch_us(now), native, zone)
 
 

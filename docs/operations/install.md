@@ -183,7 +183,7 @@ The check also finds a file that root can read and the services can't, such as o
 nagios ALL=(root) NOPASSWD: /usr/bin/vakr check health
 ```
 
-The `vakr-view` group is enough for [`vakr status`](status-and-tui.md#exit-status), but not for this command. Such an account can't read vakr's files, so most checks answer UNKNOWN, and the line is never OK.
+The `vakr-view` group is enough for [`vakr status`](status-and-tui.md#exit-status), but not for this command. Such an account can't read vakr's files, so most checks answer UNKNOWN, such as "this account can't read /var/lib/vakr/metadata.db; run as root". The line is never OK.
 
 **The `collector` check** gives the collector's own state and the reasons for it. It is WARNING for a degraded or overloaded collector, such as `collector: degraded: 12 collector-side failures in the last 60 s (snmp_transport 12)`, and never CRITICAL, because collection goes on. [When the collector is degraded](collector.md#when-the-collector-is-degraded) says what each reason means.
 

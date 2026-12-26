@@ -5,7 +5,8 @@ reviewer can see in one place everything that can turn vakr's own health
 amber or red. Each check is a zero-argument callable returning a
 ``CheckResult``; a check that raises is reported as UNKNOWN rather than
 crashing the command, because a monitoring plugin that dies prints nothing
-useful to the on-call engineer.
+useful to the on-call engineer. One that this account may not read a file for says
+so, and what to do (E.73 #4).
 
 Dependencies:
     vakr.health.model: Result types and Nagios rendering.
@@ -28,6 +29,7 @@ from vakr.adapters.sqlite.metadata.health import check_metadata_db
 from vakr.adapters.sqlite.telemetry.health import check_telemetry_db
 from vakr.config.health import check_config
 from vakr.credentials.health import check_credentials
+from vakr.health.access import refused
 from vakr.health.api_check import check_api
 from vakr.health.collector_check import check_collector
 from vakr.health.lifecycle_checks import check_tls_policy, check_trusted_cas, check_update
@@ -127,9 +129,26 @@ def run_checks(checks: tuple[Check, ...] | None = None) -> tuple[CheckResult, ..
         name = getattr(check, "__name__", "check").removeprefix("check_")
         try:
             results.append(check())
+        except PermissionError as exc:
+            results.append(refused(name, exc) or _failed(name, exc))
         # A failing check must still produce plugin output; the exception type
         # (never its message, which could echo data) tells the operator why.
         except Exception as exc:  # noqa: BLE001
-            summary = f"check failed internally ({type(exc).__name__})"
-            results.append(CheckResult(name, Status.UNKNOWN, summary))
+            results.append(_failed(name, exc))
     return tuple(results)
+
+
+def _failed(name: str, exc: Exception) -> CheckResult:
+    """Report a check that raised.
+
+    Args:
+        name: The check's name.
+        exc: What it raised.
+
+    Returns:
+        CheckResult: UNKNOWN, with the type of the exception.
+
+    Raises:
+        None
+    """
+    return CheckResult(name, Status.UNKNOWN, f"check failed internally ({type(exc).__name__})")

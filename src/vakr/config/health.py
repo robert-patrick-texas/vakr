@@ -20,6 +20,7 @@ Example:
 
 from vakr.config import project
 from vakr.domain.plurals import counted
+from vakr.health.access import refused
 from vakr.health.model import CheckResult, Status
 from vakr.paths import InstallPaths
 
@@ -42,9 +43,8 @@ def check_config() -> CheckResult:
     try:
         result = project.inspect(config_dir)
     except OSError as exc:
-        return CheckResult(
-            "config", Status.UNKNOWN, f"cannot read {config_dir}: {type(exc).__name__}"
-        )
+        why = f"cannot read {config_dir}: {type(exc).__name__}"
+        return refused("config", exc) or CheckResult("config", Status.UNKNOWN, why)
     current = project.catalog().config_version
     if result.issues:
         summary = f"{counted(len(result.issues), 'validation problem')}; run `vakr config validate`"

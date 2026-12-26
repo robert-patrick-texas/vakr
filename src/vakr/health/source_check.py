@@ -27,10 +27,11 @@ from datetime import UTC, tzinfo
 from vakr.config.loader import ConfigError, load_effective_config
 from vakr.config.node import node_settings
 from vakr.domain.plurals import counted
+from vakr.health.access import unread
 from vakr.health.model import CheckResult, Status
 from vakr.health.service_check import ask_systemd
 from vakr.inventory.source.files import FOLDER
-from vakr.inventory.source.kept import SourceRecord, read_record
+from vakr.inventory.source.kept import RECORD_FILE, SourceRecord, read_record
 from vakr.inventory.source.settings import source_problems, source_settings
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
@@ -72,8 +73,9 @@ def check_source() -> CheckResult:
         return CheckResult(NAME, Status.OK, "a peer gets its inventory from the primary")
     zone = display_zone(zone_from_config(config))
     two = conflict_at(paths.state_dir, node, SystemClock().now_utc(), zone)
-    if two is not None and two.here:
-        return CheckResult(NAME, Status.WARNING, OLD_PRIMARY)
+    closed = unread(NAME, paths.state_dir / FOLDER / RECORD_FILE)
+    if closed is not None or (two is not None and two.here):
+        return closed or CheckResult(NAME, Status.WARNING, OLD_PRIMARY)
     record = read_record(paths.state_dir)
     if not settings.auto:  # a person applies each plan, so nothing is held back from the timer
         record = replace(record, held=None)

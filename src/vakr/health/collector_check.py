@@ -7,7 +7,8 @@ it, so ``vakr check health`` says what the Health page says:
 - OK: not an installed node, no report yet, a healthy collector, one that
   stopped cleanly, or a report older than ``STALE_S`` (the spool check
   warns about a collector that stopped without a clean stop);
-- WARNING: a degraded or overloaded collector, with its reasons.
+- WARNING: a degraded or overloaded collector, with its reasons;
+- UNKNOWN: this account may not read the spool folder (E.73 #4).
 
 Collector trouble is the collector's condition, never a device's (invariant 2).
 
@@ -31,6 +32,7 @@ from vakr.config.loader import load_effective_config
 from vakr.domain.enums import CollectorState
 from vakr.domain.polls import TROUBLED
 from vakr.domain.timestamps import to_epoch_us
+from vakr.health.access import unread
 from vakr.health.model import CheckResult, Status
 from vakr.ingest.settings import SpoolSettings
 from vakr.paths import InstallPaths
@@ -57,10 +59,26 @@ def read_reports(paths: InstallPaths | None = None) -> list[TroubleReport]:
     paths = paths or InstallPaths.from_environment()
     if not paths.state_dir.exists():
         return []
-    config = load_effective_config(paths.config_dir, strict=False)
-    root = SpoolSettings.from_config(config, paths).root
+    root = _spools(paths)
     dirs: list[Path] = sorted(d for d in root.iterdir() if d.is_dir()) if root.is_dir() else []
     return [r for d in dirs if (r := read_trouble(d)) is not None]
+
+
+def _spools(paths: InstallPaths) -> Path:
+    """Return the folder of every collector's spool directory.
+
+    Args:
+        paths: The install layout.
+
+    Returns:
+        Path: The folder; it may not exist yet.
+
+    Raises:
+        ValidationError: If the ``[spool]`` settings are invalid.
+        OSError: If the configuration cannot be read.
+    """
+    config = load_effective_config(paths.config_dir, strict=False)
+    return SpoolSettings.from_config(config, paths).root
 
 
 def judge(report: TroubleReport, now_us: int) -> CheckResult:
@@ -102,6 +120,8 @@ def check_collector() -> CheckResult:
     paths = InstallPaths.from_environment()
     if not paths.state_dir.exists():
         return CheckResult(NAME, Status.OK, f"no {paths.state_dir}; not an installed vakr node")
+    if (closed := unread(NAME, _spools(paths))) is not None:
+        return closed
     reports = read_reports(paths)
     if not reports:
         return CheckResult(NAME, Status.OK, "no report yet")

@@ -16,7 +16,8 @@ check is read-only: it inspects each collector's spool directory under
   of the two warnings about ingestion and reports, up to a limit (E.73 #2);
 - CRITICAL: fill level at ``spool.critical_pct`` or above (at
   ``spool.exhausted_pct`` normal polling is paused), or invalid ``[spool]``
-  settings that stop the collector from starting.
+  settings that stop the collector from starting;
+- UNKNOWN: this account may not read the spool folder (E.73 #4).
 
 Storage trouble is reported as the collector's condition, never as targets
 being down (invariant 2).
@@ -42,6 +43,7 @@ from vakr.config.loader import load_effective_config
 from vakr.domain.errors import ValidationError
 from vakr.domain.plurals import counted
 from vakr.domain.timestamps import to_epoch_us
+from vakr.health.access import refused, unread
 from vakr.health.build_wait import BuildWait, build_of
 from vakr.health.model import CheckResult, PerfDatum, Status
 from vakr.ingest.capacity import CapacityState
@@ -100,8 +102,11 @@ def check_spool() -> CheckResult:
     except ValidationError as exc:
         return CheckResult(NAME, Status.CRITICAL, f"invalid [spool] settings: {exc}")
     except (OSError, ValueError) as exc:
-        return CheckResult(NAME, Status.UNKNOWN, f"cannot read configuration: {type(exc).__name__}")
+        why = f"cannot read configuration: {type(exc).__name__}"
+        return refused(NAME, exc) or CheckResult(NAME, Status.UNKNOWN, why)
     root = settings.root
+    if (closed := unread(NAME, root)) is not None:
+        return closed
     spools = sorted(d for d in root.iterdir() if d.is_dir()) if root.is_dir() else []
     if not spools:
         return CheckResult(NAME, Status.OK, f"no spool yet under {root}")

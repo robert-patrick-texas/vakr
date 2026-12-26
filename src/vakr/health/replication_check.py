@@ -36,6 +36,7 @@ from datetime import datetime, timedelta, tzinfo
 from vakr.config.loader import ConfigError, load_effective_config
 from vakr.config.node import NodeSettings, node_settings
 from vakr.health import observation_check
+from vakr.health.access import unread
 from vakr.health.model import CheckResult, PerfDatum, Status
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
@@ -72,6 +73,10 @@ def check_replication() -> CheckResult:
         node, zone = node_settings(config), display_zone(zone_from_config(config))
     except ConfigError:
         return CheckResult(NAME, Status.UNKNOWN, "the configuration cannot be read; see config")
+    needed = [status.FILE] * node.is_peer + [obs_status.FILE] * bool(node.partner_url)
+    for name in needed:  # a record that this account can't open is not "no pull yet" (E.73 #4)
+        if (closed := unread(NAME, paths.state_dir / name)) is not None:
+            return closed
     metadata = None
     if node.is_peer:
         record = status.read_status(paths.state_dir / status.FILE)

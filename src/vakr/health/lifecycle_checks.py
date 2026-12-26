@@ -26,6 +26,7 @@ Example:
 from datetime import UTC, datetime
 
 from vakr.config.loader import EffectiveConfig, load_effective_config
+from vakr.health.access import refused
 from vakr.health.model import CheckResult, PerfDatum, Status
 from vakr.health.service_check import failed_daily_run
 from vakr.lifecycle.egress.expiry import expiry_report
@@ -176,9 +177,8 @@ def check_tls_policy() -> CheckResult:
     try:
         config = load_effective_config(config_dir, strict=False)
     except (OSError, ValueError) as exc:
-        return CheckResult(
-            "tls_policy", Status.UNKNOWN, f"cannot read {config_dir}: {type(exc).__name__}"
-        )
+        why = f"cannot read {config_dir}: {type(exc).__name__}"
+        return refused("tls_policy", exc) or CheckResult("tls_policy", Status.UNKNOWN, why)
     if strict_x509_enabled(config):
         return CheckResult(
             "tls_policy", Status.OK, "strict X.509 profile enforced for outbound HTTPS"

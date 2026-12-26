@@ -220,4 +220,4 @@ def test_ops001_a_database_that_this_account_cannot_look_for_is_not_called_absen
     finally:
         state.chmod(0o700)
     assert found.status is Status.UNKNOWN
-    assert f"cannot read {state / TELEMETRY_FILE}" in found.summary
+    assert f"this account can't read {state / TELEMETRY_FILE}" in found.summary

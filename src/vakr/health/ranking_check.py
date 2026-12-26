@@ -40,6 +40,7 @@ from vakr.app.collector.rollup_settings import SETTLE, complete_end
 from vakr.domain.errors import StorageError
 from vakr.domain.plurals import counted
 from vakr.domain.timestamps import to_epoch_us
+from vakr.health.access import unread
 from vakr.health.model import CheckResult, PerfDatum, Status
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
@@ -74,7 +75,8 @@ def check_rankings() -> CheckResult:
         end = to_epoch_us(complete_end(now, None, SETTLE))
         vitals = measure_projection(path, end, to_epoch_us(now))
     except StorageError as exc:
-        return CheckResult(NAME, Status.UNKNOWN, f"cannot read {path}: {exc}")
+        why = f"cannot read {path}: {exc}"
+        return unread(NAME, path) or CheckResult(NAME, Status.UNKNOWN, why)
     return judge(vitals)
 
 

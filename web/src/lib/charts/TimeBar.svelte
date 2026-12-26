@@ -157,6 +157,27 @@ Example: `<TimeBar {range} {zone} {times} onChange={setRange} />`
 		border-radius: 50%;
 		background: var(--action);
 	}
+	/* Forced colours take each fill away, and the slider is nothing but fills. */
+	@media (forced-colors: active) {
+		.slider input::-webkit-slider-runnable-track {
+			forced-color-adjust: none;
+			background: CanvasText;
+		}
+		.slider input::-moz-range-track {
+			forced-color-adjust: none;
+			background: CanvasText;
+		}
+		.slider input::-webkit-slider-thumb {
+			forced-color-adjust: none;
+			outline-color: CanvasText;
+			background: Highlight;
+		}
+		.slider input::-moz-range-thumb {
+			forced-color-adjust: none;
+			outline-color: CanvasText;
+			background: Highlight;
+		}
+	}
 	/* A control that the keyboard reaches never lands under the bar (WCAG 2.4.11). */
 	:global(html:has(.time-bar)) {
 		scroll-padding-top: 6rem;

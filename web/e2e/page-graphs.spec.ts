@@ -7,6 +7,8 @@
  *
  * @packageDocumentation
  */
+import type { Page } from '@playwright/test';
+import { SHEET, readyForPaper, toPaper } from './paper-support.ts';
 import { expect, fixtures, openPart, rewrite, settled, signIn, test } from './support.ts';
 
 test.beforeEach(async ({ page }) => signIn(page));
@@ -78,6 +80,72 @@ test('E.58 #13, WEB-T08: the slider holds a moment, says every graph, and Now le
 	});
 	await expect(page.locator('.timeline')).toBeInViewport();
 	await expect(slider).toBeInViewport();
+});
+
+/**
+ * Look at the page's slider as a picture, with its thumb at the right end.
+ *
+ * @param page - The open page.
+ * @returns How much of the width the track has, how high the thumb is in pixels, and whether the two have one colour.
+ */
+async function sliderPicture(page: Page): Promise<{ track: number; thumb: number; same: boolean }> {
+	const slider = page.getByRole('slider', { name: 'Read values point by point' });
+	const shot = (await slider.screenshot()).toString('base64');
+	return page.evaluate(async (base64) => {
+		const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+		const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+		const { width, height } = image;
+		const ctx = new OffscreenCanvas(width, height).getContext('2d');
+		ctx?.drawImage(image, 0, 0);
+		const at = (x: number, y: number) => ctx?.getImageData(x, y, 1, 1).data.join();
+		const [empty, middle, thumb] = [at(0, 0), Math.floor(height / 2), width - 9];
+		const across = Array.from({ length: width }, (_, x) => at(x, middle) !== empty);
+		const down = Array.from({ length: height }, (_, y) => at(thumb, y) !== empty);
+		return {
+			track: across.filter(Boolean).length / width,
+			thumb: down.filter(Boolean).length,
+			same: at(thumb, middle) === at(20, middle)
+		};
+	}, shot);
+}
+
+test('UI-011, 12.8, E.58 #13: the slider is in sight in the colours that a device forces', async ({
+	page
+}) => {
+	await page.goto(`/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}?range=6h`);
+	await settled(page);
+	for (const colorScheme of ['light', 'dark'] as const) {
+		await page.emulateMedia({ forcedColors: 'active', colorScheme });
+		await expect
+			.poll(async () => {
+				const { track, thumb, same } = await sliderPicture(page);
+				return track > 0.95 && thumb > 13 && !same;
+			}, colorScheme)
+			.toBe(true);
+	}
+});
+
+test('UI-011, 12.8, E.71 #10: on paper each graph has its newest part and its newest values', async ({
+	page
+}) => {
+	await readyForPaper(page);
+	await page.goto(`/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}?view=three`);
+	await settled(page);
+	await toPaper(page);
+	const over = await page.locator('.canvas, .timeline').evaluateAll(
+		(charts, sheet) =>
+			charts.flatMap((chart) => {
+				const room = Math.min(chart.getBoundingClientRect().right, sheet);
+				return [...chart.querySelectorAll('canvas, .u-series')]
+					.map((e) => e.getBoundingClientRect().right - room)
+					.filter((by) => by > 1)
+					.map((by) => `${chart.getAttribute('aria-label') ?? 'the states'}: ${Math.round(by)} px`);
+			}),
+		SHEET
+	);
+	expect(await page.locator('.canvas canvas').count()).toBeGreaterThan(4);
+	await expect(page.locator('.timeline canvas')).toHaveCount(1);
+	expect(over).toEqual([]);
 });
 
 test('E.58 #11: the view is in the address and the browser keeps it', async ({ page }) => {

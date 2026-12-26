@@ -175,7 +175,7 @@ The page opens with what you came for. It fits the first window of a laptop.
 
 In a window of more than 1,200 polls (about 20 hours) a stroke stands for a step of many polls. The grey then goes from the lowest to the highest median, and the key says "range of medians". The loss is that of all probes in the step, so a short outage in a long step reads as a small loss. Choose a shorter window to see its polls. The colours are those of the theme. Light-cb and Dark-cb have shades that colorblind readers tell apart, and the marks say the same in every theme.
 
-Below the interfaces are parts that open. The line of a closed part says what is in it, that it is loading, or that it could not be read. When you print the page, every part is on the paper.
+Below the interfaces are parts that open. The line of a closed part says what is in it, that it is loading, or that it could not be read. When you print the page, every part is on the paper, and each graph has the width of the sheet.
 
 | Part | Holds |
 |---|---|

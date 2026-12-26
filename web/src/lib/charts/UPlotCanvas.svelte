@@ -2,13 +2,12 @@
 @component
 The one place a uPlot chart is mounted, resized, updated, and destroyed (ADR-035 #8, #10).
 
-Pages never import uPlot; they use `TimeSeriesChart` or `LatencyChart`,
-which build the options and data and pass them here. A refresh with the same series updates the data
-in place (`setData`), so the chart does not flash and the cursor stays (UI-013); `liveOptions` draws it
-with the current options. New series or a new theme's colours build the chart
-again, with the cursor where it was and the lines that a person has
-switched off in the legend still off. The canvas has a text alternative
-(`label`). A native range control under it moves the cursor point by point; its value text says the
+Pages never import uPlot; they use `TimeSeriesChart` or `LatencyChart`, which build the options and data
+and pass them here. A refresh with the same series updates the data in place (`setData`), so the chart does
+not flash and the cursor stays (UI-013); `liveOptions` draws it with the current options. New series or a new
+theme's colours build the chart again, with the cursor where it was and the lines that a person has switched
+off in the legend still off. On paper it has the width of the sheet (`paper.css`). The canvas has a text
+alternative (`label`). A native range control under it moves the cursor point by point; its value text says the
 time and every value there, for the keyboard and a screen reader (12.6, 12.8).
 
 On a page with one cursor for all its graphs (`PageCursor`, E.58 #13), a full chart follows that
@@ -27,6 +26,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	import { onMount, untrack } from 'svelte';
 	import uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
+	import './paper.css';
 	import { nearest, pageCursor } from '#lib/state/page-cursor.svelte.ts';
 	import { backgroundOf, openPictureMenu, paintBackground } from './picture-menu.ts';
 	import { markMoment, sayAt, showNewest, watchPointer } from './page-graph.ts';

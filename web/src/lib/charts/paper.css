@@ -1,0 +1,25 @@
+/*
+ * A chart on paper (UI-011, 12.8; Appendix E.71 #10).
+ *
+ * The browser lays a page out anew for paper and tells no script of it, so a chart would keep the width that it
+ * had in the window: its newest part and its newest values stood off the sheet. The drawing takes the width of
+ * its place here, and its height goes with it. The cursor's mark has its place in pixels of the window,
+ * so it stays off paper; the ping strips and the line of the range still say the moment.
+ *
+ * A list row's chart (`spark`) is as narrow as its cell already.
+ */
+@media print {
+	.canvas:not(.spark) .uplot,
+	.canvas:not(.spark) .u-wrap {
+		width: 100% !important;
+	}
+	.canvas:not(.spark) .u-wrap {
+		height: auto !important;
+	}
+	.canvas:not(.spark) canvas {
+		height: auto;
+	}
+	.canvas:not(.spark) .u-over {
+		display: none;
+	}
+}

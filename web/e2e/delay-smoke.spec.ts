@@ -1,7 +1,7 @@
 /**
  * The drawing "Smoke" of a device's delay (ICMP-009, MPOS-008, UI-010, UI-011, UI-018, WEB-T05, WEB-T09,
  * 12.6; Appendix E.71): the colour and the mark of each step of a loss on a real canvas, in two themes; two
- * collectors under each other with one cursor; the key; and a custom page that has it.
+ * collectors under each other with one cursor; and a custom page that has it. `smoke-key.spec.ts` has the key.
  *
  * The tests change the API's answer on its way to the page, so that a window has every case.
  *
@@ -183,90 +183,6 @@ test('MPOS-008, E.71 #6: two collectors have one scale, so the slower one stands
 	};
 	await expect.poll(ratio).toBeGreaterThan(1.5);
 	expect(await ratio()).toBeLessThan(1.7);
-});
-
-/** Where an element of the delay graph stands, in CSS pixels. */
-interface Place {
-	left: number;
-	right: number;
-	top: number;
-	bottom: number;
-}
-
-/**
- * Where the elements of the delay graph that are in sight stand.
- *
- * @param page - The open page.
- * @param css - Finds them in the graph.
- * @returns Their places.
- */
-async function placesOf(page: Page, css: string): Promise<Place[]> {
-	return page.locator(`[data-graph="delay"] ${css}`).evaluateAll((all) =>
-		all
-			.map((e) => e.getBoundingClientRect())
-			.filter((b) => b.width > 0)
-			.map(({ left, right, top, bottom }) => ({ left, right, top, bottom }))
-	);
-}
-
-const KEY = '[data-testid="smoke-key"]';
-
-test('UI-011, E.71 #8: the key stands beside the heading on a laptop, and never on the values', async ({
-	page
-}) => {
-	await signIn(page);
-	await page.setViewportSize({ width: 1265, height: 640 });
-	const device = `/devices/${fixtures().devices['branch3']}`;
-	await page.goto(`${device}?range=1h`);
-	await settled(page);
-	const key = page.getByTestId('smoke-key');
-	await expect(key).toHaveText(
-		/^\s*no loss\s*up to 20% lost\s*up to 60%\s*over 60%\s*no answer\s*the probes\s*$/
-	);
-	const [heading] = await placesOf(page, 'h3');
-	const [names] = await placesOf(page, KEY);
-	expect(Math.abs((names?.top ?? 0) - (heading?.top ?? 99))).toBeLessThan(6);
-	expect(names?.left).toBeGreaterThan(heading?.right ?? 0);
-	const height = (await page.locator('[data-graph="delay"]').boundingBox())?.height ?? 0;
-	// A long name gives the values a second line: they keep off the key, and the drawing gives the line up.
-	await rewrite(page, /\/history\/reachability$/, (json: { positions: { position: string }[] }) => {
-		if (json.positions[0]) json.positions[0].position = 'data-center-of-the-east';
-	});
-	await page.reload();
-	await settled(page);
-	const values = () => placesOf(page, '.u-legend .u-series');
-	await expect.poll(async () => new Set((await values()).map((v) => v.top)).size).toBe(2);
-	for (const value of await values()) expect(value.left).toBeGreaterThan(names?.right ?? 9999);
-	const now = (await page.locator('[data-graph="delay"]').boundingBox())?.height;
-	expect(now, 'the second line is not added to the page').toBeLessThan(height + 5);
-});
-
-test('UI-011, E.71 #2, #8: the key stands under the graph on a phone and on paper, and names the smoke of a long window', async ({
-	page
-}) => {
-	await signIn(page);
-	await page.setViewportSize({ width: 1265, height: 640 });
-	await page.goto(`/devices/${fixtures().devices['branch3']}?range=7d`);
-	await settled(page);
-	await expect(page.getByTestId('smoke-key')).toContainText('range of medians');
-	await expect(page.getByTestId('smoke-key')).not.toContainText('the probes');
-	const under = async () => {
-		const [key] = await placesOf(page, KEY);
-		const [canvas] = await placesOf(page, 'canvas');
-		const [values] = await placesOf(page, '.u-legend');
-		const inside = (key?.right ?? 9999) <= (page.viewportSize()?.width ?? 0);
-		return inside && (key?.top ?? 0) >= (canvas?.bottom ?? 9999) && (values?.bottom ?? 0) > 0;
-	};
-	expect(await under()).toBe(false);
-	await page.emulateMedia({ media: 'print' });
-	await expect.poll(under).toBe(true);
-	const [paper] = await placesOf(page, '.u-legend');
-	expect((paper?.bottom ?? 99) - (paper?.top ?? 0), 'the values keep their one line').toBeLessThan(
-		30
-	);
-	await page.emulateMedia({ media: 'screen' });
-	await page.setViewportSize({ width: 390, height: 800 });
-	await expect.poll(under).toBe(true);
 });
 
 test('E.63 #4, #6, E.71: a custom page that was saved with `range` draws the smoke, on the axis of its other graphs', async ({

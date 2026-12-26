@@ -194,6 +194,16 @@ Example: `<StatusTimeline view={timeline} />`
 		stroke: var(--ink);
 		stroke-width: 1.5;
 	}
+	/* On paper the drawing has the width of the sheet, as the graphs over it (`paper.css`). */
+	@media print {
+		.timeline :global(div) {
+			width: 100% !important;
+		}
+		.timeline :global(canvas) {
+			width: 100% !important;
+			height: auto !important;
+		}
+	}
 	.zone {
 		font-size: 0.85rem;
 		margin: 0.3rem 0;

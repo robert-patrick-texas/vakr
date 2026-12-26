@@ -89,11 +89,7 @@ Example: `<SmokeGraphs positions={measured} rtt={view.rtt_unit} window={view.win
 	}
 </script>
 
-<div
-	class={['smoke', { beside }]}
-	bind:clientWidth={width}
-	style:--heading="{heading.length + 2}ch"
->
+<div class={['smoke', { beside }]} bind:clientWidth={width} style:--title="{heading.length + 2}ch">
 	<div {@attach legendLines((px) => (lines = px))}>
 		{#each graphs as { id, part, smoke }, n (id)}
 			{const last = $derived(n === graphs.length - 1)}
@@ -164,9 +160,18 @@ Example: `<SmokeGraphs positions={measured} rtt={view.rtt_unit} window={view.win
 		.beside .key {
 			position: absolute;
 			top: -1.5rem;
-			left: var(--heading);
+			left: var(--title);
 			max-width: none;
 			padding: 0;
+		}
+	}
+	/* The key stands under the graphs there, so the values have its room; and a drawing is as high as its width lets it be. */
+	@media print {
+		.smoke :global(.headed .u-legend) {
+			padding-left: var(--title);
+		}
+		b {
+			bottom: 45% !important;
 		}
 	}
 	@media (max-width: 40rem) {

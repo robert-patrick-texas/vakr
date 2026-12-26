@@ -42,8 +42,9 @@ Three facts from the code shape this ADR:
 - **No external reference.** No vakr record has a field for an outside key. A
   caller-supplied `uuid` in `inventory.toml` and in an import is the nearest thing.
 - **No machine reader.** The only machine credentials are kiosk tokens (`vkk_`), which
-  have the operator role and read everything, and replication tokens (`vkr_`). The
-  integration reader of §3.2 and API-003 is not built.
+  read everything, and replication tokens (`vkr_`). A kiosk token had the operator role
+  then; it is a viewer since Appendix E.45 #7. The integration reader of §3.2 and API-003
+  is not built.
 - **Lists change order while being read.** Device and interface lists are ordered by
   live status (E.30), so a row can move between pages while a reader walks them.
 
@@ -283,11 +284,11 @@ no longer has no row, because a row would register it there again (added 2026-12
 - **The integration reader (§3.2, API-003)** comes first: a bearer token that can read
   inventory, current state, history, WAN circuits and exports, and can change nothing
   (API-T08). It is apart from kiosk tokens. The database roles of SEC-008 follow with
-  PostgreSQL. Until the reader is built, no other tool reads vakr: a kiosk token has the
-  operator role, and is not for machines (the Architect, 2026-12-12). *Amended by Appendix
-  E.55 #19:* the reader and the database roles are deferred past the MVP. Until the
-  reader is built, another tool reads the API with a viewer account, which can change
-  nothing.
+  PostgreSQL. Until the reader is built, no other tool reads vakr: a kiosk token is not for
+  machines (the Architect, 2026-12-12; it had the operator role then, and is a viewer since
+  Appendix E.45 #7). *Amended by Appendix E.55 #19:* the reader and the database roles are
+  deferred past the MVP. Until the reader is built, another tool reads the API with a
+  viewer account, which can change nothing.
 - **Stable paging.** The lists take `sort=id`, an order by vakr's `id` that does not
   change while a reader walks the pages.
 - **An events feed.** `/api/v1/events` (§14) is moved ahead for sunstone: device state

@@ -4,9 +4,9 @@ The overview reuses the status machinery of ``StatusQueries`` (E.2 per
 position, MPOS-007 composite, collector/spool/database health), so the web
 overview, ``vakr status``, and the TUI agree about every device. It adds
 the 12.2 widgets from the catalog and ranking services, and the recent-event
-feeds of ``vakr.query.overview_events``: restarts, manual rediscoveries,
-identity reviews, and telemetry loss, which is "not available" without an
-incident reader.
+feeds of ``vakr.query.overview_events``: devices and watched ports that went
+down or came back, restarts, manual rediscoveries, identity reviews, and
+telemetry loss, which is "not available" without an incident reader.
 
 ``browse`` is the device list filtered by site, region (every region inside
 it included, META-014), tag, group, carrier (any interface with that carrier),

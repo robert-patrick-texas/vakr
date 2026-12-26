@@ -4016,7 +4016,7 @@ Read-compatible telemetry versioning (decisions of 2026-10-22):
     - **The cost** is about 0.05 s with 100 devices and 1,600 interfaces, so it runs each time.
 11. **A file that can't be looked up is never taken for a missing one (CONF-006, CONF-009, OPS-001, 2026-12-15).** In Python, `Path.glob`, `Path.is_file`, and `Path.exists` answer "nothing there" for a folder that the account can't open.
     - **The operator's files.** With a closed `conf.d`, both services started without its drop-ins, and `vakr config validate` said that all was well. A node could so lose its role or its retention without a word. Now this stops the start, as an unreadable `config.toml` always did. The same holds for a `config.toml`, a drop-in, or a `policies.toml` that links into a closed folder. What is surely no file stays skipped: a link that leads nowhere, such as an editor's lock, and a folder with such a name.
-    - **The databases.** An account outside the `vakr` group got WARNING on a healthy node, with the advice to run `vakr db migrate`. The checks `metadata_db` and `telemetry_db` now give UNKNOWN for such an account, and so do `rollups` and `rankings`. For root, a database that can't be read stays CRITICAL.
+    - **The databases.** An account outside the `vakr` group got WARNING on a healthy node, with the advice to run `vakr db migrate`. The checks `metadata_db` and `telemetry_db` now give UNKNOWN for such an account, and so do `rollups` and `rankings` (amended by E.73 #4: `spool`, `collector`, `replication` and `inventory_source` too). For root, a database that can't be read stays CRITICAL.
 
 ### E.15 Interface description keywords (META-012)
 

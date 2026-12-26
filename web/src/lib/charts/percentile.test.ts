@@ -5,7 +5,13 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { GraphView } from '#lib/api/types.ts';
-import { isPercentile, measuredText, percentileText, showsPercentile } from './percentile.ts';
+import {
+	isPercentile,
+	levelLines,
+	measuredText,
+	percentileText,
+	showsPercentile
+} from './percentile.ts';
 import { useGraph } from './use-graph.ts';
 
 /** The figure of one series: value, measured quarter-hours, all of them, and why there is none. */
@@ -25,7 +31,8 @@ function traffic(figures: Record<string, Figure | null>): GraphView {
 		series: Object.entries(figures).map(([name, figure]) => {
 			const [metric, position] = name.split(' ');
 			const [value = null, measured, quarter_hours, reason = null] = figure ?? [];
-			const p95 = figure && { value, measured, quarter_hours, reason };
+			const text = value === null ? null : `${value / 1e6} Mbit/s`; // as the API words it
+			const p95 = figure && { value, text, measured, quarter_hours, reason };
 			return { metric, position, points: [], p95 };
 		})
 	} as unknown as GraphView;
@@ -59,7 +66,7 @@ describe('E.72: when the 95th percentile shows', () => {
 
 describe('E.72: the figures in words', () => {
 	it('name both directions, what they rest on, and how much was measured', () => {
-		const view = traffic({ 'in_bps east': [398e6, 98, 100], 'out_bps east': [412.4e6, 98, 100] });
+		const view = traffic({ 'in_bps east': [398e6, 98, 100], 'out_bps east': [412e6, 98, 100] });
 		expect(percentileText(view)).toBe(
 			'in 398 Mbit/s, out 412 Mbit/s (15-minute averages, 98% measured)'
 		);
@@ -68,15 +75,21 @@ describe('E.72: the figures in words', () => {
 	it('give each direction its own share where they differ, and why one has none', () => {
 		const view = traffic({ 'in_bps east': [4e6, 100, 100], 'out_bps east': [null, 3, 100, 'few'] });
 		expect(percentileText(view)).toBe(
-			'in 4.00 Mbit/s (100% measured), out none (3% measured) (15-minute averages). None: few'
+			'in 4 Mbit/s (100% measured), out none (3% measured) (15-minute averages). None: few'
 		);
 	});
 
 	it('name each collector, and never one figure for two', () => {
 		const view = traffic({ 'in_bps east': [1e6, 50, 50], 'in_bps west': [2e6, 50, 50] });
 		expect(percentileText(view)).toBe(
-			'in from east 1.00 Mbit/s, in from west 2.00 Mbit/s (15-minute averages, 100% measured)'
+			'in from east 1 Mbit/s, in from west 2 Mbit/s (15-minute averages, 100% measured)'
 		);
+	});
+
+	it('keep their digits beside one high peak, which gives the graph a far larger unit', () => {
+		const view = traffic({ 'in_bps east': [2.34e6, 48, 100] });
+		view.unit = { base: 'bit/s', display: 'Gbit/s', divisor: 1e9 };
+		expect(percentileText(view)).toBe('in 2.34 Mbit/s (15-minute averages, 48% measured)');
 	});
 
 	it('say why there is none, and nothing for a graph that has no such figure', () => {
@@ -105,7 +118,25 @@ describe('E.72, E.63 #22: the use worked out from a traffic answer', () => {
 		const view = traffic({ 'in_bps east': [4e8, 96, 96] });
 		view.references.unshift({ kind: 'p95_in', value: 4e8, label: '95th percentile in' });
 		const use = useGraph(view);
-		expect(use.series[0]?.p95?.value).toBe(40);
+		expect(use.series[0]?.p95).toMatchObject({ value: 40, text: '40.0%' });
 		expect(use.references.map((r) => r.kind)).toEqual(['capacity']);
+	});
+});
+
+describe('E.72, MPOS-008: the level lines of a graph', () => {
+	it('are those that a person asked for, in its unit, with a short label that names the collector', () => {
+		const view = traffic({ 'in_bps east': [1e6, 50, 50], 'in_bps west': [2e6, 50, 50] });
+		view.references.push(
+			{ kind: 'p95_in', value: 1e6, label: 'long east' },
+			{ kind: 'p95_in', value: 2e6, label: 'long west' }
+		);
+		const lines = levelLines(view, { capacity: true, percentile: true });
+		expect(lines.map((l) => [l.value, l.short])).toEqual([
+			[1000, undefined],
+			[1, 'p95 in, east'],
+			[2, 'p95 in, west']
+		]);
+		expect(levelLines(view, { capacity: false, percentile: true })).toHaveLength(2);
+		expect(levelLines(view, { capacity: true, percentile: false })).toHaveLength(1);
 	});
 });

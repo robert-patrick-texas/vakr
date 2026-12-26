@@ -27,8 +27,19 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	import { formatInstant, knownZone } from '#lib/format/time.ts';
 	import { pageCursor } from '#lib/state/page-cursor.svelte.ts';
 	import { newestText, oldText, sharedTime } from './newest.ts';
-	import { PAIR, bothText, hasPeaks, newestBoth, pairText, peakColumn } from './peak.ts';
-	import { isPercentile } from './percentile.ts';
+	import { sampleHook } from './key-samples.ts';
+	import {
+		PAIR,
+		SHORT_PAIR,
+		bothText,
+		hasPeaks,
+		isPoll,
+		newestBoth,
+		pairText,
+		peakColumn
+	} from './peak.ts';
+	import { crowdHook, peakBands, peakStyle, peakToggle } from './peak-lines.ts';
+	import { levelLines } from './percentile.ts';
 	import { atNewest, nearestSample, pageGraph } from './page-graph.ts';
 	import { PLOT_LEFT, timeSpan } from './plot-area.ts';
 	import { plotRoom } from './plot-room.ts';
@@ -37,15 +48,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	import { alignSeries, formatValue, shadedBands, unitOf } from './series.ts';
 	import { sparkText } from './spark.ts';
 	import { readPalette } from './palette.ts';
-	import {
-		bandHook,
-		peakBands,
-		peakStyle,
-		peakToggle,
-		seriesStyle,
-		timeAxis,
-		zonedDate
-	} from './uplot-options.ts';
+	import { bandHook, seriesStyle, timeAxis, zonedDate } from './uplot-options.ts';
 
 	interface Props {
 		view: GraphView;
@@ -57,6 +60,10 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		showReferences?: boolean;
 		/** Draw the 95th percentile of the window (E.72). */
 		showPercentile?: boolean;
+		/** A wide graph on the same page says "Average / peak", so a narrow one may leave it out. */
+		wordsAbove?: boolean;
+		/** A low graph: its axis has two numbers, 0 and the top of the scale. */
+		low?: boolean;
 		/** The graph's name on the page's slider. */
 		name?: string;
 		/** Whose graph it is, where a page has several of one name. */
@@ -78,6 +85,8 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		spark = false,
 		showReferences = false,
 		showPercentile = false,
+		wordsAbove = false,
+		low = false,
 		name = view.kind,
 		subject = '',
 		axis = [],
@@ -98,11 +107,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	const once = $derived(
 		onPage && units.length === 1 ? sharedTime(view.series, view.generated_at, zone) : ''
 	);
-	const refs = $derived(
-		view.references
-			.filter((r) => (isPercentile(r.kind) ? showPercentile : showReferences))
-			.map((r) => ({ ...r, value: r.value / view.unit.divisor }))
-	);
+	const refs = $derived(levelLines(view, { capacity: showReferences, percentile: showPercentile }));
 	const peaks = $derived(!compact && !spark && view.series.some(hasPeaks));
 	/** The peaks of each series. They come first in the chart, so each average is drawn over them. */
 	const tops = $derived(
@@ -121,8 +126,9 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		const old = oldText(s, view.generated_at, zone);
 		const say = (v: number | null, idx: number | null, unit: string) => {
 			if (!peaks) return formatValue(v, unit).trim();
-			const peak = tops[i]?.[idx ?? -1];
 			// The heading has the unit, and the key's first words say which value is which.
+			if (isPoll(s, aligned.xs[idx ?? -1] ?? 0)) return formatValue(v, onPage ? '' : unit).trim();
+			const peak = tops[i]?.[idx ?? -1];
 			return onPage ? pairText(v, peak) : bothText(v, peak, unit);
 		};
 		const value = (u: uPlot, v: number | null, _series: number, idx: number | null) => {
@@ -131,6 +137,33 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		};
 		return { ...seriesStyle(s, i, positions, palette, peaks), value };
 	}
+	/** What the key shows of each line. */
+	const samples = $derived(
+		view.series.map((s, i) => {
+			const { stroke, dash = [] } = seriesStyle(s, i, positions, palette, peaks);
+			const line = { series: tops.length + i + 1, stroke: String(stroke), dash };
+			return { ...line, peak: peaks ? line.stroke : null };
+		})
+	);
+
+	/**
+	 * The axis of the values. One of a low graph has 0 and the top of the scale: the library would
+	 * leave room for the 0 alone.
+	 *
+	 * @returns The axis.
+	 */
+	function valueAxis(): uPlot.Axis {
+		return {
+			label: compact || onPage ? undefined : units.join(', ') || view.unit.display,
+			stroke: palette.muted,
+			grid: { stroke: palette.grid, width: 1 },
+			size: compact ? 40 : PLOT_LEFT,
+			...(low && {
+				splits: (_u, _axis, min, max) => [min, max],
+				values: (_u, splits) => splits.map((v) => formatValue(v, '').trim())
+			})
+		};
+	}
 
 	const options = $derived.by((): Omit<uPlot.Options, 'width'> => {
 		const top = refs.length > 0 ? Math.max(...refs.map((r) => r.value)) * 1.05 : null;
@@ -138,7 +171,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		return {
 			height,
 			tzDate: zonedDate(zone),
-			legend: { show: !compact && !spark, live: true },
+			legend: { show: !compact && !spark, live: true, markers: { width: 0, fill: () => 'none' } },
 			cursor: spark ? { show: false } : (common?.cursor ?? { drag: { x: false, y: false } }),
 			...(spark ? { padding: [3, 2, 3, 2] as uPlot.Padding } : {}),
 			...(common ? { padding: common.padding } : {}),
@@ -154,19 +187,14 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 						timesBelow
 							? { ...timeAxis(palette, zone), size: 6, values: () => [] }
 							: timeAxis(palette, zone),
-						{
-							label: compact || onPage ? undefined : units.join(', ') || view.unit.display,
-							stroke: palette.muted,
-							grid: { stroke: palette.grid, width: 1 },
-							size: compact ? 40 : PLOT_LEFT
-						}
+						valueAxis()
 					],
 			series: [
 				// The page's slider names a marked moment, once for all graphs.
 				onPage
 					? {
-							label: peaks ? PAIR : 'At',
-							class: peaks ? 'u-words' : 'u-spare',
+							label: peaks ? (wordsAbove ? PAIR : SHORT_PAIR) : 'At',
+							class: peaks ? (wordsAbove ? 'u-words-above' : 'u-words') : 'u-spare',
 							value: (u) => (atNewest(u) && once ? `${peaks ? 'at ' : ''}${once}` : '')
 						}
 					: { value: (_u, v) => (v == null ? '—' : formatInstant(new Date(v * 1000), zone)) },
@@ -175,8 +203,9 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 			],
 			...(peaks ? { bands: peakBands(view.series, palette) } : {}),
 			hooks: {
+				init: [sampleHook(samples)],
 				setSeries: peaks ? [peakToggle(view.series.length)] : [],
-				drawClear: [bandHook(shadedBands(view.series), palette, !spark)],
+				drawClear: [crowdHook(tops.length), bandHook(shadedBands(view.series), palette, !spark)],
 				draw: refs.length > 0 ? [referenceHook(refs, palette)] : []
 			}
 		};
@@ -210,7 +239,8 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 			const v = aligned.ys[k]?.[at];
 			if (v == null) return `${s.label} ${v === undefined ? 'no sample' : 'no data (gap)'}`;
 			const { display } = unitOf(s, view.unit);
-			return `${s.label} ${peaks ? bothText(v, tops[k]?.[at], display) : formatValue(v, display)}`;
+			const alone = !peaks || isPoll(s, aligned.xs[at] ?? 0);
+			return `${s.label} ${alone ? formatValue(v, display) : bothText(v, tops[k]?.[at], display)}`;
 		});
 		return values.join(', ');
 	}
@@ -251,28 +281,3 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	onpoint={compact ? point : undefined}
 	moment={at === null ? null : formatInstant(new Date(at * 1000), zone)}
 />
-
-<style>
-	/* The first words of a key whose graph has peaks (E.72): they have no line of their own. */
-	:global(.u-words .u-marker),
-	:global(.u-words .u-value:empty) {
-		display: none;
-	}
-	:global(.headed) {
-		container-type: inline-size;
-	}
-	/* A key beside its heading keeps to one line. In a narrow graph the words "Average / peak" give way:
-	   the wide graph above has them, and a screen reader still reads them here. */
-	@media (min-width: 40.01rem) {
-		@container (max-width: 48rem) {
-			:global(.headed .u-words > th) {
-				position: absolute;
-				overflow: hidden;
-				width: 1px;
-				height: 1px;
-				clip-path: inset(50%);
-				white-space: nowrap;
-			}
-		}
-	}
-</style>

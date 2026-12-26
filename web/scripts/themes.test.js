@@ -43,10 +43,10 @@ const WORDS = {
 	'--header-ink-secondary': HEADER
 };
 
-/** The lines whose peaks a graph draws thinly, at the opacity in `uplot-options.ts` (E.72). */
+/** The lines whose peaks a graph draws thinly, at the opacity in `peak-lines.ts` (E.72). */
 const PEAKS = ['in', 'out', 'error-in', 'error-out', 'drop-in', 'drop-out'];
 const PEAK_ALPHA = /PEAK_ALPHA = ([\d.]+)/.exec(
-	readFileSync(new URL('lib/charts/uplot-options.ts', SOURCE), 'utf8')
+	readFileSync(new URL('lib/charts/peak-lines.ts', SOURCE), 'utf8')
 )?.[1];
 
 /** Each edge, mark and line that must be seen, and what is beside it: 3 to 1 (WCAG 1.4.11). */

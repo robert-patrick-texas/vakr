@@ -1,0 +1,98 @@
+/* The key of a graph: the chart library's legend, in the look of vakr (`graph-key.ts`,
+   `key-samples.ts`; Appendix E.58 #19, E.72). `UPlotCanvas` brings it in. */
+.canvas .u-legend {
+	font-size: 0.85rem;
+	text-align: left;
+	background: none;
+}
+/* An entry that another one speaks for, and a time that the newest values do not need. */
+.canvas .u-spare:has(.u-value:empty),
+.canvas .u-spare .u-marker,
+.canvas .u-quiet,
+.canvas :is(.u-words, .u-words-above) :is(.u-marker, .u-value:empty) {
+	display: none;
+}
+.canvas .u-series th {
+	cursor: default;
+}
+.canvas .u-series th[role='button'] {
+	cursor: pointer;
+}
+/* A line that is off: struck out and without its sample, so nobody needs a colour to see it. The words
+   keep their contrast. */
+.canvas .u-legend .u-off > * {
+	opacity: 1;
+}
+.canvas .u-legend .u-off .u-label {
+	text-decoration: line-through 2px;
+}
+.canvas .u-legend .u-off .u-marker {
+	visibility: hidden;
+}
+/* A sample of the line in place of a square, in the same room. */
+.canvas .u-legend .u-marker:has(svg) {
+	width: 15px;
+	height: 12px;
+	margin-right: 3px;
+}
+.canvas .u-marker svg {
+	display: block;
+}
+.canvas .sample-band {
+	fill-opacity: 0.14;
+}
+.canvas .u-crowded .sample-band {
+	fill-opacity: 0.3;
+}
+.canvas .u-crowded .sample-peak {
+	display: none;
+}
+/* The key above the drawing. Its first column of room is the heading's. */
+.canvas.headed {
+	container-type: inline-size;
+	margin-top: -1.5rem;
+}
+.headed .uplot {
+	display: flex;
+	flex-direction: column-reverse;
+}
+.headed .u-legend {
+	width: 100%;
+	min-height: 1.5rem;
+	margin: 0;
+	padding-left: var(--heading);
+	text-align: right;
+	line-height: 1.3;
+}
+.headed .u-legend tr {
+	margin: 0 0 0 0.6rem;
+}
+.headed .u-series > * {
+	padding: 0.1rem 0.15rem;
+}
+/* A key beside its heading keeps to one line. In a narrow graph the words "Average / peak" give way,
+   if a wide graph above has them. A screen reader still reads them here. */
+@media (min-width: 40.01rem) {
+	@container (max-width: 48rem) {
+		.headed .u-words-above > th {
+			position: absolute;
+			overflow: hidden;
+			width: 1px;
+			height: 1px;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+	}
+}
+@media (max-width: 40rem) {
+	.canvas.headed {
+		margin-top: 0;
+	}
+	.headed .u-legend {
+		padding-left: 0;
+		text-align: left;
+	}
+	.headed .u-legend tr {
+		margin: 0 0.9rem 0 0;
+	}
+}

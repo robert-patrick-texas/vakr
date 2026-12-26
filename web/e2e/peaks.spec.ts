@@ -8,6 +8,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import type { GraphView } from '#lib/api/types.ts';
+import { makePage, section } from './pages-support.ts';
 import { expect, fixtures, openPart, rewrite, settled, signIn, test } from './support.ts';
 
 test.beforeEach(async ({ page }) => signIn(page));
@@ -33,7 +34,7 @@ test('E.72: a key says average and peak where a step holds several polls, and no
 	const [traffic, use] = await open(page, 'range=24h');
 	const key = traffic.locator('.u-legend');
 	// The narrow graph under it leaves the first words, and their colon, to a screen reader.
-	const words = (graph: Locator) => graph.locator('.u-words > th').boundingBox();
+	const words = (graph: Locator) => graph.locator('.u-words-above > th').boundingBox();
 	expect((await words(traffic))?.width).toBeGreaterThan(60);
 	expect((await words(use))?.width).toBeLessThan(10);
 	await expect(key).toContainText(/^Average \/ peak/);
@@ -93,7 +94,7 @@ test('E.72: one box shows the 95th percentile on both graphs, and the browser ke
 	);
 	expect((await canvas.screenshot()).equals(plain)).toBe(false);
 	await expect(use.getByRole('checkbox', { name: BOX })).toBeChecked();
-	await expect(use.getByTestId('percentile')).toHaveText(/^in [\d.]+ %, out [\d.]+ % /);
+	await expect(use.getByTestId('percentile')).toHaveText(/^in [\d.]+%, out [\d.]+% /);
 	await expect(traffic.getByRole('checkbox', { name: /capacity/ })).not.toBeChecked();
 	await page.reload();
 	await settled(page);
@@ -133,4 +134,90 @@ test('E.72, invariant 1: a step without a peak leaves a gap, and no average in i
 	});
 	const [traffic] = await open(page, 'range=24h');
 	await expect(traffic.locator('.u-legend')).toContainText(/Inbound \(east\)[\d.]+ \/ —/);
+});
+
+test('E.72, WEB-T09: the key shows a sample of each line, and no more room than a square took', async ({
+	page
+}) => {
+	const [traffic] = await open(page, 'range=24h');
+	const sample = (name: string) =>
+		traffic.locator('.u-series', { hasText: name }).last().locator('.u-marker');
+	const dash = (name: string) =>
+		sample(name).locator('.sample-line').getAttribute('stroke-dasharray');
+	expect([await dash('Inbound (east)'), await dash('Outbound (east)')]).toEqual(['none', '7 4']);
+	await expect(sample('Inbound (east)').locator('.sample-peak')).not.toHaveCSS('display', 'none');
+	expect((await sample('Inbound (east)').boundingBox())?.width).toBeLessThanOrEqual(15);
+	await open(page, 'range=6h');
+	expect(await dash('Outbound (east)')).toBe('7 4');
+	await expect(traffic.locator('.sample-peak')).toHaveCount(0);
+});
+
+test('E.72: peaks in nearly every step are a fill without lines, and room brings the lines back', async ({
+	page
+}) => {
+	await rewrite(page, /\/history\/(traffic|utilization)$/, (view: GraphView) => {
+		for (const s of view.series)
+			s.points.forEach((p, i) => {
+				if (p.high != null) p.high *= i % 2 ? 4 : 1;
+			});
+	});
+	await page.setViewportSize({ width: 1265, height: 900 });
+	const [traffic, use] = await open(page, 'range=24h');
+	const crowded = (graph: Locator) => graph.locator('.uplot.u-crowded');
+	await expect(crowded(use)).toHaveCount(1);
+	await expect(use.locator('.sample-peak').first()).toHaveCSS('display', 'none');
+	await expect(use.locator('.u-legend')).toContainText(/Inbound \(east\)[\d.]+ \/ [\d.]+/);
+	await rewrite(page, /\/history\/(traffic|utilization)$/, (view: GraphView) => {
+		for (const s of view.series)
+			s.points.forEach((p, i) => {
+				if (p.high != null && i % 2 && i % 8 !== 1) p.high /= 4;
+			});
+	});
+	await open(page, 'range=24h');
+	await expect(crowded(traffic)).toHaveCount(0);
+	await expect(crowded(use)).toHaveCount(0);
+	await page.setViewportSize({ width: 390, height: 900 }); // the same answer on a phone
+	await expect(crowded(use)).toHaveCount(1);
+	await page.setViewportSize({ width: 1265, height: 900 });
+	await expect(crowded(use)).toHaveCount(0);
+});
+
+test('E.72: the low graphs of errors and drops have the top of their scale', async ({ page }) => {
+	const texts: string[] = [];
+	await page.exposeFunction('written', (text: string) => texts.push(text));
+	await page.addInitScript(() => {
+		const fill = CanvasRenderingContext2D.prototype.fillText;
+		CanvasRenderingContext2D.prototype.fillText = function (text, ...at) {
+			const graph = (this.canvas.closest('[data-graph]') as HTMLElement | null)?.dataset['graph'];
+			(window as never as { written: (t: string) => void }).written(`${graph}: ${text}`);
+			fill.call(this, text, ...at);
+		};
+	});
+	await rewrite(page, /\/history\/errors$/, (view: GraphView) => {
+		for (const s of view.series)
+			s.points.forEach((p, i) => {
+				if (p.value !== null) [p.value, p.high] = [0.005, i % 40 ? 0.02 : 0.318];
+			});
+	});
+	await page.setViewportSize({ width: 1265, height: 900 });
+	await open(page, 'range=24h');
+	await expect
+		.poll(() => texts.filter((t) => /^(errors|drops): 0(\.318)?$/.test(t)))
+		.toEqual(expect.arrayContaining(['errors: 0', 'errors: 0.318', 'drops: 0', 'drops: 0.318']));
+});
+
+test('E.72, E.63 #22: on a page without a wide graph the key keeps its first words in sight', async ({
+	page,
+	campus
+}) => {
+	await page.setViewportSize({ width: 1351, height: 900 });
+	const made = await makePage(page, campus.url, [
+		section('site_graphs', 'Sites', { look: 'ping_wan', height: 'low' })
+	]);
+	await page.goto(`${campus.url}/dashboards/${made.id}`);
+	await settled(page);
+	const words = page.locator('[data-graph="use"] .u-words > th').first();
+	await words.scrollIntoViewIfNeeded();
+	await expect(words).toHaveText('Avg / peak');
+	expect((await words.boundingBox())?.width).toBeGreaterThan(50);
 });

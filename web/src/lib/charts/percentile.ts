@@ -9,7 +9,7 @@
  * @packageDocumentation
  */
 import type { GraphView, Series, WindowView } from '#lib/api/types.ts';
-import { formatValue, unitOf } from './series.ts';
+import type { ReferenceLine } from './reference-lines.ts';
 
 /** The browser's word for the choice. */
 export const PERCENTILE_KEY = 'vakr.percentile';
@@ -71,11 +71,10 @@ export function percentileText(view: GraphView): string | null {
 	const several = new Set(series.map((s) => s.position)).size > 1;
 	const shares = new Set(series.map(measuredText));
 	const each = series.map((s) => {
-		const { display, divisor } = unitOf(s, view.unit);
-		const value = s.p95?.value ?? null;
 		const way = s.metric.startsWith('out_') ? 'out' : 'in';
 		const share = shares.size > 1 ? ` (${measuredText(s)})` : '';
-		const says = value === null ? 'none' : formatValue(value / divisor, display);
+		// The API's words: the graph's unit follows its highest peak, and may be far too large here.
+		const says = s.p95?.text ?? 'none';
 		return `${way}${several ? ` from ${s.position}` : ''} ${says}${share}`;
 	});
 	const reasons = new Set(series.map((s) => s.p95?.reason).filter(Boolean));
@@ -83,4 +82,33 @@ export function percentileText(view: GraphView): string | null {
 	const alike = shares.size === 1 ? `, ${[...shares][0]}` : '';
 	const why = reasons.size > 0 ? `. None: ${[...reasons].join('; ')}` : '';
 	return `${each.join(', ')} (15-minute averages${alike})${why}`;
+}
+
+/** The level lines that a person asked for. */
+export interface Asked {
+	capacity: boolean;
+	percentile: boolean;
+}
+
+/**
+ * The level lines that a graph shows, in the unit of the graph.
+ *
+ * @param view - The answer.
+ * @param shown - Which of the two sorts a person asked for.
+ * @returns The capacity first, then the 95th percentiles, in the order of the series.
+ */
+export function levelLines(view: GraphView, shown: Asked): ReferenceLine[] {
+	const { divisor } = view.unit;
+	const capacity = view.references.filter((r) => shown.capacity && !isPercentile(r.kind));
+	const figures = view.references.filter((r) => shown.percentile && isPercentile(r.kind));
+	const of = view.series.filter((s) => s.p95?.value != null);
+	const several = new Set(view.series.map((s) => s.position)).size > 1;
+	return [
+		...capacity.map((r) => ({ ...r, value: r.value / divisor })),
+		...figures.map((r, i) => {
+			const where = several && of[i] ? `, ${of[i].position}` : '';
+			const short = `p95 ${r.kind === 'p95_in' ? 'in' : 'out'}${where}`;
+			return { ...r, value: r.value / divisor, short };
+		})
+	];
 }

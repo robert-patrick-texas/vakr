@@ -10,6 +10,7 @@ Example: `<TrafficGraph id="…" group={ids} name="core1 Gi0/0/1" use collector=
 -->
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
+	import { legendLines } from '#lib/charts/legend-lines.ts';
 	import TimeSeriesChart from '#lib/charts/TimeSeriesChart.svelte';
 	import { useGraph } from '#lib/charts/use-graph.ts';
 	import PageStatus from '#lib/components/PageStatus.svelte';
@@ -35,6 +36,10 @@ Example: `<TrafficGraph id="…" group={ids} name="core1 Gi0/0/1" use collector=
 	}
 
 	const { id, group, name, subject = '', use = false, collector, points, height }: Props = $props();
+	/** What the key takes beyond one line: the drawing gives it up, so nothing under it moves (E.72). */
+	let extra = $state(0);
+	/** Of a drawing on a phone, where a key has several lines. */
+	const LEAST = 80;
 	const page = frameOf();
 	const query = createQuery(() => ({
 		...trafficsQuery(group, page().window, points, collector, id),
@@ -60,7 +65,15 @@ Example: `<TrafficGraph id="…" group={ids} name="core1 Gi0/0/1" use collector=
 	<PageStatus state={shown} label="Graph" emptyText="Not measured in this window.">
 		{#snippet children(view)}
 			{#if view?.available}
-				<TimeSeriesChart {view} {height} {name} {subject} showReferences={use} />
+				<div {@attach legendLines((px) => (extra = px))}>
+					<TimeSeriesChart
+						{view}
+						height={Math.max(height - extra, LEAST)}
+						{name}
+						{subject}
+						showReferences={use}
+					/>
+				</div>
 			{/if}
 		{/snippet}
 	</PageStatus>

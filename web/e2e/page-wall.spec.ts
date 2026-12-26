@@ -14,7 +14,8 @@ const LOOKS = 'radar usual delay_loss map bars columns dots squares strips'.spli
 const OF_DEVICE =
 	'head key_figures ping_strips delay_graph graph_numbers facts hardware discovery'.split(' ');
 /** What a person could press. */
-const PRESS = 'main [data-section] :is(button, a[href], select, input, [role="combobox"])';
+const PRESS =
+	'main [data-section] :is(button, a[href], select, input, [role="combobox"], [role="button"])';
 
 /**
  * A page for a set of devices with every kind that it can hold.

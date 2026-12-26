@@ -5,10 +5,11 @@ The one place a uPlot chart is mounted, resized, updated, and destroyed (ADR-035
 Pages never import uPlot; they use `TimeSeriesChart` or `LatencyChart`, which build the options and data
 and pass them here. A refresh with the same series updates the data in place (`setData`), so the chart does
 not flash and the cursor stays (UI-013); `liveOptions` draws it with the current options. New series or a new
-theme's colours build the chart again, with the cursor where it was and the lines that a person has switched
-off in the legend still off. On paper it has the width of the sheet (`paper.css`). The canvas has a text
-alternative (`label`). A native range control under it moves the cursor point by point; its value text says the
-time and every value there, for the keyboard and a screen reader (12.6, 12.8).
+theme's colours build the chart again, with the cursor and the keyboard where they were and the lines that a
+person has switched off in the key still off (`graph-key.ts`). On paper it has the width of the sheet
+(`paper.css`). The canvas has a text alternative (`label`). A native range control under it moves the cursor
+point by point; its value text says the time and every value there, for the keyboard and a screen reader
+(12.6, 12.8).
 
 On a page with one cursor for all its graphs (`PageCursor`, E.58 #13), a full chart follows that
 cursor, moves it while the pointer is over the chart, and gives its words to the page's slider. With
@@ -26,8 +27,11 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	import { onMount, untrack } from 'svelte';
 	import uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
+	import './graph-key.css';
 	import './paper.css';
+	import { inKiosk } from '#lib/state/kiosk-context.ts';
 	import { nearest, pageCursor } from '#lib/state/page-cursor.svelte.ts';
+	import { focusedEntry, keyButtons, sayShown } from './graph-key.ts';
 	import { backgroundOf, openPictureMenu, paintBackground } from './picture-menu.ts';
 	import { markMoment, sayAt, showNewest, watchPointer } from './page-graph.ts';
 	import PointSlider from './PointSlider.svelte';
@@ -82,6 +86,9 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	/** Narrowest chart, in CSS pixels: a chart with axes needs room for their words. */
 	const narrowest = $derived(spark ? 60 : 200);
 	const page = pageCursor();
+	const kiosk = inKiosk();
+	/** With a key, the drawing alone is the picture: the key beside it has buttons. */
+	const keyed = $derived(options.legend?.show === true);
 	const shared = $derived((compact && !joins) || spark ? undefined : page);
 	/** The pointer is over this chart, so this chart leads and does not follow. */
 	let pointing = false;
@@ -110,6 +117,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	function build(): void {
 		const { left = -10, top = -10 } = plot?.cursor ?? {};
 		const off = new Set(plot?.series.filter((s) => s.show === false).map((s) => s.label));
+		const focused = focusedEntry(host);
 		destroy();
 		const width = Math.max(host.clientWidth, narrowest);
 		const live = liveOptions(() => options);
@@ -118,6 +126,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 			...live.hooks,
 			drawClear,
 			draw: [...(live.hooks?.draw ?? []), follow],
+			setSeries: [...(live.hooks?.setSeries ?? []), sayShown],
 			setCursor: [report]
 		};
 		// uPlot fills a point's dot with white, in a dark theme too: it takes the page's colour.
@@ -129,6 +138,14 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		}));
 		plot = new uPlot({ ...live, series, hooks, width }, data, host);
 		openPictureMenu(plot.over, listening.signal);
+		keyButtons(
+			plot,
+			untrack(() => name || label),
+			focused,
+			kiosk,
+			listening.signal
+		);
+		nameDrawing();
 		if (shared) {
 			watchPointer(plot.over, listening.signal, (on) => {
 				pointing = on;
@@ -139,6 +156,14 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		signature = layoutOf(options);
 		if (left >= 0 && !shared) plot.setCursor({ left, top });
 	}
+
+	/** Say what the drawing is; with a key the host is no picture, for its buttons would be lost in it. */
+	function nameDrawing(): void {
+		const drawing = keyed ? host.querySelector('.u-wrap') : null;
+		drawing?.setAttribute('role', 'img');
+		drawing?.setAttribute('aria-label', label);
+	}
+	$effect(nameDrawing);
 
 	/** Give the chart the width of its place and the height that its owner says. */
 	function fill(): void {
@@ -226,8 +251,8 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 <div
 	class={['canvas', { spark, headed: heading !== undefined }]}
 	style:--heading="calc({(heading?.length ?? 0) + 2}ch + {taken}px)"
-	role="img"
-	aria-label={label}
+	role={keyed ? null : 'img'}
+	aria-label={keyed ? null : label}
 	title={spark ? label : null}
 	bind:this={host}
 ></div>
@@ -244,6 +269,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 {/if}
 
 <style>
+	/* `graph-key.css` has the key. */
 	.canvas {
 		width: 100%;
 		min-width: 0;
@@ -251,50 +277,5 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	/* A row changes its colour under the pointer, and a drawing keeps the one it was given. */
 	.spark {
 		background: var(--surface);
-	}
-	.canvas :global(.u-legend) {
-		font-size: 0.85rem;
-		text-align: left;
-		background: none;
-	}
-	/* A series that another one speaks for, and a time that the newest values do not need. */
-	.canvas :global(.u-spare:has(.u-value:empty)),
-	.canvas :global(.u-spare .u-marker),
-	.canvas :global(.u-quiet) {
-		display: none;
-	}
-	/* The legend above the drawing. Its first column of room is the heading's. */
-	.headed {
-		margin-top: -1.5rem;
-	}
-	.headed :global(.uplot) {
-		display: flex;
-		flex-direction: column-reverse;
-	}
-	.headed :global(.u-legend) {
-		width: 100%;
-		min-height: 1.5rem;
-		margin: 0;
-		padding-left: var(--heading);
-		text-align: right;
-		line-height: 1.3;
-	}
-	.headed :global(.u-legend tr) {
-		margin: 0 0 0 0.6rem;
-	}
-	.headed :global(.u-series > *) {
-		padding: 0.1rem 0.15rem;
-	}
-	@media (max-width: 40rem) {
-		.headed {
-			margin-top: 0;
-		}
-		.headed :global(.u-legend) {
-			padding-left: 0;
-			text-align: left;
-		}
-		.headed :global(.u-legend tr) {
-			margin: 0 0.9rem 0 0;
-		}
 	}
 </style>

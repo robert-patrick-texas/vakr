@@ -91,7 +91,7 @@ Example: `<GraphPanel interfaceId={id} kind="traffic" params={{ range: '24h' }} 
 		{#snippet children(view)}
 			{#if view.available}
 				{#if kind === 'errors'}
-					<ErrorsChart {view} {height} />
+					<ErrorsChart {view} {height} wordsAbove />
 				{:else}
 					<div {@attach legendLines((px) => (extra = px))}>
 						<TimeSeriesChart
@@ -99,6 +99,7 @@ Example: `<GraphPanel interfaceId={id} kind="traffic" params={{ range: '24h' }} 
 							height={Math.max(height - extra, LEAST)}
 							showReferences={references}
 							showPercentile={percentile}
+							wordsAbove
 							name={title}
 						/>
 					</div>

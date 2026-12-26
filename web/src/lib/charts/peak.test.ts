@@ -3,13 +3,13 @@
  *
  * @packageDocumentation
  */
-import { describe, expect, it, vi } from 'vitest';
-import type uPlot from 'uplot';
+import { describe, expect, it } from 'vitest';
 import type { GraphView, Series } from '#lib/api/types.ts';
 import {
 	bothText,
 	extreme,
 	hasPeaks,
+	isPoll,
 	newestBoth,
 	pairText,
 	peakColumn,
@@ -17,8 +17,6 @@ import {
 	whenText,
 	type Peak
 } from './peak.ts';
-import type { Palette } from './palette.ts';
-import { peakBands, peakStyle, peakToggle, seriesStyle } from './uplot-options.ts';
 
 const T = (second: number) => new Date(second * 1000).toISOString();
 const HOUR = 3600;
@@ -121,34 +119,25 @@ describe('E.72: the words of a key and of the slider', () => {
 	});
 });
 
-describe('E.72, WEB-T09: average and peak read apart without colour', () => {
-	const palette = { inbound: '#0f7a3d', outbound: '#1f63d6' } as Palette;
-	const both = [series([], 120), series([], 120, 'out_bps')];
-
-	it('has a thin line without a dash over a thick one, and the fill between them', () => {
-		const [average, peak] = [
-			seriesStyle(both[1] as Series, 1, ['east'], palette, true),
-			peakStyle(both[1] as Series, 1, palette)
+describe('E.72: a window that rests on rollups, and on samples after them', () => {
+	it('has one step where samples follow the rollups in it, and names all of it', () => {
+		const s = series([[2 * HOUR, 5, 9]], 2 * HOUR);
+		s.resolutions = [
+			{ source: 'rollup', start: T(0), end: T(3 * HOUR), bucket_seconds: 2 * HOUR },
+			{ source: 'native', start: T(3 * HOUR), end: T(3.5 * HOUR), bucket_seconds: 2 * HOUR }
 		];
-		expect([average.width, average.dash, average.fill]).toEqual([2, [7, 4], undefined]);
-		expect([peak.width, peak.dash, peak.fill]).toEqual([1, undefined, undefined]);
-		expect(peak.stroke).toBe('rgba(31, 99, 214, 0.9)');
-		expect(seriesStyle(both[0] as Series, 0, ['east'], palette, true).fill).toBeUndefined();
-		expect(seriesStyle(both[0] as Series, 0, ['east'], palette).fill).toBeDefined();
-		expect(peakBands(both, palette).map((b) => b.series)).toEqual([
-			[1, 3],
-			[2, 4]
-		]);
+		expect(extreme(s, 'high')).toEqual({ value: 9, at: T(2 * HOUR), step: 1.5 * HOUR });
 	});
 
-	it('goes with its average when a person switches that off in the key', () => {
-		const setSeries = vi.fn();
-		const shown = [{}, { show: true }, { show: true }, { show: true }, { show: false }];
-		const chart = { series: shown, setSeries } as unknown as uPlot;
-		const hook = peakToggle(2);
-		hook(chart, 4);
-		expect(setSeries.mock.calls).toEqual([[2, { show: false }]]);
-		for (const index of [null, 0, 1, 2, 3]) hook(chart, index);
-		expect(setSeries).toHaveBeenCalledTimes(1);
+	it('takes a single poll beside such steps as its own peak, and says its value alone', () => {
+		const s = series([[0, 3e6, 4e6], [HOUR + 60, 8e6]], null); // prettier-ignore
+		s.resolutions = [
+			{ source: 'rollup', start: T(0), end: T(HOUR), bucket_seconds: 900 },
+			{ source: 'native', start: T(HOUR), end: T(2 * HOUR), bucket_seconds: null }
+		];
+		expect(hasPeaks(s)).toBe(true);
+		expect(peakColumn(s, 1e6, [0, HOUR + 60])).toEqual([4, 8]);
+		expect([isPoll(s, 0), isPoll(s, HOUR + 60)]).toEqual([false, true]);
+		expect(newestBoth(s, MBIT)).toBe('8.00 Mbit/s');
 	});
 });

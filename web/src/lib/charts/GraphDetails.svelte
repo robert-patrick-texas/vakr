@@ -79,7 +79,7 @@ Example: `<GraphDetails graphs={[{ key: 'traffic', title: 'Traffic', series, uni
 					min: scaled(extreme(s, 'low')?.value),
 					max: scaled(highest?.value),
 					maxAt: highest ? whenOf(highest) : '—',
-					p95: s.p95?.value == null ? '—' : `${scaled(s.p95.value)} (${measuredText(s)})`
+					p95: s.p95?.value == null ? '—' : `${s.p95.text} (${measuredText(s)})`
 				};
 			})
 		)

@@ -37,9 +37,12 @@ export const MARKER_LETTER: Record<Band['kind'], string> = {
 
 /** Dash patterns per position, so two collectors' lines differ without colour. */
 export const POSITION_DASH: number[][] = [[], [2, 3], [10, 3, 2, 3]];
-
-/** Opacity of a peak's line. A lighter one falls under 3 to 1 on a light theme (WCAG 1.4.11, E.72). */
-export const PEAK_ALPHA = 0.9;
+/** The same for outbound lines, which are dashed at every position. */
+const OUTBOUND_DASH: number[][] = [
+	[7, 4],
+	[4, 2, 1, 2],
+	[12, 4]
+];
 
 /** A chart's options; the canvas gives the width. */
 export type ChartOptions = Omit<uPlot.Options, 'width'>;
@@ -116,7 +119,7 @@ export function seriesStyle(
 	const outbound = s.metric.startsWith('out_');
 	// Dropped packets have no fill, so they never read as errors (E.57).
 	const drops = s.metric.endsWith('_discards');
-	const dash = outbound ? [7, 4] : (POSITION_DASH[positions.indexOf(s.position)] ?? []);
+	const dash = (outbound ? OUTBOUND_DASH : POSITION_DASH)[positions.indexOf(s.position)] ?? [];
 	const stroke = seriesColor(s.metric, index, palette);
 	return {
 		label: s.label,
@@ -125,54 +128,6 @@ export function seriesStyle(
 		dash,
 		fill: inbound && !drops && !peaks ? withAlpha(stroke, 0.12) : undefined,
 		spanGaps: false
-	};
-}
-
-/**
- * Style the line of the peaks: thin and never dashed, so it reads apart from the average without
- * colour. The key's entry of the average speaks for it.
- *
- * @param s - The API series that the peaks belong to.
- * @param index - Its index in the answer.
- * @param palette - Colours.
- * @returns The uPlot series options.
- */
-export function peakStyle(s: Series, index: number, palette: Palette): uPlot.Series {
-	return {
-		label: `${s.label} peak`,
-		class: 'u-quiet',
-		stroke: withAlpha(seriesColor(s.metric, index, palette), PEAK_ALPHA),
-		width: 1,
-		spanGaps: false
-	};
-}
-
-/**
- * The light fill between each average and its peak.
- *
- * @param series - The API series. All their peaks come first in the chart, so that each average is
- * drawn over them.
- * @param palette - Colours.
- * @returns uPlot bands.
- */
-export function peakBands(series: readonly Series[], palette: Palette): uPlot.Band[] {
-	return series.map((s, i) => ({
-		series: [i + 1, series.length + i + 1],
-		fill: withAlpha(seriesColor(s.metric, i, palette), 0.14)
-	}));
-}
-
-/**
- * Switch the peaks of a series off and on with its average, which has the one entry in the key.
- *
- * @param count - How many series the answer has.
- * @returns A `setSeries` hook.
- */
-export function peakToggle(count: number): (u: uPlot, index: number | null) => void {
-	return (u, index) => {
-		if (index === null || index <= count) return;
-		const show = u.series[index]?.show ?? true;
-		if (u.series[index - count]?.show !== show) u.setSeries(index - count, { show });
 	};
 }
 

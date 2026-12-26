@@ -99,7 +99,8 @@ test('WEB-T04, UI-013: a refresh draws the quality markers of the new answer', a
 });
 
 test('WEB-T06: the range picks native or rollup data and the zone is the configured one', async ({
-	page
+	page,
+	campus
 }) => {
 	const id = fixtures().interfaces['core1/Gi0/0/2'];
 	const api = await openAndRead(
@@ -121,7 +122,16 @@ test('WEB-T06: the range picks native or rollup data and the zone is the configu
 		.getByRole('button', { name: '90d' })
 		.click();
 	await expect(page).toHaveURL(/range=90d/);
-	await expect(numbers.getByTestId('resolution')).toContainText('rollup', { timeout: 20_000 });
+	// This server has no rollup yet, so its samples have the whole range. The large site has some.
+	const says = numbers.getByTestId('resolution');
+	await expect(says).toHaveText('Resolution: native, 2 h buckets', { timeout: 20_000 });
+	await signIn(page, undefined, campus.url);
+	await page.goto(
+		`${campus.url}/interfaces/${campus.fixtures.interfaces['core1/Gi0/0/1']}?range=90d`
+	);
+	await settled(page);
+	await openPart(page, 'Numbers of these graphs');
+	await expect(says).toHaveText('Resolution: 2 h rollup buckets, then native, 2 h buckets');
 });
 
 test('WEB-T03: a link from a filtered list keeps the filters on the way back', async ({ page }) => {

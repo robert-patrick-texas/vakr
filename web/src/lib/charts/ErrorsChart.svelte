@@ -8,7 +8,8 @@ a moment stands at one place in both, and the page's cursor marks it in both. Ea
 its own: a queue that throws away thousands of packets never makes a small error rate read as 0. The
 times stand once, under the lower graph. A window with no count of drops has the reason in words,
 and no empty graph; the errors then have the room and the times. The height is that of the keys as well: one
-that takes a second line has it from the drawings.
+that takes a second line has it from the drawings. A low drawing has two numbers on its axis: 0 and the top of the
+scale (E.72).
 
 Example: `<ErrorsChart view={graph} height={176} />`
 -->
@@ -24,9 +25,11 @@ Example: `<ErrorsChart view={graph} height={176} />`
 		height?: number;
 		/** Whose graph it is, where a page has several (E.63 #6). */
 		subject?: string;
+		/** A wide graph on the same page says "Average / peak" (E.72). */
+		wordsAbove?: boolean;
 	}
 
-	const { view, height = 200, subject = '' }: Props = $props();
+	const { view, height = 200, subject = '', wordsAbove = false }: Props = $props();
 	const DROPS = 'Drops';
 	/** The heading of the drops, or the line that says why there is no count. */
 	const HEADING = 24;
@@ -40,6 +43,8 @@ Example: `<ErrorsChart view={graph} height={176} />`
 	const LEAST = 36;
 	const room = $derived(height - extra);
 	const plot = $derived(Math.max(LEAST, (room - HEADING - TIMES) / 2));
+	/** So low that the axis of the library would have 0 alone. */
+	const low = $derived(plot < 100);
 	const upper = $derived(both ? plot : room - (parts.drops ? HEADING : 0));
 </script>
 
@@ -51,6 +56,8 @@ Example: `<ErrorsChart view={graph} height={176} />`
 		name="Errors"
 		timesBelow={both}
 		{subject}
+		{low}
+		{wordsAbove}
 	/>
 	{#if parts.drops}
 		<div data-graph="drops">
@@ -62,6 +69,8 @@ Example: `<ErrorsChart view={graph} height={176} />`
 					axis={view.series}
 					name={DROPS}
 					{subject}
+					{low}
+					{wordsAbove}
 				/>
 			{:else}
 				<p><b>{DROPS}:</b> no count in this window: {parts.noDrops}.</p>

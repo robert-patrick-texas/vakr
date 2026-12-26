@@ -38,18 +38,34 @@ export interface UsePeak extends Peak {
  * Say how long the step of a point is.
  *
  * A step begins at a round time. So the window may cut the first one and the last one, and then
- * only the part in the window counts.
+ * only the part in the window counts. A step may hold the end of the rollups and the first
+ * samples after them: both parts have one width, and it is one step.
  *
  * @param s - The series.
- * @param t - The time of the point.
+ * @param at - The time of the point, in Unix seconds.
  * @returns Seconds; null where each point is one poll.
  */
-function stepAt(s: Series, t: string): number | null {
-	const at = epoch(t);
-	const span = s.resolutions.findLast((r) => epoch(r.start) <= at) ?? s.resolutions[0];
-	const width = span?.bucket_seconds ?? null;
-	if (!span || width === null) return null;
-	return Math.min((Math.floor(at / width) + 1) * width, epoch(span.end)) - at;
+function stepAt(s: Series, at: number): number | null {
+	const from = Math.max(
+		s.resolutions.findLastIndex((r) => epoch(r.start) <= at),
+		0
+	);
+	const width = s.resolutions[from]?.bucket_seconds ?? null;
+	if (width === null) return null;
+	const other = s.resolutions.findIndex((r, i) => i > from && r.bucket_seconds !== width);
+	const last = s.resolutions.at(other === -1 ? -1 : other - 1);
+	return Math.min((Math.floor(at / width) + 1) * width, epoch(last?.end ?? '')) - at;
+}
+
+/**
+ * Tell whether a point is a single poll. Its value is its own peak, and no average (E.72).
+ *
+ * @param s - The series.
+ * @param at - The time of the point, in Unix seconds.
+ * @returns False for a step, whatever it holds.
+ */
+export function isPoll(s: Series, at: number): boolean {
+	return stepAt(s, at) === null;
 }
 
 /**
@@ -77,14 +93,20 @@ export function hasPeaks(s: Series): boolean {
  * @param divisor - Of the unit that the graph shows.
  * @param xs - The axis, in Unix seconds.
  * @returns One value for each time; `null` for a step without a peak, and `undefined` where the series
- * has no step.
+ * has no step. A single poll is its own peak.
  */
 export function peakColumn(
 	s: Series,
 	divisor: number,
 	xs: readonly number[]
 ): (number | null | undefined)[] {
-	const high = new Map(s.points.map((p) => [epoch(p.t), p.high == null ? null : p.high / divisor]));
+	const high = new Map(
+		s.points.map((p) => {
+			const at = epoch(p.t);
+			const value = isPoll(s, at) ? p.value : p.high;
+			return [at, value == null ? null : value / divisor];
+		})
+	);
 	return xs.map((x) => high.get(x));
 }
 
@@ -99,7 +121,7 @@ export function extreme(s: Series, end: 'high' | 'low'): Peak | null {
 	const sign = end === 'high' ? 1 : -1;
 	let best: Peak | null = null;
 	for (const p of s.points) {
-		const step = stepAt(s, p.t);
+		const step = stepAt(s, epoch(p.t));
 		const value = step === null ? p.value : p[end];
 		if (value == null || (best && sign * value <= sign * best.value)) continue;
 		best = { value, at: p.t, step };
@@ -137,6 +159,8 @@ export function whenText(peak: Peak, instant: (iso: string) => string): string {
 
 /** The first words of a key whose graph has peaks. */
 export const PAIR = 'Average / peak';
+/** The same where no wide graph stands above that says it in full. */
+export const SHORT_PAIR = 'Avg / peak';
 
 /**
  * Say an average and its peak in the few characters of a key, in the order of `PAIR`.
@@ -175,11 +199,13 @@ export function bothText(
  *
  * @param s - The series.
  * @param unit - Its unit.
- * @returns Such as `average 255, peak 412 Mbit/s`; null when nothing was measured.
+ * @returns Such as `average 255, peak 412 Mbit/s`; the value alone for a single poll; null when
+ * nothing was measured.
  */
 export function newestBoth(s: Series, unit: Unit): string | null {
 	const point = s.points.findLast((p) => p.value !== null);
 	if (point?.value == null) return null;
-	const peak = point.high == null ? null : point.high / unit.divisor;
-	return bothText(point.value / unit.divisor, peak, unit.display);
+	const value = point.value / unit.divisor;
+	if (isPoll(s, epoch(point.t))) return formatValue(value, unit.display);
+	return bothText(value, point.high == null ? null : point.high / unit.divisor, unit.display);
 }

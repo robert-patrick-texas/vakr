@@ -8,8 +8,10 @@
  * @packageDocumentation
  */
 import type { GraphView, Series } from '#lib/api/types.ts';
+import { threeDigits } from '#lib/format/units.ts';
 
 const PERCENT = { base: '%', display: '%', divisor: 1 } as const;
+const percentText = (value: number | null) => (value === null ? null : `${threeDigits(value)}%`);
 
 /**
  * Turn a traffic graph into a graph of the use.
@@ -42,7 +44,9 @@ export function useGraph(view: GraphView): GraphView {
 			const part = (v: number | null | undefined) => (v == null ? null : v * share);
 			return {
 				...s,
-				p95: s.p95 ? { ...s.p95, value: part(s.p95.value) } : null,
+				p95: s.p95
+					? { ...s.p95, value: part(s.p95.value), text: percentText(part(s.p95.value)) }
+					: null,
 				points: s.points.map((p) => ({
 					...p,
 					value: part(p.value),

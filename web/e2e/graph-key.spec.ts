@@ -67,6 +67,7 @@ test('UI-011, E.72: the keyboard hides a line and its peak, and shows them again
 	await tabInto(page, key);
 	await expect(inbound).toBeFocused();
 	await expect(inbound).not.toHaveCSS('outline-style', 'none');
+	await expect(inbound).toHaveCSS('outline-offset', '-2px'); // outside, the drawing covers it
 	await expect(inbound).toHaveAttribute('aria-pressed', 'true');
 	const both = await picture(traffic);
 	await page.keyboard.press('Space');

@@ -18,6 +18,10 @@
 .canvas .u-series th[role='button'] {
 	cursor: pointer;
 }
+/* Inside the entry: the drawing under it and the bar above it would cover a ring outside. */
+.canvas .u-series th:focus-visible {
+	outline-offset: -2px;
+}
 /* A line that is off: struck out and without its sample, so nobody needs a colour to see it. The words
    keep their contrast. */
 .canvas .u-legend .u-off > * {

@@ -7092,6 +7092,8 @@ export interface components {
          *         matched: Field that matched, such as ``if_alias`` or ``poll_address``.
          *         device_id: Device to open, for device and interface hits.
          *         interface_id: Interface whose history to open, for interface and circuit hits.
+         *         retired: The record is retired. An interface is too when its device is, and a carrier
+         *             when each of its interfaces is.
          */
         SearchHit: {
             /** Detail */
@@ -7107,6 +7109,11 @@ export interface components {
             label: string;
             /** Matched */
             matched: string;
+            /**
+             * Retired
+             * @default false
+             */
+            retired: boolean;
         };
         /**
          * SearchKind

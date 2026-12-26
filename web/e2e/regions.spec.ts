@@ -167,6 +167,28 @@ test('META-015: a shared name is saved with a warning, and a taken code is refus
 	await retire(request, await adminCsrf(request), `sites/${id}`);
 });
 
+test('E.73 #5: a search marks the site that is retired, and says how many it found', async ({
+	page,
+	request
+}) => {
+	const csrf = await adminCsrf(request);
+	const name = unique('e2e-search');
+	await add(request, csrf, 'sites', { name: `${name} open` });
+	const closed = await add(request, csrf, 'sites', { name: `${name} closed` });
+	await retire(request, csrf, `sites/${closed}`);
+	await signIn(page);
+	await page.goto(`/search?q=${name}`);
+	await settled(page);
+	await expect(page.getByRole('main')).toContainText('2 sites.');
+	const hits = page.locator('ul.hits li');
+	await expect(hits.filter({ hasText: `${name} closed` })).toContainText('Retired');
+	await expect(hits.filter({ hasText: `${name} open` })).not.toContainText('Retired');
+	// The one hit opens its page, which says it too (E.62 #22).
+	await page.goto(`/search?q=${encodeURIComponent(`${name} closed`)}`);
+	await expect(page).toHaveURL(new RegExp(`/sites/${closed}`));
+	await expect(page.getByRole('main')).toContainText('Retired');
+});
+
 test('META-015, E.41 #5: two sites of one name are told apart, and a device goes to the right one', async ({
 	page,
 	request

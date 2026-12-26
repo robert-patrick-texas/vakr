@@ -15,8 +15,8 @@ match count in ``totals``. A UUID is compared whole: a letter or two would find
 records by an ID that no page shows beside the hit (E.54 #6). Interface and
 circuit hits carry the interface UUID, so a client opens the interface's full
 history straight from the result (UI-017). Retired records are searchable: their
-history is kept (7.5). Search results are filtered by permission in the API
-layer (12.1).
+history is kept (7.5), and each hit says so (E.73 #5). Search results are filtered
+by permission in the API layer (12.1).
 
 Dependencies:
     vakr.query.catalog_index, catalog_scope, catalog_views: Index, refs, views.
@@ -40,10 +40,12 @@ from datetime import datetime
 from uuid import UUID
 
 from vakr.domain.catalog import Group, Tag
+from vakr.domain.enums import AdminState
+from vakr.domain.interfaces import Interface
 from vakr.domain.plurals import counted
 from vakr.logic.natural import natural_key
 from vakr.query.catalog_index import CatalogIndex
-from vakr.query.catalog_scope import interface_ref, ref_key
+from vakr.query.catalog_scope import interface_ref, ref_key, retired
 from vakr.query.catalog_views import SearchHit, SearchKind, SearchView
 from vakr.query.search_places import find_places
 
@@ -104,6 +106,7 @@ def _devices(index: CatalogIndex, needle: str) -> list[SearchHit]:
                     index.site_label(site) if site else "",
                     field,
                     device_id=d.id,
+                    retired=d.admin_state is AdminState.RETIRED,
                 )
             )
     return hits
@@ -124,7 +127,7 @@ def _interfaces(index: CatalogIndex, needle: str) -> tuple[list[SearchHit], list
     """
     found, circuits = [], []
     for i in index.interfaces:
-        ref = interface_ref(index, i)
+        ref, gone = interface_ref(index, i), retired(index, i)
         label = f"{ref.device} {ref.name}"
         field = _first(
             needle,
@@ -140,7 +143,14 @@ def _interfaces(index: CatalogIndex, needle: str) -> tuple[list[SearchHit], list
                 (
                     ref_key(ref),
                     SearchHit(
-                        SearchKind.INTERFACE, str(i.id), label, ref.alias, field, i.device_id, i.id
+                        SearchKind.INTERFACE,
+                        str(i.id),
+                        label,
+                        ref.alias,
+                        field,
+                        i.device_id,
+                        i.id,
+                        gone,
                     ),
                 )
             )
@@ -159,6 +169,7 @@ def _interfaces(index: CatalogIndex, needle: str) -> tuple[list[SearchHit], list
                         matched,
                         i.device_id,
                         i.id,
+                        gone,
                     ),
                 )
             )
@@ -194,27 +205,31 @@ def _named[R: Tag | Group](
 
 
 def _carriers(index: CatalogIndex, needle: str) -> list[SearchHit]:
-    """Match carrier names from interface annotations, once per carrier.
+    """Match carrier names from interface annotations, once per carrier whatever its case.
+
+    A hit counts the interfaces that the list behind it shows, so none that is retired.
 
     Args:
         index: The inventory.
         needle: Case-folded text.
 
     Returns:
-        list[SearchHit]: One hit per matching carrier, with its circuit count.
+        list[SearchHit]: One hit per matching carrier, with its count of interfaces.
 
     Raises:
         None
     """
-    counts: dict[str, int] = {}
+    found: dict[str, tuple[str, list[Interface]]] = {}
     for i in index.interfaces:
-        name = i.annotation.carrier
+        name = i.annotation.carrier or ""
         if name and needle in name.casefold():
-            counts[name] = counts.get(name, 0) + 1
-    return [
-        SearchHit(SearchKind.CARRIER, None, name, counted(n, "interface"), "carrier")
-        for name, n in sorted(counts.items(), key=lambda kv: natural_key(kv[0]))
-    ]
+            found.setdefault(name.casefold(), (name, []))[1].append(i)
+    hits = []
+    for name, all_of_it in sorted(found.values(), key=lambda kv: natural_key(kv[0])):
+        live = counted(sum(not retired(index, i) for i in all_of_it), "interface")
+        gone = all(retired(index, i) for i in all_of_it)
+        hits.append(SearchHit(SearchKind.CARRIER, None, name, live, "carrier", retired=gone))
+    return hits
 
 
 def search_index(index: CatalogIndex, text: str, per_kind: int, now: datetime) -> SearchView:

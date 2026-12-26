@@ -84,5 +84,6 @@ def _hits(
         if field:
             region = index.regions.ref(outer)
             detail = region.path if region else ""
-            hits.append(SearchHit(kind, str(record.id), record.name, detail, field))
+            hits.append(SearchHit(kind, str(record.id), record.name, detail, field,
+                                  retired=record.retired))  # fmt: skip
     return sorted(hits, key=lambda h: (natural_key(h.label), natural_key(h.detail)))

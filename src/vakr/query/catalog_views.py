@@ -146,6 +146,8 @@ class SearchHit:
         matched: Field that matched, such as ``if_alias`` or ``poll_address``.
         device_id: Device to open, for device and interface hits.
         interface_id: Interface whose history to open, for interface and circuit hits.
+        retired: The record is retired. An interface is too when its device is, and a carrier
+            when each of its interfaces is.
     """
 
     kind: SearchKind
@@ -155,6 +157,7 @@ class SearchHit:
     matched: str
     device_id: DeviceId | None = None
     interface_id: InterfaceId | None = None
+    retired: bool = False
 
 
 @dataclass(frozen=True, slots=True)

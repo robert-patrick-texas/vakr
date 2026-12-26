@@ -7,7 +7,8 @@ interfaces (name, alias, description), regions, sites, carriers, circuits,
 tags, and groups; a device's or an interface's UUID is found when it is
 whole. Each hit says which field matched, in the pages' words (E.54 #6), and
 links to its page, so any interface's history is two interactions from the
-search box (UI-017). A search with one hit opens it (E.62 #22).
+search box (UI-017). A search with one hit opens it (E.62 #22). A retired
+record is found too, for its history, and is marked (E.73 #5).
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
@@ -15,6 +16,7 @@ search box (UI-017). A search with one hit opens it (E.62 #22).
 	import { createQuery } from '@tanstack/svelte-query';
 	import { announce } from '#lib/a11y/announce.svelte.ts';
 	import type { SearchHit } from '#lib/api/types.ts';
+	import { foundText } from '#lib/format/found.ts';
 	import { deviceHref, devicesHref, interfaceHref, interfacesHref, siteHref } from '#lib/links.ts';
 	import { searchQuery } from '#lib/query/reads-catalog.ts';
 	import { pageState } from '#lib/state/page-state.ts';
@@ -31,7 +33,7 @@ search box (UI-017). A search with one hit opens it (E.62 #22).
 		const answer = query.isPlaceholderData ? undefined : query.data;
 		const [only, another] = answer?.hits ?? [];
 		if (!q || !only || another || answer?.truncated) return;
-		announce(`One hit: ${only.label}.`);
+		announce(`One hit: ${only.label}${only.retired ? ', retired' : ''}.`);
 		void goto(hrefOf(only), { replace: true });
 	});
 	const KINDS: Record<string, string> = {
@@ -76,7 +78,8 @@ search box (UI-017). A search with one hit opens it (E.62 #22).
 		if (hit.kind === 'site' && hit.id) return siteHref(hit.id);
 		if (hit.kind === 'tag' && hit.id) return devicesHref({ tag: hit.id });
 		if (hit.kind === 'group' && hit.id) return devicesHref({ group: hit.id });
-		if (hit.kind === 'carrier') return interfacesHref({ carrier: hit.label });
+		if (hit.kind === 'carrier')
+			return interfacesHref({ carrier: hit.label, include_retired: hit.retired });
 		return devicesHref({ search: hit.label });
 	}
 </script>
@@ -99,9 +102,7 @@ search box (UI-017). A search with one hit opens it (E.62 #22).
 	<PageStatus state={shown} label="Results" emptyText="Nothing matches “{q}”.">
 		{#snippet children(d)}
 			<p class="muted">
-				{d.totals.map((t) => `${t[1]} ${t[0]}`).join(', ')}{d.truncated
-					? ' (some kinds have more hits than shown)'
-					: ''}.
+				{foundText(d)}
 			</p>
 			<ul class="hits">
 				{#each d.hits as hit, i (i)}
@@ -110,6 +111,7 @@ search box (UI-017). A search with one hit opens it (E.62 #22).
 						<a href={hrefOf(hit)}>
 							{hit.label}{#if isPlace(hit)}<span class="sr-only">{` (${hit.detail})`}</span>{/if}
 						</a>
+						{#if hit.retired}<span class="t-badge">Retired</span>{/if}
 						<span class="muted">
 							{hit.detail} · matched {FIELDS[hit.matched] ?? hit.matched}
 						</span>

@@ -11193,7 +11193,7 @@
         ]
       },
       "SearchHit": {
-        "description": "One search result.\n\nAttributes:\n    kind: What it is.\n    id: UUID text of the record; ``None`` for a carrier (a name, not a record).\n    label: What to show, such as ``core1 Gi0/0/1``.\n    detail: Context: a device's site, or the path of the region that a site or a\n        region is inside.\n    matched: Field that matched, such as ``if_alias`` or ``poll_address``.\n    device_id: Device to open, for device and interface hits.\n    interface_id: Interface whose history to open, for interface and circuit hits.",
+        "description": "One search result.\n\nAttributes:\n    kind: What it is.\n    id: UUID text of the record; ``None`` for a carrier (a name, not a record).\n    label: What to show, such as ``core1 Gi0/0/1``.\n    detail: Context: a device's site, or the path of the region that a site or a\n        region is inside.\n    matched: Field that matched, such as ``if_alias`` or ``poll_address``.\n    device_id: Device to open, for device and interface hits.\n    interface_id: Interface whose history to open, for interface and circuit hits.\n    retired: The record is retired. An interface is too when its device is, and a carrier\n        when each of its interfaces is.",
         "properties": {
           "detail": {
             "title": "Detail",
@@ -11244,6 +11244,11 @@
           "matched": {
             "title": "Matched",
             "type": "string"
+          },
+          "retired": {
+            "default": false,
+            "title": "Retired",
+            "type": "boolean"
           }
         },
         "required": [

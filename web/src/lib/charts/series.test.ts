@@ -181,7 +181,7 @@ describe('UI-010: markers, summaries, resolution', () => {
 			]),
 			MBIT
 		);
-		expect(sum).toMatchObject({ points: 3, missing: 1, min: 2, max: 4, mean: 3, last: 4 });
+		expect(sum).toMatchObject({ points: 3, missing: 1, mean: 3, last: 4 });
 	});
 
 	it('has no statistics when every point is missing', () => {

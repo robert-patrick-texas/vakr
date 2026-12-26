@@ -68,7 +68,8 @@ describe('UI-011, UI-018: words on a canvas', () => {
 
 	it('take the colour that reads on a marker band, never a mark or a series colour', () => {
 		vi.stubGlobal('devicePixelRatio', 1);
-		vi.stubGlobal('getComputedStyle', () => ({ fontFamily: 'sans-serif' }));
+		const style = { fontFamily: 'sans-serif', backgroundColor: 'page' };
+		vi.stubGlobal('getComputedStyle', () => style);
 		const written: [string, unknown][] = [];
 		const filled: number[] = [];
 		const nothing = () => undefined;
@@ -76,12 +77,13 @@ describe('UI-011, UI-018: words on a canvas', () => {
 			fillStyle: '',
 			fillText: (text: string) => written.push([text, ctx.fillStyle]),
 			...{ save: nothing, restore: nothing, setLineDash: nothing },
-			fillRect: (x: number) => filled.push(x),
+			fillRect: (x: number) => ctx.fillStyle === 'gap' && filled.push(x),
 			measureText: (text: string) => ({ width: text.length }),
 			...{ beginPath: nothing, moveTo: nothing, lineTo: nothing, stroke: nothing }
 		};
 		const chart = {
 			ctx,
+			root: { parentElement: null },
 			bbox: { left: 0, top: 0, width: 100, height: 100 },
 			valToPos: (value: number) => value
 		} as unknown as uPlot;

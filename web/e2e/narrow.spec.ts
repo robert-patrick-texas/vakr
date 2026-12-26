@@ -94,7 +94,7 @@ test('UI-011: the device and interface pages fit 375 px; a wide table scrolls in
 	// The interface page is open. Its table of numbers is wider than the screen: the table keeps
 	// its header, and the keyboard reaches its box and scrolls it.
 	const box = page.getByRole('region', { name: 'Numbers of each series' });
-	await expect(box.getByRole('columnheader')).toHaveCount(8);
+	await expect(box.getByRole('columnheader')).toHaveCount(10);
 	expect(await box.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
 	await expect(box).toHaveAttribute('tabindex', '0');
 	await box.focus();

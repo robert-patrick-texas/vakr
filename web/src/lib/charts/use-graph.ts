@@ -42,6 +42,7 @@ export function useGraph(view: GraphView): GraphView {
 			const part = (v: number | null | undefined) => (v == null ? null : v * share);
 			return {
 				...s,
+				p95: s.p95 ? { ...s.p95, value: part(s.p95.value) } : null,
 				points: s.points.map((p) => ({
 					...p,
 					value: part(p.value),

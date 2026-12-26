@@ -53,8 +53,9 @@ Example: `<InterfaceNumbers interfaceId={id} params={{ range: '24h' }} graphs={G
 </script>
 
 <p class="note">
-	Inbound is a solid line over a light fill; outbound is dashed. Shaded stretches are quality
-	markers; a break in a line is missing data, never zero.
+	Inbound is a solid line and outbound a dashed one. In a long window each line is the average of a
+	step of time, and the thin line above it is the highest value in that step. Shaded stretches are
+	quality markers; a break in a line is missing data, never zero.
 </p>
 {#each missing as m (m.kind)}
 	<p class="note" data-testid="no-numbers">{m.says}</p>

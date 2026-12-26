@@ -15,6 +15,10 @@ the page's plot area and window (`pageGraph`, E.58 #13), and its heading
 names the unit. With no moment marked, the key shows the newest measured values,
 with their time once they are older than one poll interval (E.58 #19).
 
+In a window whose steps are longer than one poll, a full graph draws the peak of each step as a thin
+line over the average, and its key and its slider say both (E.72). A card and a row keep the average
+alone.
+
 Example: `<TimeSeriesChart view={graph} height={260} />`
 -->
 <script lang="ts">
@@ -23,6 +27,8 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	import { formatInstant, knownZone } from '#lib/format/time.ts';
 	import { pageCursor } from '#lib/state/page-cursor.svelte.ts';
 	import { newestText, oldText, sharedTime } from './newest.ts';
+	import { PAIR, bothText, hasPeaks, newestBoth, pairText, peakColumn } from './peak.ts';
+	import { isPercentile } from './percentile.ts';
 	import { atNewest, nearestSample, pageGraph } from './page-graph.ts';
 	import { PLOT_LEFT, timeSpan } from './plot-area.ts';
 	import { plotRoom } from './plot-room.ts';
@@ -31,7 +37,15 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	import { alignSeries, formatValue, shadedBands, unitOf } from './series.ts';
 	import { sparkText } from './spark.ts';
 	import { readPalette } from './palette.ts';
-	import { bandHook, seriesStyle, timeAxis, zonedDate } from './uplot-options.ts';
+	import {
+		bandHook,
+		peakBands,
+		peakStyle,
+		peakToggle,
+		seriesStyle,
+		timeAxis,
+		zonedDate
+	} from './uplot-options.ts';
 
 	interface Props {
 		view: GraphView;
@@ -41,6 +55,8 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		spark?: boolean;
 		/** Draw the capacity lines, extending the scale to them (12.6). */
 		showReferences?: boolean;
+		/** Draw the 95th percentile of the window (E.72). */
+		showPercentile?: boolean;
 		/** The graph's name on the page's slider. */
 		name?: string;
 		/** Whose graph it is, where a page has several of one name. */
@@ -61,6 +77,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		compact = false,
 		spark = false,
 		showReferences = false,
+		showPercentile = false,
 		name = view.kind,
 		subject = '',
 		axis = [],
@@ -82,7 +99,14 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		onPage && units.length === 1 ? sharedTime(view.series, view.generated_at, zone) : ''
 	);
 	const refs = $derived(
-		showReferences ? view.references.map((r) => ({ ...r, value: r.value / view.unit.divisor })) : []
+		view.references
+			.filter((r) => (isPercentile(r.kind) ? showPercentile : showReferences))
+			.map((r) => ({ ...r, value: r.value / view.unit.divisor }))
+	);
+	const peaks = $derived(!compact && !spark && view.series.some(hasPeaks));
+	/** The peaks of each series. They come first in the chart, so each average is drawn over them. */
+	const tops = $derived(
+		peaks ? view.series.map((s) => peakColumn(s, unitOf(s, view.unit).divisor, aligned.xs)) : []
 	);
 
 	/**
@@ -95,11 +119,17 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	function keyed(s: Series, i: number): uPlot.Series {
 		const { display } = unitOf(s, view.unit);
 		const old = oldText(s, view.generated_at, zone);
-		const value = (u: uPlot, v: number | null) => {
-			if (v == null || !atNewest(u)) return formatValue(v, display);
-			return once ? formatValue(v, '').trim() : `${formatValue(v, display)}${old}`;
+		const say = (v: number | null, idx: number | null, unit: string) => {
+			if (!peaks) return formatValue(v, unit).trim();
+			const peak = tops[i]?.[idx ?? -1];
+			// The heading has the unit, and the key's first words say which value is which.
+			return onPage ? pairText(v, peak) : bothText(v, peak, unit);
 		};
-		return { ...seriesStyle(s, i, positions, palette), value };
+		const value = (u: uPlot, v: number | null, _series: number, idx: number | null) => {
+			if (v == null || !atNewest(u)) return say(v, idx, display);
+			return once ? say(v, idx, '') : `${say(v, idx, display)}${old}`;
+		};
+		return { ...seriesStyle(s, i, positions, palette, peaks), value };
 	}
 
 	const options = $derived.by((): Omit<uPlot.Options, 'width'> => {
@@ -134,24 +164,35 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 			series: [
 				// The page's slider names a marked moment, once for all graphs.
 				onPage
-					? { label: 'At', class: 'u-spare', value: (u) => (atNewest(u) ? once : '') }
+					? {
+							label: peaks ? PAIR : 'At',
+							class: peaks ? 'u-words' : 'u-spare',
+							value: (u) => (atNewest(u) && once ? `${peaks ? 'at ' : ''}${once}` : '')
+						}
 					: { value: (_u, v) => (v == null ? '—' : formatInstant(new Date(v * 1000), zone)) },
+				...(peaks ? view.series.map((s, i) => peakStyle(s, i, palette)) : []),
 				...view.series.map(keyed)
 			],
+			...(peaks ? { bands: peakBands(view.series, palette) } : {}),
 			hooks: {
+				setSeries: peaks ? [peakToggle(view.series.length)] : [],
 				drawClear: [bandHook(shadedBands(view.series), palette, !spark)],
 				draw: refs.length > 0 ? [referenceHook(refs, palette)] : []
 			}
 		};
 	});
 
-	const data = $derived([aligned.xs, ...aligned.ys] as uPlot.AlignedData);
+	const data = $derived([aligned.xs, ...tops, ...aligned.ys] as uPlot.AlignedData);
 
 	/** The newest measured value of every series, in words. */
 	const newest = $derived(
 		view.series
 			.map((s) => {
-				const text = newestText(s, unitOf(s, view.unit), view.generated_at, zone);
+				const unit = unitOf(s, view.unit);
+				const both = peaks ? newestBoth(s, unit) : null;
+				const text = both
+					? `${both}${oldText(s, view.generated_at, zone)}`
+					: newestText(s, unit, view.generated_at, zone);
 				return `${s.label} ${text ?? 'no data'}`;
 			})
 			.join(', ')
@@ -165,8 +206,11 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	 */
 	function readout(i: number): string {
 		const values = view.series.map((s, k) => {
-			const v = aligned.ys[k]?.[onPage ? nearestSample({ data }, k + 1, i) : i];
-			return `${s.label} ${v === undefined ? 'no sample' : v === null ? 'no data (gap)' : formatValue(v, unitOf(s, view.unit).display)}`;
+			const at = onPage ? nearestSample({ data }, tops.length + k + 1, i) : i;
+			const v = aligned.ys[k]?.[at];
+			if (v == null) return `${s.label} ${v === undefined ? 'no sample' : 'no data (gap)'}`;
+			const { display } = unitOf(s, view.unit);
+			return `${s.label} ${peaks ? bothText(v, tops[k]?.[at], display) : formatValue(v, display)}`;
 		});
 		return values.join(', ');
 	}
@@ -207,3 +251,28 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	onpoint={compact ? point : undefined}
 	moment={at === null ? null : formatInstant(new Date(at * 1000), zone)}
 />
+
+<style>
+	/* The first words of a key whose graph has peaks (E.72): they have no line of their own. */
+	:global(.u-words .u-marker),
+	:global(.u-words .u-value:empty) {
+		display: none;
+	}
+	:global(.headed) {
+		container-type: inline-size;
+	}
+	/* A key beside its heading keeps to one line. In a narrow graph the words "Average / peak" give way:
+	   the wide graph above has them, and a screen reader still reads them here. */
+	@media (min-width: 40.01rem) {
+		@container (max-width: 48rem) {
+			:global(.headed .u-words > th) {
+				position: absolute;
+				overflow: hidden;
+				width: 1px;
+				height: 1px;
+				clip-path: inset(50%);
+				white-space: nowrap;
+			}
+		}
+	}
+</style>

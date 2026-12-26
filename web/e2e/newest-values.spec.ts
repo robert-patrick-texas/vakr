@@ -70,7 +70,7 @@ test.beforeEach(async ({ page }) => signIn(page));
 for (const seconds of [5, 35, 59])
 	test(`E.58 #19: ${seconds} s after a sample the key has the current values`, async ({ page }) => {
 		await setClock(page, { seconds });
-		await page.goto(`/interfaces/${fixtures().interfaces['core1/Gi0/0/2']}?view=three`);
+		await page.goto(`/interfaces/${fixtures().interfaces['core1/Gi0/0/2']}?view=three&range=6h`);
 		await settled(page);
 		await expect(page.locator('[data-graph="traffic"] .u-legend')).toContainText(
 			/Inbound \(east\)\s*[\d.]+ Mbit\/s/
@@ -88,7 +88,7 @@ for (const [seconds, what] of [
 	test(`E.58 #19, invariant 2: when ${what}, each value has its time`, async ({ page }) => {
 		await page.setViewportSize({ width: 1265, height: 640 });
 		await setClock(page, { seconds });
-		await page.goto(`/interfaces/${fixtures().interfaces['core1/Gi0/0/2']}?view=three`);
+		await page.goto(`/interfaces/${fixtures().interfaces['core1/Gi0/0/2']}?view=three&range=6h`);
 		await settled(page);
 		const key = page.locator('[data-graph="traffic"] .u-legend');
 		// The values are from one sample, so the key says the time once, and no key gets a second line.

@@ -10,7 +10,8 @@ zone line names the display zone and the site's zone. A marker stretch that
 several series share is listed once, with the API's reason, so a gap is
 explained instead of looking like zero. The table gives exact values for
 keyboard and screen-reader users; missing points are counted, never averaged
-in as zero. On a narrow screen the table scrolls in a named box that the
+in as zero. The lowest and the highest value are measured ones, and not averages of a step; the highest
+has its time (E.72). On a narrow screen the table scrolls in a named box that the
 keyboard can reach, so the page never scrolls sideways (UI-011). Exports are
 the API's bounded CSV and JSON files for the same window.
 
@@ -39,6 +40,8 @@ Example: `<GraphDetails graphs={[{ key: 'traffic', title: 'Traffic', series, uni
 <script lang="ts">
 	import { formatInstant, zoneLabel } from '#lib/format/time.ts';
 	import { scrollRegion } from '#lib/state/kiosk-context.ts';
+	import { extreme, whenText, type Peak } from './peak.ts';
+	import { measuredText } from './percentile.ts';
 	import { MARKER_LETTER } from './uplot-options.ts';
 	import { formatValue, resolutionText, sharedBands, summarize, unitOf } from './series.ts';
 
@@ -47,6 +50,19 @@ Example: `<GraphDetails graphs={[{ key: 'traffic', title: 'Traffic', series, uni
 	}
 
 	const { graphs }: Props = $props();
+
+	/**
+	 * Say when the highest value was: the time of its poll, or the step that holds it.
+	 *
+	 * @param peak - The highest value.
+	 * @returns Such as `in the 2 h from 2026-12-24 14:00`.
+	 */
+	function whenOf(peak: Peak): string {
+		return whenText(peak, (iso) => {
+			const text = formatInstant(iso, zone);
+			return peak.step === null ? text : text.slice(0, 16);
+		});
+	}
 	const window = $derived(graphs[0]?.window);
 	const zone = $derived(window?.timezone ?? 'UTC');
 	const several = $derived(graphs.length > 1);
@@ -54,10 +70,24 @@ Example: `<GraphDetails graphs={[{ key: 'traffic', title: 'Traffic', series, uni
 		graphs.flatMap((g) =>
 			g.series.map((s) => {
 				const unit = g.unitFor?.(s) ?? unitOf(s, g.unit);
-				return { ...summarize(s, unit), display: unit.display, key: g.key, title: g.title };
+				const scaled = (value?: number | null) =>
+					formatValue(value == null ? null : value / unit.divisor, unit.display);
+				const highest = extreme(s, 'high');
+				return {
+					...summarize(s, unit),
+					...{ display: unit.display, key: g.key, title: g.title },
+					min: scaled(extreme(s, 'low')?.value),
+					max: scaled(highest?.value),
+					maxAt: highest ? whenOf(highest) : '—',
+					p95: s.p95?.value == null ? '—' : `${scaled(s.p95.value)} (${measuredText(s)})`
+				};
 			})
 		)
 	);
+	const reasons = $derived([
+		...new Set(graphs.flatMap((g) => g.series.flatMap((s) => s.p95?.reason ?? [])))
+	]);
+	const percentiles = $derived(graphs.some((g) => g.series.some((s) => s.p95)));
 	const resolution = $derived.by(() => {
 		const each = graphs.flatMap((g) =>
 			g.series.map((s) => ({ of: s.label, says: resolutionText(s.resolutions) }))
@@ -115,6 +145,8 @@ Example: `<GraphDetails graphs={[{ key: 'traffic', title: 'Traffic', series, uni
 						<th scope="col" class="num">Min</th>
 						<th scope="col" class="num">Mean</th>
 						<th scope="col" class="num">Max</th>
+						<th scope="col">Max at</th>
+						{#if percentiles}<th scope="col" class="num">95th percentile</th>{/if}
 						<th scope="col" class="num">Points (missing)</th>
 					</tr>
 				</thead>
@@ -125,15 +157,24 @@ Example: `<GraphDetails graphs={[{ key: 'traffic', title: 'Traffic', series, uni
 							<th scope="row">{s.label}</th>
 							<td class="num">{formatValue(s.last, s.display)}</td>
 							<td>{formatInstant(s.lastAt, zone)}</td>
-							<td class="num">{formatValue(s.min, s.display)}</td>
+							<td class="num">{s.min}</td>
 							<td class="num">{formatValue(s.mean, s.display)}</td>
-							<td class="num">{formatValue(s.max, s.display)}</td>
+							<td class="num">{s.max}</td>
+							<td>{s.maxAt}</td>
+							{#if percentiles}<td class="num">{s.p95}</td>{/if}
 							<td class="num">{s.points} ({s.missing})</td>
 						</tr>
 					{/each}
 				</tbody>
 			</table>
 		</div>
+		{#if percentiles}
+			<p class="muted note" data-testid="percentile-note">
+				The 95th percentile is of the 15-minute averages of the whole window. A bill often takes
+				5-minute averages, which usually give a slightly higher figure.
+				{#each reasons as reason (reason)}No figure: {reason}.{/each}
+			</p>
+		{/if}
 		{#if exported.length > 0}
 			<p class="exports" data-testid="downloads">
 				Download this window:

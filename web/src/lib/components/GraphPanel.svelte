@@ -6,7 +6,9 @@ It fetches the graph for the page's range and draws it on the page's plot area a
 cursor. Its heading names the unit, and its legend the values. A graph the API
 cannot compute (no telemetry, or utilization without a capacity) says why
 instead of drawing nothing. Traffic graphs can show the capacity line, or one
-for each direction when they differ (12.6). The dropped packets have a small graph
+for each direction when they differ (12.6). Traffic and use can show the 95th percentile of the
+window, with its figures beside the box (E.72): the page holds that choice, so one box switches both
+graphs. The dropped packets have a small graph
 of their own under the errors (E.57 #14, E.58 #15).
 `InterfaceNumbers` has the numbers of all graphs, once.
 
@@ -16,6 +18,8 @@ Example: `<GraphPanel interfaceId={id} kind="traffic" params={{ range: '24h' }} 
 	import { createQuery } from '@tanstack/svelte-query';
 	import type { GraphKind, GraphView } from '#lib/api/types.ts';
 	import ErrorsChart from '#lib/charts/ErrorsChart.svelte';
+	import { legendLines } from '#lib/charts/legend-lines.ts';
+	import { isPercentile, percentileText } from '#lib/charts/percentile.ts';
 	import { splitDrops, unitOf } from '#lib/charts/series.ts';
 	import TimeSeriesChart from '#lib/charts/TimeSeriesChart.svelte';
 	import { interfaceGraphQuery, type GraphParams } from '#lib/query/reads-history.ts';
@@ -29,10 +33,26 @@ Example: `<GraphPanel interfaceId={id} kind="traffic" params={{ range: '24h' }} 
 		title: string;
 		/** Of the drawing; for the errors, of both graphs. */
 		height?: number;
+		/** Show the 95th percentile. */
+		percentile?: boolean;
+		/** Hears a person switch it. */
+		onPercentile?: (show: boolean) => void;
 	}
 
-	const { interfaceId, kind, params, title, height = 190 }: Props = $props();
+	const {
+		interfaceId,
+		kind,
+		params,
+		title,
+		height = 190,
+		percentile = false,
+		onPercentile
+	}: Props = $props();
 	let references = $state(false);
+	/** What the key takes beyond one line, which the drawing gives up: nothing under it moves. */
+	let extra = $state(0);
+	/** Of a drawing on a phone, where a key has several lines. */
+	const LEAST = 100;
 	const query = createQuery(() => interfaceGraphQuery(interfaceId, kind, params));
 	const shown = $derived(
 		pageState(query, {
@@ -73,14 +93,37 @@ Example: `<GraphPanel interfaceId={id} kind="traffic" params={{ range: '24h' }} 
 				{#if kind === 'errors'}
 					<ErrorsChart {view} {height} />
 				{:else}
-					<TimeSeriesChart {view} {height} showReferences={references} name={title} />
+					<div {@attach legendLines((px) => (extra = px))}>
+						<TimeSeriesChart
+							{view}
+							height={Math.max(height - extra, LEAST)}
+							showReferences={references}
+							showPercentile={percentile}
+							name={title}
+						/>
+					</div>
 				{/if}
-				{#if view.references.length > 0}
-					<label class="refs">
-						<input type="checkbox" bind:checked={references} /> Show
-						{view.references.map((r) => r.label).join(' and ')}
-					</label>
-				{/if}
+				{const capacity = $derived(view.references.filter((r) => !isPercentile(r.kind)))}
+				{const figures = $derived(percentileText(view))}
+				<div class="choices refs">
+					{#if capacity.length > 0}
+						<label>
+							<input type="checkbox" bind:checked={references} /> Show
+							{capacity.map((r) => r.label).join(' and ')}
+						</label>
+					{/if}
+					{#if figures !== null && onPercentile}
+						<span>
+							<label>
+								<input
+									type="checkbox"
+									checked={percentile}
+									onchange={(e) => onPercentile(e.currentTarget.checked)}
+								/> Show the 95th percentile
+							</label>{#if percentile}: <span data-testid="percentile">{figures}</span>{/if}
+						</span>
+					{/if}
+				</div>
 				{const quiet = $derived(kind === 'errors' ? quietWords(view) : null)}
 				{#if quiet}<p class="muted refs" data-testid="errors-words">{quiet}</p>{/if}
 			{/if}
@@ -98,6 +141,11 @@ Example: `<GraphPanel interfaceId={id} kind="traffic" params={{ range: '24h' }} 
 		height: 1.5rem;
 		margin: 0;
 		line-height: 1.5rem;
+	}
+	.choices {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 1.2rem;
 	}
 	.refs {
 		margin: 0;

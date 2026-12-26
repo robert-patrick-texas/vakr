@@ -10,6 +10,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { colours, luminance, over } from './contrast.js';
 
 const COPY = new URL('../static/themes/', import.meta.url);
 const SOURCE = new URL('../src/', import.meta.url);
@@ -42,6 +43,12 @@ const WORDS = {
 	'--header-ink-secondary': HEADER
 };
 
+/** The lines whose peaks a graph draws thinly, at the opacity in `uplot-options.ts` (E.72). */
+const PEAKS = ['in', 'out', 'error-in', 'error-out', 'drop-in', 'drop-out'];
+const PEAK_ALPHA = /PEAK_ALPHA = ([\d.]+)/.exec(
+	readFileSync(new URL('lib/charts/uplot-options.ts', SOURCE), 'utf8')
+)?.[1];
+
 /** Each edge, mark and line that must be seen, and what is beside it: 3 to 1 (WCAG 1.4.11). */
 const EDGES = {
 	'--edge-control': PLAIN,
@@ -60,6 +67,7 @@ const EDGES = {
 			...['latency-1', 'latency-2']
 		].map((line) => [`--series-${line}`, ['--page', '--surface']])
 	),
+	...Object.fromEntries(PEAKS.map((line) => [`--peak-${line}`, ['--page', '--surface']])),
 	...Object.fromEntries([1, 2, 3, 4].map((n) => [`--loss-scale-${n}`, ['--page', '--surface']])),
 	'--header-edge-control': HEADER,
 	'--header-ink': HEADER
@@ -82,51 +90,17 @@ function declared(css) {
  * Read one theme of the copy.
  *
  * @param id - The theme.
- * @returns Values by variable.
+ * @returns Values by variable, with `--peak-in` and the others that a graph makes of them.
  */
 function readTheme(id) {
 	const css = readFileSync(new URL('themes.css', COPY), 'utf8');
 	const block = new RegExp(`\\[data-theme="${id}"\\]\\s*\\{([^}]*)\\}`).exec(css);
-	return declared(block?.[1] ?? '');
-}
-
-/**
- * Read each colour of a value: one for a colour, several for a gradient.
- *
- * @param value - A theme's value.
- * @returns Red, green, blue (0 to 255) and opacity.
- */
-function colours(value) {
-	return [...value.matchAll(/#([0-9a-f]{6})\b|rgba?\(([^)]+)\)/gi)].map(([, hex, rgb]) =>
-		hex
-			? [0, 2, 4].map((at) => parseInt(hex.slice(at, at + 2), 16)).concat(1)
-			: rgb.split(',').map(Number)
-	);
-}
-
-/**
- * Lay a colour over an opaque one.
- *
- * @param top - Red, green, blue and opacity.
- * @param under - The opaque colour.
- * @returns The colour that is seen.
- */
-function over(top, under) {
-	const alpha = top[3] ?? 1;
-	return under.slice(0, 3).map((c, i) => top[i] * alpha + c * (1 - alpha));
-}
-
-/**
- * Say how light a colour is (WCAG 2.2, relative luminance).
- *
- * @param colour - Red, green and blue.
- * @returns 0 to 1.
- */
-function luminance(colour) {
-	const [r, g, b] = colour.map((c) =>
-		c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4
-	);
-	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+	const theme = declared(block?.[1] ?? '');
+	for (const line of PEAKS) {
+		const [colour] = colours(theme.get(`--series-${line}`));
+		theme.set(`--peak-${line}`, `rgba(${colour.slice(0, 3)}, ${PEAK_ALPHA})`);
+	}
+	return theme;
 }
 
 /**

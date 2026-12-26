@@ -19,7 +19,13 @@ came from a list.
 	import { createQuery } from '@tanstack/svelte-query';
 	import { masterZone } from '#lib/api/session.svelte.ts';
 	import type { InterfaceDetail, Reading } from '#lib/api/types.ts';
-	import { peakUse } from '#lib/charts/peak.ts';
+	import { peakUse, whenText } from '#lib/charts/peak.ts';
+	import {
+		PERCENTILE_CHOICES,
+		PERCENTILE_KEY,
+		showsPercentile,
+		type PercentileChoice
+	} from '#lib/charts/percentile.ts';
 	import { alignSeries } from '#lib/charts/series.ts';
 	import StatusTimeline from '#lib/charts/StatusTimeline.svelte';
 	import TimeBar from '#lib/charts/TimeBar.svelte';
@@ -83,6 +89,15 @@ came from a list.
 		traffic.data ? alignSeries(traffic.data.series, traffic.data.unit).xs : []
 	);
 	const peak = $derived(peakUse(use.data));
+	let percentile = $state<PercentileChoice>(keptChoice(PERCENTILE_KEY, PERCENTILE_CHOICES, 'auto'));
+	/** One choice for the traffic and the use, whichever box a person takes (E.72). */
+	const level = $derived({
+		percentile: traffic.data ? showsPercentile(percentile, traffic.data.window) : false,
+		onPercentile: (show: boolean) => {
+			percentile = show ? 'on' : 'off';
+			keepChoice(PERCENTILE_KEY, percentile);
+		}
+	});
 	const timeline = createQuery(() => timelineQuery(id, params));
 	const shown = $derived(pageState(query));
 	const timelineShown = $derived(
@@ -121,9 +136,7 @@ came from a list.
 					? { text: usePercent(peak.value), value: peak.value, reason: null, stale: false }
 					: { ...none, reason: noteOf(pageState(use), (v) => v.reason ?? 'no use in this window') },
 				note: peak
-					? `${peak.direction}, ${shortInstant(peak.at, zone, new Date(d.generated_at), true)}${
-							peak.bucket ? `, ${peak.bucket / 60} min mean` : ''
-						}`
+					? `${peak.direction}bound, ${whenText(peak, (at) => shortInstant(at, zone, new Date(d.generated_at), true))}`
 					: ''
 			},
 			{ name: 'Errors in / out', reading: c?.errors ?? none, note: 'since last sample' },
@@ -179,7 +192,14 @@ came from a list.
 			<section aria-label="Graphs">
 				<TimeBar {range} {zone} {times} onChange={(next) => navigate(next, null)} />
 				{#if view === 'three'}
-					<GraphPanel interfaceId={id} kind="traffic" {params} title="Traffic" height={136} />
+					<GraphPanel
+						interfaceId={id}
+						kind="traffic"
+						{params}
+						title="Traffic"
+						height={136}
+						{...level}
+					/>
 					<div class="pair">
 						<GraphPanel
 							interfaceId={id}
@@ -187,6 +207,7 @@ came from a list.
 							{params}
 							title="Use of capacity"
 							height={176}
+							{...level}
 						/>
 						<GraphPanel interfaceId={id} kind="errors" {params} title="Errors" height={176} />
 					</div>
@@ -198,7 +219,7 @@ came from a list.
 						onChoose={(next) => (main = next)}
 					/>
 					{#each MAIN.filter(([kind]) => kind === main) as [kind, title] (kind)}
-						<GraphPanel interfaceId={id} {kind} {params} {title} height={190} />
+						<GraphPanel interfaceId={id} {kind} {params} {title} height={190} {...level} />
 					{/each}
 					<GraphPanel interfaceId={id} kind="errors" {params} title="Errors" height={200} />
 				{/if}

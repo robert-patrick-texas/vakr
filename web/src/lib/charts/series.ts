@@ -213,9 +213,8 @@ export interface Summary {
 	label: string;
 	points: number;
 	missing: number;
-	min: number | null;
+	/** The mean of the points; `peak.ts` has the lowest and the highest measured value. */
 	mean: number | null;
-	max: number | null;
 	last: number | null;
 	lastAt: string | null;
 }
@@ -245,9 +244,7 @@ export function summarize(series: Series, unit: Unit): Summary {
 		label: series.label,
 		points: series.points.length,
 		missing: series.points.length - values.length,
-		min: has ? Math.min(...values) : null,
 		mean: has ? values.reduce((a, b) => a + b, 0) / values.length : null,
-		max: has ? Math.max(...values) : null,
 		last,
 		lastAt
 	};

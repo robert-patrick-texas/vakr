@@ -229,8 +229,9 @@ const PAGES: LaptopPage[] = [
 	},
 	{
 		name: 'an interface opened from a list, with a reading that is 80 seconds old',
+		// Single polls: a key with an average and a peak has no unit, and fits one line (E.72).
 		path: () =>
-			`/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}?view=three&from=%2Finterfaces`,
+			`/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}?view=three&range=6h&from=%2Finterfaces`,
 		before: oldReadings,
 		bands: [
 			{ what: 'the errors graph', find: graph('errors'), to: 640 },

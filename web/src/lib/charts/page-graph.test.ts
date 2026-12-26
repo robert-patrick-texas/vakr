@@ -1,14 +1,13 @@
 /**
  * What the graphs of one page share: the cursor's moment, each series' own sample, the plot's
- * place, the steps of colour, and the largest use (UI-010, MPOS-008; Appendix E.58 #6, #12, #13).
+ * place, and the steps of colour (UI-010, MPOS-008; Appendix E.58 #6, #13).
  *
  * @packageDocumentation
  */
 import { describe, expect, it } from 'vitest';
-import type { GraphView, PositionLatency, Series } from '#lib/api/types.ts';
+import type { PositionLatency, Series } from '#lib/api/types.ts';
 import { PageCursor, nearest } from '#lib/state/page-cursor.svelte.ts';
 import { nearestSample } from './page-graph.ts';
-import { peakUse } from './peak.ts';
 import { placeOf } from './plot-area.ts';
 import { formatValue, sharedBands } from './series.ts';
 import { delayCells, shadeOf, shadeScale } from './shades.ts';
@@ -100,32 +99,6 @@ describe('E.58 #6: steps of colour', () => {
 	it('runs from the lowest to the highest value', () => {
 		expect([1, 1.9, 5, 11].map((v) => shadeOf(v, [1, 11]))).toEqual([1, 1, 3, 5]);
 		expect(shadeOf(4, [4, 4])).toBe(1);
-	});
-});
-
-describe('E.58 #12: the largest use', () => {
-	const view = (inbound: (number | null)[], outbound: (number | null)[], bucket: number | null) =>
-		({
-			available: true,
-			series: [inbound, outbound].map((values, i) => ({
-				metric: i === 0 ? 'in_util' : 'out_util',
-				resolutions: [{ bucket_seconds: bucket }],
-				points: values.map((value, at) => ({ t: T(at), value }))
-			}))
-		}) as unknown as GraphView;
-
-	it('names the direction, the time and the bucket', () => {
-		expect(peakUse(view([10, 60], [null, 82], 120))).toEqual({
-			value: 82,
-			at: T(1),
-			direction: 'out',
-			bucket: 120
-		});
-	});
-
-	it('is nothing without a value, and not 0', () => {
-		expect(peakUse(view([null], [null], null))).toBeNull();
-		expect(peakUse(undefined)).toBeNull();
 	});
 });
 

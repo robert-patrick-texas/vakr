@@ -4,7 +4,7 @@
  *
  * axe-core checks WCAG 2.0 to 2.2 A and AA rules on every main page, in the
  * light and the dark theme and with reduced motion (`themes-a11y.spec.ts` has
- * the other five themes). The keyboard test walks the skip link, the
+ * the other themes). The keyboard test walks the skip link, the
  * navigation, and a sortable header. WEB-T09 checks that
  * every status has an icon and words, and that no two meanings share an
  * icon, so the state reads in grayscale and for colour-blind users.

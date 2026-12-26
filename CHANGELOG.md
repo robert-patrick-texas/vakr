@@ -4,9 +4,9 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
-## Unreleased
+## 0.23.0 - 2026-12-26
 
-The lists of interfaces, the WAN circuits, the custom pages and the first overview of a minute answer faster, above all on a large network with many unused ports. The graphs have new colours, the peak of each step, a 95th percentile, and a drawing of the latency in the style of SmokePing, and two new themes are for colorblind readers. One small migration of the telemetry runs at this update.
+The graphs show more: the peak of each step, a 95th percentile, and the latency in the style of SmokePing, in new colours and with two themes for colorblind readers. The lists of interfaces, the WAN circuits, the custom pages and the first overview of a minute answer faster, above all on a large network with many unused ports. One small migration of the telemetry runs at this update.
 
 ### New
 
@@ -32,6 +32,7 @@ The lists of interfaces, the WAN circuits, the custom pages and the first overvi
 - **The graphs of the WAN circuits, and every other graph, find their newest results at once** (DASH-010, Appendix E.69 decision 1). Each graph read the last 17 minutes of all ports. In a test with 78,000 interfaces the WAN page took 7 to 9 s in a browser, and takes about 1 s now.
 - **The first overview of each minute answers faster** (DASH-003, DASH-004, Appendix E.68). The rankings run beside the rest of the overview. In the same test it took 4.3 s, and takes 2.2 s now.
 - **A damaged result no longer hides the values of a whole list** (UI-006, Appendix E.69 decision 6). In the order of traffic or of use, only the page of the list that shows the damaged port now says "unavailable" and why. Before, one such result anywhere in the list did this on every page.
+- **Updates** (TOOLS-002): eslint-plugin-jsdoc 65.10.3 (65.10.1), for the lint of the web UI.
 
 ### Fixed
 
@@ -48,6 +49,7 @@ The lists of interfaces, the WAN circuits, the custom pages and the first overvi
 - **One migration runs at the update** (Appendix E.69): `0008_port_newest.sql` adds an index and two small tables to the telemetry. It is additive, so a rollback needs nothing.
 - **The collector builds the new rows at each start.** Polling does not wait for it, and the results stand in the spool until the build has ended. That is a moment on a small network, and some seconds or more on a large one. If the build fails, it says so in its log (`telemetry.newest_failed`), goes on collecting, and every answer stays right.
 - **vakr does a little more work for each result,** to keep the index and the rows. In a test with 100 devices and 1,600 interfaces it writes a minute of results in 0.07 s, where it took 0.04 s. With 78,000 interfaces it takes 3.4 s, where it took 2.1 s.
+- **TypeScript 7.1.2 is held back; the web UI stays on TypeScript 6.0.3** (TOOLS-004, first recorded 2026-10-27, last tested 2026-12-22). With 7.1.2, vakr's lint and the generation of its API types fail. It is tested again when TypeScript publishes its next release, or when one of the tools behind them moves.
 
 ## 0.22.0 - 2026-12-25
 

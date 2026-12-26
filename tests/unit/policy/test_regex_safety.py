@@ -136,6 +136,9 @@ def test_catastrophic_shapes_are_rejected(pattern: str, reason: str) -> None:
 def test_rejected_shape_really_is_slow() -> None:
     """The analysis is not hypothetical: ``(a+)+b`` doubles its time per character.
 
+    Six more characters are 64 times the work. The thread's own processor time counts, not the
+    time of day, and the least of five runs: another process on the host can only add to a run.
+
     Args:
         None
 
@@ -145,13 +148,30 @@ def test_rejected_shape_really_is_slow() -> None:
     Raises:
         None
     """
-    compiled = re.compile(r"(a+)+b")
-    timings = []
-    for length in (14, 18):
-        start = time.perf_counter()
-        compiled.fullmatch("a" * length)
-        timings.append(time.perf_counter() - start)
-    assert timings[1] > timings[0] * 4
+
+    def least(pattern: str, length: int) -> float:
+        """Measure the shortest run of a match that fails at its last character.
+
+        Args:
+            pattern: The regular expression.
+            length: Characters of the text.
+
+        Returns:
+            float: Seconds of this thread's processor time.
+
+        Raises:
+            None
+        """
+        compiled, text, runs = re.compile(pattern), "a" * length, []
+        for _ in range(5):
+            start = time.thread_time()
+            compiled.fullmatch(text)
+            runs.append(time.thread_time() - start)
+        return min(runs)
+
+    short, long = least(r"(a+)+b", 14), least(r"(a+)+b", 20)
+    assert long > short * 8
+    assert long > least(r"a+b", 20) * 1000  # the accepted form of the same rule
 
 
 def test_invalid_and_deep_patterns_report_a_reason() -> None:

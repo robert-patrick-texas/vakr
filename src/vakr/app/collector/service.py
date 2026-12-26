@@ -42,7 +42,7 @@ from vakr.app.collector.discovery_start import remember_reads
 from vakr.app.collector.icmp_step import CollectorIcmpStep
 from vakr.app.collector.maintenance import RollupHook, TelemetryUpkeep
 from vakr.app.collector.metrics_loop import metrics_loop
-from vakr.app.collector.newest_build import after, build_newest
+from vakr.app.collector.newest_build import NewestBuild, after
 from vakr.app.collector.operations import OperationWatcher
 from vakr.app.collector.pipeline import SpoolPump
 from vakr.app.collector.plans import PlanBook
@@ -74,7 +74,7 @@ class CollectorService:
     """The running collector; one per process and collector identity (6.2).
 
     Attributes:
-        parts, newest: What the preflight opened; the build that telemetry writes wait for.
+        parts, build, newest: What the preflight opened; the build that writes wait for; its task.
         scheduler, discovery, ingester, pump, upkeep, replanner, operations: The parts at work.
         plans, baselines, tally: Shared working state.
         resources: Reads the CPU and memory of each health report.
@@ -124,8 +124,7 @@ class CollectorService:
         name = parts.scheduler.rule.collector_name
         self.discovery = ManualDiscoveryRunner(parts.inventory, parts.snmp_factory, self.plans,
                                                clock, self.timings, name)  # fmt: skip
-        self.discovery.config = parts.snmp
-        self.discovery.credentials = parts.provider.summary
+        self.discovery.config, self.discovery.credentials = parts.snmp, parts.provider.summary
         self.replanner = Replanner(parts.inventory, self.scheduler, self.discovery, self.plans,
                                    self.baselines, parts.uow_factory, clock,
                                    self.timings.poll_interval_override_s)  # fmt: skip
@@ -136,6 +135,7 @@ class CollectorService:
         job = rollups if rollups is not None else hourly_jobs(parts, clock, self.ingester)
         projector = collector_projector(parts, clock, self.ingester)
         self.upkeep = TelemetryUpkeep(parts.telemetry, clock, self.timings, job, projector)
+        self.build = NewestBuild(parts.telemetry, clock)
         self.failed = self.exit_code = None
         self._stop, self.loops_stop, self.reloads = asyncio.Event(), asyncio.Event(), set()
         self._reloading = asyncio.Lock()
@@ -204,7 +204,7 @@ class CollectorService:
         Raises:
             None
         """
-        self.newest = asyncio.create_task(build_newest(self.parts.telemetry))  # E.69 #4
+        self.newest = asyncio.create_task(self.build.run())  # E.69 #4
         await self.ingester.start(after=self.newest)
         await remember_reads(self.parts.inventory, self.parts.uow_factory, self.discovery)
         try:

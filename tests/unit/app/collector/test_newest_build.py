@@ -26,6 +26,7 @@ from tests.unit.adapters.sqlite.telemetry.telemetry_testkit import raw
 from vakr.adapters.sqlite.telemetry import TELEMETRY_FILE, SqliteTelemetry, SqliteTelemetryStore
 from vakr.app.collector import observation_loop
 from vakr.app.collector import service as service_module
+from vakr.app.collector.problems import read_trouble
 from vakr.app.collector.service import CollectorService
 from vakr.app.collector.timings import ServiceTimings
 from vakr.domain.errors import StorageError
@@ -169,6 +170,23 @@ def _soon(check: Callable[[], bool]) -> Awaitable[bool]:
     return wait_until(holds, 15)
 
 
+def _building(service: CollectorService) -> bool:
+    """Say whether the collector's last report names a build that began before it.
+
+    Args:
+        service: The collector.
+
+    Returns:
+        bool: True during the build.
+
+    Raises:
+        None
+    """
+    report = read_trouble(service.parts.spool.directory)
+    assert report is not None
+    return report.building_us is not None and report.building_us <= report.taken_us
+
+
 @pytest.mark.parametrize("fails", [False, True])
 def test_e69_4_polling_does_not_wait_for_the_build_and_each_writer_does(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, fails: bool
@@ -207,10 +225,12 @@ def test_e69_4_polling_does_not_wait_for_the_build_and_each_writer_does(
         assert await _soon(lambda: "ready" in build.notes and spool.durable_seq >= 5)
         assert sorted(build.notes) == ["build", "ready"]
         assert service.scheduler.snapshot().draining is False
+        assert _building(service) is True  # what `vakr check health` reads (E.73 #2)
         build.go.set()
         assert await _soon(lambda: service.ingester.status.acked_seq >= 5 and "pull" in build.notes
                            and upkeep.passes["retention"] > 0)  # fmt: skip
         assert not any(upkeep.failures.values())
+        assert await _soon(lambda: _building(service) is False)
         service.request_stop()
         return await asyncio.wait_for(run, 20)
 
@@ -261,6 +281,7 @@ def test_e69_4_a_stop_during_the_build_loses_nothing(
         await asyncio.sleep(0.1)
         assert not run.done()
         assert "built" not in build.notes
+        assert _building(service) is False  # polling has ended, so the report names no build
         build.go.set()
         assert await asyncio.wait_for(run, 20) == 0
         assert "pull" not in build.notes

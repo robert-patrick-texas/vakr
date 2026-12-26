@@ -208,8 +208,10 @@ async def report_trouble(
         log_state(state, reasons)
         tally.reported = state
     now_us = to_epoch_us(observation.timestamp)
+    # The last report of a stop names no build: polling has ended, whatever the thread still does.
+    building = None if observation.state is CollectorState.UNAVAILABLE else service.build.since_us
     report = TroubleReport(str(observation.collector_id), now_us, state, reasons,
-                           tuple(tally.problems.latest(now_us)))  # fmt: skip
+                           tuple(tally.problems.latest(now_us)), building)  # fmt: skip
     spool = service.parts.spool
     try:
         await asyncio.to_thread(write_trouble, spool.directory, report, spool.ops)

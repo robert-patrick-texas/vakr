@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from tests.unit.ingest.spool_testkit import COLLECTOR, T0, interface_samples, run
+from vakr.app.collector.problems import TroubleReport, write_trouble
 from vakr.domain.timestamps import to_epoch_us
 from vakr.health.model import Status
 from vakr.health.registry import CHECKS, run_checks
@@ -254,6 +255,96 @@ def test_store007_recent_incident_and_quarantine_warn(node: InstallPaths) -> Non
     assert "1 telemetry-loss incident in 24 h" in result.summary
     assert "(+1 more)" in result.summary
     assert {d.label: d.value for d in result.perfdata}["spool_incidents"] == 1.0
+
+
+def _waiting(paths: InstallPaths, minutes: float) -> None:
+    """Leave results in the spool of a collector that did not stop cleanly.
+
+    Args:
+        paths: The layout.
+        minutes: Age of the results.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    settings = SpoolSettings.defaults(paths.state_dir / "spool").with_values(fsync_records=1)
+    then = SystemClock().now_utc() - timedelta(minutes=minutes)
+
+    async def fill() -> None:
+        """Append the results.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        spool = Spool(settings, COLLECTOR, clock=ManualClock(then))
+        await spool.open()
+        await spool.append(interface_samples(3, start=T0))
+        await spool.close()
+
+    run(fill())
+    save_run_state(_collector_dir(paths), RunState(False, None, 0), FileOps())
+
+
+@pytest.mark.parametrize(
+    ("build", "report", "status", "waiting", "expected", "says", "silent"),
+    [
+        pytest.param(4, 0.5, 5, 4, Status.OK, ("polling goes on", "(4 min)"),
+                     ("behind", "not reporting"), id="build"),
+        pytest.param(16, 0.5, 17, 14, Status.WARNING, ("15 min is the limit", "journalctl"),
+                     ("not reporting",), id="too-long"),
+        pytest.param(4, 3.1, 5, 4, Status.WARNING, ("ingestion behind", "(+1 more)"),
+                     ("builds",), id="stopped-during-the-build"),
+        pytest.param(4, 0.5, 2, 4, Status.WARNING, ("ingestion behind", "(+1 more)"),
+                     ("builds",), id="build-ended"),
+        pytest.param(1, 0.5, 40, 16, Status.WARNING, ("ingestion behind", "builds"),
+                     ("not reporting",), id="starts-again-and-again"),
+        pytest.param(None, 0.5, 5, 4, Status.WARNING, ("ingestion behind", "(+1 more)"),
+                     ("builds",), id="no-build"),
+    ],
+)  # fmt: skip
+def test_e73_2_the_check_names_the_build_and_never_hides_a_stop(
+    node: InstallPaths, build: float | None, report: float, status: float, waiting: float,
+    expected: Status, says: tuple[str, ...], silent: tuple[str, ...],
+) -> None:  # fmt: skip
+    """E.73 #2, OBS-007, SVC-003: a build at the start is no trouble for 15 minutes, a stop is.
+
+    Args:
+        node: The layout.
+        build: Minutes since the build began, if one runs.
+        report: Minutes since the collector's last report.
+        status: Minutes since the ingester's last cycle.
+        waiting: Minutes that the oldest result has waited.
+        expected: The severity.
+        says: What the summary says.
+        silent: What it must not say.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    now = to_epoch_us(SystemClock().now_utc())
+    _waiting(node, waiting)
+    _status(node, taken_us=now - int(status * 60e6))
+    began = None if build is None else now - int(build * 60e6)
+    told = TroubleReport(str(COLLECTOR), now - int(report * 60e6), "healthy", building_us=began)
+    write_trouble(_collector_dir(node), told, FileOps())
+    result = check_spool()
+    assert result.status is expected, result.summary
+    for words in says:
+        assert words in result.summary
+    for words in silent:
+        assert words not in result.summary
 
 
 def test_obs007_ingestion_behind_and_silent_collector_warn(node: InstallPaths) -> None:

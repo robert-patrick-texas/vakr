@@ -8,9 +8,11 @@ The build holds the write lock: about 6 s at 78,000 interfaces with 30 days, and
 for each port and collector that is up and carried no traffic in those days. So polling does not
 wait for it: the results stand in the spool meanwhile. What writes to the telemetry does wait
 (``after``, and ``Ingester.start``): the ingester, the upkeep, and the pull of a partner's results.
+Each health report says since when the build runs, so ``vakr check health`` names it (E.73 #2).
 
 Dependencies:
     asyncio: A worker thread.
+    vakr.ports.clock: When the build began.
 
 Safety:
     A build that fails changes nothing and never stops collection: the reads look through the
@@ -18,8 +20,8 @@ Safety:
     last of all (``shutdown``).
 
 Example:
-    >>> build_newest.__name__
-    'build_newest'
+    >>> NewestBuild.__name__
+    'NewestBuild'
 """
 
 import asyncio
@@ -27,6 +29,9 @@ import logging
 import time
 from collections.abc import Callable, Coroutine
 from typing import Any, Protocol
+
+from vakr.domain.timestamps import to_epoch_us
+from vakr.ports.clock import Clock
 
 _LOG = logging.getLogger(__name__)
 
@@ -49,7 +54,49 @@ class NewestRows(Protocol):
         ...
 
 
-async def build_newest(telemetry: NewestRows) -> None:
+class NewestBuild:
+    """The build of one start, and whether it still runs.
+
+    Attributes:
+        since_us: When it began (epoch microseconds, UTC); ``None`` before and after it.
+    """
+
+    def __init__(self, telemetry: NewestRows, clock: Clock) -> None:
+        """Prepare the build; nothing runs until ``run``.
+
+        Args:
+            telemetry: The telemetry backend.
+            clock: Time source.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        self._telemetry, self._clock = telemetry, clock
+        self.since_us: int | None = None
+
+    async def run(self) -> None:
+        """Build the rows, and note since when, until the build ends however it ends.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        self.since_us = to_epoch_us(self._clock.now_utc())
+        try:
+            await _build(self._telemetry)
+        finally:
+            self.since_us = None
+
+
+async def _build(telemetry: NewestRows) -> None:
     """Build the rows in a worker thread, logging rather than raising.
 
     Args:

@@ -401,6 +401,7 @@ def test_obs006_state_changes_are_logged_once_and_trouble_json_follows(
     tally = FaultTally(now_us=lambda: 0)
     spool = SimpleNamespace(directory=tmp_path, ops=FileOps())
     service: Any = SimpleNamespace(tally=tally, parts=SimpleNamespace(spool=spool),
+                                   build=SimpleNamespace(since_us=None),
                                    health_interval_s=lambda: 60.0)  # fmt: skip
     cid = new_id(CollectorId)
 

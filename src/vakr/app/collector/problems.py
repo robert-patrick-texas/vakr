@@ -141,6 +141,8 @@ class TroubleReport:
         state: The collector's state value.
         reasons: Why it is not healthy; empty when healthy.
         problems: The recent-problems list, newest first.
+        building_us: Since when the collector builds the newest samples, as at each start;
+            ``None`` when it builds nothing (E.73 #2).
     """
 
     collector_id: str
@@ -148,6 +150,7 @@ class TroubleReport:
     state: str
     reasons: tuple[str, ...] = ()
     problems: tuple[Problem, ...] = ()
+    building_us: int | None = None
 
 
 def write_trouble(directory: Path, report: TroubleReport, ops: FileOps) -> None:
@@ -186,6 +189,7 @@ def read_trouble(directory: Path) -> TroubleReport | None:
             tuple(str(r) for r in data["reasons"]),
             tuple(Problem(int(p["at_us"]), str(p["device"]), str(p["what"]), int(p["count"]))
                   for p in data["problems"]),
+            None if (began := data.get("building_us")) is None else int(began),
         ) if data is not None else None  # fmt: skip
     except KeyError, TypeError, ValueError:
         return None

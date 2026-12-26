@@ -11,7 +11,9 @@ check is read-only: it inspects each collector's spool directory under
   behind (oldest unacknowledged record older than six ingest intervals);
   a telemetry-loss incident in the last 24 hours; files in ``quarantine/``;
   a collector that stopped reporting without a clean stop; or a filesystem
-  with less free space than the spool may still use;
+  with less free space than the spool may still use. While the collector builds the
+  newest samples at its start, results have to wait: the check names the build in place
+  of the two warnings about ingestion and reports, up to a limit (E.73 #2);
 - CRITICAL: fill level at ``spool.critical_pct`` or above (at
   ``spool.exhausted_pct`` normal polling is paused), or invalid ``[spool]``
   settings that stop the collector from starting.
@@ -22,7 +24,7 @@ being down (invariant 2).
 Dependencies:
     vakr.ingest: Settings and the read-only inspection.
     vakr.config.loader, vakr.paths: The configuration and state directory.
-    vakr.health.model: Check result types.
+    vakr.health.model, vakr.health.build_wait: Check result types; the build at the start.
 
 Safety:
     Read-only. Summaries carry sizes, ages, counts, and file names only.
@@ -33,11 +35,14 @@ Example:
 """
 
 from dataclasses import dataclass
+from datetime import UTC, tzinfo
 
+from vakr.app.collector.problems import read_trouble
 from vakr.config.loader import load_effective_config
 from vakr.domain.errors import ValidationError
 from vakr.domain.plurals import counted
 from vakr.domain.timestamps import to_epoch_us
+from vakr.health.build_wait import BuildWait, build_of
 from vakr.health.model import CheckResult, PerfDatum, Status
 from vakr.ingest.capacity import CapacityState
 from vakr.ingest.inspect import SpoolInspection, inspect_spool
@@ -45,7 +50,8 @@ from vakr.ingest.settings import MIB, SpoolSettings
 from vakr.ingest.status import refuses_writes
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
-from vakr.query.text import percent
+from vakr.query.settings import zone_from_config
+from vakr.query.text import display_zone, percent
 
 NAME = "spool"
 BEHIND_INTERVALS = 6
@@ -89,8 +95,8 @@ def check_spool() -> CheckResult:
     if not paths.state_dir.exists():
         return CheckResult(NAME, Status.OK, f"no {paths.state_dir}; not an installed vakr node")
     try:
-        settings = SpoolSettings.from_config(load_effective_config(paths.config_dir, strict=False),
-                                             paths)  # fmt: skip
+        config = load_effective_config(paths.config_dir, strict=False)
+        settings = SpoolSettings.from_config(config, paths)
     except ValidationError as exc:
         return CheckResult(NAME, Status.CRITICAL, f"invalid [spool] settings: {exc}")
     except (OSError, ValueError) as exc:
@@ -100,17 +106,27 @@ def check_spool() -> CheckResult:
     if not spools:
         return CheckResult(NAME, Status.OK, f"no spool yet under {root}")
     now_us = to_epoch_us(SystemClock().now_utc())
-    findings = [evaluate(inspect_spool(d, settings, now_us), settings, now_us) for d in spools]
+    zone, findings = display_zone(zone_from_config(config)), []
+    for directory in spools:
+        found = inspect_spool(directory, settings, now_us)
+        status_us = None if found.status is None else found.status.taken_us
+        build = build_of(read_trouble(directory), status_us, now_us)
+        findings.append(evaluate(found, settings, now_us, build, zone))
     return _combine(findings, now_us)
 
 
-def evaluate(found: SpoolInspection, settings: SpoolSettings, now_us: int) -> Finding:
+def evaluate(
+    found: SpoolInspection, settings: SpoolSettings, now_us: int,
+    build: BuildWait | None = None, zone: tzinfo = UTC,
+) -> Finding:  # fmt: skip
     """Rank one spool's inspection.
 
     Args:
         found: The inspection.
         settings: Thresholds and intervals.
         now_us: Current time.
+        build: The build at the collector's start, while it runs (E.73 #2).
+        zone: The master time zone, for the time of the build.
 
     Returns:
         Finding: The worst condition found and its sentence.
@@ -120,23 +136,29 @@ def evaluate(found: SpoolInspection, settings: SpoolSettings, now_us: int) -> Fi
     """
     size = "under 1" if 0 < found.total_bytes < MIB else str(found.total_bytes // MIB)
     prefix = f"{size} MiB ({percent(found.used_pct)}) used"
+    named = "" if build is None else f"; {build.text(zone)}"
     if found.state is not CapacityState.NORMAL:
         pause = "; normal polling paused" if found.state is CapacityState.EXHAUSTED else ""
         reason = f"{prefix}, {found.state.value}{pause}; telemetry is waiting for the database"
-        return Finding(_CAPACITY[found.state], reason, found)
-    if problems := _warnings(found, settings, now_us):
+        return Finding(_CAPACITY[found.state], f"{reason}{named}", found)
+    if problems := _warnings(found, settings, now_us, build):
         more = f" (+{len(problems) - 1} more)" if len(problems) > 1 else ""
-        return Finding(Status.WARNING, f"{prefix}; {problems[0]}{more}", found)
-    return Finding(Status.OK, f"{prefix}; {_backlog(found, now_us)}", found)
+        return Finding(Status.WARNING, f"{prefix}; {problems[0]}{more}{named}", found)
+    late = build is not None and build.late
+    return Finding(Status.WARNING if late else Status.OK,
+                   f"{prefix}; {_backlog(found, now_us)}{named}", found)  # fmt: skip
 
 
-def _warnings(found: SpoolInspection, settings: SpoolSettings, now_us: int) -> list[str]:
+def _warnings(
+    found: SpoolInspection, settings: SpoolSettings, now_us: int, build: BuildWait | None
+) -> list[str]:  # fmt: skip
     """List WARNING conditions, most actionable first.
 
     Args:
         found: The inspection.
         settings: Thresholds and intervals.
         now_us: Current time.
+        build: The build that results wait for, if one runs.
 
     Returns:
         list[str]: Sentences; empty when none apply.
@@ -149,7 +171,8 @@ def _warnings(found: SpoolInspection, settings: SpoolSettings, now_us: int) -> l
         problems.append(f"telemetry database not accepting writes ({status.last_error}); "
                         f"polling continues, {_backlog(found, now_us)}")  # fmt: skip
     age = _age_s(found, now_us)
-    if age is not None and age > BEHIND_INTERVALS * settings.ingest_interval_s:
+    excused = age is not None and build is not None and build.excuses(age)
+    if age is not None and age > BEHIND_INTERVALS * settings.ingest_interval_s and not excused:
         problems.append(f"ingestion behind: {_backlog(found, now_us)}")
     if found.recent_incidents:
         lost = counted(len(found.recent_incidents), "telemetry-loss incident")
@@ -160,6 +183,7 @@ def _warnings(found: SpoolInspection, settings: SpoolSettings, now_us: int) -> l
         problems.append(f"{files} in {found.directory}/quarantine {need} review")
     if (
         status is not None
+        and build is None  # a build is named only while the collector reports
         and found.clean_stop is False
         and (now_us - status.taken_us) / 1e6 > settings.status_stale_s
     ):

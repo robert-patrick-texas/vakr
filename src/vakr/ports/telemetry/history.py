@@ -10,10 +10,13 @@ every adapter in this repository is.
 ``downsampled_series`` semantics every backend reproduces (DB-004, DB-006):
 the width, spans, bucket alignment, folding, and point rules of
 ``vakr.domain.downsampling``. With ``source=None`` the window splits at the
-native horizon (rollups before it, native after); ``NATIVE`` or ``ROLLUP``
-reads the whole window from that source, so a 90-day or 400-day graph can
-come entirely from 15-minute rollups (10.6 table). Native data before the
-horizon has expired, so a forced native span shows gaps there.
+native horizon (rollups before it, native after). ``ROLLUP`` reads the rollups
+as far as they reach, for a 90-day or 400-day graph (10.6 table), and native
+samples in the same steps from there to the end of the window: the newest
+rollups are up to about 90 minutes behind (E.72). A quarter-hour in between
+whose rollup is late has its native samples too. ``NATIVE`` reads native
+samples alone. Those before the horizon have expired, so it shows gaps there.
+In no case does a rollup count that the window cuts.
 
 ``quarters=True`` adds the average of each whole quarter-hour of the window to the
 series, by the rules of ``vakr.domain.quarters`` (E.72). It is one figure for every
@@ -63,8 +66,7 @@ class HistoryQuery(RankingQuery, Protocol):
             metric: The metric.
             window: Bounded window.
             max_points: Point cap, 1 to ``MAX_SERIES_POINTS``.
-            source: ``None`` to split at the native horizon, else the one
-                source for the whole window.
+            source: ``None`` to split at the native horizon, else the source to take.
             quarters: Also give the averages of the quarter-hours (``Series.quarters``).
 
         Returns:

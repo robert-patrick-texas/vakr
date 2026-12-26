@@ -123,13 +123,17 @@ class PercentileView:
         value: The nearest-rank 95th percentile of the averages of the quarter-hours, in the
             unit of the series; ``None`` when there is none. A carrier often takes it from
             5-minute averages, which usually gives a slightly higher figure.
+        text: The value in words, with a unit of its own, such as ``2.34 Mbit/s``: the graph's
+            unit follows its highest peak, and may be far too large for this figure.
         measured: Quarter-hours that count: whole ones of the window with a valid result.
-        quarter_hours: Whole quarter-hours of the window that have ended. They start at :00,
-            :15, :30 and :45 UTC. ``measured / quarter_hours`` is the share that was measured.
+        quarter_hours: Whole quarter-hours of the window that have ended, and in which a poll
+            was due. They start at :00, :15, :30 and :45 UTC. ``measured / quarter_hours`` is
+            the share that was measured.
         reason: Why there is no value, in operator words.
     """
 
     value: float | None
+    text: str | None
     measured: int
     quarter_hours: int
     reason: str | None

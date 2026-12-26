@@ -19,9 +19,9 @@ the whole window (``source``); the bucketing rules are the backend-neutral
 ones in ``vakr.domain.downsampling``, which the memory adapter shares
 (``HistoryQuery.downsampled_series``, M4).
 
-The averages of the quarter-hours (``quarters``, E.72) come from the same read of the
-rollups and in the same snapshot. Only the part of a window that the graph reads from
-native samples has its rollups read beside them.
+``vakr.domain.bucketed`` says what is read from which tier and joins it: rollups end with
+the newest one, and native samples follow (E.72). The averages of the quarter-hours
+(``quarters``) come from the same reads. All of them are in one snapshot.
 
 Dependencies:
     vakr.adapters.sqlite.telemetry.*: Read helpers and rollup reads.
@@ -41,7 +41,7 @@ Example:
 
 import sqlite3
 from collections import defaultdict
-from dataclasses import replace
+from functools import partial
 from uuid import UUID
 
 from vakr.adapters.sqlite.telemetry.keys import find_key
@@ -54,27 +54,22 @@ from vakr.adapters.sqlite.telemetry.reads import (
     subject_key,
 )
 from vakr.adapters.sqlite.telemetry.rollup_reads import stored_slots
+from vakr.adapters.sqlite.telemetry.rollups import coverage_end_us
 from vakr.adapters.sqlite.telemetry.store import SqliteTelemetryStore
-from vakr.domain.downsampling import (
-    Cell,
-    downsample_spans,
-    downsampled,
-    ladder_width,
-    slot_times,
-)
+from vakr.domain.bucketed import TierReads, downsampled
+from vakr.domain.downsampling import Cell, downsample_spans, ladder_width, slot_times
 from vakr.domain.enums import SeriesSource
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import CollectorId
-from vakr.domain.quarters import QUARTER_US, quarter_averages
+from vakr.domain.quarters import QUARTER_US
 from vakr.domain.rollups import ROLLUP_BUCKET_SECONDS
 from vakr.domain.series import (
     MAX_SERIES_POINTS,
     Metric,
     Series,
-    SeriesResolution,
     TimeWindow,
 )
-from vakr.domain.timestamps import from_epoch_us, to_epoch_us
+from vakr.domain.timestamps import from_epoch_us
 
 __all__ = ["downsampled_series", "ladder_width"]
 
@@ -95,8 +90,7 @@ def downsampled_series(
         metric: The metric.
         window: The window.
         max_points: Point cap, 1 to ``MAX_SERIES_POINTS``.
-        source: ``None`` to split at the native horizon, else the one source
-            for the whole window.
+        source: ``None`` to split at the native horizon, else the source to take.
         quarters: Also give the averages of the quarter-hours (E.72).
 
     Returns:
@@ -107,53 +101,15 @@ def downsampled_series(
     """
     if not 1 <= max_points <= MAX_SERIES_POINTS:
         raise ValidationError("max_points is out of range", field="max_points")
-    rolled: dict[int, float | None] = {}
     with store.reading() as conn:
         cut_us = horizon(conn)
         cut = None if cut_us is None else from_epoch_us(cut_us)
-        spans = downsample_spans(window, cut, rollups=True, source=source)
-
-        def native(bounds: tuple[int, int], width: int = ROLLUP_BUCKET_SECONDS) -> dict[int, Cell]:
-            """Fold native samples, into quarter-hours unless told otherwise.
-
-            Args:
-                bounds: ``(start_us, end_us)`` to read.
-                width: Bucket width in seconds.
-
-            Returns:
-                dict[int, Cell]: Bucket index to its merged aggregates.
-
-            Raises:
-                sqlite3.Error: If the query fails.
-            """
-            return _native_cells(store, conn, subject, collector, metric, bounds, width)
-
-        def read(span: SeriesResolution, bounds: tuple[int, int], width: int) -> dict[int, Cell]:
-            """Fold one span from its own source.
-
-            Args:
-                span: The span.
-                bounds: ``(start_us, end_us)`` of it.
-                width: Its bucket width in seconds.
-
-            Returns:
-                dict[int, Cell]: Bucket index to its merged aggregates.
-
-            Raises:
-                StorageError: If a stored payload is damaged.
-            """
-            if span.source is SeriesSource.NATIVE:
-                return native(bounds, width)
-            return _rollup_cells(store, conn, subject, collector, metric, bounds, width, rolled)
-
-        series = downsampled(subject, collector, metric, window, max_points, spans, read)
-        if not quarters:
-            return series
-        for span in (s for s in spans if s.source is SeriesSource.NATIVE):
-            _rollup_cells(store, conn, subject, collector, metric,
-                          (to_epoch_us(span.start), to_epoch_us(span.end)), ROLLUP_BUCKET_SECONDS,
-                          rolled)  # fmt: skip
-        return replace(series, quarters=quarter_averages(window, cut, rolled, native))
+        spans = downsample_spans(window, cut, rollups=True, source=source,
+                                 covered=coverage_end_us(conn))  # fmt: skip
+        key = (store, conn, subject, collector, metric)
+        reads = TierReads(partial(_native_cells, *key), partial(_rollup_cells, *key))
+        return downsampled((subject, collector, metric), window, max_points, spans, cut, reads,
+                           quarters=quarters)  # fmt: skip
 
 
 def _native_cells(

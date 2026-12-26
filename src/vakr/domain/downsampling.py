@@ -7,9 +7,10 @@ a memory store and a SQLite store return equal series (DB-004, DB-006):
 1. ``ladder_width`` picks the narrowest width on ``LADDER_S`` (60 s to one
    day) that keeps the whole window within the point cap.
 2. ``downsample_spans`` splits the window at the native horizon, as
-   ``resolution_spans`` does, unless the caller forces one source for the
-   whole window (the 10.6 table's "rollup" ranges, or an explicit
-   "native" request). Rollup spans use at least the 15-minute width.
+   ``resolution_spans`` does, or takes the source that the caller names (the
+   10.6 table's "rollup" ranges, or an explicit "native" request). Rollups
+   use at least the 15-minute width. They end with the newest one that is
+   stored, and native samples follow in the same steps (E.72).
 3. Each output bucket is UTC-aligned (``epoch_us // width``) and folds its
    inputs into a ``Cell``: sample and valid counts, minimum, maximum, sum,
    the union of quality flags, and when the first and the last sample were
@@ -19,9 +20,8 @@ a memory store and a SQLite store return equal series (DB-004, DB-006):
    valid value exists (STORE-012), with the min/max envelope so peaks
    survive (10.6). The first point sits at the span start when its bucket
    begins earlier.
-5. ``downsampled`` joins the spans into the series and keeps the times of its
-   first and last sample, which a bucket's start does not tell: a reader needs
-   them to know an outage from a bucket in which no poll was due yet (E.19).
+5. ``vakr.domain.bucketed.downsampled`` reads the spans by these rules and
+   joins them into the series.
 
 Dependencies:
     vakr.domain.series, series_assembly, rollups: Read models and spans.
@@ -38,19 +38,17 @@ Example:
     [2.0, None]
 """
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
-from uuid import UUID
 
 from vakr.domain.enums import SeriesSource
 from vakr.domain.errors import ValidationError
-from vakr.domain.ids import CollectorId
 from vakr.domain.quality import Quality
-from vakr.domain.rollups import ROLLUP_BUCKET_SECONDS
-from vakr.domain.series import Metric, Series, SeriesPoint, SeriesResolution, TimeWindow
+from vakr.domain.rollups import ROLLUP_BUCKET_SECONDS, bucket_start
+from vakr.domain.series import SeriesPoint, SeriesResolution, TimeWindow
 from vakr.domain.series_assembly import resolution_spans
-from vakr.domain.timestamps import from_epoch_us, to_epoch_us
+from vakr.domain.timestamps import from_epoch_us
 
 LADDER_S = (60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 14400, 21600, 28800, 43200, 86400)
 """Downsampling bucket widths in seconds, narrowest first (ADR-021, E.21)."""
@@ -78,20 +76,22 @@ def ladder_width(duration_s: float, max_points: int) -> int:
 
 
 def downsample_spans(
-    window: TimeWindow, horizon: datetime | None, *, rollups: bool, source: SeriesSource | None
-) -> tuple[SeriesResolution, ...]:
+    window: TimeWindow, horizon: datetime | None, *, rollups: bool, source: SeriesSource | None,
+    covered: datetime | None = None,
+) -> tuple[SeriesResolution, ...]:  # fmt: skip
     """Return the spans a downsampled read covers, oldest first.
 
     Args:
         window: The requested window.
         horizon: Time before which native data has expired, or ``None``.
         rollups: Whether the backend keeps rollups.
-        source: ``None`` to split at the horizon, else the one source for
-            the whole window.
+        source: ``None`` to split at the horizon, else ``NATIVE`` for the whole
+            window, or ``ROLLUP`` for as much of it as rollups cover.
+        covered: End of the newest stored rollup, for ``ROLLUP``; ``None`` without one.
 
     Returns:
-        tuple[SeriesResolution, ...]: Spans tiling the window; widths are
-        filled in by the reader.
+        tuple[SeriesResolution, ...]: Spans tiling the window. A width is the least one of the
+        span; the reader fills in the one it used.
 
     Raises:
         ValidationError: If ``ROLLUP`` is forced on a backend without rollups.
@@ -100,24 +100,15 @@ def downsample_spans(
         return resolution_spans(window, horizon, rollups=rollups)
     if source is SeriesSource.ROLLUP and not rollups:
         raise ValidationError("this telemetry store keeps no rollups", field="source")
-    width = ROLLUP_BUCKET_SECONDS if source is SeriesSource.ROLLUP else None
-    return (SeriesResolution(source, window.start, window.end, width),)
-
-
-def span_width(source: SeriesSource, width: int) -> int:
-    """Return the bucket width a span uses: rollups never go below 15 minutes.
-
-    Args:
-        source: The span's source.
-        width: The ladder width for the whole window.
-
-    Returns:
-        int: Bucket width in seconds.
-
-    Raises:
-        None
-    """
-    return max(width, ROLLUP_BUCKET_SECONDS) if source is SeriesSource.ROLLUP else width
+    if source is SeriesSource.NATIVE:
+        return (SeriesResolution(source, window.start, window.end),)
+    # Only whole rollups count, so samples have the part of a quarter-hour that the end cuts.
+    cut = window.start if covered is None else min(covered, bucket_start(window.end))
+    if horizon is not None:
+        cut = max(cut, min(horizon, window.end))  # no sample is left before it
+    parts = ((source, window.start, cut), (SeriesSource.NATIVE, max(cut, window.start), window.end))
+    return tuple(SeriesResolution(tier, start, end, ROLLUP_BUCKET_SECONDS)
+                 for tier, start, end in parts if start < end)  # fmt: skip
 
 
 @dataclass(slots=True)
@@ -199,6 +190,22 @@ class Cell:
             if valued is not None:
                 self.valued = valued if self.valued is None else max(self.valued, valued)
 
+    def join(self, other: Cell) -> None:
+        """Fold another bucket in: a step that holds both has the samples of both.
+
+        Args:
+            other: The other bucket; it stays as it is.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        times = (None if other.first is None or other.last is None
+                 else (other.first, other.last, other.valued))  # fmt: skip
+        self.add(other.count, other.valid, other.low, other.high, other.total, other.quality, times)
+
 
 def slot_times(start_us: int, valid: int) -> tuple[int, int, int | None]:
     """Return what a 15-minute rollup says of the times of its samples.
@@ -248,45 +255,3 @@ def bucket_points(
         out.append(SeriesPoint(at, cell.mean, Quality(cell.quality), cell.low, cell.high,
                                first, last))  # fmt: skip
     return out
-
-
-def downsampled(
-    subject: UUID, collector: CollectorId, metric: Metric, window: TimeWindow, max_points: int,
-    spans: Sequence[SeriesResolution], read: Callable[[SeriesResolution, tuple[int, int], int],
-                                                      Mapping[int, Cell]],
-) -> Series:  # fmt: skip
-    """Read every span into buckets and join them into one series.
-
-    Args:
-        subject: Interface or device.
-        collector: The collector.
-        metric: The metric.
-        window: The window.
-        max_points: Point cap.
-        spans: What ``downsample_spans`` returned for the window.
-        read: Folds one span, given its bounds (epoch microseconds) and its bucket width.
-
-    Returns:
-        Series: Points per bucket, spans with their widths, truncation, and sample times.
-
-    Raises:
-        None
-    """
-    width = ladder_width(window.duration.total_seconds(), max_points)
-    points: list[SeriesPoint] = []
-    shown: list[SeriesResolution] = []
-    folded: list[Cell] = []
-    for span in spans:
-        bounds = (to_epoch_us(span.start), to_epoch_us(span.end))
-        w = span_width(span.source, width)
-        cells = read(span, bounds, w)
-        folded.extend(cells.values())
-        points.extend(bucket_points(cells, bounds, w, max_points + 1 - len(points)))
-        shown.append(SeriesResolution(span.source, span.start, span.end, w))
-    first = min((c.first for c in folded if c.first is not None), default=None)
-    last = max((c.last for c in folded if c.last is not None), default=None)
-    valued = max((c.valued for c in folded if c.valued is not None), default=None)
-    times = [None if t is None else min(from_epoch_us(t), window.end)
-             for t in (first, last, valued)]  # fmt: skip
-    return Series(subject, collector, metric, window, tuple(points[:max_points]), tuple(shown),
-                  len(points) > max_points, times[0], times[1], times[2])  # fmt: skip

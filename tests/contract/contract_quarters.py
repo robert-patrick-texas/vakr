@@ -21,7 +21,7 @@ from tests.contract.contract_telemetry_history import BUCKET, HOUR, history
 from vakr.domain.enums import SeriesSource
 from vakr.domain.ids import BatchId, CollectorId, InterfaceId, new_id
 from vakr.domain.rollups import ROLLUP_BUCKET_SECONDS
-from vakr.domain.series import Metric, TimeWindow
+from vakr.domain.series import Metric, SeriesResolution, TimeWindow
 from vakr.domain.state import RollupBucket
 from vakr.ports.telemetry import TelemetryBackend, TelemetryBackendFactory
 
@@ -187,3 +187,89 @@ class QuarterAveragesContract:
         assert _quarters(backend, iface, east, window) == {0: 2.0, 1: 2.0}
         assert _quarters(backend, iface, west, window) == {0: 9.0}
         assert _quarters(backend, new_id(InterfaceId), east, window) == {}
+
+    def test_e72_samples_follow_the_newest_rollup_in_the_same_steps(
+        self, telemetry_factory: TelemetryBackendFactory
+    ) -> None:
+        """E.72, STATE-005: a step with both parts weighs all samples, and has the peak of both.
+
+        Args:
+            telemetry_factory: Opens views of one telemetry store.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        backend, iface, col = telemetry_factory(), new_id(InterfaceId), new_id(CollectorId)
+        window = TimeWindow(s.T0, s.T0 + 10 * BUCKET)
+        if not backend.capabilities.rollups:
+            return
+        # Rollups to 1:30, but the one of 0:30 is late. The samples of 1:35 have the peak of all.
+        _write(backend, iface, col, {m: 90.0 if m == 95 else 4.0 for m in range(150)})
+        backend.rollups.write([_rolled(iface, col, k, 1.0) for k in (0, 1, 3, 4, 5)])
+        series = history(backend).downsampled_series(
+            iface, col, Metric.IN_BPS, window, max_points=5, source=SeriesSource.ROLLUP
+        )
+        frontier = s.T0 + 6 * BUCKET
+        assert series.resolutions == (
+            SeriesResolution(SeriesSource.ROLLUP, s.T0, frontier, 3600),
+            SeriesResolution(SeriesSource.NATIVE, frontier, window.end, 3600),
+        )
+        assert [p.timestamp for p in series.points] == [s.T0, s.T0 + HOUR, s.T0 + 2 * HOUR]
+        assert [p.value for p in series.points] == [
+            (45 * 1.0 + 15 * 4.0) / 60, (30 * 1.0 + 29 * 4.0 + 90.0) / 60, 4.0,
+        ]  # fmt: skip
+        assert [(p.minimum, p.maximum) for p in series.points] == [(1, 4), (1, 90), (4, 4)]
+        assert series.last_value_at == s.T0 + 149 * s.MINUTE
+
+    def test_e72_no_rollup_counts_that_the_window_cuts(
+        self, telemetry_factory: TelemetryBackendFactory
+    ) -> None:
+        """E.72: no peak and no average comes from outside the window; expired samples leave a gap.
+
+        Args:
+            telemetry_factory: Opens views of one telemetry store.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        backend, iface, col = telemetry_factory(), new_id(InterfaceId), new_id(CollectorId)
+        if not backend.capabilities.rollups:
+            return
+        # The window is 0:05 to 1:05. Both rollups that it cuts have a burst outside it.
+        values: dict[int, float | None] = {m: 900.0 if m in (2, 72) else 1.0 for m in range(90)}
+        _write(backend, iface, col, values)
+        backend.rollups.write([_rolled(iface, col, k, 1.0) for k in (1, 2, 3, 5)])
+        backend.rollups.write([_rolled(iface, col, k, 900.0) for k in (0, 4)])
+        window = TimeWindow(s.T0 + 5 * s.MINUTE, s.T0 + 65 * s.MINUTE)
+
+        def read() -> list[float | None]:
+            """Read the highest value of each quarter-hour, with the rollups first.
+
+            Args:
+                None
+
+            Returns:
+                list[float | None]: The peaks.
+
+            Raises:
+                None
+            """
+            found = history(backend).downsampled_series(
+                iface, col, Metric.IN_BPS, window, source=SeriesSource.ROLLUP
+            )
+            return [p.maximum for p in found.points]
+
+        assert read() == [1.0] * 5
+        backend.retention.apply(s.T0 + 6 * BUCKET + backend.retention.policy.native)
+        assert backend.retention.native_horizon() == s.T0 + 6 * BUCKET
+        assert read() == [None, 1.0, 1.0, 1.0, None]
+        raw = backend.query.interface_series(iface, col, Metric.IN_BPS, window)
+        assert [(p.timestamp, p.maximum) for p in raw.points] == [
+            (s.T0 + k * BUCKET, 1.0) for k in (1, 2, 3)
+        ]

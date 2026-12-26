@@ -34,7 +34,7 @@ from vakr.logic.circuit_capacity import DirectionalCapacity
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.history_context import Subject, choose_collectors, interval_of
 from vakr.query.history_fetch import SeriesAsk, read_series
-from vakr.query.history_percentile import percentile_lines
+from vakr.query.history_percentile import PercentileAsk, percentile_lines
 from vakr.query.history_requests import GraphKind, GraphRequest, plan_of
 from vakr.query.history_views import GraphView, ReferenceView, SeriesView, UnitView, WindowView
 from vakr.query.interface_capacity import capacity_of, no_capacity_reason
@@ -207,13 +207,14 @@ def interface_graph_view(
     if kind is GraphKind.UTILIZATION and cap is not None:
         scales = {Metric.IN_BPS: 100.0 / cap.inbound.bps, Metric.OUT_BPS: 100.0 / cap.outbound.bps}
     horizon, rollups = backend.retention.native_horizon(), backend.capabilities.rollups
-    until = now if request.percentiles and kind in WITH_P95 else None
+    wanted = request.percentiles and kind in WITH_P95
+    p95 = PercentileAsk(now, _BASE[kind]) if wanted else None
     series: list[SeriesView] = []
     for c in chosen:
         interval = interval_of(backend, subject.device, c, settings, now)
         how = plan_of(request, window, interval, horizon=horizon, rollups=rollups)
         for metric, label in METRICS[kind]:
-            ask = SeriesAsk(iface.id, c, metric, label, interval, scales.get(metric, 1.0), until)
+            ask = SeriesAsk(iface.id, c, metric, label, interval, scales.get(metric, 1.0), p95)
             series.append(read_series(backend, ask, window, how, request.max_points))
     lines = _references(cap)
     notes = {GraphKind.UTILIZATION: (*(f"{r.label}." for r in lines), CAPACITY_NOTE),
@@ -224,7 +225,7 @@ def interface_graph_view(
         series=tuple(series),
         references=(
             *(lines if kind is GraphKind.TRAFFIC else ()),
-            *percentile_lines(series, _BASE[kind]),
+            *percentile_lines(series),
         ),
         truncated=any(s.truncated for s in series),
         notes=notes.get(kind, ()),

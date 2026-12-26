@@ -9461,7 +9461,7 @@
         "type": "string"
       },
       "PercentileView": {
-        "description": "The 95th percentile of one series over the whole window, from 15-minute averages (E.72).\n\nAttributes:\n    value: The nearest-rank 95th percentile of the averages of the quarter-hours, in the\n        unit of the series; ``None`` when there is none. A carrier often takes it from\n        5-minute averages, which usually gives a slightly higher figure.\n    measured: Quarter-hours that count: whole ones of the window with a valid result.\n    quarter_hours: Whole quarter-hours of the window that have ended. They start at :00,\n        :15, :30 and :45 UTC. ``measured / quarter_hours`` is the share that was measured.\n    reason: Why there is no value, in operator words.",
+        "description": "The 95th percentile of one series over the whole window, from 15-minute averages (E.72).\n\nAttributes:\n    value: The nearest-rank 95th percentile of the averages of the quarter-hours, in the\n        unit of the series; ``None`` when there is none. A carrier often takes it from\n        5-minute averages, which usually gives a slightly higher figure.\n    text: The value in words, with a unit of its own, such as ``2.34 Mbit/s``: the graph's\n        unit follows its highest peak, and may be far too large for this figure.\n    measured: Quarter-hours that count: whole ones of the window with a valid result.\n    quarter_hours: Whole quarter-hours of the window that have ended, and in which a poll\n        was due. They start at :00, :15, :30 and :45 UTC. ``measured / quarter_hours`` is\n        the share that was measured.\n    reason: Why there is no value, in operator words.",
         "properties": {
           "measured": {
             "title": "Measured",
@@ -9482,6 +9482,17 @@
             ],
             "title": "Reason"
           },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
           "value": {
             "anyOf": [
               {
@@ -9496,6 +9507,7 @@
         },
         "required": [
           "value",
+          "text",
           "measured",
           "quarter_hours",
           "reason"

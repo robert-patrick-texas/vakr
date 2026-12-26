@@ -164,11 +164,13 @@ def _steps(raw: Samples, width: int) -> dict[int, list[float | None]]:
     return out
 
 
-@pytest.mark.parametrize("hours", [30, 80.13, 120])
+@pytest.mark.parametrize("hours", [30, 80.13, 120, 760, 2400.4])
 def test_e72_peaks_and_percentile_match_the_raw_samples(
     stored: tuple[Fleet, InterfaceId], hours: float
 ) -> None:
-    """E.72, RET-004, STORE-012: each step's peak, and one p95 of 15-minute averages, by hand.
+    """E.72, RET-004, STORE-012: each step's average and peak, and one p95 of 15 minutes, by hand.
+
+    The two longest windows read rollups, and samples for the newest 3 hours.
 
     Args:
         stored: The fleet and its port, on each store.
@@ -197,6 +199,10 @@ def test_e72_peaks_and_percentile_match_the_raw_samples(
     shown = {int(p.t.timestamp()): p.high for p in inbound.points if p.high is not None}
     assert shown == pytest.approx({at: v for at, v in peaks.items() if v is not None}, rel=1e-6)
     assert all((p.high is None) == (p.value is None) for p in inbound.points)
+    known = {at: [v for v in vs if v is not None] for at, vs in _steps(inside, width).items()}
+    means = {max(at, int(start.timestamp())): sum(vs) / len(vs) for at, vs in known.items() if vs}
+    drawn = {int(p.t.timestamp()): p.value for p in inbound.points if p.value is not None}
+    assert drawn == pytest.approx(means, rel=1e-6)
 
     averages, whole = [], 0
     quarter = (int(start.timestamp()) // 900 + 1) * 900
@@ -379,3 +385,107 @@ def test_e72_samples_without_a_value_do_not_count_as_measured() -> None:
     found = _graph(fleet, iface.id, NOW - timedelta(hours=10), NOW).series[0].p95
     assert found is not None
     assert (found.value, found.measured, found.quarter_hours) == (1e6, 38, 40)
+
+
+@pytest.mark.parametrize("preset", [RangePreset.D30, RangePreset.D90, RangePreset.D400])
+def test_e72_a_burst_after_the_newest_rollup_is_the_peak_of_a_long_window(
+    stored: tuple[Fleet, InterfaceId], preset: RangePreset
+) -> None:
+    """E.72 #5, #8: 25 minutes at 900 Mbit/s, 10 to 35 minutes after the newest rollup's end.
+
+    Args:
+        stored: The fleet and its port, on each store.
+        preset: The range.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet, iface = stored
+    raw: Samples = {NOW - m * MINUTE: 9e8 if 25 <= m < 50 else 1e8 for m in range(2 * 1440, 0, -1)}
+    col = fleet.collectors["east"].id
+    rows = [s.sample(s.device().id, iface, col, t, in_bps=v) for t, v in raw.items()]
+    fleet.telemetry().writer.write_batch(new_id(BatchId), rows)
+    _roll_up(fleet, iface, raw, NOW - 60 * MINUTE)
+    request = GraphRequest(TimeRange(preset))
+    for kind, highest in ((GraphKind.TRAFFIC, 9e8), (GraphKind.UTILIZATION, 90.0)):
+        graph = history(fleet).interface_graph(iface, kind, request)
+        assert graph is not None
+        inbound = graph.series[0]
+        assert max(p.high or 0.0 for p in inbound.points) == highest
+        assert inbound.newest_at == NOW - MINUTE
+
+
+@pytest.mark.parametrize(("interval", "due"), [(900, 672), (1800, 336), (3600, 168)])
+def test_e72_a_device_polled_seldom_reads_100_percent(interval: int, due: int) -> None:
+    """E.72 #9: a quarter-hour in which no poll was due is not missing.
+
+    Args:
+        interval: The poll interval in seconds.
+        due: The quarter-hours of 7 days with a poll.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet, _, iface = physical_fleet()
+    every = interval // 60
+    minutes(fleet, iface, range(7 * 1440 - 3, 0, -every), in_bps=1e6)
+    service = history(fleet, default_interval_s=interval)
+    week = service.interface_graph(iface.id, request=GraphRequest(TimeRange(RangePreset.D7)))
+    assert week is not None
+    found = week.series[0].p95
+    assert found is not None
+    assert (found.value, found.measured, found.quarter_hours) == (1e6, due, due)
+    short = service.interface_graph(iface.id, request=GraphRequest(TimeRange(RangePreset.H6)))
+    assert short is not None
+    why = short.series[0].p95
+    assert why is not None
+    if interval == 3600:
+        assert (why.value, why.measured, why.quarter_hours) == (None, 6, 6)
+        assert str(why.reason).endswith("this window has 6, with one poll every 60 minutes")
+
+
+def test_e72_a_quiet_port_with_one_burst_keeps_the_digits_of_its_figure() -> None:
+    """E.72 #11: the graph is in Gbit/s for the burst, and the figure has a unit of its own.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet, _, iface = physical_fleet()
+    minutes(fleet, iface, range(700, 0, -1), in_bps=lambda m: 1.2e9 if m == 90 else 2.34e6,
+            out_bps=3.9e5)  # fmt: skip
+    graph = _graph(fleet, iface.id, NOW - DAY, NOW)
+    assert graph.unit.display == "Gbit/s"
+    assert [s.p95 and s.p95.text for s in graph.series] == ["2.34 Mbit/s", "390 kbit/s"]
+    assert [r.label for r in graph.references[1:]] == [
+        "95th percentile in: 2.34 Mbit/s", "95th percentile out: 390 kbit/s"
+    ]  # fmt: skip
+
+
+def test_e72_a_window_that_has_not_begun_has_no_figure() -> None:
+    """E.72, E.28: a range may begin and end within the 5 minutes that a clock may be ahead.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet, _, iface = physical_fleet()
+    found = _graph(fleet, iface.id, NOW + 2 * MINUTE, NOW + 4 * MINUTE).series[0].p95
+    assert found is not None
+    assert (found.value, found.measured, found.quarter_hours) == (None, 0, 0)

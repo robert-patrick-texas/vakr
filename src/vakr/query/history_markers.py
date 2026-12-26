@@ -8,7 +8,7 @@ Two jobs, both about not drawing a line that the data does not support:
   effective poll interval apart, an explicit ``None`` point is inserted one
   interval after the earlier point, so a graph breaks the line instead of
   interpolating across the outage. Bucketed series already carry a ``None``
-  point for every empty bucket. ``without_edges`` takes off the empty buckets
+  point for every empty bucket. ``history_ends`` takes off those
   at the window's ends in which no poll was due yet: they are no gap.
 - **Markers (12.6).** Quality flags become stretches a graph can shade:
   agent restart, counter discontinuity, invalid baseline (first sample,
@@ -36,7 +36,7 @@ from datetime import timedelta
 from functools import lru_cache
 
 from vakr.domain.quality import Quality
-from vakr.domain.series import Series, SeriesPoint, TimeWindow
+from vakr.domain.series import SeriesPoint, TimeWindow
 from vakr.query.history_limits import GAP_FACTOR
 from vakr.query.history_views import MarkerKind, MarkerView, PointView
 from vakr.query.labels import QUALITY_WORDS
@@ -113,36 +113,6 @@ def insert_gaps(points: Sequence[SeriesPoint], interval_s: float) -> tuple[list[
             added += 1
     out.extend(points[-1:])
     return out, added
-
-
-def without_edges(series: Series, late: timedelta) -> list[SeriesPoint]:
-    """Leave out the empty buckets at the window's ends that no sample is missing from (E.19).
-
-    A bucket begins at a round time and a poll does not. So the newest bucket is empty until the
-    next poll is stored, and the oldest one is when the window begins right after a poll. The
-    times of the samples tell this from an outage, as they do in a native series.
-
-    Args:
-        series: A bucketed series.
-        late: How long after a sample the next one is missing.
-
-    Returns:
-        list[SeriesPoint]: The points; an outage at either end keeps its ``None`` points.
-
-    Raises:
-        None
-    """
-    points, window = list(series.points), series.window
-    first, last = series.first_sample_at, series.last_sample_at
-    if first is None or last is None:
-        return points
-    if window.end - last <= late:
-        points = [p for p in points if p.timestamp <= last]
-    if first - window.start <= late:
-        # The bucket that holds the first sample is the last one that begins at or before it.
-        empty = sum(p.timestamp <= first for p in points) - 1
-        points = points[max(empty, 0) :]
-    return points
 
 
 def _kinds_of(point: SeriesPoint, gap_text: str) -> list[tuple[MarkerKind, str]]:

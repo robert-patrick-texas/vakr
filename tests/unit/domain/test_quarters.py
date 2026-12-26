@@ -12,8 +12,16 @@ Example:
 from datetime import UTC, datetime, timedelta
 
 from vakr.domain.downsampling import Cell
-from vakr.domain.quarters import QUARTER_US, quarter_averages, whole_quarters
+from vakr.domain.quarters import (
+    QUARTER_US,
+    Bounds,
+    quarter_averages,
+    sampled_quarters,
+    whole_quarters,
+)
+from vakr.domain.rollups import ROLLUP_BUCKET_SECONDS
 from vakr.domain.series import TimeWindow
+from vakr.domain.timestamps import to_epoch_us
 
 START = datetime(2026, 10, 1, tzinfo=UTC)
 
@@ -33,34 +41,53 @@ def test_e72_one_read_for_each_run_of_quarter_hours_without_a_rollup() -> None:
     window = TimeWindow(START, START + timedelta(days=30))
     whole = whole_quarters(window)
     assert len(whole) == 30 * 96
-    holes = {0, 1, 50, 1000, *range(2870, 2880)}
-    rolled = {n: 1.0 for n in whole if n - whole.start not in holes}
-    reads: list[tuple[int, int]] = []
+    first, reads = whole.start, list[tuple[int, int]]()
+    holes = [first + n for n in (0, 1, 50, 1000, *range(2870, 2880))]
 
-    def read(bounds: tuple[int, int]) -> dict[int, Cell]:
-        """Note a read that finds nothing.
+    def read(bounds: Bounds, width: int) -> dict[int, Cell]:
+        """Note a read, and find one sample of 5.0 in each quarter-hour that it covers.
 
         Args:
             bounds: What is asked for.
+            width: Seconds of a bucket.
 
         Returns:
-            dict[int, Cell]: No samples.
+            dict[int, Cell]: One bucket for each quarter-hour.
 
         Raises:
             None
         """
-        reads.append((bounds[0] // QUARTER_US - whole.start, bounds[1] // QUARTER_US - whole.start))
-        return {}
+        assert width == ROLLUP_BUCKET_SECONDS
+        start, stop = bounds[0] // QUARTER_US, bounds[1] // QUARTER_US
+        reads.append((start - first, stop - first))
+        return {n: Cell(1, 1, 5.0, 5.0, 5.0) for n in range(start, stop)}
 
-    found = quarter_averages(window, None, rolled, read)
+    ends = (to_epoch_us(window.start), to_epoch_us(window.end))
+    found = sampled_quarters(holes, ends, read)
     assert reads == [(0, 51), (1000, 1001), (2870, 2880)]
-    assert len(found) == len(whole) - len(holes)
+    assert sorted(found) == holes  # what lies between two holes has a rollup, and is left out
     reads.clear()
-    assert quarter_averages(window, START + timedelta(days=20, minutes=1), rolled, read) == found
-    assert reads == [(2870, 2880)]  # nothing is left before the horizon
-    reads.clear()
-    quarter_averages(window, None, dict.fromkeys(whole, 2.0), read)
+    assert sampled_quarters([], ends, read) == {}
     assert reads == []
+
+
+def test_e72_a_stored_rollup_wins_over_the_samples_of_its_quarter_hour() -> None:
+    """E.72 #8: the samples that a longer read finds never replace a rollup's mean.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    window = TimeWindow(START, START + timedelta(hours=1))
+    first = whole_quarters(window).start
+    sampled = {first + n: Cell(1, 1, 5.0, 5.0, 5.0) for n in range(3)}
+    averages = quarter_averages(window, {first + 1: 2.0, first + 2: None}, sampled)
+    assert averages == ((first, 5.0), (first + 1, 2.0))
 
 
 def test_e72_a_window_without_a_whole_quarter_hour_has_none() -> None:

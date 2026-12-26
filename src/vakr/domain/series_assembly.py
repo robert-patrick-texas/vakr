@@ -7,7 +7,7 @@ rules that make series comparable across backends live in one place
 
 1. ``resolution_spans`` splits the window at the native horizon: rollups
    before it (when the backend has rollups), native from it on.
-2. In a rollup span every UTC-aligned bucket whose start lies in the span
+2. In a rollup span every UTC-aligned bucket that lies whole in the span
    yields one point: the bucket's mean with its min/max envelope, or a
    ``None`` gap when no bucket was stored.
 3. In a native span every sample yields one point, ``None`` values kept;
@@ -207,7 +207,9 @@ def _point(sample: NativeSample) -> SeriesPoint:
 def _bucket_points(
     span: SeriesResolution, buckets: dict[datetime, RollupBucket]
 ) -> Iterator[SeriesPoint]:
-    """Yield one point per aligned bucket start in the span, gaps included.
+    """Yield one point for each aligned bucket that lies whole in the span, gaps included.
+
+    Nobody can say which samples of a bucket that the span cuts lie inside it (E.72).
 
     Args:
         span: A rollup span.
@@ -223,7 +225,7 @@ def _bucket_points(
     start = bucket_start(span.start)
     if start < span.start:
         start += width
-    while start < span.end:
+    while start + width <= span.end:
         b = buckets.get(start)
         if b is None:
             yield SeriesPoint(start, None)

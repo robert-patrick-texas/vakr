@@ -104,7 +104,9 @@ def test_roll_t05_rollup_gaps_stay_visible() -> None:
     )
     assert graph is not None
     inbound = graph.series[0]
-    assert [(r.source, r.bucket_seconds) for r in inbound.resolutions] == [("rollup", 7200)]
+    # The newest rollup is 90 days old: from there on the samples count, in the same steps (E.72).
+    spans = [(r.source, r.bucket_seconds) for r in inbound.resolutions]
+    assert spans == [("rollup", 7200), ("native", 7200)]
     first, second, third = inbound.points[:3]
     assert (first.value, first.low, first.high) == (2.0, 1.0, 4.0)
     assert second.value is None
@@ -144,6 +146,11 @@ def test_state005_source_follows_the_10_6_table(
         None
     """
     fleet, _, iface = physical_fleet()
+    # The rollups reach to the end of the window: test_history_percentile.py has those that do not.
+    newest, width = NOW - timedelta(seconds=ROLLUP_BUCKET_SECONDS), ROLLUP_BUCKET_SECONDS
+    fleet.telemetry().rollups.write([
+        RollupBucket(iface.id, fleet.collectors["east"].id, Metric.IN_BPS, newest, width, 15, 0, 0)
+    ])  # fmt: skip
     graph = history(fleet).interface_graph(
         iface.id, GraphKind.TRAFFIC, GraphRequest(TimeRange(preset), source)
     )

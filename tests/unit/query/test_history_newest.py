@@ -27,7 +27,7 @@ from vakr.domain.series import Metric
 from vakr.domain.state import RollupBucket
 from vakr.ports.clock import ManualClock
 from vakr.query.history import HistoryQueries
-from vakr.query.history_limits import ROLLUP_LATE, RangePreset
+from vakr.query.history_limits import RangePreset
 from vakr.query.history_requests import GraphKind, GraphRequest, TimeRange
 from vakr.query.history_views import MarkerKind, SeriesView
 
@@ -188,11 +188,61 @@ def test_e19_a_window_that_begins_right_after_a_poll_has_no_gap_there() -> None:
         assert (series.points[0].value is None) is gap
 
 
-def test_e19_e10_rollups_that_are_not_due_are_no_gap() -> None:
-    """E.10, E.19: a 90-day graph ends with the newest rollup, and says when that was.
+def _rolled_hours(fleet: Fleet, iface: InterfaceId, buckets: int) -> None:
+    """Store rollups for the time before ``ROUND``.
 
     Args:
+        fleet: The fleet.
+        iface: The interface.
+        buckets: How many quarter-hours.
+
+    Returns:
         None
+
+    Raises:
+        None
+    """
+    col, width = fleet.collectors["east"].id, _s(ROLLUP_BUCKET_SECONDS)
+    fleet.telemetry().rollups.write([
+        RollupBucket(iface, col, Metric.IN_BPS, ROUND - n * width, ROLLUP_BUCKET_SECONDS,
+                     15, 15, 15, minimum=1.0, mean=2.0, p95=3.0, maximum=4.0)
+        for n in range(1, buckets + 1)
+    ])  # fmt: skip
+
+
+@pytest.mark.parametrize("late", [20, 60, 91])
+def test_e19_e72_the_samples_after_the_newest_rollup_reach_the_end(late: int) -> None:
+    """E.19, E.72: a 90-day graph ends with the newest sample, and a silent collector shows at once.
+
+    Args:
+        late: Minutes since the end of the newest rollup.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    now = ROUND + _s(60 * late + 40)
+    fleet, iface = _polls(now - _s(40), late + 1)
+    _rolled_hours(fleet, iface, 8)
+    series = _inbound(fleet, iface, now, GraphRequest(TimeRange(RangePreset.D90)))
+    assert _gaps_to(series, now) == []
+    assert series.points[-1].value == 5e6
+    assert (series.newest_at, series.interval_seconds) == (now - _s(40), 60)
+    silent, _, port = physical_fleet()
+    _rolled_hours(silent, port.id, 8)
+    series = _inbound(silent, port.id, now, GraphRequest(TimeRange(RangePreset.D90)))
+    assert _gaps_to(series, now) != []
+    assert series.newest_at == ROUND
+
+
+@pytest.mark.parametrize("hours", [10, 40 * 24])
+def test_e19_e72_a_rollup_that_the_window_cuts_leaves_no_gap(hours: int) -> None:
+    """E.19, E.72: without samples, a part of one quarter-hour at an end is no outage.
+
+    Args:
+        hours: The length of the window: one point for each poll or rollup, or steps.
 
     Returns:
         None
@@ -201,19 +251,15 @@ def test_e19_e10_rollups_that_are_not_due_are_no_gap() -> None:
         None
     """
     fleet, _, iface = physical_fleet()
-    col, width = fleet.collectors["east"].id, _s(ROLLUP_BUCKET_SECONDS)
-    fleet.telemetry().rollups.write([
-        RollupBucket(iface.id, col, Metric.IN_BPS, ROUND - n * width, ROLLUP_BUCKET_SECONDS,
-                     15, 15, 15, minimum=1.0, mean=2.0, p95=3.0, maximum=4.0)
-        for n in range(1, 9)
-    ])  # fmt: skip
-    for late, gap in ((timedelta(minutes=20), False), (ROLLUP_LATE - _s(1), False),
-                      (ROLLUP_LATE + _s(1), True)):  # fmt: skip
-        now = ROUND + late
-        series = _inbound(fleet, iface.id, now, GraphRequest(TimeRange(RangePreset.D90)))
-        assert bool(_gaps_to(series, now)) is gap, late
-        assert (series.points[-1].value is None) is gap
-        assert series.newest_at == ROUND
+    _rolled_hours(fleet, iface.id, 41 * 96)
+    fleet.tele.horizon = ROUND
+    end = ROUND - _s(3600 + 420)
+    window = TimeRange(None, end - timedelta(hours=hours), end)
+    service = HistoryQueries(fleet.uow, fleet.telemetry, UTC_SETTINGS, ManualClock(ROUND))
+    graph = service.interface_graph(iface.id, GraphKind.TRAFFIC, GraphRequest(window))
+    assert graph is not None
+    assert [m for m in graph.series[0].markers if m.kind is MarkerKind.GAP] == []
+    assert graph.series[0].gaps == 0
 
 
 @pytest.mark.parametrize("preset", [RangePreset.H1, RangePreset.H24])

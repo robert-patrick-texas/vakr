@@ -22,27 +22,25 @@ Example:
 import math
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
+from functools import partial
 from uuid import UUID
 
 from vakr.adapters.memory.telemetry_cells import native_cells, rollup_cells
+from vakr.adapters.memory.telemetry_rollups import MemoryRollupRepository
 from vakr.adapters.memory.telemetry_store import MemoryTelemetryStore
+from vakr.domain.bucketed import TierReads, downsampled
 from vakr.domain.checks import require_int
-from vakr.domain.downsampling import Cell, downsample_spans, downsampled
+from vakr.domain.downsampling import downsample_spans
 from vakr.domain.enums import SeriesSource
 from vakr.domain.ids import CollectorId, InterfaceId
 from vakr.domain.observations import InterfaceObservation
 from vakr.domain.quality import Quality
-from vakr.domain.quarters import quarter_averages
-from vakr.domain.rollups import ROLLUP_BUCKET_SECONDS
 from vakr.domain.series import (
     MAX_SERIES_POINTS,
     Metric,
     Series,
-    SeriesResolution,
     TimeWindow,
 )
-from vakr.domain.timestamps import to_epoch_us
 from vakr.logic.stats import p95
 from vakr.ports.telemetry.rankings import (
     MAX_RANKED_INTERFACES,
@@ -98,39 +96,13 @@ class MemoryHistoryQuery:
         """
         require_int(max_points, "max_points", minimum=1, maximum=MAX_SERIES_POINTS)
         store, which = self._store, (subject_id, collector_id, metric)
-        rolled: dict[int, float | None] = {}
-        spans = downsample_spans(window, store.horizon, rollups=store.capabilities.rollups,
-                                 source=source)  # fmt: skip
-
-        def read(span: SeriesResolution, bounds: tuple[int, int], width: int) -> dict[int, Cell]:
-            """Fold one span from its own source.
-
-            Args:
-                span: The span.
-                bounds: ``(start_us, end_us)`` of it.
-                width: Its bucket width in seconds.
-
-            Returns:
-                dict[int, Cell]: Bucket index to its folded aggregates.
-
-            Raises:
-                None
-            """
-            if span.source is SeriesSource.ROLLUP:
-                return rollup_cells(store, which, bounds, width, rolled)
-            return native_cells(store, which, bounds, width)
-
-        series = downsampled(subject_id, collector_id, metric, window, max_points, spans, read)
-        if not quarters:
-            return series
-        whole = (to_epoch_us(window.start), to_epoch_us(window.end))
-        if store.capabilities.rollups:
-            rollup_cells(store, which, whole, ROLLUP_BUCKET_SECONDS, rolled)
-        averages = quarter_averages(
-            window, store.horizon, rolled,
-            lambda bounds: native_cells(store, which, bounds, ROLLUP_BUCKET_SECONDS),
-        )  # fmt: skip
-        return replace(series, quarters=averages)
+        kept = store.capabilities.rollups
+        covered = MemoryRollupRepository(store).coverage_end() if kept else None
+        spans = downsample_spans(window, store.horizon, rollups=kept, source=source,
+                                 covered=covered)  # fmt: skip
+        reads = TierReads(partial(native_cells, store, which), partial(rollup_cells, store, which))
+        return downsampled(which, window, max_points, spans, store.horizon, reads,
+                           quarters=quarters)  # fmt: skip
 
     def window_summaries(
         self, collector_id: CollectorId, window: TimeWindow, *, limit: int = MAX_RANKED_INTERFACES

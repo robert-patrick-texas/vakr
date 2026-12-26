@@ -4,6 +4,14 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
+## Unreleased
+
+The lists of interfaces, the WAN circuits and the custom pages answer faster, above all on a network with many unused ports.
+
+### Additional Notes
+
+- **One migration runs at the update** (Appendix E.69): `0008_port_newest.sql` adds an index and two small tables to the telemetry. It is additive, so a rollback needs nothing.
+
 ## 0.22.0 - 2026-12-25
 
 vakr now holds, counts and ranks up to 100,000 interfaces, where it stopped at 20,000. The rankings, the overview and the lists of interfaces in the order of traffic or of use answer faster. No migration runs at this update.

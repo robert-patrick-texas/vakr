@@ -65,7 +65,7 @@ def test_mig002_a_database_of_the_release_before_gets_its_figures(
     tables = "SELECT name FROM sqlite_schema WHERE type = 'table' AND name LIKE 'obs_icmp%'"
     before = {t: raw(path, f"SELECT * FROM {t}") for (t,) in raw(path, tables)}  # noqa: S608
     names = [m.name for m in telemetry_migrations(path).migrate()]
-    assert names == ["interface_discards", "latency_usual"]
+    assert names == ["interface_discards", "latency_usual", "port_newest"]
     assert list(telemetry_migrations(path).migrate()) == []
     assert {t: raw(path, f"SELECT * FROM {t}") for (t,) in raw(path, tables)} == before  # noqa: S608
     store = SqliteTelemetryStore(path)

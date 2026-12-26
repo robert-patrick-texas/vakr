@@ -42,6 +42,7 @@ from vakr.adapters.sqlite.telemetry import (
     SqliteTelemetry,
     SqliteTelemetryStore,
     sqlite_telemetry_factory,
+    telemetry_migrations,
 )
 from vakr.ports.clock import ManualClock
 from vakr.query import OverviewQueries, QuerySettings, to_jsonable
@@ -78,6 +79,7 @@ class Network:
         kept = directory / _TOPOLOGY
         if kept.exists():
             self.topology = load_topology(kept)
+            telemetry_migrations(directory / TELEMETRY_FILE).migrate()  # a later schema since then
             self.store = SqliteTelemetryStore(directory / TELEMETRY_FILE)
             telemetry = sqlite_telemetry_factory(self.store)
             self._inventory = SqliteMetadataStore(directory / METADATA_FILE)

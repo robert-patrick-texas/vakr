@@ -103,7 +103,8 @@ def test_mig002_a_schema_2_database_migrates_to_3_with_its_data(tmp_path: Path) 
         )
     applied = SqliteMigrationManager(path, base).migrate()
     assert [a.name for a in applied] == ["replication", "interface_status", "health_measures",
-                                         "interface_discards", "latency_usual"]  # fmt: skip
+                                         "interface_discards", "latency_usual",
+                                         "port_newest"]  # fmt: skip
     with closing(sqlite3.connect(path)) as conn:
         assert conn.execute("SELECT count(*) FROM dict_collector").fetchone()[0] == 1
     store = SqliteTelemetryStore(path)

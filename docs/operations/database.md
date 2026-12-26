@@ -302,6 +302,8 @@ Telemetry schema 6 (`0006_interface_discards.sql`, E.57) adds dropped packets to
 
 Telemetry schema 7 (`0007_latency_usual.sql`, E.60 #9 and #24) adds two tables. `latency_usual` has the usual latency of each device at each collector. `rollup_late` marks the quarter-hours that got results after their rollup, so that the collector rolls them up again. It is additive, and older releases never read either table, so a rollback needs nothing. The collector works the usual latency out from the rollups at its first hourly pass, so the figures are there within minutes of the update. Each node works them out for itself.
 
+Telemetry schema 8 (`0008_port_newest.sql`, E.69) adds an index of `obs_iface_hot` by interface, so that a graph finds the samples in staging without reading all of them. It also adds two tables: `port_newest`, with the newest sample of each interface at each collector, and `port_newest_mark`, which says up to which write those rows are right. It is additive. An older release writes samples and never sees the tables, so a rollback needs nothing. After the next update vakr sees from the marks that samples came in between, reads the samples themselves, and the collector builds the rows again at its start.
+
 ```console
 $ sudo systemctl stop vakr-collector vakr-api
 $ sudo -u vakr /opt/vakr/venv/bin/python -c 'import sqlite3; c = sqlite3.connect("/var/lib/vakr/telemetry.db"); c.executescript("BEGIN; DROP TABLE repl_log; DROP TABLE repl_cursor; DELETE FROM schema_compat WHERE version = 3; DELETE FROM schema_migrations WHERE version = 3; COMMIT;")'

@@ -4,7 +4,8 @@ A change for speed must give the same answers. ``--save`` keeps the times and th
 answers of a run in a file, and ``--against`` compares a run with such a file: it names each
 answer that differs, and the first places where it does. ``--only`` takes the answers whose
 label has a text, such as "traffic". Two runs compare only over the same directory, or over a
-copy of it. Appendix E.64 and later have the times.
+copy of it. ``--unused 40`` leaves 40% of the ports of a directory without new samples, once.
+Appendix E.64 and later have the times.
 
 A new minute is timed with every ``Kept`` store of the services empty, as the clock of a
 benchmark stands still. An answer that is kept in any other way must be forgotten in
@@ -35,7 +36,7 @@ from tests.contract.contract_dashboards import dashboard
 from tests.performance.sqlite_telemetry.bench_network import Network, arguments
 from tests.performance.sqlite_telemetry.bench_pages import pages
 from tests.performance.sqlite_telemetry.bench_views import views
-from tests.performance.sqlite_telemetry.rough_ports import roughen
+from tests.performance.sqlite_telemetry.rough_ports import leave_unused, roughen
 from vakr.domain.dashboard_frame import PageAbout
 from vakr.domain.ids import DashboardId, DeviceId
 from vakr.logic.link_state import LinkWord
@@ -49,6 +50,8 @@ _PAGE = DashboardId(UUID("01900000-0000-7000-8000-000000000001"))
 """One ID for every page, so that two runs give the same answer."""
 _ROUGH = "rough"
 """A file that says that the network has its uneven ports."""
+_UNUSED = "unused"
+"""A file that says how many of each hundred ports of the network are unused."""
 _PLACES = 5
 """Differences of one answer that are printed."""
 
@@ -277,11 +280,15 @@ def main() -> int:
     Raises:
         SystemExit: If an argument is not valid.
     """
-    args = arguments("Time and compare the answers.", save=Path, against=Path, only=str)
+    args = arguments("Time and compare the answers.", save=Path, against=Path, only=str,
+                     unused=int)  # fmt: skip
     network = Network(args.directory, args.devices, args.minutes, args.ports, args.days)
     if not (args.directory / _ROUGH).exists():
         roughen(network)
         (args.directory / _ROUGH).touch()
+    if args.unused and not (args.directory / _UNUSED).exists():
+        print(f"{leave_unused(network, args.unused)} ports with a sample in staging")
+        (args.directory / _UNUSED).write_text(f"{args.unused}\n", encoding="utf-8")
     print(f"{network}, {args.minutes} minutes, load {os.getloadavg()[0]:.0f} at the start")
     started = time.perf_counter()
     network.overview.catalog.inventory()

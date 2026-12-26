@@ -6,16 +6,24 @@ sample: with no rate, with one, with zeros, with equal rates, or down. Others ge
 some devices get a port that was never polled. The new samples keep the poll of the last ones: a
 poll that is not stored is searched for in all of staging, once for each port.
 
+``leave_unused`` takes the samples of some ports away. vakr takes no samples of a port that is
+down (E.27 #7), so every unused port of a real network has old samples, or none.
+
 Dependencies:
     tests.performance.sqlite_telemetry.bench_network.
+    vakr.adapters.sqlite.telemetry.layout, partitions: The names of the tables.
 
 Safety:
-    Writes only to the stores of a benchmark, through the adapters.
+    Writes only to the stores of a benchmark. ``roughen`` writes through the adapters.
+    ``leave_unused`` deletes rows, from tables that the partition catalog names.
 
 Example:
     >>> len(SHAPES)
     9
 """
+
+# SQL text interpolates checked partition names and fixed numbers only.
+# ruff: noqa: S608
 
 from dataclasses import replace
 from typing import Any
@@ -23,6 +31,8 @@ from typing import Any
 from tests.contract import contract_samples as samples
 from tests.performance.sqlite_telemetry.bench_network import Network
 from vakr.adapters.sqlite.telemetry import SqliteTelemetry
+from vakr.adapters.sqlite.telemetry.layout import hot_table
+from vakr.adapters.sqlite.telemetry.partitions import tables
 from vakr.domain.enums import BaselineState, IfAdminStatus, IfOperStatus
 from vakr.domain.ids import BatchId, DeviceId, InterfaceId, ObservationId, new_id
 from vakr.domain.quality import Quality
@@ -52,6 +62,10 @@ _NO_SPEED = 211
 _NEVER_POLLED = 20
 _LATE = 90
 """Devices of each hundred that were polled long enough ago for one more sample."""
+_SPREAD = 7919
+"""A prime, so that the unused ports are spread over all devices."""
+_LAST_DAYS = 25
+"""An unused port with samples has its last one on one of so many first days."""
 
 
 def roughen(network: Network) -> None:
@@ -86,3 +100,27 @@ def roughen(network: Network) -> None:
             uow.interfaces.add(samples.interface(DeviceId(device), "Te0/9/9", if_index=999,
                                                  if_type=6, if_high_speed=10_000))  # fmt: skip
         uow.commit()
+
+
+def leave_unused(network: Network, percent: int) -> int:
+    """Take the samples of some ports away: half keep a few old ones, and half keep none.
+
+    Args:
+        network: The filled stores.
+        percent: How many of each hundred ports are unused.
+
+    Returns:
+        int: Ports that still have a sample in staging.
+
+    Raises:
+        StorageError: If the telemetry store cannot be written.
+    """
+    pick, hot = f"(series_key * {_SPREAD}) % 100", hot_table("obs_iface")
+    with network.store.writing() as conn:
+        conn.execute(f"DELETE FROM {hot} WHERE {pick} < ?", (percent,))
+        for n, table in enumerate(tables(conn, "obs_iface", 0, 1 << 62)):
+            conn.execute(f"DELETE FROM {table} WHERE {pick} < ? "
+                         f"OR ({pick} < ? AND series_key % {_LAST_DAYS} < ?)",
+                         (percent // 2, percent, n))  # fmt: skip
+        found = conn.execute(f"SELECT COUNT(DISTINCT series_key) FROM {hot}").fetchone()
+    return int(found[0])

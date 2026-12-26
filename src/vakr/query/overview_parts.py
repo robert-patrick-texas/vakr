@@ -8,8 +8,7 @@ count. A retired record gives no choice, for the list behind it would be empty
 (E.54 #7).
 
 Dependencies:
-    vakr.query.listing, catalog_index, catalog_scope, overview_views: Counts, index, the
-    interfaces that a list shows with no filter, views.
+    vakr.query.listing, catalog_index, overview_views: Counts, index, views.
 
 Safety:
     Pure.
@@ -20,13 +19,13 @@ Example:
 """
 
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from uuid import UUID
 
+from vakr.domain.interfaces import Interface
 from vakr.domain.regions import join_path
 from vakr.logic.natural import natural_key
 from vakr.query.catalog_index import CatalogIndex
-from vakr.query.catalog_scope import InterfaceScope
 from vakr.query.listing import bucket_counts
 from vakr.query.overview_views import DeviceSummary, FilterOptions, StateCount
 from vakr.query.views import DeviceRow
@@ -86,11 +85,12 @@ def summary(rows: list[DeviceRow], truncated: bool) -> DeviceSummary:
     )
 
 
-def filter_options(index: CatalogIndex) -> FilterOptions:
+def filter_options(index: CatalogIndex, listed: Sequence[Interface]) -> FilterOptions:
     """List the quick-filter choices (12.2 widget 8), retired records left out.
 
     Args:
         index: The inventory.
+        listed: The interfaces that a list shows with no filter.
 
     Returns:
         FilterOptions: Carriers, sites, regions, tags, groups, and the WAN circuit count.
@@ -98,7 +98,6 @@ def filter_options(index: CatalogIndex) -> FilterOptions:
     Raises:
         None
     """
-    listed = InterfaceScope().select(index)
     carriers = {i.annotation.carrier for i in listed if i.annotation.carrier}
 
     def pairs(choices: Iterable[tuple[UUID, str]]) -> tuple[tuple[str, str], ...]:

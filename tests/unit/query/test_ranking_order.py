@@ -24,7 +24,7 @@ from vakr.domain.series import TimeWindow
 from vakr.ports.telemetry.rankings import RankingScan, WindowSummary
 from vakr.query import IndexCache, QuerySettings, RankingRequest
 from vakr.query.catalog_index import CatalogIndex
-from vakr.query.catalog_scope import interface_ref, place_key, ref_key
+from vakr.query.catalog_scope import InterfaceScope, interface_ref, place_key, ref_key
 from vakr.query.history_limits import EXCLUDED_SHOWN
 from vakr.query.ranking_rows import error_rows, per_million, utilization_rows
 
@@ -156,8 +156,9 @@ def test_e61_24_names_decide_only_between_equal_scores(
     index = _index()
     scan = _scan(index, seed)
     rows, (excluded, left_out), candidates = rank(
-        index, scan, RankingRequest(limit=limit), WINDOW, QuerySettings(), "east"
-    )
+        index, scan, RankingRequest(limit=limit), WINDOW, QuerySettings(), "east",
+        InterfaceScope().select(index),
+    )  # fmt: skip
     by_id = {s.interface_id: s for s in scan.items}
     scores, without = [], []
     for i in index.interfaces:
@@ -210,7 +211,7 @@ def test_e61_24_a_ranking_of_nothing_is_empty() -> None:
     for rank in (error_rows, utilization_rows):
         nothing = RankingScan((), truncated=False)
         rows, (excluded, left_out), _ = rank(
-            index, nothing, RankingRequest(), WINDOW, QuerySettings(), "east"
+            index, nothing, RankingRequest(), WINDOW, QuerySettings(), "east", index.interfaces
         )
         assert (rows, len(excluded), left_out) == ((), EXCLUDED_SHOWN, len(index.interfaces))
         assert "no samples from east in the window" in {x.reason for x in excluded}

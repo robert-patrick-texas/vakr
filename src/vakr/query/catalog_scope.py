@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from vakr.domain.enums import AdminState, InterestClass, InterfaceLifecycle
-from vakr.domain.ids import DeviceId, GroupId, InterfaceId, RegionId, SiteId, TagId
+from vakr.domain.ids import DeviceId, GroupId, RegionId, SiteId, TagId
 from vakr.domain.interest import interest_listed
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.domain.inventory import Device
@@ -60,7 +60,6 @@ class InterfaceScope:
         unclassified: Only interfaces not yet classified (META-013).
         circuit_hid: Only the circuit with this key in hirdir (META-016).
         operator: Only interfaces of devices that this operator runs (case-insensitive).
-        interface_ids: Only these, which a section of a custom page has worked out (E.61).
     """
 
     device_id: DeviceId | None = None
@@ -77,7 +76,6 @@ class InterfaceScope:
     enterprise_circuit_id: str | None = None
     circuit_hid: UUID | None = None
     operator: str | None = None
-    interface_ids: frozenset[InterfaceId] | None = None
 
     def select(self, index: CatalogIndex) -> list[Interface]:
         """List the interfaces in scope.
@@ -91,13 +89,15 @@ class InterfaceScope:
         Raises:
             None
         """
-        sites = index.sites_at(self.site_id, self.region_id)
-        return [i for i in index.interfaces if self._matches(index, i, sites)]
+        sites, pool = index.sites_at(self.site_id, self.region_id), index.interfaces
+        if self.device_id is not None:  # few are left, so the other rules cost little
+            pool = [i for i in pool if i.device_id == self.device_id]
+        return [i for i in pool if self._matches(index, i, sites)]
 
     def _inventory_ok(
         self, index: CatalogIndex, iface: Interface, sites: frozenset[SiteId] | None
     ) -> bool:
-        """Apply the device, site, region, tag, and group filters.
+        """Apply the site, region, tag, and group filters, and leave out a device that is gone.
 
         Args:
             index: The inventory.
@@ -111,7 +111,7 @@ class InterfaceScope:
             None
         """
         device = index.devices.get(iface.device_id)
-        if device is None or (self.device_id is not None and device.id != self.device_id):
+        if device is None:
             return False
         if not self.include_retired and device.admin_state is AdminState.RETIRED:
             return False
@@ -142,8 +142,6 @@ class InterfaceScope:
         Raises:
             None
         """
-        if self.interface_ids is not None and iface.id not in self.interface_ids:
-            return False
         if self.lifecycle is not None:
             if iface.lifecycle is not self.lifecycle:
                 return False
@@ -186,6 +184,24 @@ class InterfaceScope:
             return False
         pairs = ((self.carrier, a.carrier), (self.enterprise_circuit_id, a.enterprise_circuit_id))
         return all(not want or (have or "").casefold() == want.casefold() for want, have in pairs)
+
+
+def retired(index: CatalogIndex, iface: Interface) -> bool:
+    """Tell whether an interface, or its device, is retired.
+
+    Args:
+        index: The inventory.
+        iface: The interface.
+
+    Returns:
+        bool: True when either is retired, or the device is unknown.
+
+    Raises:
+        None
+    """
+    device = index.devices.get(iface.device_id)
+    return (iface.lifecycle is InterfaceLifecycle.RETIRED or device is None
+            or device.admin_state is AdminState.RETIRED)  # fmt: skip
 
 
 def operated_by(device: Device, operator: str | None) -> bool:

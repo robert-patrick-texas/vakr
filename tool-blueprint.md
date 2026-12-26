@@ -6653,7 +6653,7 @@ The owner, 2026-12-25: "raise the 20,000 interface limit". A network of 2,600 de
 | Interface annotations in one inventory file, one import and one export; circuits in a bundle | 20,000, unchanged (E.26, E.43) | An export lists what a person set, and the file has 4 MiB (#3) |
 
 1. **One constant holds the bound.** The copy of the inventory (E.29), a ranking (E.28), a read by subject (E.56) and the paging of a section (E.61) had 20,000 each, in four places. They now take one value, so no page can lack ports that another page has. Above it vakr says `truncated`, as before.
-2. **An order by traffic or by use compares samples, and builds only the rows of its page** (UI-006, 12.5). It built a row for every port in scope and looked up the state of each, to show 50. It now compares the same numbers, taken from the samples, and reads the states of the page alone. A port without a value is still last, never 0. `attention_utilization` still needs every state in its scope, for its first groups. The nearest rank of a percentile depends only on how many samples there are, so it is worked out once for each count.
+2. **An order by traffic or by use compares samples, and builds only the rows of its page** (UI-006, 12.5). It built a row for every port in scope and looked up the state of each, to show 50. It now compares the same numbers, taken from the samples, and reads the states of the page alone (*since E.66, with more than 2,000 ports in scope, it reads those numbers alone*). A port without a value is still last, never 0. `attention_utilization` still needs every state in its scope, for its first groups. The nearest rank of a percentile depends only on how many samples there are, so it is worked out once for each count.
 3. **The bound of an import and an export stays** (confirmed by the owner, 2026-12-25). An export lists the interfaces with something set, so a large network can stay under it. An export that also lists the interfaces with nothing set is refused above 20,000 rows, and says so.
 
 **Times** (2026-12-25; 2,600 devices at 86 sites, two collectors, 17 minutes of results in staging, on a host that other work shared; median of 1 to 2 runs after a warm one):
@@ -6669,7 +6669,7 @@ The owner, 2026-12-25: "raise the 20,000 interface limit". A network of 2,600 de
 
 The first read after a start takes 2.7 s at 78,000, and the copy 117 MB. With the eight scans that a process keeps, it holds 534 MB, under the 1 GB of `vakr-api.service`. Every answer at 18,200 interfaces is the same, byte for byte, as before: each order, WAN circuits, both rankings, the standard pages and 11 custom pages.
 
-**Gaps.** At 78,000 interfaces the orders by traffic and by use, the fullest custom pages and the overview take more than the 2 s of 12.9. A ranking is scanned again for each new minute, so the first overview of a minute waits for it (*made faster by E.65*). Not measured: 30 days of day tables, the web UI in a browser, and more than 78,000 interfaces.
+**Gaps.** At 78,000 interfaces the orders by traffic and by use (*made faster by E.66*), the fullest custom pages (*made faster by E.67*) and the overview take more than the 2 s of 12.9. A ranking is scanned again for each new minute, so the first overview of a minute waits for it (*made faster by E.65 and E.68*). Not measured: 30 days of day tables, the web UI in a browser, and more than 78,000 interfaces.
 
 ### E.65 Faster rankings
 
@@ -6695,4 +6695,97 @@ The owner, 2026-12-25: "make the rankings faster next". At 78,000 interfaces (E.
 
 Both rankings are the same, byte for byte, as before at both sizes: four windows, two collectors, and 10 and 100 rows. The results were all in staging, so the windows of 1, 6 and 24 hours held 17 minutes.
 
-**Gaps.** The first overview of a minute still takes more than the 2 s of 12.9 at 78,000 interfaces. About 1.6 s of it is the scan. A device polled more often than every 45 seconds has 20 samples or more in 15 minutes, so its ports take the full scan. A network with more than 500 such ports gains nothing from #1, and pays for both reads.
+**Gaps.** The first overview of a minute still takes more than the 2 s of 12.9 at 78,000 interfaces (*made faster by E.68*). About 1.6 s of it is the scan. A device polled more often than every 45 seconds has 20 samples or more in 15 minutes, so its ports take the full scan. A network with more than 500 such ports gains nothing from #1, and pays for both reads.
+
+### E.66 Faster orders by traffic and by use
+
+The owner, 2026-12-25: "make the lists by traffic and by use faster for next session". At 78,000 interfaces (E.64) each of these six orders took about 3 s. No answer changes. It adds no option, no table and no migration.
+
+| Setting or bound | Value | Why |
+|---|---|---|
+| Interfaces in scope up to which an order by traffic or by use reads whole samples (`FEW_PORTS`) | 2,000, a constant | One read then costs about as much as two, or less (#4) |
+
+1. **An order by traffic or by use reads two numbers of each sample** (UI-006, 12.5, 12.9). It read and checked the newest sample of every port in scope, with all its 34 fields, only to compare the rates. The new read `interface_rates_of` returns the inbound and the outbound rate alone. It chooses the same sample as `interface_states_of`: the same ports of a device, the same rule for a poll that was not made, the same tie. Then the 50 rows of the page read their whole samples. `attention_utilization` and a list of one state need the state of every port, so they read whole samples as before.
+2. **A damaged sample still gives its reason** (invariant 2). SQLite makes the same checks as the decoder, for every field, while it reads the rates (`port_rates.py`): the type, the range, the counter width, the length of an ID, the device, and no rate without a baseline. vakr decodes in full each sample that does not pass, and that says what is wrong. Any failure takes the path of before (E.61 #25): whole samples of all devices, then device by device up to the damaged one. So the list shows the same rows and the same reason. If the rows of the page meet trouble that the rates did not show, such as a lost table of polls, the list is ordered again from whole samples, as before. A change of a check in `InterfaceObservation` or `decode_interface` belongs in `port_rates.py` too; a test damages every column and compares both reads. One kind of damage passes: a rate of -0.0, which SQLite takes for 0.0. vakr cannot write one, and a row that shows one is still refused.
+3. **A poll can arrive between the order and the rows** (accepted). The rows are read after the order, up to about half a second later at 78,000 interfaces, because the sort lies between. So a row can show a rate that is one poll newer than the one that placed it. No figure is older than before, and the next refresh puts the row in its place. The states of the ports were already read after their samples.
+4. **A list of few ports reads once.** The second read costs 0.05 s to 0.08 s, as much as decoding 1,000 to 3,000 samples. Up to 2,000 ports, such as one site or the WAN circuits, the list reads whole samples and nothing more.
+
+**Times** (2026-12-25; the networks of E.64 with uneven ports; median of 3 runs at 78,000 and 1 at 18,200; other work ran on the host; "now" is with E.67 and E.68):
+
+| Answer | 18,200 interfaces, before | now | 78,000, before | now |
+|---|---|---|---|---|
+| By traffic: the higher direction, in, out | 0.8 s, 0.9 s, 0.9 s | 0.3 s each | 3.4 s, 3.2 s, 3.2 s | 1.1 s each |
+| By use: the higher direction, in, out | 0.9 s, 0.8 s, 0.8 s | 0.3 s each | 3.3 s, 3.2 s, 3.2 s | 1.2 s each |
+| WAN circuits by use | 0.07 s | 0.07 s | 0.15 s | 0.15 s |
+| `attention_utilization`, not changed | 1.2 s | 0.9 s | 4.4 s | 4.2 s |
+
+The host was busier for the runs before: the last row, which did not change, shows by how much. Every answer of the benchmark is the same, byte for byte, as before at both sizes.
+
+**Gaps.** One answer that lists all interfaces by traffic, and then all of them by `attention_utilization`, reads the rates first and then the whole samples. At 78,000 interfaces two such lists took 6.1 s to 6.4 s, against 5.5 s to 5.9 s before. No page has them today: a custom page lists by priority, and its WAN circuits by `attention_utilization`. `attention_utilization` over all interfaces (not the WAN circuits) still takes more than the 2 s of 12.9 at 78,000.
+
+**With 30 days of stored data, and in a browser** (2026-12-25; 78,000 interfaces, with E.67 and E.68). E.64 had measured neither. The stored network has 30 day tables of four polls each, and one device in ten fell silent on one of those days. Every answer is the same as before there too. The browser is Chromium on the same host, over the network without day tables, and the time ends with the last answer on the page.
+
+| Page or list | 30 days stored, before | now | In a browser, before | now |
+|---|---|---|---|---|
+| By traffic, by use | 4.9 s, 4.6 s | 1.9 s, 2.0 s | 4.2 to 4.7 s | 1.5 to 1.8 s |
+| Interfaces as the page opens (`attention`) | 3.2 s | 2.7 s | 2.6 to 2.8 s | 1.8 s |
+| `attention_utilization` | 7.3 s | 6.4 s | no page has it over all interfaces | |
+| Custom page, 22 tables | 16.5 s | 9.2 s | 9.0 to 9.3 s | 3.9 to 4.6 s |
+| Custom page, 12 widgets by criteria | 6.7 s | 4.9 s | not measured | |
+| Overview, new minute | 4.3 s | 2.8 s | 5.1 to 5.5 s | 3.6 s |
+| WAN circuits, with their graphs of 24 hours | not measured | | 7.1 to 8.7 s | 8.5 to 9.1 s, not changed |
+
+**What is left has one main cause.** For a port that is silent or stale, vakr asks when it last carried traffic. Staging is ordered by time, so each such question reads up to 17 minutes of all ports, and each table of a page asks for itself: 8 of the 10 s of the page with 22 tables on 30 days. A port that is not up has no new samples (E.27 #7), so every unused port of a real network is one of these. In a trial, one stored row with the newest sample of each port and collector gave the rates of all ports in 0.05 s and the last traffic of 52 silent ports in under 1 ms. It cost 0.3 s more for each minute of results. It needs a migration, so it is the owner's decision.
+
+### E.67 Faster custom pages
+
+The owner, 2026-12-25: "make the lists by traffic and by use faster". The goal of that round is 2 s for every list and page at 78,000 interfaces, and a custom page with 22 tables took 6 to 8 s (E.64). No answer changes. It adds no option, no table and no migration.
+
+1. **One answer picks and sorts the ports of a choice once** (UI-004, DASH-010, 12.9; extends E.61 #13; `query/page_ports.py`). Each table went over the whole inventory for its own ports, and sorted them. The first section now picks the ports of a scope, and puts them in the one order (E.49 #9). The other sections of the answer share them. The order is total, so the ports that a section takes out of them, by its rule and its devices, are in order too. The terms of a section choose a device at a site, so they are asked once for each device and site, and not for each port. A table then reads its page alone. This serves the tables by a rule, the High priority and WAN sections, the circuits of each site, and the older widgets by criteria. The rules of `InterfaceScope` stay the only ones.
+2. **All interface lists of one answer hold one inventory.** The sections shared the inventory that the answer began with, but each list asked for the newest one. Ports from one and names from another would mix when a person saves a change in between, and would leave a wrong place in the order that all lists share. Now each interface list of the answer, and each interface chosen one by one, reads the inventory that the answer began with. The next answer has the change. What is shared lives for one answer, so it never outlives a change. The judged devices and the rankings come from services of their own, which read the newest inventory. So they can show a change that the interface lists of the same answer do not show yet.
+3. **A WAN section takes its circuits in the order of the inventory**, as the WAN page does. It reads all of them before it sorts them (E.59 #8). When a sample is damaged, vakr reads device by device, as far as the first one that it cannot read (E.61 #25). So the order of the read decides which circuits still have a value, and it must stay the same. The graphs of sites with their WAN circuits follow the same rule: the sites are read in the order in which the inventory first gives them a circuit.
+4. **A scope of one device looks at the ports of that device alone.** It put every port of the network through all of its rules. A page for one device gains from it, and so does the interface list of a device.
+
+**Times** (2026-12-25; the network of E.64 with 78,000 interfaces; median of 2 to 3 runs after a warm one, on a host that other work shared, with a load of 9 to 38 before and 2 to 15 now; "now" is with E.66 and E.68, but for the two rows of 22 tables with a choice of sites):
+
+| Custom page | before | now |
+|---|---|---|
+| 22 tables of 52 rows, 2 rankings | 7.7 s | 1.1 s |
+| 24 sections with 1,200 rows, 2 rankings | 3.1 s | 1.6 s |
+| 22 tables, each without another site | 7.9 s | 1.6 s |
+| 22 tables, each of one site | 5.0 s | 3.3 s |
+| 12 widgets by criteria | 2.0 s | 1.1 s |
+
+The copies of the standard pages, and the page with the circuits of 86 sites, took 1.1 to 1.4 s before. They take 0.6 to 1.2 s now, which is mostly the noise of the host. At 18,200 interfaces the page with 22 tables took 2.4 s, and now takes 0.8 s. Every answer of the benchmark is the same, byte for byte, as before at both sizes: 12 custom pages, the standard pages, each order of the interface list, and both rankings.
+
+**Gaps.** Two pages still take more than 2 s at 78,000 interfaces. With 22 tables of 22 different sites, each table reads the samples of its own page, about 0.1 s each. With 20 sections of 12 interfaces chosen one by one, 3.3 s (3.5 s before), each section looks its interfaces up in the whole inventory. A page with 24 plots of latency takes 2.0 to 2.7 s at both sizes, by the load of the host: its time goes to the comparison of latency, not to ports. A page with rankings waits for their scan at each new minute (E.65). A page with one small table now sorts the ports of the whole network, where it sorted its own ports alone. At 78,000 interfaces that adds about 0.15 s of CPU time, and about 0.3 s right after a change of the inventory. Such a page takes 0.6 to 1.5 s, before and now. The tables share their samples, and not the read of the last traffic of silent and stale ports, so a page of many tables takes longer when a network has such ports: E.66 has the times.
+
+### E.68 The first overview of a minute
+
+The owner, 2026-12-25: "make the lists by traffic and by use faster for next session, do plan now for a workflow with teams working on the next actions". The overview is one of these actions: at 78,000 interfaces (E.64) the first overview of each minute still took more than the 2 s of 12.9 (E.65). No answer changes. It adds no option, no table and no migration.
+
+| Setting or bound | Value | Why |
+|---|---|---|
+| Threads that rank while an overview reads its other parts (`RANKED_BESIDE` in `query/overview.py`) | 2, a constant | One for each ranking; they share one scan, so one of them waits (#1) |
+| Lists of the interfaces in a scope, kept per service | 1, a constant | An overview asks for one scope; more lists would hold old inventories in memory (#2) |
+
+1. **The rankings run beside the rest of the overview** (12.2, DASH-003, DASH-004). The overview judged the devices, read the lists and the events, and ranked, one after the other. SQLite reads without Python's lock, so both rankings now start first, in two threads, and the rest goes on meanwhile. The scan of a short window (E.65 #1) asks for an order that its index does not have. So SQLite finishes all sums before it returns the first row, and does not stop for Python's lock at each interface. The threads belong to the request: it waits for them, also when another part fails. An error of a ranking reaches the caller, and a scan that fails still gives `telemetry unavailable` with the reason. Each ranking and the judgement read the clock for themselves, as before. The rankings start with the request, so they normally end at the minute in which it started.
+2. **The interfaces in scope are listed once** for both rankings and the quick filters. The service keeps the last list, for one scope and one inventory. The list does not depend on the time, so the next minute uses it again. Another scope, or a changed inventory, takes its place. A list of an old inventory keeps each interface that changed since in memory. With eight lists, the process held 1,391 MiB after nine changes of all 78,000 interfaces; with one it holds 586 MiB.
+3. **A ranking makes fewer objects.** Python's garbage collector goes through all objects of the process after enough new ones: 0.4 s at 78,000 interfaces, twice in most of these overviews. A ranking made up to four tuples for each interface. It now has lists beside each other, and most overviews start one collection.
+4. **Not taken: a scan in two or three parts at one time.** Two parts took as long as one, and three took longer. More threads for SQLite's sort changed nothing.
+
+**Where the time went** (78,000 interfaces, before, one overview of 3.4 s at load 15): the scan 0.9 s in SQLite and 0.2 to 0.6 s in Python; ranking by use 0.35 s and by errors 0.2 s; the drops 0.2 s; the device states 0.27 s and the judgement 0.15 s; both lists 0.27 s; the events 0.17 s; the quick filters 0.11 s; the JSON 0.01 s. The garbage collector ran inside these parts.
+
+**Times** (2026-12-25; the networks of E.64, on a host that other work shared):
+
+| Answer, 78,000 interfaces | Before | Now |
+|---|---|---|
+| Overview, new minute, median of 6, load 24 | 4.0 s | 2.5 s |
+| The same, median of 5, load 13 to 17 | 3.6 s | 2.0 s |
+| The same with E.66 and E.67, median of 3, load 2 to 9 (before: 9 to 38) | 4.4 s | 2.1 s |
+| Overview, the clock a minute on, three times, load 15 | 3.7 to 3.9 s | 1.8 to 2.2 s |
+| Overview, the clock a minute on, at 18,200 interfaces | 1.3 to 1.5 s | 1.1 to 1.2 s |
+
+Three overviews in a row, each a minute after the last with its answers kept, are the same, byte for byte, as before, at both sizes.
+
+**Gaps.** The first overview of a minute still takes about 2 s at 78,000 interfaces, and more on a busy host. About 0.4 s of it is one full run of the garbage collector. To leave the copy of the inventory out of these runs (`gc.freeze`) saved about 0.2 s more, but it changes the whole process, so it is not done. An overview now uses two or three of the eight connections to a database at one time, where it used one. A read that waits more than 10 s for a connection fails, and the overview then shows every device as "Unknown — telemetry unavailable". From nine overviews at one time this can happen at 78,000 interfaces. It could happen before too, and now seems a little more likely: 1 of 54 overviews against 0 of 54 with nine at one time, 5 of 30 against 2 of 30 with ten, and 9 of 36 against 7 of 36 with twelve. With eight at one time it did not happen. No limit on overviews at one time is built. An overview also needs more memory: after four of them the process had a peak of 511 MiB, and 440 MiB before. A run of every answer of the benchmark had a peak of 803 MiB, and 654 MiB before. Most of that difference comes from the two threads, which read on connections of their own: five overviews in a row had a peak of 565 to 647 MiB with them, and 419 MiB without. `vakr-api.service` may use 1 GB. Eight overviews at one time can take more than that at 78,000 interfaces: 1,140 MiB with the threads, and up to 1,054 MiB without.

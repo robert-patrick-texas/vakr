@@ -117,3 +117,5 @@ def test_e61_25_ports_across_staging_and_day_tables(store: SqliteTelemetryStore,
             found = backend.current.interface_states_of(asked, col, now=now, most=most)
             wanted = {i for mine in asked.values() for i in mine} & kept
             assert found == {i: expected[i] for i in wanted}
+            rates = {i: (x.observation.in_bps, x.observation.out_bps) for i, x in found.items()}
+            assert backend.current.interface_rates_of(asked, col, most=most) == rates  # E.66 #1

@@ -288,8 +288,8 @@ def window_summaries(
             for interval in native:
                 scan(conn, collector, interval, merged, unsure)
         keys = quick.keys() | merged.keys()
-        named = [(InterfaceId(find_uuid(conn, store.keys, "interface", k)), k) for k in keys]
-    named.sort(key=lambda pair: str(pair[0]))
-    items = tuple(WindowSummary(iface, *quick[k]) if k in quick else merged[k].summary(iface)
-                  for iface, k in named[:limit])  # fmt: skip
+        named = {k: InterfaceId(find_uuid(conn, store.keys, "interface", k)) for k in keys}
+    ordered = sorted(named, key=lambda k: named[k].int)  # the order of the text too (E.68 #3)
+    items = tuple(WindowSummary(named[k], *quick[k]) if k in quick else merged[k].summary(named[k])
+                  for k in ordered[:limit])  # fmt: skip
     return RankingScan(items, len(named) > limit)

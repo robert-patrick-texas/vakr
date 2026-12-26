@@ -28,7 +28,7 @@ from vakr.logic.link_state import LinkLevel, LinkWord
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.catalog import CatalogQueries
 from vakr.query.catalog_index import CatalogIndex
-from vakr.query.catalog_order import InterfaceListRequest, list_rows
+from vakr.query.catalog_order import InterfaceListRequest
 from vakr.query.catalog_scope import InterfaceScope
 from vakr.query.catalog_views import InterfaceListRow
 from vakr.query.detail_views import LinkView
@@ -36,6 +36,7 @@ from vakr.query.interface_links import NEVER_ANSWERED, NO_ANSWER
 from vakr.query.interface_links import unknown as nobody_knows
 from vakr.query.interface_reads import PortsRead, RowReader
 from vakr.query.interface_sorts import Cut, InterfaceSort, ordered
+from vakr.query.list_reader import list_rows
 from vakr.query.views import Reading
 
 UP = LinkView(LinkWord.UP, LinkLevel.GOOD, None, NOW, None)
@@ -147,7 +148,7 @@ def _reader(fleet: Fleet, asked: list[int], links: dict[str, LinkView]) -> RowRe
         states = {i.id: links[i.if_name] for i in interfaces}
         return Mock(samples=samples, links=states, row=row), telemetry
 
-    return read
+    return Mock(side_effect=read)
 
 
 def _names(

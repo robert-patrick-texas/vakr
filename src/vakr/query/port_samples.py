@@ -3,7 +3,8 @@
 An order that looks at current values reads the ports of the whole network, and a custom
 page has many lists of the same ports. ``SeenPorts`` reads all that a list lacks at once,
 and keeps it for the rest of the answer. The time of many reads, one for each device, grew
-with the square of the network.
+with the square of the network. An order by traffic or by use needs the two rates of a sample
+alone, and reads no more of the ports that no list has read (E.66).
 
 Dependencies:
     vakr.ports.telemetry: One read of the ports of many devices.
@@ -18,7 +19,7 @@ Example:
     ({}, None)
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 
 from vakr.domain.errors import StorageError
@@ -26,10 +27,26 @@ from vakr.domain.ids import CollectorId, DeviceId, InterfaceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.state import CurrentInterfaceState
 from vakr.ports.telemetry import TelemetryBackend
+from vakr.ports.telemetry.query import PortRates
 from vakr.query.detail import read_interface_states
 
 type OpenBackend = Callable[[], TelemetryBackend] | None
 type Samples = dict[InterfaceId, CurrentInterfaceState]
+
+
+def rates_in(sample: CurrentInterfaceState | None) -> PortRates:
+    """Return the rates of a sample.
+
+    Args:
+        sample: The newest sample of a port, if any.
+
+    Returns:
+        PortRates: Inbound and outbound; both ``None`` without a sample, never 0.
+
+    Raises:
+        None
+    """
+    return (sample.observation.in_bps, sample.observation.out_bps) if sample else (None, None)
 
 
 class SeenPorts:
@@ -48,7 +65,52 @@ class SeenPorts:
             None
         """
         self._samples: dict[tuple[CollectorId, InterfaceId], CurrentInterfaceState | None] = {}
+        self._rates: dict[CollectorId, dict[InterfaceId, PortRates]] = {}
         self._trouble: dict[tuple[CollectorId, DeviceId], str] = {}
+
+    def rates(
+        self, open_backend: OpenBackend, interfaces: Sequence[Interface],
+        collector_id: CollectorId, now: datetime, cap: int,
+    ) -> tuple[Mapping[InterfaceId, PortRates], str | None]:  # fmt: skip
+        """Return the rates of the newest samples of some ports: what ``read`` gives, for less.
+
+        Args:
+            open_backend: Opens a telemetry view; ``None`` when there is no store.
+            interfaces: The ports.
+            collector_id: The collector whose samples to read.
+            now: Reference time (UTC).
+            cap: Most samples of one device (E.29).
+
+        Returns:
+            tuple[Mapping[InterfaceId, PortRates], str | None]: The rates by port, with those of
+            other ports that were read before, and why some cannot be read (or ``None``).
+
+        Raises:
+            None
+        """
+        troubled = self._trouble and any(
+            (collector_id, i.device_id) in self._trouble for i in interfaces
+        )
+        if open_backend is not None and not troubled:
+            known = self._rates.setdefault(collector_id, {})
+            new: dict[DeviceId, list[InterfaceId]] = {}
+            for i in interfaces:
+                if i.id in known:
+                    continue
+                if (key := (collector_id, i.id)) in self._samples:
+                    known[i.id] = rates_in(self._samples[key])
+                else:
+                    new.setdefault(i.device_id, []).append(i.id)
+            try:
+                if new:
+                    found = open_backend().current.interface_rates_of(new, collector_id, most=cap)
+                    known |= {i: found.get(i, (None, None)) for ids in new.values() for i in ids}
+            except StorageError:
+                pass  # whole samples then show how much of the store can be read, and why
+            else:
+                return known, None
+        samples, why = self.read(open_backend, interfaces, collector_id, now, cap)
+        return {i: rates_in(sample) for i, sample in samples.items()}, why
 
     def read(
         self, open_backend: OpenBackend, interfaces: Sequence[Interface],

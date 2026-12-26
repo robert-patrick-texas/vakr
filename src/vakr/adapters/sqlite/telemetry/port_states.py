@@ -4,11 +4,13 @@ A list of interfaces in the order of what needs attention looks at the newest sa
 port that a person watches. One look for each device went over the staged samples of all the
 others, and one for each port did so again, so the time grew with the square of the network.
 Here staging is read once for all of them (``many.newest_rows``), and so are the polls
-that the samples came from, which give the poll interval.
+that the samples came from, which give the poll interval. An order by traffic or by use needs
+the two rates alone: it gets them without the rest of the sample (``port_rates``, E.66).
 
 Dependencies:
     vakr.adapters.sqlite.telemetry.latest, many, reads: The poll of one sample, reads of many
     series, and the row decoder.
+    vakr.adapters.sqlite.telemetry.port_rates: The rates of a sample, and if it is sound.
     vakr.domain.projections: The state.
 
 Safety:
@@ -32,7 +34,8 @@ from typing import Any, cast
 from vakr.adapters.sqlite.telemetry.keys import KeyCache, find_key, find_uuid
 from vakr.adapters.sqlite.telemetry.latest import EVIDENCE, poll_interval
 from vakr.adapters.sqlite.telemetry.layout import hot_table
-from vakr.adapters.sqlite.telemetry.many import CHUNK, marks, newest_rows
+from vakr.adapters.sqlite.telemetry.many import CHUNK, Columns, marks, newest_rows
+from vakr.adapters.sqlite.telemetry.port_rates import rates_list
 from vakr.adapters.sqlite.telemetry.reads import decoder, native_start
 from vakr.adapters.sqlite.telemetry.store import SqliteTelemetryStore
 from vakr.domain.ids import CollectorId, DeviceId, InterfaceId
@@ -40,6 +43,7 @@ from vakr.domain.observations import InterfaceObservation
 from vakr.domain.projections import build_interface_state
 from vakr.domain.state import CurrentInterfaceState
 from vakr.domain.timestamps import require_utc
+from vakr.ports.telemetry.query import PortRates
 
 type Row = tuple[Any, ...]
 _TS, _POLL, _DEVICE = 2, 4, 5
@@ -95,10 +99,39 @@ class SqlitePortStates:
                 effective_interval_s=every.get((row[_DEVICE], row[_POLL])),
             ) for i, row in rows.items()}  # fmt: skip
 
+    def interface_rates_of(
+        self, ports: Mapping[DeviceId, Collection[InterfaceId]], collector_id: CollectorId, *,
+        most: int,
+    ) -> dict[InterfaceId, PortRates]:  # fmt: skip
+        """Return the rates of the newest samples of some interfaces; see the port.
+
+        Args:
+            ports: The interfaces, by device.
+            collector_id: The collector.
+            most: Most interfaces of one device that count.
+
+        Returns:
+            dict[InterfaceId, PortRates]: By interface.
+
+        Raises:
+            StorageError: If the store cannot be read, or a stored row is damaged.
+        """
+        keys = self._store.keys
+        with self._store.reading() as conn:
+            c = find_key(conn, keys, "collector", collector_id)
+            if c is None or not ports:
+                return {}
+            rows = _rows(conn, keys, ports, c, most, rates_list)
+            doubtful = [key for key, _, _, sound in rows.values() if not sound]
+            decode = decoder(conn, keys, "obs_iface")
+            for row in newest_rows(conn, "obs_iface", doubtful, c, EVIDENCE).values():
+                decode(row)  # says what is wrong with it
+            return {i: (inbound, outbound) for i, (_, inbound, outbound, _) in rows.items()}
+
 
 def _rows(
     conn: sqlite3.Connection, keys: KeyCache, ports: Mapping[DeviceId, Collection[InterfaceId]],
-    collector: int, most: int,
+    collector: int, most: int, columns: Columns | None = None,
 ) -> dict[InterfaceId, Row]:  # fmt: skip
     """Return the newest sample of each interface that has one.
 
@@ -108,9 +141,10 @@ def _rows(
         ports: The interfaces, by device.
         collector: The collector key.
         most: Most interfaces of one device that count: the first ones by ID with a sample.
+        columns: What to select of a table; ``None`` for the full row.
 
     Returns:
-        dict[InterfaceId, Row]: Full ``obs_iface`` rows.
+        dict[InterfaceId, Row]: Full ``obs_iface`` rows, or the columns asked for.
 
     Raises:
         sqlite3.Error: If a query fails.
@@ -122,7 +156,7 @@ def _rows(
              and stored.get(k) == host}  # fmt: skip
     large = {host for host, n in Counter(stored.values()).items() if n > most}
     others = {k for k, host in stored.items() if host in large} if large else set()
-    rows = newest_rows(conn, "obs_iface", asked.keys() | others, collector, EVIDENCE)
+    rows = newest_rows(conn, "obs_iface", asked.keys() | others, collector, EVIDENCE, columns)
     for host in large:  # which ones count is known only with all of them
         mine = [k for k in rows if stored[k] == host]
         mine.sort(key=lambda k: str(find_uuid(conn, keys, "interface", k)))

@@ -26,6 +26,7 @@ from vakr.domain.dashboard_kinds import SPECS, SectionKind, Which
 from vakr.domain.dashboard_sections import BOTH, Section
 from vakr.domain.enums import AdminState, InterestClass
 from vakr.query.catalog_order import OK
+from vakr.query.catalog_scope import InterfaceScope
 from vakr.query.delay_views import DelayCollector
 from vakr.query.overview_parts import summary
 from vakr.query.page_basis import PageBasis
@@ -110,10 +111,10 @@ def _found(basis: PageBasis, section: Section, selector: Selector, drawn: list[D
             shown = drawn[0].collector_id if drawn else position
             found, telemetry = interfaces_of(basis, section, selector, shown, offset)
         case SectionKind.WAN_CIRCUITS:
-            wan = [i for i in selector.interfaces if i.on_wan_page]
+            wan = basis.ports.covered(InterfaceScope(wan_only=True), selector, in_order=False)
             found, telemetry = rows_of(basis, wan, limit, position, offset, FULLEST)
         case SectionKind.HIGH_PRIORITY:
-            high = [i for i in selector.interfaces if i.interest is InterestClass.HIGH]
+            high = basis.ports.covered(InterfaceScope(interest=InterestClass.HIGH), selector)
             found, telemetry = rows_of(basis, high, limit, position, offset)
         case SectionKind.ATTENTION:
             rows = [r for r in selector.rows(basis.standing.rows)

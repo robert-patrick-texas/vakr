@@ -1,10 +1,11 @@
 """What every section of one answer of a custom page reads, each thing once (ADR-041, E.61 #13).
 
 One ``PageBasis`` serves one answer. It judges every device once, reads the inventory once,
-and reads the ports of each device once, whatever the number of sections.
+picks and sorts the ports of each choice once, and reads each port once, whatever the number of
+sections.
 
 Dependencies:
-    vakr.query.overview, standing: Services, and the devices judged once.
+    vakr.query.overview, page_ports, standing: Services, and what is worked out once.
 
 Safety:
     Read-only and bounded (E.29).
@@ -25,6 +26,7 @@ from vakr.domain.inventory import Device
 from vakr.query.catalog_index import CatalogIndex
 from vakr.query.overview import OverviewQueries
 from vakr.query.page_devices import Selector
+from vakr.query.page_ports import PagePorts
 from vakr.query.standing import Standing
 from vakr.query.views import DeviceRow
 
@@ -57,7 +59,8 @@ class PageBasis:
         self.device = device
         self.about = about
         self.collector_id = collector_id
-        self.index: CatalogIndex = overview.catalog.inventory()
+        self.index: CatalogIndex = self.catalog.inventory()
+        self.ports = PagePorts(self.index)
         self._overview = overview
         self._finished: dict[DeviceId, DeviceRow] = {}
         self._selectors: dict[tuple[DeviceTerm, ...], Selector] = {}

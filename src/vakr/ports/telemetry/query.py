@@ -41,6 +41,9 @@ from vakr.domain.paging import Page, PageRequest
 from vakr.domain.series import MAX_SERIES_POINTS, Metric, Series, TimeWindow
 from vakr.domain.state import CurrentDeviceState, CurrentInterfaceState
 
+type PortRates = tuple[float | None, float | None]
+"""Inbound and outbound bits per second of one sample; ``None`` for a rate that it lacks."""
+
 
 class ObservationQuery(Protocol):
     """Bounded reads of observations as series or raw records."""
@@ -249,5 +252,29 @@ class CurrentStateQuery(Protocol):
         Raises:
             ValidationError: If ``now`` is not UTC.
             StorageError: If the store cannot be read, or a stored result is damaged.
+        """
+        ...
+
+    def interface_rates_of(
+        self, ports: Mapping[DeviceId, Collection[InterfaceId]], collector_id: CollectorId, *,
+        most: int,
+    ) -> dict[InterfaceId, PortRates]:  # fmt: skip
+        """Return the two rates of the samples that ``interface_states_of`` chooses (E.66).
+
+        An order by traffic or by use compares them for every port in scope, and needs nothing
+        else of a sample.
+
+        Args:
+            ports: The interfaces, by device.
+            collector_id: The collector.
+            most: Most interfaces of one device that count, as in ``interface_states_of``.
+
+        Returns:
+            dict[InterfaceId, PortRates]: By interface; one without a state, or on another
+            device, is left out.
+
+        Raises:
+            StorageError: If the store cannot be read, or one of the samples is damaged in any
+                field.
         """
         ...

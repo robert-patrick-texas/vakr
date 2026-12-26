@@ -44,8 +44,8 @@ from vakr.query.settings import QuerySettings
 
 type Excluded = tuple[tuple[ExcludedRow, ...], int]
 type Percents = tuple[float | None, float | None]
-type Scored[D] = tuple[tuple[float, ...], Interface, D]
-"""The numbers that an interface ranks by, the smallest first, and what its row shows."""
+type Score = tuple[float, ...]
+"""The numbers that an interface ranks by, the smallest first."""
 
 
 def per_million(errors: int, packets: int | None) -> float | None:
@@ -84,28 +84,35 @@ def _expected(index: CatalogIndex, iface: Interface, window_s: float, s: QuerySe
     return expected_samples(window_s, interval)
 
 
-def _top[D](index: CatalogIndex, scored: Sequence[Scored[D]], limit: int) -> list[Scored[D]]:
-    """Return the first interfaces of a ranking.
+def _top(
+    index: CatalogIndex, scores: Sequence[Score], ranked: Sequence[Interface], limit: int
+) -> list[int]:
+    """Return the places of the first interfaces of a ranking.
+
+    Scores and interfaces are lists beside each other. A tuple for each interface that holds
+    both is one more object for Python's garbage collector, which then runs in full while a
+    large network is ranked (E.68 #3).
 
     The names decide only between equal scores, so they are compared only for interfaces
     that can be among the first: a large network has some thousands that can not.
 
     Args:
         index: The inventory.
-        scored: Every ranked interface.
+        scores: What each interface ranks by.
+        ranked: The interfaces, beside their scores.
         limit: How many to return.
 
     Returns:
-        list[Scored[D]]: The smallest scores first, then by name.
+        list[int]: Places in both lists, the smallest scores first, then by name.
 
     Raises:
         None
     """
-    if not scored:
+    if not scores:
         return []
-    last = heapq.nsmallest(limit, (s[0] for s in scored))[-1]
-    near = [s for s in scored if s[0] <= last]
-    return sorted(near, key=lambda s: (s[0], place_key(index, s[1])))[:limit]
+    last = heapq.nsmallest(limit, scores)[-1]
+    near = [n for n, score in enumerate(scores) if score <= last]
+    return sorted(near, key=lambda n: (scores[n], place_key(index, ranked[n])))[:limit]
 
 
 def _left_out(index: CatalogIndex, excluded: Sequence[tuple[Interface, str]]) -> Excluded:
@@ -132,16 +139,18 @@ def utilization_rows(
     window: TimeWindow,
     settings: QuerySettings,
     position: str,
+    candidates: Sequence[Interface],
 ) -> tuple[tuple[UtilizationRow, ...], Excluded, int]:
     """Rank by the higher directional p95 utilization; ties report inbound.
 
     Args:
         index: The inventory.
         scan: Per-interface summaries from one collector.
-        request: The ``RankingRequest`` (scope and limit).
+        request: The ``RankingRequest``, for its limit.
         window: The aligned ``TimeWindow``.
         settings: Defaults.
         position: The collector's position, for exclusion words.
+        candidates: The interfaces in the scope of the request.
 
     Returns:
         tuple: Rows, ``(excluded, excluded total)``, and the candidate count.
@@ -151,9 +160,11 @@ def utilization_rows(
     """
     by_id = {s.interface_id: s for s in scan.items}
     window_s = window.duration.total_seconds()
-    ranked: list[Scored[tuple[WindowSummary, DirectionalCapacity, Percents]]] = []
+    scores: list[Score] = []
+    ranked: list[Interface] = []
+    shares: list[Percents] = []
+    limits: list[DirectionalCapacity] = []
     excluded: list[tuple[Interface, str]] = []
-    candidates = request.scope.select(index)
     for iface in candidates:
         cap, s = capacity_of(iface), by_id.get(iface.id)
         if cap is None or s is None or (s.in_p95_bps is None and s.out_p95_bps is None):
@@ -162,17 +173,21 @@ def utilization_rows(
         p_in = None if s.in_p95_bps is None else 100.0 * s.in_p95_bps / cap.inbound.bps
         p_out = None if s.out_p95_bps is None else 100.0 * s.out_p95_bps / cap.outbound.bps
         score = max(p for p in (p_in, p_out) if p is not None)
-        ranked.append(((-score,), iface, (s, cap, (p_in, p_out))))
+        scores.append((-score,))
+        ranked.append(iface)
+        shares.append((p_in, p_out))
+        limits.append(cap)
     rows = []
-    for rank, ((below,), iface, (s, cap, (p_in, p_out))) in enumerate(
-        _top(index, ranked, request.limit), start=1
-    ):
+    for rank, n in enumerate(_top(index, scores, ranked, request.limit), start=1):
+        iface, cap, (p_in, p_out) = ranked[n], limits[n], shares[n]
+        s = by_id[iface.id]
         inbound = p_out is None or (p_in is not None and p_in >= p_out)
         valid = s.in_valid if inbound else s.out_valid
         rows.append(UtilizationRow(
-            rank, interface_ref(index, iface), -below, "in" if inbound else "out", p_in, p_out,
-            s.in_p95_bps, s.out_p95_bps, cap.inbound.bps, cap.inbound.label, cap.outbound.bps,
-            cap.outbound.label, CoverageView(valid, _expected(index, iface, window_s, settings)),
+            rank, interface_ref(index, iface), -scores[n][0], "in" if inbound else "out", p_in,
+            p_out, s.in_p95_bps, s.out_p95_bps, cap.inbound.bps, cap.inbound.label,
+            cap.outbound.bps, cap.outbound.label,
+            CoverageView(valid, _expected(index, iface, window_s, settings)),
         ))  # fmt: skip
     return tuple(rows), _left_out(index, excluded), len(candidates)
 
@@ -206,16 +221,18 @@ def error_rows(
     window: TimeWindow,
     settings: QuerySettings,
     position: str,
+    candidates: Sequence[Interface],
 ) -> tuple[tuple[ErrorRow, ...], Excluded, int]:
     """Rank by valid error deltas; zero-error interfaces rank at the bottom.
 
     Args:
         index: The inventory.
         scan: Per-interface summaries from one collector.
-        request: The ``RankingRequest`` (scope and limit).
+        request: The ``RankingRequest``, for its limit.
         window: The aligned ``TimeWindow``.
         settings: Defaults.
         position: The collector's position, for exclusion words.
+        candidates: The interfaces in the scope of the request.
 
     Returns:
         tuple: Rows, ``(excluded, excluded total)``, and the candidate count.
@@ -225,9 +242,9 @@ def error_rows(
     """
     by_id = {s.interface_id: s for s in scan.items}
     window_s = window.duration.total_seconds()
-    ranked: list[Scored[WindowSummary]] = []
+    scores: list[Score] = []
+    ranked: list[Interface] = []
     excluded: list[tuple[Interface, str]] = []
-    candidates = request.scope.select(index)
     for iface in candidates:
         s = by_id.get(iface.id)
         if s is None or s.error_samples == 0:
@@ -236,9 +253,11 @@ def error_rows(
             continue
         errors = s.in_errors + s.out_errors
         share = per_million(errors, s.packets)
-        ranked.append(((-errors, share is None, -(share or 0.0)), iface, s))
+        scores.append((-errors, share is None, -(share or 0.0)))
+        ranked.append(iface)
     rows = []
-    for rank, (_, iface, s) in enumerate(_top(index, ranked, request.limit), start=1):
+    for rank, n in enumerate(_top(index, scores, ranked, request.limit), start=1):
+        iface, s = ranked[n], by_id[ranked[n].id]
         errors = s.in_errors + s.out_errors
         coverage = CoverageView(s.error_samples, _expected(index, iface, window_s, settings))
         rows.append(ErrorRow(rank, interface_ref(index, iface), errors, s.in_errors, s.out_errors,

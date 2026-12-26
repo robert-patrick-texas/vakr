@@ -6,17 +6,17 @@ in a table that asks for it, and nowhere else (E.45 #18).
 
 Dependencies:
     vakr.domain: The section and its rule.
-    vakr.query.catalog_order, catalog_scope, interface_links, page_basis, page_devices.
+    vakr.query.catalog_order, catalog_scope, page_basis, page_devices, page_ports.
 
 Safety:
     Bounded by the section's ``limit``. Missing values stay missing, with a reason.
 
 Example:
-    >>> follows.__name__
-    'follows'
+    >>> rows_of.__name__
+    'rows_of'
 """
 
-from collections.abc import Iterable
+from collections.abc import Sequence
 from typing import Any
 
 from vakr.domain.dashboard_frame import PageAbout
@@ -27,7 +27,6 @@ from vakr.domain.ids import CollectorId
 from vakr.domain.interfaces import Interface
 from vakr.query.catalog_order import OK, InterfaceListRequest
 from vakr.query.catalog_scope import InterfaceScope
-from vakr.query.interface_links import watched
 from vakr.query.interface_sorts import InterfaceSort
 from vakr.query.page_basis import PageBasis
 from vakr.query.page_devices import Selector
@@ -50,20 +49,18 @@ _NONE = {
 
 
 def rows_of(
-    basis: PageBasis, chosen: Iterable[Interface], limit: int, collector: CollectorId | None,
+    basis: PageBasis, chosen: Sequence[Interface], limit: int, collector: CollectorId | None,
     offset: int = 0, sort: InterfaceSort = InterfaceSort.PRIORITY,
-    interest: InterestClass | None = None,
 ) -> tuple[Fields, Reading]:  # fmt: skip
     """Read the current values of some interfaces.
 
     Args:
         basis: What the answer reads.
-        chosen: The interfaces.
+        chosen: The interfaces, from ``basis.ports``: in order for the default ``sort`` alone.
         limit: Most rows.
         collector: The position.
         offset: Rows to pass over, for the next page.
         sort: Their order; the one order of a device's page (E.49 #9) by default.
-        interest: ``IGNORED`` lists the Ignored ones, which every other list leaves out.
 
     Returns:
         tuple[Fields, Reading]: The rows with their counts, and the state of the telemetry.
@@ -71,10 +68,8 @@ def rows_of(
     Raises:
         StorageError: If the metadata store cannot be read.
     """
-    scope = InterfaceScope(interface_ids=frozenset(i.id for i in chosen), interest=interest)
-    request = InterfaceListRequest(scope=scope, sort=sort, offset=offset, limit=limit,
-                                   collector_id=collector)  # fmt: skip
-    page = basis.catalog.interface_list(request)
+    request = InterfaceListRequest(sort=sort, offset=offset, limit=limit, collector_id=collector)
+    page = basis.catalog.interface_list(request, chosen)
     more = max(page.total - offset - len(page.rows), 0)
     return {"interfaces": page.rows, "total": page.total, "more": more}, page.telemetry
 
@@ -103,14 +98,13 @@ def interfaces_of(
         return {}, OK
     if section.interfaces:
         return _chosen(basis, section, collector, offset)
-    if basis.device is None:
-        pool = selector.interfaces
-    else:
-        pool = [i for i in basis.index.interfaces if i.device_id == basis.device.id]
-    ignored = InterestClass.IGNORED if section.which is Which.IGNORED else None
-    found = [i for i in pool if follows(section.which, i)]
-    fields, telemetry = rows_of(basis, found, section.limit or 1, collector, offset,
-                                interest=ignored)  # fmt: skip
+    scope = InterfaceScope(
+        device_id=basis.device.id if basis.device else None,
+        wan_only=section.which is Which.WAN,
+        interest=InterestClass.IGNORED if section.which is Which.IGNORED else None,
+    )
+    found = basis.ports.covered(scope, selector, section.which)
+    fields, telemetry = rows_of(basis, found, section.limit or 1, collector, offset)
     if not fields["total"] and section.which is not None:
         place = "on this device" if basis.device else "in this selection"
         fields["notes"] = (f"{_NONE[section.which]} {place}",)
@@ -154,30 +148,3 @@ def _chosen(
     shown = rows[offset : offset + (section.limit or len(rows))]
     more = max(len(rows) - offset - len(shown), 0)
     return {"interfaces": shown, "total": len(rows), "more": more, "notes": notes}, read.telemetry
-
-
-def follows(which: Which | None, iface: Interface) -> bool:
-    """Tell whether an interface follows a section's rule.
-
-    Args:
-        which: The rule.
-        iface: The interface.
-
-    Returns:
-        bool: True when it does; the interface list leaves out retired and Ignored ones.
-
-    Raises:
-        None
-    """
-    sticky = iface.annotation.sticky or iface.from_description.sticky
-    match which:
-        case Which.WAN:
-            return iface.on_wan_page
-        case Which.WAN_STICKY:
-            return iface.on_wan_page or sticky
-        case Which.WATCHED:
-            return watched(iface)
-        case Which.IGNORED:
-            return iface.interest is InterestClass.IGNORED
-        case _:
-            return True

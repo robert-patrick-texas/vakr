@@ -6,7 +6,8 @@ decides it reads current values for the page alone. ``attention`` puts the
 watched ports that are down first, so it reads those a person watches, and
 then what the page still lacks. The measured orders, by traffic and by use,
 and the choice of one state read every interface in scope;
-but only their samples: rows and states are for the page (E.64).
+but only their samples: rows and states are for the page (E.64). Of many ports, an order by
+traffic or by use reads the two rates alone, and the samples of its page (E.66).
 ``attention_utilization`` is the order by use under the circuits that are down
 and those whose device gives no answer. A measured order looks at the higher
 direction, or at one direction alone, and puts an interface without a value
@@ -31,8 +32,8 @@ from enum import StrEnum
 from typing import NamedTuple
 
 from vakr.domain.interfaces import Interface
-from vakr.domain.state import CurrentInterfaceState
 from vakr.logic.link_state import LinkLevel, LinkWord
+from vakr.ports.telemetry.query import PortRates
 from vakr.query.catalog_index import CatalogIndex
 from vakr.query.catalog_scope import place_key
 from vakr.query.catalog_views import InterfaceListRow
@@ -41,6 +42,7 @@ from vakr.query.interface_capacity import capacity_of, use_percent
 from vakr.query.interface_links import silent, watched
 from vakr.query.interface_order import OrderKey, order_key
 from vakr.query.interface_reads import RowReader, RowsRead
+from vakr.query.port_samples import rates_in
 from vakr.query.views import Reading
 
 
@@ -77,6 +79,8 @@ _MEASURED = {
 
 CONCERNS = frozenset({LinkLevel.ERROR, LinkLevel.WARNING, LinkLevel.ATTENTION})
 """The levels of a watched port that is down and carried traffic lately (E.56 #2)."""
+FEW_PORTS = 2_000
+"""Ports in scope up to which one read of whole samples costs no more than two reads (E.66 #4)."""
 
 
 class Cut(NamedTuple):
@@ -132,9 +136,7 @@ def priority_key(index: CatalogIndex, iface: Interface) -> OrderKey:
     return key
 
 
-def _largest(
-    index: CatalogIndex, iface: Interface, sample: CurrentInterfaceState | None, sort: InterfaceSort
-) -> tuple:
+def _largest(index: CatalogIndex, iface: Interface, rates: PortRates, sort: InterfaceSort) -> tuple:
     """Sort key of a measured order: largest first, missing last.
 
     It compares the numbers that the row shows (``interface_rows``), without building the row.
@@ -142,7 +144,7 @@ def _largest(
     Args:
         index: The inventory.
         iface: The interface.
-        sample: Its newest sample, if any.
+        rates: The rates of its newest sample; ``None`` for each that is missing.
         sort: An order of ``_MEASURED``.
 
     Returns:
@@ -152,13 +154,12 @@ def _largest(
         None
     """
     use, *directions = _MEASURED[sort]
-    o = sample.observation if sample else None
-    rates = (o.in_bps, o.out_bps) if o else (None, None)
+    values: tuple[float | None, ...] = rates
     if use:
         cap = capacity_of(iface)
         caps = (cap.inbound, cap.outbound) if cap else (None, None)
-        rates = tuple(use_percent(bps, c) for bps, c in zip(rates, caps, strict=True))
-    top = max((v for v, on in zip(rates, directions, strict=True) if on and v is not None),
+        values = tuple(use_percent(bps, c) for bps, c in zip(rates, caps, strict=True))
+    top = max((v for v, on in zip(values, directions, strict=True) if on and v is not None),
               default=None)  # fmt: skip
     return top is None, -(top or 0.0), place_key(index, iface)
 
@@ -221,8 +222,12 @@ def _in_order(
     if sort is InterfaceSort.NAME:
         return sorted(chosen, key=lambda i: place_key(index, i))
     if sort in _MEASURED:
-        samples = rows.samples(chosen)
-        in_order = sorted(chosen, key=lambda i: _largest(index, i, samples.get(i.id), sort))
+        if sort is InterfaceSort.ATTENTION_UTILIZATION or len(chosen) <= FEW_PORTS:
+            rates = {i: rates_in(sample) for i, sample in rows.samples(chosen).items()}
+        else:
+            rates = rows.rates(chosen)
+        none = rates_in(None)
+        in_order = sorted(chosen, key=lambda i: _largest(index, i, rates.get(i.id, none), sort))
         if sort is InterfaceSort.ATTENTION_UTILIZATION:
             links = rows.links(chosen)
             in_order.sort(key=lambda i: _lost_first(links[i.id]))  # stable: the rest by use
@@ -256,6 +261,12 @@ def ordered(index: CatalogIndex, chosen: Sequence[Interface], cut: Cut, read: Ro
         words = {i: link.word for i, link in rows.links(chosen).items()}
         unknown = sum(word is LinkWord.UNKNOWN for word in words.values())
         chosen = [i for i in chosen if words[i.id] is cut.state]
+    shown = slice(cut.offset, cut.offset + cut.limit)
     in_order = _in_order(index, chosen, cut, rows)
-    page = rows.of(in_order[cut.offset : cut.offset + cut.limit])
+    before = rows.telemetry() if cut.sort in _MEASURED else None
+    page = rows.of(in_order[shown])
+    if before is not None and rows.telemetry() != before:
+        # The page met trouble that the rates did not show, such as a lost table of polls. An
+        # order by values that the list cannot show would mislead, so whole samples decide.
+        page = rows.of(_in_order(index, chosen, cut, rows)[shown])
     return Listed(tuple(page), len(chosen), rows.telemetry(), unknown)

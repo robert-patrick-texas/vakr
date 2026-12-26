@@ -38,7 +38,7 @@ from copy import copy
 from dataclasses import replace
 
 from vakr.domain.checks import require_int
-from vakr.domain.enums import AdminState, InterestClass, InterfaceLifecycle
+from vakr.domain.enums import InterestClass
 from vakr.domain.ids import CollectorId, InterfaceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.paging import MAX_PAGE_LIMIT
@@ -50,36 +50,18 @@ from vakr.query.catalog_order import (
     OK,
     InterfaceListRequest,
     check_text,
-    list_rows,
     matches_text,
 )
-from vakr.query.catalog_scope import InterfaceScope, interface_ref
+from vakr.query.catalog_scope import InterfaceScope, interface_ref, retired
 from vakr.query.catalog_views import InterfaceListView, SearchView
 from vakr.query.dashboard_views import GONE, RETIRED, PinnedEntry, PinnedRows
 from vakr.query.history_context import pick_collector
 from vakr.query.history_limits import OVERVIEW_ROWS, SEARCH_HITS_PER_KIND
 from vakr.query.interface_sorts import Cut, InterfaceSort, ordered
+from vakr.query.list_reader import list_rows
 from vakr.query.port_samples import SeenPorts
 from vakr.query.search import search_index
 from vakr.query.settings import QuerySettings
-
-
-def _retired(index: CatalogIndex, iface: Interface) -> bool:
-    """Tell whether an interface, or its device, is retired.
-
-    Args:
-        index: The inventory.
-        iface: The interface.
-
-    Returns:
-        bool: True when either is retired, or the device is unknown.
-
-    Raises:
-        None
-    """
-    device = index.devices.get(iface.device_id)
-    return (iface.lifecycle is InterfaceLifecycle.RETIRED or device is None
-            or device.admin_state is AdminState.RETIRED)  # fmt: skip
 
 
 class CatalogQueries:
@@ -113,13 +95,14 @@ class CatalogQueries:
         self._clock = clock or SystemClock()
         self._index = index or IndexCache(metadata, self._settings)
         self._seen: SeenPorts | None = None
+        self._held: CatalogIndex | None = None
 
     def for_one_answer(self) -> CatalogQueries:
         """Return the same service for one answer of many lists (E.61 #13).
 
-        Its lists read each port once, so the sections of one page never show two readings of
-        one port, and ten sections cost little more than one. Use it for one answer only: it
-        never reads a port again.
+        Its lists read the inventory and each port once, so the sections of one page never show
+        two readings of one port, and ten sections cost little more than one. Use it for one
+        answer only: it never reads them again.
 
         Args:
             None
@@ -128,17 +111,22 @@ class CatalogQueries:
             CatalogQueries: The service, with a memory of its own.
 
         Raises:
-            None
+            StorageError: If the metadata store cannot be read.
         """
         one = copy(self)
-        one._seen = SeenPorts()
+        one._seen, one._held = SeenPorts(), self._index.get()
         return one
 
-    def interface_list(self, request: InterfaceListRequest | None = None) -> InterfaceListView:
+    def interface_list(
+        self, request: InterfaceListRequest | None = None,
+        chosen: Sequence[Interface] | None = None,
+    ) -> InterfaceListView:  # fmt: skip
         """Return one page of the interface list across every device (12.5).
 
         Args:
             request: Search, scope, sort, page, and position; defaults when ``None``.
+            chosen: The interfaces in scope, when one answer has picked them (``PagePorts``): in
+                order when ``sort`` is ``priority``. The request's search and scope then do nothing.
 
         Returns:
             InterfaceListView: Rows, totals, and the position shown.
@@ -147,26 +135,32 @@ class CatalogQueries:
             StorageError: If the metadata store cannot be read.
         """
         request = request or InterfaceListRequest()
-        now = self._clock.now_utc()
-        index = self._index.get()
-        needle = request.search.strip().casefold()
-        chosen = [i for i in request.scope.select(index) if matches_text(index, i, needle)]
+        now, index = self._clock.now_utc(), self.inventory()
+        cut = Cut(request.sort, request.offset, request.limit, request.state)
+        if chosen is None:
+            needle = request.search.strip().casefold()
+            shown = chosen = [i for i in request.scope.select(index)
+                              if matches_text(index, i, needle)]  # fmt: skip
+        elif cut.sort is InterfaceSort.PRIORITY and cut.state is None:  # in order: take the page
+            shown = chosen[cut.offset : cut.offset + cut.limit]
+            cut = cut._replace(offset=0)
+        else:
+            shown = chosen
         collector = pick_collector(
             index.collectors, request.collector_id, self._settings.local_collector
         )
         listed = ordered(
-            index,
-            chosen,
-            Cut(request.sort, request.offset, request.limit, request.state),
+            index, shown, cut,
             list_rows(self._telemetry, collector, now, self._settings, self._seen),
-        )
+        )  # fmt: skip
+        total = listed.total + len(chosen) - len(shown)
         end = request.offset + len(listed.rows)
         return InterfaceListView(
             rows=listed.rows,
-            total=listed.total,
+            total=total,
             offset=request.offset,
             limit=request.limit,
-            next_offset=end if end < listed.total else None,
+            next_offset=end if end < total else None,
             truncated=index.truncated,
             collector_id=collector.id if collector else None,
             position=collector.position if collector else "",
@@ -233,12 +227,13 @@ class CatalogQueries:
             None
 
         Returns:
-            CatalogIndex: The index, reread only after a metadata change.
+            CatalogIndex: The index, reread only after a metadata change; for one answer, the
+            one that it began with.
 
         Raises:
             StorageError: If the metadata store cannot be read.
         """
-        return self._index.get()
+        return self._held or self._index.get()
 
     def pinned(
         self, ids: Sequence[InterfaceId], collector_id: CollectorId | None = None
@@ -259,10 +254,10 @@ class CatalogQueries:
         Raises:
             StorageError: If the metadata store cannot be read.
         """
-        index = self._index.get()
+        index = self.inventory()
         by_id = {i.id: i for i in index.interfaces}
         collector = pick_collector(index.collectors, collector_id, self._settings.local_collector)
-        live = [by_id[i] for i in ids if i in by_id and not _retired(index, by_id[i])]
+        live = [by_id[i] for i in ids if i in by_id and not retired(index, by_id[i])]
         now = self._clock.now_utc()
         reader = list_rows(self._telemetry, collector, now, self._settings, self._seen)
         found, telemetry = {}, OK

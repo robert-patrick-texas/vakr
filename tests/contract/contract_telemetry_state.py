@@ -10,6 +10,7 @@ Example:
     $ uv run pytest tests/contract -k TelemetryState
 """
 
+import itertools
 from datetime import timedelta
 
 import pytest
@@ -255,6 +256,46 @@ class TelemetryStateContract:
         assert current.interface_states_of(ports, new_id(CollectorId), now=now, most=9) == {}
         with pytest.raises(ValidationError):
             current.interface_states_of(ports, east, now=now.replace(tzinfo=None), most=9)
+
+    def test_e66_the_rates_of_many_devices_are_those_of_their_states(
+        self, telemetry_factory: TelemetryBackendFactory
+    ) -> None:
+        """E.66 #1, DB-005, invariants 1 and 2: the same samples, and a missing rate is not 0.
+
+        Args:
+            telemetry_factory: Opens views of one telemetry store.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        east, west, now = new_id(CollectorId), new_id(CollectorId), s.T0 + 10 * s.MINUTE
+        shapes = ((1.0, 2.0), (None, 2.0), (1.0, None), (0.0, None), (0.0, 0.0), (None, None))
+        ports = {s.device().id: [new_id(InterfaceId) for _ in range(9)] for _ in range(2)}
+        rows: list[Observation] = []
+        for device, mine in ports.items():
+            for port, (inbound, outbound) in zip(mine, shapes, strict=False):  # three have none
+                rows += [s.sample(device, port, east, s.T0, in_bps=inbound, out_bps=outbound),
+                         s.sample(device, port, east, s.T0 - timedelta(days=2)),
+                         s.sample(device, port, east, s.T0 + s.MINUTE, in_bps=9.0,
+                                  quality=Quality.NOT_ATTEMPTED)]  # fmt: skip
+            # Three samples with one time: the largest UUID is the newest.
+            rows += [s.sample(device, mine[-1], east, s.T0, in_bps=float(n)) for n in range(3)]
+            rows.append(s.sample(device, mine[0], west, s.T0, in_bps=7.0))
+        telemetry_factory().writer.write_batch(new_id(BatchId), rows)
+        current = telemetry_factory().current
+        one, two = ports
+        asked = (ports, {one: ports[one][::2]}, {one: ports[two]}, {s.device().id: ports[one]}, {})
+        for col, some, most in itertools.product((east, west), asked, (0, 1, 4, 100)):
+            states = current.interface_states_of(some, col, now=now, most=most)
+            rates = {i: (x.observation.in_bps, x.observation.out_bps) for i, x in states.items()}
+            assert current.interface_rates_of(some, col, most=most) == rates
+        found = current.interface_rates_of(ports, east, most=100)
+        assert tuple(found[i] for i in ports[one][:6]) == shapes
+        assert len(found) == 14
+        assert current.interface_rates_of(ports, new_id(CollectorId), most=9) == {}
 
     def test_obs001_collector_health_latest(
         self, telemetry_factory: TelemetryBackendFactory

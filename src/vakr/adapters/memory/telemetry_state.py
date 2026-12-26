@@ -42,6 +42,7 @@ from vakr.domain.projections import (
 )
 from vakr.domain.state import CurrentDeviceState, CurrentInterfaceState
 from vakr.domain.timestamps import require_utc
+from vakr.ports.telemetry.query import PortRates
 
 
 class MemoryCurrentStateQuery:
@@ -237,13 +238,55 @@ class MemoryCurrentStateQuery:
             ValidationError: If ``now`` is not UTC.
         """
         require_utc(now, "now")
+        every = {p.poll_id: p.effective_interval_s for p in self._of(DevicePoll, collector_id)}
+        return {
+            i: build_interface_state(o, effective_interval_s=every.get(o.poll_id), now=now)
+            for i, o in self._newest(ports, collector_id, most).items()
+        }
+
+    def interface_rates_of(
+        self, ports: Mapping[DeviceId, Collection[InterfaceId]], collector_id: CollectorId, *,
+        most: int,
+    ) -> dict[InterfaceId, PortRates]:  # fmt: skip
+        """Return the rates of the newest samples of some interfaces; see the port.
+
+        Args:
+            ports: The interfaces, by device.
+            collector_id: The collector.
+            most: Most interfaces of one device that count.
+
+        Returns:
+            dict[InterfaceId, PortRates]: By interface.
+
+        Raises:
+            None
+        """
+        newest = self._newest(ports, collector_id, most)
+        return {i: (o.in_bps, o.out_bps) for i, o in newest.items()}
+
+    def _newest(
+        self, ports: Mapping[DeviceId, Collection[InterfaceId]], collector_id: CollectorId,
+        most: int,
+    ) -> dict[InterfaceId, InterfaceObservation]:  # fmt: skip
+        """Return the newest sample of some interfaces of many devices.
+
+        Args:
+            ports: The interfaces, by device.
+            collector_id: The collector.
+            most: Most interfaces of one device that count.
+
+        Returns:
+            dict[InterfaceId, InterfaceObservation]: By interface.
+
+        Raises:
+            None
+        """
         found: dict[DeviceId, dict[InterfaceId, list[InterfaceObservation]]] = {}
         for o in self._of(InterfaceObservation, collector_id):
             if o.device_id in ports and is_evidence(o):
                 found.setdefault(o.device_id, {}).setdefault(o.interface_id, []).append(o)
-        every = {p.poll_id: p.effective_interval_s for p in self._of(DevicePoll, collector_id)}
         return {
-            i: build_interface_state(o, effective_interval_s=every.get(o.poll_id), now=now)
-            for device, mine in found.items() for i in sorted(mine, key=str)[: max(most, 0)]
+            i: o for device, mine in found.items()
+            for i in sorted(mine, key=str)[: max(most, 0)]
             if i in ports[device] and (o := latest(mine[i])) is not None
         }  # fmt: skip

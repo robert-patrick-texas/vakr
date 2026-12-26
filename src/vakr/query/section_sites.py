@@ -265,7 +265,7 @@ def _circuits(basis: PageBasis, wanted: set[SiteId | None]) -> tuple[SiteCircuit
     """
     index = basis.index
     at: dict[SiteId | None, list[Interface]] = defaultdict(list)
-    for iface in InterfaceScope(wan_only=True).select(index):
+    for iface in basis.ports.in_scope(InterfaceScope(wan_only=True), in_order=False):
         site = index.site_of(iface)
         if (key := site.id if site else None) in wanted:
             at[key].append(iface)

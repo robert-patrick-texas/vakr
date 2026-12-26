@@ -6,7 +6,8 @@ still missing, and a row is built only when it is shown. An order by a measured
 value compares the samples alone, and reads the states of its page (E.64). What
 the reads say of the telemetry is kept too: a list that is empty
 because nothing could be read must say so, and not look as if every port were
-well (UI-014, invariant 2).
+well (UI-014, invariant 2). An order by traffic or by use of many ports reads their
+rates alone (E.66).
 
 Dependencies:
     vakr.query.catalog_index, catalog_views, views: The inventory, the rows, readings.
@@ -19,12 +20,13 @@ Example:
     'ok'
 """
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from typing import Protocol
 
 from vakr.domain.ids import InterfaceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.state import CurrentInterfaceState
+from vakr.ports.telemetry.query import PortRates
 from vakr.query.catalog_index import CatalogIndex
 from vakr.query.catalog_views import InterfaceListRow
 from vakr.query.detail_views import LinkView
@@ -79,7 +81,41 @@ class PortsRead(Protocol):
         ...
 
 
-type RowReader = Callable[[CatalogIndex, Sequence[Interface]], tuple[PortsRead, Reading]]
+class RowReader(Protocol):
+    """Reads the ports of one list."""
+
+    def __call__(
+        self, index: CatalogIndex, interfaces: Sequence[Interface], /
+    ) -> tuple[PortsRead, Reading]:
+        """Read ports with their current values.
+
+        Args:
+            index: The inventory.
+            interfaces: The ports, in output order.
+
+        Returns:
+            tuple: What was read of them, and ``ok`` or why values are missing.
+
+        Raises:
+            None
+        """
+        ...
+
+    def rates(
+        self, interfaces: Sequence[Interface], /
+    ) -> tuple[Mapping[InterfaceId, PortRates], Reading]:
+        """Read the rates of the newest samples of ports, and nothing else of them (E.66).
+
+        Args:
+            interfaces: The ports.
+
+        Returns:
+            tuple: The rates by ID, and ``ok`` or why some are missing.
+
+        Raises:
+            None
+        """
+        ...
 
 
 class RowsRead:
@@ -140,6 +176,38 @@ class RowsRead:
             found.update(self._fetch(missing).samples)
         return found
 
+    def rates(self, interfaces: Sequence[Interface]) -> Mapping[InterfaceId, PortRates]:
+        """Return the rates of the newest samples of ports, without the rest of them (E.66).
+
+        Args:
+            interfaces: The ports.
+
+        Returns:
+            Mapping[InterfaceId, PortRates]: By ID; one that could not be read is left out.
+
+        Raises:
+            None
+        """
+        rates, telemetry = self._read.rates(interfaces)
+        self._note(telemetry)
+        return rates
+
+    def _note(self, telemetry: Reading) -> None:
+        """Keep what a read says of the telemetry.
+
+        Args:
+            telemetry: ``ok``, or why values are missing.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        # Trouble that one read met stays: a later read that needed nothing is no cure.
+        if self._telemetry is None or self._telemetry.value == "ok":
+            self._telemetry = telemetry
+
     def _fetch(self, interfaces: Sequence[Interface]) -> PortsRead:
         """Read ports, and keep what the read says of the telemetry.
 
@@ -153,9 +221,7 @@ class RowsRead:
             None
         """
         ports, telemetry = self._read(self._index, interfaces)
-        # Trouble that one read met stays: a later read that needed nothing is no cure.
-        if self._telemetry is None or self._telemetry.value == "ok":
-            self._telemetry = telemetry
+        self._note(telemetry)
         return ports
 
     def of(self, interfaces: Sequence[Interface]) -> list[InterfaceListRow]:

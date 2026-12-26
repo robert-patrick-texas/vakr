@@ -120,11 +120,13 @@ def quick_figures(
         sqlite3.Error: If a query fails.
     """
     rows: dict[int, tuple[Any, ...]] = {}
+    # No index has this order, so SQLite finishes every sum before the first row. It does so
+    # without Python's lock, and the rest of an overview goes on meanwhile (E.68 #1).
     for name in sources(conn, FAMILY, *bounds):
         keyed = "" if name == hot_table(FAMILY) else EVERY_INTERFACE
         for key, *rest in conn.execute(
             f"SELECT {_COLUMNS} FROM {name} WHERE {keyed}collector_key = ? AND ts_us >= ? "
-            "AND ts_us < ? GROUP BY series_key", (collector, *bounds),
+            "AND ts_us < ? GROUP BY series_key ORDER BY +series_key", (collector, *bounds),
         ):  # fmt: skip
             row = tuple(rest)
             rows[key] = _joined(rows[key], row) if key in rows else row

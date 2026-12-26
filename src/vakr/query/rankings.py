@@ -38,19 +38,21 @@ Example:
     (False, 'no collector has been registered yet')
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
 from vakr.domain.catalog import Collector
 from vakr.domain.errors import StorageError
 from vakr.domain.ids import CollectorId, InterfaceId
+from vakr.domain.interfaces import Interface
 from vakr.domain.series import TimeWindow
 from vakr.ports.clock import Clock, SystemClock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.ports.telemetry.rankings import DropTotals, RankingScan
 from vakr.query.catalog_index import CatalogIndex, IndexCache
+from vakr.query.catalog_scope import InterfaceScope
 from vakr.query.history_context import pick_collector
 from vakr.query.history_fetch import history_of
 from vakr.query.history_limits import (
@@ -126,6 +128,22 @@ class RankingQueries:
         self._scans = Kept[tuple, tuple[RankingScan, datetime]](RANKING_CACHE_ENTRIES)
         self._rows = Kept[tuple, tuple](RANKING_ROWS_KEPT)
         self._drops = Kept[tuple, Mapping[InterfaceId, DropTotals]](RANKING_ROWS_KEPT)
+        self._chosen = Kept[tuple, Sequence[Interface]](1)  # one of an old inventory holds it
+
+    def candidates(self, index: CatalogIndex, scope: InterfaceScope) -> Sequence[Interface]:
+        """List the interfaces in a scope; the last list is kept for its inventory (E.68 #2).
+
+        Args:
+            index: The inventory.
+            scope: Which interfaces may rank.
+
+        Returns:
+            Sequence[Interface]: Those in scope, in index order.
+
+        Raises:
+            None
+        """
+        return self._chosen.get((index.stamp, scope), lambda: tuple(scope.select(index)))
 
     def top_utilization(self, request: RankingRequest | None = None) -> RankingView[UtilizationRow]:
         """Rank interfaces by directional p95 utilization (DASH-003, E.17 #13, #15).
@@ -143,14 +161,7 @@ class RankingQueries:
         ctx = self._context(request, "utilization")
         if ctx.scan is None or ctx.collector is None:
             return ctx.base
-        rows, excluded, candidates = self._ranked(utilization_rows, ctx, request)
-        return replace(
-            ctx.base,
-            rows=rows,
-            excluded=excluded[0],
-            excluded_total=excluded[1],
-            candidates=candidates,
-        )
+        return self._ranked(utilization_rows, ctx, request)
 
     def top_errors(self, request: RankingRequest | None = None) -> RankingView[ErrorRow]:
         """Rank interfaces by valid error deltas (DASH-004, E.17 #13).
@@ -168,18 +179,13 @@ class RankingQueries:
         ctx = self._context(request, "errors")
         if ctx.scan is None or ctx.collector is None:
             return ctx.base
-        rows, excluded, candidates = self._ranked(error_rows, ctx, request)
-        rows, notes = self._with_drops(ctx.collector.id, ctx.window, rows)
-        return replace(
-            ctx.base,
-            rows=rows,
-            excluded=excluded[0],
-            excluded_total=excluded[1],
-            candidates=candidates,
-            notes=notes,
-        )
+        view = self._ranked(error_rows, ctx, request)
+        rows, notes = self._with_drops(ctx.collector.id, ctx.window, view.rows)
+        return replace(view, rows=rows, notes=notes)
 
-    def _ranked(self, rank: Callable[..., tuple], ctx: _Context, request: RankingRequest) -> tuple:
+    def _ranked(
+        self, rank: Callable[..., tuple], ctx: _Context, request: RankingRequest
+    ) -> RankingView:
         """Rank a scan, or return what the same scan and inventory gave before (E.65).
 
         Args:
@@ -188,7 +194,7 @@ class RankingQueries:
             request: The scope and the limit.
 
         Returns:
-            tuple: What ``rank`` returns.
+            RankingView: The context's view, filled in.
 
         Raises:
             None
@@ -197,8 +203,10 @@ class RankingQueries:
         key = (rank, ctx.collector and ctx.collector.id, position, ctx.window.start,
                ctx.window.end, ctx.computed_at, ctx.index.stamp, request.scope,
                request.limit)  # fmt: skip
-        return self._rows.get(key, lambda: rank(ctx.index, ctx.scan, request, ctx.window,
-                                                self._settings, position))  # fmt: skip
+        rows, (named, total), of = self._rows.get(key, lambda: rank(
+            ctx.index, ctx.scan, request, ctx.window, self._settings, position,
+            self.candidates(ctx.index, request.scope)))  # fmt: skip
+        return replace(ctx.base, rows=rows, excluded=named, excluded_total=total, candidates=of)
 
     def _with_drops(
         self, collector: CollectorId, window: TimeWindow, rows: tuple[ErrorRow, ...]

@@ -67,9 +67,8 @@ def widget_view(
             return PinnedWidgetView(widget.title, widget.graphs, rows.entries), rows.telemetry
         case InterfaceSelection():
             scope = interface_scope(widget.criteria)
-            page = catalog.interface_list(
-                InterfaceListRequest(scope=scope, limit=widget.limit, collector_id=collector_id)
-            )
+            request = InterfaceListRequest(limit=widget.limit, collector_id=collector_id)
+            page = catalog.interface_list(request, basis.ports.in_scope(scope))
             more = page.total - len(page.rows)
             view = SelectionWidgetView(widget.title, criteria_view(index, widget.criteria),
                                        page.rows, page.total, more)  # fmt: skip

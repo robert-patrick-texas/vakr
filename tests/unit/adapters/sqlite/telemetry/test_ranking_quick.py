@@ -23,10 +23,12 @@ from tests.contract.contract_ranking_projection import expected, fleet
 from tests.contract.contract_ranking_projection import write as write_all
 from tests.unit.adapters.sqlite.telemetry.telemetry_testkit import at, open_store
 from vakr.adapters.sqlite.telemetry import SqliteTelemetry, rankings
-from vakr.adapters.sqlite.telemetry.ranking_quick import whole_packets
+from vakr.adapters.sqlite.telemetry.keys import find_key
+from vakr.adapters.sqlite.telemetry.ranking_quick import quick_figures, whole_packets
 from vakr.domain.ids import CollectorId, InterfaceId, new_id
 from vakr.domain.observations import InterfaceObservation
 from vakr.domain.series import TimeWindow
+from vakr.domain.timestamps import to_epoch_us
 from vakr.logic.stats import p95, p95_is_maximum
 
 QUARTER = timedelta(minutes=15)
@@ -116,6 +118,38 @@ def test_e65_1_only_ports_in_doubt_are_scanned(tmp_path: Path) -> None:
         assert full.call_count == 0
         rankings.window_summaries(store, cols[0], TimeWindow(s.T0, s.T0 + 2 * QUARTER))
         assert full.call_count == 1
+    store.close()
+
+
+def test_e68_1_sqlite_finishes_every_sum_before_the_first_row(tmp_path: Path) -> None:
+    """E.68 #1: the statement sorts apart, so the rest of an overview is not held up by the scan.
+
+    No answer depends on the order. Without it SQLite hands over each interface as it goes,
+    and takes Python's lock each time.
+
+    Args:
+        tmp_path: Directory for the database.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    store = open_store(tmp_path)
+    rows, cols = fleet()
+    write_all(SqliteTelemetry(store), rows)
+    asked: list[str] = []
+    with store.reading() as conn:
+        collector = find_key(conn, store.keys, "collector", cols[0])
+        assert collector is not None
+        conn.set_trace_callback(asked.append)
+        quick_figures(conn, collector, (to_epoch_us(s.T0), to_epoch_us(s.T0 + QUARTER)))
+        conn.set_trace_callback(None)
+        sums = [sql for sql in asked if "GROUP BY series_key" in sql]
+        plans = [[row[-1] for row in conn.execute(f"EXPLAIN QUERY PLAN {sql}")] for sql in sums]
+    assert len(plans) == 1
+    assert "USE TEMP B-TREE FOR ORDER BY" in plans[0]
     store.close()
 
 

@@ -17,7 +17,7 @@ Dependencies:
 
 Safety:
     Read-only and bounded (E.28, E.29). Synchronous: async callers use
-    ``asyncio.to_thread``.
+    ``asyncio.to_thread``. An overview ranks in two threads, which end with it (E.68).
 
 Example:
     >>> from vakr.adapters.memory import memory_telemetry_factory, memory_uow_factory
@@ -27,6 +27,7 @@ Example:
 """
 
 from collections.abc import Callable, Collection, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 
 from vakr.domain.enums import AdminState
@@ -67,6 +68,9 @@ FULLEST_WAN = InterfaceListRequest(
     limit=OVERVIEW_ROWS,
 )
 """The WAN circuits in the order of their own page: down first, then the fullest (E.62 #7)."""
+
+RANKED_BESIDE = 2
+"""Threads that rank by use and by errors while the overview reads its other parts (E.68 #1)."""
 
 
 class OverviewQueries(StatusQueries):
@@ -166,31 +170,28 @@ class OverviewQueries(StatusQueries):
         Raises:
             StorageError: If the metadata store cannot be read.
         """
-        judged = self._judge()
-        view = judged.view
-        index = self._index.get()
         ranking = RankingRequest(window=window)
-        return OverviewView(
-            devices=summary(judged.rows, view.truncated),
-            health=view.health,
-            high_priority=self.catalog.high_priority(OVERVIEW_ROWS),
-            wan=self.catalog.interface_list(FULLEST_WAN),
-            top_utilization=self.rankings.top_utilization(ranking),
-            top_errors=self.rankings.top_errors(ranking),
-            events=events(
-                self._metadata,
-                judged.inv,
-                judged.snap,
-                self._incidents,
-                view.generated_at,
-                EventRead(
-                    self._telemetry, judged.inv, index.interfaces, self._settings, view.generated_at
-                ),
-                self._settings.restart_window_s,
-            ),
-            filters=filter_options(index),
-            generated_at=view.generated_at,
-        )
+        with ThreadPoolExecutor(RANKED_BESIDE, "overview") as beside:  # it waits for its threads
+            use = beside.submit(self.rankings.top_utilization, ranking)
+            errors = beside.submit(self.rankings.top_errors, ranking)
+            judged = self._judge()
+            view = judged.view
+            index = self._index.get()
+            read = EventRead(
+                self._telemetry, judged.inv, index.interfaces, self._settings, view.generated_at
+            )
+            return OverviewView(
+                devices=summary(judged.rows, view.truncated),
+                health=view.health,
+                high_priority=self.catalog.high_priority(OVERVIEW_ROWS),
+                wan=self.catalog.interface_list(FULLEST_WAN),
+                events=events(self._metadata, judged.inv, judged.snap, self._incidents,
+                              view.generated_at, read, self._settings.restart_window_s),
+                filters=filter_options(index, self.rankings.candidates(index, ranking.scope)),
+                top_utilization=use.result(),
+                top_errors=errors.result(),
+                generated_at=view.generated_at,
+            )  # fmt: skip
 
     def select(
         self, scope: DeviceScope | None, request: DeviceListRequest, *,

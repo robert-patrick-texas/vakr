@@ -24,13 +24,11 @@ Example:
 """
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from functools import cached_property
 from uuid import UUID
 
 from vakr.domain.device_terms import DeviceTerm, TermBy
 from vakr.domain.enums import AdminState
 from vakr.domain.ids import DeviceId, RegionId, SiteId
-from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device
 from vakr.domain.name_patterns import NamePattern
 from vakr.query.catalog_index import CatalogIndex
@@ -132,31 +130,6 @@ class Selector:
         devices = self._index.devices
         return [r for r in every if (d := devices.get(r.device_id)) is not None
                 and self.covers(d, d.site_id)]  # fmt: skip
-
-    @cached_property
-    def interfaces(self) -> list[Interface]:
-        """The interfaces of the chosen devices and sites.
-
-        Args:
-            None
-
-        Returns:
-            list[Interface]: In index order; the interface list leaves out retired and
-            Ignored ones.
-
-        Raises:
-            None
-        """
-        index = self._index
-        found = []
-        for iface in index.interfaces:
-            device = index.devices.get(iface.device_id)
-            if device is None:
-                continue
-            site = index.site_of(iface)
-            if self.covers(device, site.id if site else None):
-                found.append(iface)
-        return found
 
 
 def _test(index: CatalogIndex, term: DeviceTerm, kinds: Kinds) -> Test:

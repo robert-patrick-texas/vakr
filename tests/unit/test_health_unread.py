@@ -20,11 +20,17 @@ import pytest
 from vakr.health.access import refused
 from vakr.health.model import Status
 from vakr.health.registry import run_checks
+from vakr.inventory.source.files import FOLDER
+from vakr.inventory.source.kept import RECORD_FILE
 from vakr.paths import InstallPaths
+from vakr.replication import observation_status as obs_status
+from vakr.replication import status
 
 pytestmark = pytest.mark.skipif(os.geteuid() == 0, reason="root opens every folder")
 PEER = '[node]\nrole = "peer"\nprimary_url = "https://vakr-east.example.net"\n'
+PARTNER = '[node]\npeer_url = "https://vakr-west.example.net"\n'
 SOURCE = '[inventory.source]\nkind = "hirdir"\n'
+LIB = "var/lib/vakr"
 CONFIG = ("config", "tls_policy", "spool", "collector", "replication")
 STATE = ("metadata_db", "telemetry_db", "rollups", "rankings", "spool", "collector")
 
@@ -32,9 +38,13 @@ STATE = ("metadata_db", "telemetry_db", "rollups", "rankings", "spool", "collect
 @pytest.mark.parametrize(
     ("closed", "text", "names"),
     [
-        pytest.param("config.toml", "", (*CONFIG, "source"), id="configuration"),
-        pytest.param("state", PEER, (*STATE, "replication"), id="state-of-a-peer"),
-        pytest.param("state", SOURCE, (*STATE, "inventory_source"), id="state-with-a-source"),
+        pytest.param("etc/vakr/config.toml", "", (*CONFIG, "source"), id="configuration"),
+        pytest.param(LIB, PEER, (*STATE, "replication"), id="state-of-a-peer"),
+        pytest.param(LIB, PARTNER, (*STATE, "replication"), id="state-of-a-primary-with-a-partner"),
+        pytest.param(LIB, SOURCE, (*STATE, "inventory_source"), id="state-with-a-source"),
+        pytest.param(f"{LIB}/{status.FILE}", PEER, ("replication",), id="metadata-pull"),
+        pytest.param(f"{LIB}/{obs_status.FILE}", PEER, ("replication",), id="observation-pull"),
+        pytest.param(f"{LIB}/{FOLDER}/{RECORD_FILE}", SOURCE, ("inventory_source",), id="source"),
     ],
 )
 def test_e73_4_a_check_that_may_not_read_says_so_and_what_to_do(
@@ -45,7 +55,7 @@ def test_e73_4_a_check_that_may_not_read_says_so_and_what_to_do(
     Args:
         tmp_path: Installation root.
         monkeypatch: Sets ``VAKR_ROOT``.
-        closed: What this account can't open.
+        closed: The file or folder that this account can't open.
         text: The configuration.
         names: The checks that need it.
 
@@ -59,9 +69,11 @@ def test_e73_4_a_check_that_may_not_read_says_so_and_what_to_do(
     paths = InstallPaths.under(tmp_path)
     paths.config_dir.mkdir(parents=True)
     paths.state_dir.mkdir(parents=True)
-    file = paths.config_dir / "config.toml"
-    file.write_text(f"config_version = 5\n{text}")
-    target = paths.state_dir if closed == "state" else file
+    (paths.config_dir / "config.toml").write_text(f"config_version = 5\n{text}")
+    target = tmp_path / closed
+    if not target.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("{}")
     mode = target.stat().st_mode
     target.chmod(0)
     try:

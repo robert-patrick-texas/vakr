@@ -347,6 +347,89 @@ def test_e73_2_the_check_names_the_build_and_never_hides_a_stop(
         assert words not in result.summary
 
 
+def _building(paths: InstallPaths, minutes: float) -> None:
+    """Write the report of a collector that builds the newest samples.
+
+    Args:
+        paths: The layout.
+        minutes: How long the build has run.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    now = to_epoch_us(SystemClock().now_utc())
+    began = now - int(minutes * 60e6)
+    told = TroubleReport(str(COLLECTOR), now, "healthy", building_us=began)
+    write_trouble(_collector_dir(paths), told, FileOps())
+
+
+def test_e73_2_a_long_build_warns_also_when_nothing_waits(node: InstallPaths) -> None:
+    """E.73 #2: the age of the build alone is enough, one minute before and after the limit.
+
+    Args:
+        node: The layout.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    for minutes, expected in ((14, Status.OK), (16, Status.WARNING)):
+        _building(node, minutes)
+        result = check_spool()
+        assert result.status is expected
+        assert "nothing waiting; the collector builds the rows" in result.summary
+
+
+def test_e73_2_other_trouble_keeps_its_rank_and_the_build_is_named_after_it(
+    node: InstallPaths,
+) -> None:
+    """E.73 #2, SPOOL-T07, STORE-007: a full spool and a file to review, each during a build.
+
+    Args:
+        node: The layout.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    _building(node, 4)
+    directory = _collector_dir(node)
+    (directory / QUARANTINE_DIR).mkdir()
+    (directory / QUARANTINE_DIR / "undecodable-1-1.spool").write_bytes(b"x" * 10)
+    review = check_spool()
+    assert review.status is Status.WARNING
+    assert "quarantine needs review; the collector builds the rows" in review.summary
+    _sparse_segment(node, 58)
+    full = check_spool()
+    assert full.status is Status.CRITICAL
+    assert "waiting for the database; the collector builds the rows" in full.summary
+
+
+def test_e73_1_a_spool_with_little_in_it_does_not_read_as_empty(node: InstallPaths) -> None:
+    """E.73 #1, invariant 1: a few results are under 1 MiB and under 0.1%; none are 0.
+
+    Args:
+        node: The layout.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    _collector_dir(node)
+    assert check_spool().summary.startswith("0 MiB (0.0%) used;")
+    _waiting(node, 0)
+    assert check_spool().summary.startswith("under 1 MiB (under 0.1%) used;")
+
+
 def test_obs007_ingestion_behind_and_silent_collector_warn(node: InstallPaths) -> None:
     """OBS-007: an old unacknowledged record, or a collector that stopped reporting, is WARNING.
 

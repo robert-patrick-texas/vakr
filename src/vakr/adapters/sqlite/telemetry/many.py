@@ -24,8 +24,7 @@ Example:
 
 import itertools
 import sqlite3
-from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
-from functools import partial
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from typing import Any
 from uuid import UUID
 
@@ -36,8 +35,6 @@ from vakr.adapters.sqlite.telemetry.partitions import BOUNDARY, state, tables
 from vakr.adapters.sqlite.telemetry.reads import SUBJECT_DICTIONARY, native_start, sources
 from vakr.adapters.sqlite.telemetry.staged import CHUNK, marks, only_these, spans
 
-type Columns = Callable[[str, Collection[str]], str]
-"""Returns a select list for a table, given the partitions without ``DISCARD_COLUMNS``."""
 _FAR_FUTURE = 1 << 62
 
 
@@ -145,7 +142,7 @@ def newest_values(
 
 def newest_rows(
     conn: sqlite3.Connection, family: str, keys: Collection[int], collector: int, condition: str,
-    columns: Columns | None = None,
+    columns: str = "",
 ) -> dict[int, tuple[Any, ...]]:  # fmt: skip
     """Return the newest retained row of each series that meets a condition (DB-005).
 
@@ -157,7 +154,8 @@ def newest_rows(
         keys: The series.
         collector: The collector key.
         condition: Fixed SQL over the family's columns.
-        columns: What to select of a table, the series key first; ``None`` for the full row.
+        columns: What to select, the series key first: columns that every table of the family has.
+            Empty for the full row.
 
     Returns:
         dict[int, tuple[Any, ...]]: Series key to its row; a series without one is left out.
@@ -166,7 +164,6 @@ def newest_rows(
         sqlite3.Error: If a query fails.
     """
     since, hot, wanted = native_start(conn, 0), hot_table(family), set(keys)
-    listed = columns or partial(select_list, family)
     where = f"collector_key = ? AND ts_us >= ? AND {condition}"
     newest = "ORDER BY ts_us DESC, observation_uuid DESC"
     few, those = only_these(wanted)
@@ -176,7 +173,8 @@ def newest_rows(
             return found
         # One pass finds the newest time of each series, and then one seek its row.
         staged = conn.execute(
-            f"SELECT {listed(hot, ())} FROM (SELECT series_key AS k, MAX(ts_us) AS t "
+            f"SELECT {columns or select_list(family, hot, ())} "
+            "FROM (SELECT series_key AS k, MAX(ts_us) AS t "
             f"FROM {hot} WHERE {where} AND ts_us < ? {few} GROUP BY series_key) CROSS JOIN {hot} "
             f"WHERE ts_us = t AND series_key = k AND {where} ORDER BY observation_uuid",
             (collector, start, end, *those, collector, start),
@@ -186,7 +184,8 @@ def newest_rows(
     for table in reversed(tables(conn, family, since, _FAR_FUTURE)):
         for chunk in itertools.batched(sorted(wanted - found.keys()), CHUNK, strict=False):
             sql = (f"WITH c(k) AS (VALUES {', '.join(['(?)'] * len(chunk))}) "
-                   f"SELECT {listed(table, narrow)} FROM c CROSS JOIN {table} "
+                   f"SELECT {columns or select_list(family, table, narrow)} "
+                   f"FROM c CROSS JOIN {table} "
                    "WHERE series_key = c.k AND collector_key = ? "
                    "AND (ts_us, observation_uuid) = (SELECT ts_us, observation_uuid "
                    f"FROM {table} WHERE series_key = c.k AND {where} "

@@ -3,7 +3,8 @@
 ``Network`` fills a telemetry and a metadata store once with a network at 86 sites, and
 opens the services over them. 100 devices are the MVP topology with 1,600 interfaces; any
 other number gets 7 ports for each device. A directory that a run left is used again, so a
-change to the code can be timed on the same data before and after.
+change to the code can be timed on the same data before and after. Each time the rows of the
+newest samples are built, as the collector does at its start (E.69).
 
 Dependencies:
     tests.performance.sqlite_telemetry.history_load, page_load, tele_workload.
@@ -94,6 +95,7 @@ class Network:
             load_minutes(backend, answering, minutes, STAGED)
             usual_figures(self.store, START + timedelta(minutes=minutes))
             save_topology(self.topology, kept)
+        SqliteTelemetry(self.store).build_newest()
         self.clock = clock = ManualClock(START + timedelta(minutes=minutes))
         self.metadata = sqlite_uow_factory(self._inventory)
         self.overview = OverviewQueries(self.metadata, telemetry, QuerySettings(timezone="UTC"),

@@ -3,14 +3,13 @@
 A list of interfaces in the order of what needs attention looks at the newest sample of every
 port that a person watches. One look for each device went over the staged samples of all the
 others, and one for each port did so again, so the time grew with the square of the network.
-Here staging is read once for all of them (``many.newest_rows``), and so are the polls
-that the samples came from, which give the poll interval. An order by traffic or by use needs
-the two rates alone: it gets them without the rest of the sample (``port_rates``, E.66).
+Here one row for each port says where its newest sample is (``port_newest_reads``, E.69). The
+polls that the samples came from give the poll interval, and staging is read once for all of
+them. An order by traffic or by use needs the two rates alone, and the row has them (E.66 #1).
 
 Dependencies:
-    vakr.adapters.sqlite.telemetry.latest, many, reads: The poll of one sample, reads of many
-    series, and the row decoder.
-    vakr.adapters.sqlite.telemetry.port_rates: The rates of a sample, and if it is sound.
+    vakr.adapters.sqlite.telemetry.latest, reads: The poll of one sample, and the row decoder.
+    vakr.adapters.sqlite.telemetry.port_newest_reads: The newest samples, and their rates.
     vakr.domain.projections: The state.
 
 Safety:
@@ -27,15 +26,16 @@ Example:
 import itertools
 import sqlite3
 from collections import Counter
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from datetime import datetime
-from typing import Any, cast
+from typing import cast
 
 from vakr.adapters.sqlite.telemetry.keys import KeyCache, find_key, find_uuid
-from vakr.adapters.sqlite.telemetry.latest import EVIDENCE, poll_interval
+from vakr.adapters.sqlite.telemetry.latest import poll_interval
 from vakr.adapters.sqlite.telemetry.layout import hot_table
-from vakr.adapters.sqlite.telemetry.many import CHUNK, Columns, marks, newest_rows
-from vakr.adapters.sqlite.telemetry.port_rates import rates_list
+from vakr.adapters.sqlite.telemetry.many import CHUNK, marks
+from vakr.adapters.sqlite.telemetry.port_newest import Row
+from vakr.adapters.sqlite.telemetry.port_newest_reads import newest_rates, newest_samples
 from vakr.adapters.sqlite.telemetry.reads import decoder, native_start
 from vakr.adapters.sqlite.telemetry.store import SqliteTelemetryStore
 from vakr.domain.ids import CollectorId, DeviceId, InterfaceId
@@ -45,7 +45,8 @@ from vakr.domain.state import CurrentInterfaceState
 from vakr.domain.timestamps import require_utc
 from vakr.ports.telemetry.query import PortRates
 
-type Row = tuple[Any, ...]
+type Newest = Callable[[sqlite3.Connection, Collection[int], int], dict[int, Row]]
+"""Reads something of the newest sample of each port: ``newest_samples`` or ``newest_rates``."""
 _TS, _POLL, _DEVICE = 2, 4, 5
 """Places in a full ``obs_iface`` row: its time, its poll, and its device."""
 
@@ -92,7 +93,7 @@ class SqlitePortStates:
             c = find_key(conn, keys, "collector", collector_id)
             if c is None or not ports:
                 return {}
-            rows = _rows(conn, keys, ports, c, most)
+            rows = _rows(conn, keys, ports, c, most, newest_samples)
             every, decode = _intervals(conn, c, rows.values()), decoder(conn, keys, "obs_iface")
             return {i: build_interface_state(
                 cast(InterfaceObservation, decode(row)), now=now,
@@ -114,26 +115,22 @@ class SqlitePortStates:
             dict[InterfaceId, PortRates]: By interface.
 
         Raises:
-            StorageError: If the store cannot be read, or a stored row is damaged.
+            StorageError: If the store cannot be read.
         """
         keys = self._store.keys
         with self._store.reading() as conn:
             c = find_key(conn, keys, "collector", collector_id)
             if c is None or not ports:
                 return {}
-            rows = _rows(conn, keys, ports, c, most, rates_list)
-            doubtful = [key for key, _, _, sound in rows.values() if not sound]
-            decode = decoder(conn, keys, "obs_iface")
-            for row in newest_rows(conn, "obs_iface", doubtful, c, EVIDENCE).values():
-                decode(row)  # says what is wrong with it
-            return {i: (inbound, outbound) for i, (_, inbound, outbound, _) in rows.items()}
+            rows = _rows(conn, keys, ports, c, most, newest_rates)
+        return {i: (inbound, outbound) for i, (_, inbound, outbound) in rows.items()}
 
 
 def _rows(
     conn: sqlite3.Connection, keys: KeyCache, ports: Mapping[DeviceId, Collection[InterfaceId]],
-    collector: int, most: int, columns: Columns | None = None,
+    collector: int, most: int, newest: Newest,
 ) -> dict[InterfaceId, Row]:  # fmt: skip
-    """Return the newest sample of each interface that has one.
+    """Return what a read gives of the newest sample of each interface that has one.
 
     Args:
         conn: Connection inside the read transaction.
@@ -141,10 +138,10 @@ def _rows(
         ports: The interfaces, by device.
         collector: The collector key.
         most: Most interfaces of one device that count: the first ones by ID with a sample.
-        columns: What to select of a table; ``None`` for the full row.
+        newest: The read.
 
     Returns:
-        dict[InterfaceId, Row]: Full ``obs_iface`` rows, or the columns asked for.
+        dict[InterfaceId, Row]: Its rows, by interface.
 
     Raises:
         sqlite3.Error: If a query fails.
@@ -156,7 +153,7 @@ def _rows(
              and stored.get(k) == host}  # fmt: skip
     large = {host for host, n in Counter(stored.values()).items() if n > most}
     others = {k for k, host in stored.items() if host in large} if large else set()
-    rows = newest_rows(conn, "obs_iface", asked.keys() | others, collector, EVIDENCE, columns)
+    rows = newest(conn, asked.keys() | others, collector)
     for host in large:  # which ones count is known only with all of them
         mine = [k for k in rows if stored[k] == host]
         mine.sort(key=lambda k: str(find_uuid(conn, keys, "interface", k)))

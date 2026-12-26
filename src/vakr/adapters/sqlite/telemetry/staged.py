@@ -1,7 +1,8 @@
 """How a read of many series goes through staging: which rows, and the newest first (E.61 #25).
 
-Staging holds up to 17 minutes of every series and is clustered on time, so no read of it
-can seek a series. One pass goes over all the rows; what stands here keeps that pass short.
+Staging holds up to 17 minutes of every series and is clustered on time. Only the samples of
+interfaces have an index by series (E.69), so a read of many series makes one pass over all the
+rows. What stands here keeps that pass short.
 
 Dependencies:
     sqlite3: Statements on the caller's read transaction.

@@ -71,8 +71,11 @@ def _polls(rnd: random.Random, ports: dict[DeviceId, list[InterfaceId]], cols: l
     return out
 
 
+@pytest.mark.parametrize("built", [False, True], ids=["samples", "rows"])
 @pytest.mark.parametrize("seed", range(6))
-def test_e61_25_ports_across_staging_and_day_tables(store: SqliteTelemetryStore, seed: int) -> None:
+def test_e61_25_ports_across_staging_and_day_tables(
+    store: SqliteTelemetryStore, seed: int, built: bool
+) -> None:
     """E.61 #25, STATE-003, DB-005, E.57 #7: wherever the newest sample is, and in an old table.
 
     The first day table is one from before the dropped packets: it has no columns for them.
@@ -80,6 +83,7 @@ def test_e61_25_ports_across_staging_and_day_tables(store: SqliteTelemetryStore,
     Args:
         store: The store.
         seed: Seed of the random polls.
+        built: Whether the rows of the newest samples say where to look (E.69).
 
     Returns:
         None
@@ -89,6 +93,8 @@ def test_e61_25_ports_across_staging_and_day_tables(store: SqliteTelemetryStore,
     """
     rnd = random.Random(seed)  # noqa: S311 - test data, not a secret
     backend, cols = SqliteTelemetry(store), [new_id(CollectorId) for _ in range(2)]
+    if built:
+        backend.build_newest()
     ports = {s.device().id: [new_id(InterfaceId) for _ in range(rnd.randrange(1, 7))]
              for _ in range(20)}  # fmt: skip
     for day in (0, 1, 2):

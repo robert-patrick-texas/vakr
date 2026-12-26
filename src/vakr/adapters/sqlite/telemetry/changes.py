@@ -1,11 +1,13 @@
 """``ChangeQuery`` for the SQLite telemetry store: what changed, for many subjects (E.56).
 
 Status records live in one table clustered on the interface, so a port's
-newest record is one seek. Traffic, SNMP answers and ping results are read as
-``many`` describes. ``reach`` holds the reads of whether a device answers.
+newest record is one seek, and so is its last traffic (``port_newest_reads``, E.69). SNMP answers
+and ping results are read as ``many`` describes. ``reach`` holds the reads of whether a device
+answers.
 
 Dependencies:
-    vakr.adapters.sqlite.telemetry.many, reach: Reads of many series, and of answers.
+    vakr.adapters.sqlite.telemetry.many, port_newest_reads, reach: Reads of many series, of the
+    last traffic, and of answers.
     vakr.ports.telemetry.change_marks: The rules and the results.
 
 Safety:
@@ -32,6 +34,7 @@ from vakr.adapters.sqlite.telemetry.many import (
     newest_values,
     rows_of,
 )
+from vakr.adapters.sqlite.telemetry.port_newest_reads import last_traffic
 from vakr.adapters.sqlite.telemetry.reach import PLANNED, SqliteReachQuery
 from vakr.adapters.sqlite.telemetry.reads import NOT_ATTEMPTED_BIT, native_start
 from vakr.adapters.sqlite.telemetry.vocab import code_of
@@ -46,7 +49,6 @@ _ATTEMPTED = f"(quality_flags & {NOT_ATTEMPTED_BIT}) = 0"
 _MEASURED = f"state <> {code_of(IcmpState.UNKNOWN)}"
 _CARRIED = (f"availability_state IN ({code_of(SnmpState.RESPONDING)}, "
             f"{code_of(SnmpState.PARTIAL)}) AND {_ATTEMPTED}")  # fmt: skip
-_TRAFFIC = "(in_bps > 0 OR out_bps > 0)"
 
 
 class SqliteChangeQuery(SqliteReachQuery):
@@ -112,7 +114,7 @@ class SqliteChangeQuery(SqliteReachQuery):
             cols = [key for key in dict.fromkeys(every) if key is not None]
             if not ports or not cols:
                 return {}
-            found = newest_values(conn, "obs_iface", ports, cols, bounds, _TRAFFIC)
+            found = last_traffic(conn, ports.keys(), cols, bounds)
         return {ports[key]: at for key, at in found.items()}
 
     def status_log(

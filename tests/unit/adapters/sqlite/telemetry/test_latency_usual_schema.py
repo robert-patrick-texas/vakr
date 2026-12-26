@@ -18,7 +18,7 @@ import pytest
 
 from tests.contract import contract_samples as s
 from tests.contract.contract_usual import pings
-from tests.unit.adapters.sqlite.telemetry.telemetry_testkit import T0, raw, write
+from tests.unit.adapters.sqlite.telemetry.telemetry_testkit import T0, raw, rows_unknown, write
 from vakr.adapters.sqlite.migrations import SchemaFamily, SqliteMigrationManager
 from vakr.adapters.sqlite.migrations.compat import additive_problems
 from vakr.adapters.sqlite.telemetry import (
@@ -57,7 +57,7 @@ def test_mig002_a_database_of_the_release_before_gets_its_figures(
     dev, col = s.device().id, new_id(CollectorId)
     store = SqliteTelemetryStore(path, family=old)
     backend = SqliteTelemetry(store)
-    with monkeypatch.context() as older:
+    with monkeypatch.context() as older, rows_unknown():
         older.setattr("vakr.adapters.sqlite.telemetry.writer.mark_late", lambda *_: None)
         write(backend, [s.icmp(dev, col, T0 + timedelta(days=4, minutes=n)) for n in range(3)])
     backend.rollups.write(list(pings(dev, col, 33_000.0, 900.0, T0, 4 * 96)))

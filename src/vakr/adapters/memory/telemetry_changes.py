@@ -28,6 +28,7 @@ from vakr.domain.observations import (
     IcmpObservation,
     InterfaceObservation,
 )
+from vakr.domain.projections import is_evidence
 from vakr.domain.quality import Quality
 from vakr.domain.series import TimeWindow
 from vakr.domain.timestamps import to_epoch_us
@@ -92,7 +93,7 @@ class MemoryChangeQuery(MemoryReachQuery):
             samples: list[InterfaceObservation] = self._select(
                 ObservationType.INTERFACE, collector, interfaces, window
             )
-            for o in samples:
+            for o in filter(is_evidence, samples):
                 if (o.in_bps or 0) > 0 or (o.out_bps or 0) > 0:
                     at = to_epoch_us(o.timestamp)
                     out[o.interface_id] = max(out.get(o.interface_id, at), at)

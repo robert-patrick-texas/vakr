@@ -68,7 +68,7 @@ class ChangeQuery(Protocol):
 
         Returns:
             dict[InterfaceId, int]: The time of the newest sample with traffic, epoch
-            microseconds; a port without one is left out.
+            microseconds; a port without one is left out, and so is a poll that was not made.
 
         Raises:
             ValidationError: For too many subjects.

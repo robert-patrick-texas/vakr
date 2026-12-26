@@ -18,8 +18,15 @@ from pathlib import Path
 import pytest
 
 from tests.contract import contract_samples as s
-from tests.unit.adapters.sqlite.telemetry.telemetry_testkit import T0, open_store, raw, write
-from vakr.adapters.sqlite.migrations import SchemaFamily, SqliteMigrationManager
+from tests.unit.adapters.sqlite.telemetry.telemetry_testkit import (
+    T0,
+    open_store,
+    raw,
+    release_at,
+    rows_unknown,
+    write,
+)
+from vakr.adapters.sqlite.migrations import SqliteMigrationManager
 from vakr.adapters.sqlite.migrations.compat import additive_problems
 from vakr.adapters.sqlite.telemetry import (
     TELEMETRY_FILE,
@@ -34,22 +41,6 @@ from vakr.domain.series import Metric, TimeWindow
 BEFORE = 7
 """The telemetry schema of the release before."""
 INDEX = "obs_iface_hot_port"
-
-
-def _before() -> SchemaFamily:
-    """Return the telemetry family of the release before.
-
-    Args:
-        None
-
-    Returns:
-        SchemaFamily: Its migrations alone.
-
-    Raises:
-        None
-    """
-    new = telemetry_family()
-    return SchemaFamily(new.name, new.application_id, new.migrations[:BEFORE], new.compat_from)
 
 
 def _samples(path: Path) -> dict[str, list[tuple[object, ...]]]:
@@ -81,12 +72,13 @@ def test_mig002_a_database_of_the_release_before_keeps_its_samples(tmp_path: Pat
         None
     """
     path = tmp_path / TELEMETRY_FILE
-    SqliteMigrationManager(path, _before()).migrate()
+    SqliteMigrationManager(path, release_at(BEFORE)).migrate()
     dev, iface, col = s.device().id, new_id(InterfaceId), new_id(CollectorId)
-    store = SqliteTelemetryStore(path, family=_before())
+    store = SqliteTelemetryStore(path, family=release_at(BEFORE))
     backend = SqliteTelemetry(store)
-    write(backend, [s.sample(dev, iface, col, T0 + s.MINUTE * n) for n in range(5)])
-    backend.maintain(T0 + s.MINUTE * 4)  # two of them move to the table of the day
+    with rows_unknown():
+        write(backend, [s.sample(dev, iface, col, T0 + s.MINUTE * n) for n in range(5)])
+        backend.maintain(T0 + s.MINUTE * 4)  # two of them move to the table of the day
     store.close()
     before = _samples(path)
     assert sorted(len(rows) for rows in before.values()) == [2, 3]
@@ -117,10 +109,11 @@ def test_e14_migration_0008_is_additive(tmp_path: Path) -> None:
     path = tmp_path / TELEMETRY_FILE
     telemetry_migrations(path).migrate()
     dev, iface, col = s.device().id, new_id(InterfaceId), new_id(CollectorId)
-    store = SqliteTelemetryStore(path, family=_before())
+    store = SqliteTelemetryStore(path, family=release_at(BEFORE))
     backend = SqliteTelemetry(store)
-    write(backend, [s.sample(dev, iface, col, T0 + s.MINUTE * n) for n in range(5)])
-    assert backend.maintain(T0 + s.MINUTE * 4).moved == 2
+    with rows_unknown():
+        write(backend, [s.sample(dev, iface, col, T0 + s.MINUTE * n) for n in range(5)])
+        assert backend.maintain(T0 + s.MINUTE * 4).moved == 2
     store.close()
     assert telemetry_migrations(path).check_integrity().ok  # an index out of step is an error
     found = raw(path, f"SELECT ts_us FROM obs_iface_hot INDEXED BY {INDEX} "  # noqa: S608

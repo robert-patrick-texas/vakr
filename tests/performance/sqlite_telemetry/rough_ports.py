@@ -123,4 +123,5 @@ def leave_unused(network: Network, percent: int) -> int:
                          f"OR ({pick} < ? AND series_key % {_LAST_DAYS} < ?)",
                          (percent // 2, percent, n))  # fmt: skip
         found = conn.execute(f"SELECT COUNT(DISTINCT series_key) FROM {hot}").fetchone()
+    SqliteTelemetry(network.store).build_newest()  # the writer did not see the samples go (E.69)
     return int(found[0])

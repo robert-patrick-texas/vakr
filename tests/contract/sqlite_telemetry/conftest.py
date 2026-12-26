@@ -3,7 +3,8 @@
 Each test gets a fresh, migrated ``telemetry.db`` *file* in ``tmp_path``
 (not ``:memory:``), so WAL mode, the tuned connection pool, the writer gate,
 and separate connections per view are real. The store keeps the Compact
-retention policy (30 days native, 400 days rollups) the suites expect.
+retention policy (30 days native, 400 days rollups) the suites expect. The rows of the newest
+samples are built first, as the collector does at its start, so the reads use them (E.69).
 
 Dependencies:
     pytest; vakr.adapters.sqlite.telemetry.
@@ -19,6 +20,7 @@ import pytest
 
 from vakr.adapters.sqlite.telemetry import (
     TELEMETRY_FILE,
+    SqliteTelemetry,
     SqliteTelemetryStore,
     sqlite_telemetry_factory,
     telemetry_migrations,
@@ -42,5 +44,6 @@ def telemetry_factory(tmp_path: Path) -> Iterator[TelemetryBackendFactory]:
     path = tmp_path / TELEMETRY_FILE
     telemetry_migrations(path).migrate()
     store = SqliteTelemetryStore(path)
+    SqliteTelemetry(store).build_newest()
     yield sqlite_telemetry_factory(store)
     store.close()

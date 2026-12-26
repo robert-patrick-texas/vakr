@@ -19,7 +19,7 @@ Example:
     (1, 'obs_health')
 """
 
-# SELECTs interpolate checked partition names only.
+# Statements interpolate checked partition names only.
 # ruff: noqa: S608
 
 import sqlite3
@@ -29,7 +29,13 @@ from typing import cast
 from uuid import UUID
 
 from vakr.adapters.sqlite.telemetry.discards import narrow_tables
-from vakr.adapters.sqlite.telemetry.layout import KEPT_FAMILIES, day_table, hot_table, select_list
+from vakr.adapters.sqlite.telemetry.layout import (
+    KEPT_FAMILIES,
+    all_columns,
+    day_table,
+    hot_table,
+    select_list,
+)
 from vakr.adapters.sqlite.telemetry.partitions import BOUNDARY, state, tables
 
 FAMILY_CODE = {"obs_iface": 1, "obs_icmp": 2, "obs_snmp": 3, "obs_poll": 4, "obs_health": 5}
@@ -75,6 +81,24 @@ def log_rows(conn: sqlite3.Connection, entries: Iterable[LogEntry]) -> None:
         "VALUES (?, ?, ?, ?, ?)",
         entries,
     )
+
+
+def insert_sql(table: str, family: str) -> str:
+    """Return the idempotent insert of one full native row into ``table``.
+
+    Args:
+        table: A checked partition or staging table name.
+        family: Its native family.
+
+    Returns:
+        str: ``INSERT OR IGNORE`` with one placeholder per column.
+
+    Raises:
+        KeyError: If ``family`` is not native.
+    """
+    columns = all_columns(family)
+    marks = ", ".join("?" * len(columns))
+    return f"INSERT OR IGNORE INTO {table} ({', '.join(columns)}) VALUES ({marks})"
 
 
 def store_part(

@@ -211,11 +211,11 @@ class ReadOnlyTelemetry:
             Any: The wrapped attribute, read-only where it could write.
 
         Raises:
-            PermissionError: For the batch writer, ``maintain``, and the ranking
-                projection, which only the collector builds (E.28).
+            PermissionError: For the batch writer, ``maintain``, the ranking projection and
+                the rows of the newest samples, which only the collector builds (E.28, E.69).
             AttributeError: For anything the backend does not have.
         """
-        if name in ("writer", "maintain", "ranking_projection"):
+        if name in ("writer", "maintain", "ranking_projection", "build_newest"):
             raise PermissionError(WRITE_REFUSED)
         value = getattr(self._inner, name)
         if name == "rollups":

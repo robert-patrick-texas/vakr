@@ -6,8 +6,8 @@ still missing, and a row is built only when it is shown. An order by a measured
 value compares the samples alone, and reads the states of its page (E.64). What
 the reads say of the telemetry is kept too: a list that is empty
 because nothing could be read must say so, and not look as if every port were
-well (UI-014, invariant 2). An order by traffic or by use of many ports reads their
-rates alone (E.66).
+well (UI-014, invariant 2). An order by traffic or by use reads the rates
+alone (E.66).
 
 Dependencies:
     vakr.query.catalog_index, catalog_views, views: The inventory, the rows, readings.

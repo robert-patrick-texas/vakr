@@ -23,9 +23,11 @@ from tests.unit.query.history_testkit import UTC_SETTINGS, catalog
 from tests.unit.query.query_testkit import NOW, Fleet
 from vakr.domain.enums import IfAdminStatus, IfOperStatus, InterestClass, InterfaceLifecycle
 from vakr.domain.errors import StorageError
+from vakr.domain.ids import InterfaceId
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.logic.link_state import LinkLevel, LinkWord
 from vakr.ports.telemetry import TelemetryBackend
+from vakr.ports.telemetry.query import PortRates
 from vakr.query.catalog import CatalogQueries
 from vakr.query.catalog_index import CatalogIndex
 from vakr.query.catalog_order import InterfaceListRequest
@@ -148,7 +150,24 @@ def _reader(fleet: Fleet, asked: list[int], links: dict[str, LinkView]) -> RowRe
         states = {i.id: links[i.if_name] for i in interfaces}
         return Mock(samples=samples, links=states, row=row), telemetry
 
-    return Mock(side_effect=read)
+    def rates(interfaces: Sequence[Interface]) -> tuple[dict[InterfaceId, PortRates], Reading]:
+        """Give the rates of ``USE``.
+
+        Args:
+            interfaces: The interfaces.
+
+        Returns:
+            tuple: The rates, and the telemetry reading.
+
+        Raises:
+            None
+        """
+        found: dict[InterfaceId, PortRates] = {
+            i.id: (None, USE[i.if_name] * 1e7) for i in interfaces if i.if_name in USE
+        }
+        return found, Reading("ok", "ok")
+
+    return Mock(side_effect=read, rates=rates)
 
 
 def _names(

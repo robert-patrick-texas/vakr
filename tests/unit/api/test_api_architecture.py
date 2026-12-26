@@ -126,7 +126,8 @@ def test_6_2_the_api_view_of_telemetry_cannot_write() -> None:
         None
     """
     view = ReadOnlyTelemetry(Fleet().telemetry())
-    for name in ("writer", "maintain", "ranking_projection"):  # E.28: only the collector projects
+    # E.28, E.69: only the collector projects, and builds the rows of the newest samples.
+    for name in ("writer", "maintain", "ranking_projection", "build_newest"):
         with pytest.raises(PermissionError, match="only the collector writes"):
             getattr(view, name)
     with pytest.raises(PermissionError):

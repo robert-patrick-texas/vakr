@@ -6,8 +6,9 @@ decides it reads current values for the page alone. ``attention`` puts the
 watched ports that are down first, so it reads those a person watches, and
 then what the page still lacks. The measured orders, by traffic and by use,
 and the choice of one state read every interface in scope;
-but only their samples: rows and states are for the page (E.64). Of many ports, an order by
-traffic or by use reads the two rates alone, and the samples of its page (E.66).
+but only their samples: rows and states are for the page (E.64). An order by traffic or by use
+reads the two rates alone, and the samples of its page (E.66). So a damaged sample gives its
+reason on the page that shows its port, and the order stays as it is (E.69).
 ``attention_utilization`` is the order by use under the circuits that are down
 and those whose device gives no answer. A measured order looks at the higher
 direction, or at one direction alone, and puts an interface without a value
@@ -79,8 +80,6 @@ _MEASURED = {
 
 CONCERNS = frozenset({LinkLevel.ERROR, LinkLevel.WARNING, LinkLevel.ATTENTION})
 """The levels of a watched port that is down and carried traffic lately (E.56 #2)."""
-FEW_PORTS = 2_000
-"""Ports in scope up to which one read of whole samples costs no more than two reads (E.66 #4)."""
 
 
 class Cut(NamedTuple):
@@ -222,7 +221,7 @@ def _in_order(
     if sort is InterfaceSort.NAME:
         return sorted(chosen, key=lambda i: place_key(index, i))
     if sort in _MEASURED:
-        if sort is InterfaceSort.ATTENTION_UTILIZATION or len(chosen) <= FEW_PORTS:
+        if sort is InterfaceSort.ATTENTION_UTILIZATION:  # it needs the state of each port too
             rates = {i: rates_in(sample) for i, sample in rows.samples(chosen).items()}
         else:
             rates = rows.rates(chosen)
@@ -262,11 +261,5 @@ def ordered(index: CatalogIndex, chosen: Sequence[Interface], cut: Cut, read: Ro
         unknown = sum(word is LinkWord.UNKNOWN for word in words.values())
         chosen = [i for i in chosen if words[i.id] is cut.state]
     shown = slice(cut.offset, cut.offset + cut.limit)
-    in_order = _in_order(index, chosen, cut, rows)
-    before = rows.telemetry() if cut.sort in _MEASURED else None
-    page = rows.of(in_order[shown])
-    if before is not None and rows.telemetry() != before:
-        # The page met trouble that the rates did not show, such as a lost table of polls. An
-        # order by values that the list cannot show would mislead, so whole samples decide.
-        page = rows.of(_in_order(index, chosen, cut, rows)[shown])
+    page = rows.of(_in_order(index, chosen, cut, rows)[shown])
     return Listed(tuple(page), len(chosen), rows.telemetry(), unknown)

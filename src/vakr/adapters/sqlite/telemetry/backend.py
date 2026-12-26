@@ -4,7 +4,8 @@
 contract suites use. Beyond the ports it offers ``maintain(now)``, which
 the M3/M4 service loop calls every ``tuning.MOVE_INTERVAL`` (15 minutes,
 E.21) from the writer thread: it drains the staging tables into their day
-partitions and truncates the WAL. The ports themselves are unchanged.
+partitions and truncates the WAL. ``build_newest()`` makes the rows of the newest samples again;
+the collector calls it at its start (E.69). The ports themselves are unchanged.
 
 Dependencies:
     vakr.adapters.sqlite.telemetry.*: The port implementations and the store.
@@ -25,6 +26,7 @@ from vakr.adapters.sqlite.telemetry.acceptance import SqliteAcceptanceQuery
 from vakr.adapters.sqlite.telemetry.changes import SqliteChangeQuery
 from vakr.adapters.sqlite.telemetry.history import SqliteHistoryQuery
 from vakr.adapters.sqlite.telemetry.maintenance import MaintenanceReport, maintain
+from vakr.adapters.sqlite.telemetry.port_newest import rebuild
 from vakr.adapters.sqlite.telemetry.ranking_projection import SqliteRankingProjection
 from vakr.adapters.sqlite.telemetry.retention import SqliteRetentionManager
 from vakr.adapters.sqlite.telemetry.rollup_source import SqliteRollupSource
@@ -110,6 +112,20 @@ class SqliteTelemetry:
             StorageError: If the database is unavailable.
         """
         return maintain(self._store, now)
+
+    def build_newest(self) -> int:
+        """Make the row of each port's newest sample again from the stored samples (E.69).
+
+        Args:
+            None
+
+        Returns:
+            int: Rows written: one for each port and collector with a sample.
+
+        Raises:
+            StorageError: If the database is unavailable; nothing changes.
+        """
+        return rebuild(self._store)
 
 
 def sqlite_telemetry_factory(store: SqliteTelemetryStore) -> TelemetryBackendFactory:

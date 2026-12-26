@@ -129,6 +129,7 @@ $ journalctl -u vakr-collector | grep 'collector.preflight_failed'
 | `collector.spool_refused` | The spool refused observations. A telemetry-loss incident records exactly what (see [the spool guide](spool.md)). |
 | `ingest.write_failed` | The telemetry database refused a write. Observations stay in the spool and are retried. |
 | `telemetry.move_failed`, `telemetry.projection_failed`, `telemetry.retention_failed` | A maintenance pass failed. It runs again later, and no data is lost. |
+| `telemetry.newest_built`, `telemetry.newest_failed` | At its start the collector built the row of each interface's newest sample, or could not. After a failure collection goes on and every list stays right, but lists may answer slower until the next start (see [how telemetry is stored](database.md#how-telemetry-is-stored)). |
 | `telemetry.usual_behind` | The hourly pass over the usual latency of each device stopped at its time budget; the next one goes on (see [the usual latency](rollups.md#the-usual-latency)). |
 | `telemetry.rollups`, `telemetry.rollups_behind`, `telemetry.rollups_late` | What the hourly rollup pass did, whether it stopped at its bounds with backlog left, and how many quarter-hours it did again for results that came late (see [rollups](rollups.md)). |
 | `collector.checkpoint_failed` | The rate baselines could not be saved. A restart now would cost one rate interval. |

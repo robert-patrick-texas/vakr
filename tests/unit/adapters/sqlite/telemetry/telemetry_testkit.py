@@ -13,21 +13,26 @@ Example:
 """
 
 import sqlite3
-from collections.abc import Sequence
-from contextlib import closing
+from collections.abc import Generator, Sequence
+from contextlib import closing, contextmanager, nullcontext
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 from uuid import UUID
 
 from tests.contract import contract_samples as s
 from vakr.adapters.sqlite.connection import DEFAULT_SETTINGS, SqliteSettings
+from vakr.adapters.sqlite.migrations import SchemaFamily
 from vakr.adapters.sqlite.telemetry import (
     COMPACT_POLICY,
     TELEMETRY_FILE,
     SqliteTelemetry,
     SqliteTelemetryStore,
+    maintenance,
+    telemetry_family,
     telemetry_migrations,
+    writer,
 )
 from vakr.domain.ids import BatchId, new_id
 from vakr.domain.observations import Observation
@@ -82,6 +87,40 @@ def open_store(
     path = tmp_path / TELEMETRY_FILE
     telemetry_migrations(path).migrate()
     return SqliteTelemetryStore(path, settings, policy=COMPACT_POLICY if policy is None else policy)
+
+
+def release_at(schema: int) -> SchemaFamily:
+    """Return the telemetry family of an older release.
+
+    Args:
+        schema: Its newest migration.
+
+    Returns:
+        SchemaFamily: Its migrations alone.
+
+    Raises:
+        None
+    """
+    new = telemetry_family()
+    return SchemaFamily(new.name, new.application_id, new.migrations[:schema], new.compat_from)
+
+
+@contextmanager
+def rows_unknown() -> Generator[None]:
+    """Write and move samples as a release from before E.69, which has no row for each port.
+
+    Args:
+        None
+
+    Returns:
+        Generator[None]: A context manager.
+
+    Raises:
+        None
+    """
+    with (patch.object(writer, "following", nullcontext), patch.object(writer, "note"),
+          patch.object(maintenance, "following", nullcontext)):  # fmt: skip
+        yield
 
 
 def write(backend: SqliteTelemetry, rows: Sequence[Observation]) -> WriteResult:

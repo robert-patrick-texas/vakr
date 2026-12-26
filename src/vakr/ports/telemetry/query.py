@@ -274,7 +274,7 @@ class CurrentStateQuery(Protocol):
             device, is left out.
 
         Raises:
-            StorageError: If the store cannot be read, or one of the samples is damaged in any
-                field.
+            StorageError: If the store cannot be read. A damaged sample is no reason: the read
+                of the whole sample says what is wrong with it (E.69).
         """
         ...

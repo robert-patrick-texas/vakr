@@ -44,6 +44,7 @@ from vakr.adapters.sqlite.telemetry.layout import (
     hot_table,
 )
 from vakr.adapters.sqlite.telemetry.partitions import BOUNDARY, ensure_day, set_state, state
+from vakr.adapters.sqlite.telemetry.port_newest import following
 from vakr.adapters.sqlite.telemetry.store import SqliteTelemetryStore
 from vakr.adapters.sqlite.telemetry.tuning import MOVE_LAG
 from vakr.domain.timestamps import require_utc
@@ -84,7 +85,7 @@ def maintain(store: SqliteTelemetryStore, now: datetime) -> MaintenanceReport:
     require_utc(now, "now")
     target = encode_time(now - MOVE_LAG)
     moved = 0
-    with store.writing() as conn:
+    with store.writing() as conn, following(conn):
         boundary = state(conn, BOUNDARY) or 0
         if target > boundary:
             for family in MOVED_FAMILIES:

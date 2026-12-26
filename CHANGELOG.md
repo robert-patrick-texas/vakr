@@ -6,11 +6,20 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ## Unreleased
 
-The lists of interfaces, the WAN circuits and the custom pages answer faster, above all on a network with many unused ports.
+The lists of interfaces, the WAN circuits, the custom pages and the first overview of a minute answer faster, above all on a large network with many unused ports. One small migration of the telemetry runs at this update.
+
+### Changed
+
+- **The lists in the order of traffic or of use answer faster** (UI-006, Appendix E.66, Appendix E.69). vakr now keeps one small row for each port with its newest sample and its last traffic, and no longer looks through 30 days of results for a port that is down. The list of interfaces as the page opens gains from it too.
+- **Custom pages with many sections answer faster** (UI-004, DASH-010, Appendix E.67, Appendix E.69). All sections of a page share one choice of ports, and one state of the inventory.
+- **The graphs of the WAN circuits, and every other graph, find their newest results at once** (DASH-010, Appendix E.69 decision 1). Each graph read the last 17 minutes of all ports.
+- **The first overview of each minute answers faster** (DASH-003, DASH-004, Appendix E.68). The rankings run beside the rest of the overview.
+- **A damaged result no longer hides the values of a whole list** (UI-006, Appendix E.69 decision 6). In the order of traffic or of use, only the page of the list that shows the damaged port now says "unavailable" and why. Before, one such result anywhere in the list did this on every page.
 
 ### Additional Notes
 
 - **One migration runs at the update** (Appendix E.69): `0008_port_newest.sql` adds an index and two small tables to the telemetry. It is additive, so a rollback needs nothing.
+- **The collector builds the new rows at each start,** before its first write. If that fails, it says so in its log (`telemetry.newest_failed`), goes on collecting, and every answer stays right.
 
 ## 0.22.0 - 2026-12-25
 

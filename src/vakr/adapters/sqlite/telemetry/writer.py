@@ -16,7 +16,8 @@ only the mover changes the boundary and it moves rows in the same
 transaction (STORE-009). Duplicates inside one batch count once. A batch
 that stores interface samples also unlists, in the same transaction, the
 ranking-projection buckets they fall in, so a projected bucket always
-matches its samples (E.28).
+matches its samples (E.28). It writes the newest sample of each port there too
+(``port_newest``, E.69).
 
 ``write_batch`` (the local spool's path) also logs each new row for partners to
 pull; ``write_replicated`` stores a partner's page unlogged with its cursor (MPOS-004).
@@ -33,9 +34,6 @@ Example:
     'SqliteObservationWriter'
 """
 
-# INSERT statements interpolate checked partition names only.
-# ruff: noqa: S608
-
 import sqlite3
 from collections import defaultdict
 from collections.abc import Sequence
@@ -47,17 +45,18 @@ from vakr.adapters.sqlite.telemetry.keys import KeyAllocator
 from vakr.adapters.sqlite.telemetry.late_rollups import mark_late
 from vakr.adapters.sqlite.telemetry.layout import (
     KEPT_FAMILIES,
-    all_columns,
     day_start,
     hot_table,
 )
 from vakr.adapters.sqlite.telemetry.partitions import BOUNDARY, ensure_day, state
+from vakr.adapters.sqlite.telemetry.port_newest import following, note
 from vakr.adapters.sqlite.telemetry.ranking_projection import forget_buckets
 from vakr.adapters.sqlite.telemetry.rankings import FAMILY
 from vakr.adapters.sqlite.telemetry.replication_log import (
     FAMILY_CODE,
     LogEntry,
     cursor_of,
+    insert_sql,
     log_rows,
     set_cursor,
     store_part,
@@ -71,24 +70,6 @@ from vakr.domain.timestamps import to_epoch_us
 from vakr.ports.telemetry.results import WriteResult
 
 type KeyedRow = tuple[object, ...]
-
-
-def insert_sql(table: str, family: str) -> str:
-    """Return the idempotent insert of one full native row into ``table``.
-
-    Args:
-        table: A checked partition or staging table name.
-        family: Its native family.
-
-    Returns:
-        str: ``INSERT OR IGNORE`` with one placeholder per column.
-
-    Raises:
-        KeyError: If ``family`` is not native.
-    """
-    columns = all_columns(family)
-    marks = ", ".join("?" * len(columns))
-    return f"INSERT OR IGNORE INTO {table} ({', '.join(columns)}) VALUES ({marks})"
 
 
 class SqliteObservationWriter:
@@ -126,7 +107,7 @@ class SqliteObservationWriter:
         rows = _unique(observations)
         inserted = 0
         if rows:
-            with self._store.writing() as conn:
+            with self._store.writing() as conn, following(conn):
                 keys = KeyAllocator(conn, self._store.keys)
                 log: list[LogEntry] = []
                 inserted = _insert(conn, keys, rows, log)
@@ -155,7 +136,7 @@ class SqliteObservationWriter:
         if any(o.collector_id != source for o in observations):
             raise ValidationError("a replicated page holds another collector's observation")
         rows = _unique(observations)
-        with self._store.writing() as conn:
+        with self._store.writing() as conn, following(conn):
             held = cursor_of(conn, source)
             if held is not None and through_seq < held:
                 raise ValidationError(f"cursor would move back from {held} to {through_seq}")
@@ -180,7 +161,7 @@ class SqliteObservationWriter:
         Raises:
             StorageError: If the database is unavailable.
         """
-        with self._store.writing() as conn:
+        with self._store.writing() as conn, following(conn):
             set_cursor(conn, source, 0, to_epoch_us(datetime.now(UTC)))
 
     def cursor(self, source: CollectorId) -> int | None:
@@ -295,6 +276,9 @@ def _insert(
     if samples:
         # A projected bucket must keep matching its samples (E.28); a replay changes nothing.
         forget_buckets(conn, (row.ts_us for row in rows if row.family == FAMILY))
+        note(
+            conn, (row for (family, _), part in groups.items() if family == FAMILY for row in part)
+        )
     if inserted:
         mark_late(conn, ((row.family, row.ts_us) for row in rows))  # E.60 #24
     return inserted

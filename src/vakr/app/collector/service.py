@@ -42,6 +42,7 @@ from vakr.app.collector.discovery_start import remember_reads
 from vakr.app.collector.icmp_step import CollectorIcmpStep
 from vakr.app.collector.maintenance import RollupHook, TelemetryUpkeep
 from vakr.app.collector.metrics_loop import metrics_loop
+from vakr.app.collector.newest_build import build_newest
 from vakr.app.collector.operations import OperationWatcher
 from vakr.app.collector.pipeline import SpoolPump
 from vakr.app.collector.plans import PlanBook
@@ -203,6 +204,7 @@ class CollectorService:
         Raises:
             None
         """
+        await build_newest(self.parts.telemetry)  # before the first write (E.69)
         await self.ingester.start()
         await remember_reads(self.parts.inventory, self.parts.uow_factory, self.discovery)
         try:

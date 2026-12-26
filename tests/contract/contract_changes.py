@@ -129,6 +129,8 @@ class ChangesContract:
     ) -> None:
         """E.56 #6: the newest sample above 0 in the window, over all the collectors named.
 
+        A poll that was not made says nothing of the traffic (invariant 2, E.69).
+
         Args:
             telemetry_factory: Opens views of one telemetry store.
 
@@ -148,6 +150,7 @@ class ChangesContract:
             s.sample(dev, busy, east, at(4), in_bps=None, out_bps=None),
             s.sample(dev, busy, west, at(1.5)),
             s.sample(dev, idle, east, at(1), in_bps=0.0, out_bps=0.0),
+            s.sample(dev, idle, east, at(5), quality=Quality.NOT_ATTEMPTED),
             s.sample(dev, elsewhere, east, at(1)),
             s.sample(dev, elsewhere, west, at(9)),
         )

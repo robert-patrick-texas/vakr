@@ -34,6 +34,7 @@ from typing import Any
 from vakr.app.collector.trouble import failures_text
 from vakr.domain.enums import CollectorState
 from vakr.domain.ids import CollectorId, ObservationId, WorkerId, new_id
+from vakr.domain.plurals import counted
 from vakr.domain.polls import CollectorHealthObservation
 from vakr.ingest import CapacityState, SpoolHealth, collector_state
 from vakr.scheduler.health import LAG_DEGRADED_US, SchedulerSnapshot
@@ -154,7 +155,7 @@ def collector_reasons(
     """
     found: list[str] = []
     if snapshot.period.capacity:
-        found.append(f"capacity missed {snapshot.period.capacity} polls")
+        found.append(f"capacity missed {counted(snapshot.period.capacity, 'poll')}")
     if snapshot.producers_blocked:
         found.append(f"output queue full ({snapshot.producers_blocked} waiting)")
     if (lag := snapshot.loop_lag_us or 0) > LAG_DEGRADED_US:
@@ -162,7 +163,8 @@ def collector_reasons(
     if faults:
         found.append(failures_text(faults, period_s))
     elif snapshot.period.step_errors:
-        found.append(f"{snapshot.period.step_errors} step errors in the last {period_s:.0f} s")
+        errors = counted(snapshot.period.step_errors, "step error")
+        found.append(f"{errors} in the last {period_s:.0f} s")
     if spool.state in {CapacityState.CRITICAL, CapacityState.EXHAUSTED}:
         paused = "; polling paused" if spool.state is CapacityState.EXHAUSTED else ""
         found.append(f"spool {spool.state.value} ({spool.used_pct:.0f}% full){paused}")

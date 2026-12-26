@@ -33,6 +33,7 @@ from vakr.domain.control import AuditEvent
 from vakr.domain.enums import AuditOutcome
 from vakr.domain.ids import AuditEventId, new_id
 from vakr.domain.model_catalog import CatalogEntry, CatalogVendor, ModelCatalog
+from vakr.domain.plurals import counted
 from vakr.inventory.source.rows import Row
 from vakr.inventory.source.values import MAX_ID, hid, reference
 from vakr.ports.clock import Clock
@@ -183,7 +184,9 @@ def keep_catalog(factory: MetadataUnitOfWorkFactory, catalog: ModelCatalog, acto
     with factory() as uow:
         if not uow.model_catalog.replace(catalog):
             return False
-        summary = f"{len(catalog.vendors)} vendors, {len(catalog.entries)} models"
+        summary = (
+            f"{counted(len(catalog.vendors), 'vendor')}, {counted(len(catalog.entries), 'model')}"
+        )
         uow.audit.append(AuditEvent(new_id(AuditEventId), clock.now_utc(), actor,
                                     "inventory.source.catalog", "inventory", None,
                                     AuditOutcome.SUCCESS, summary))  # fmt: skip

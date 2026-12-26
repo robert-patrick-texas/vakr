@@ -29,6 +29,7 @@ from vakr.cli.icmp_render import fmt_ms
 from vakr.cli.snmp_report import uptime_text
 from vakr.domain.enums import CollectorState, IcmpState, SnmpState, StatusColor, UptimeContinuity
 from vakr.domain.observations import IcmpObservation, InterfaceObservation, SnmpDeviceObservation
+from vakr.domain.plurals import counted
 from vakr.logic.status import StatusEvidence, device_status
 from vakr.scheduler.machine import Phase
 from vakr.scheduler.records import execution_of
@@ -85,7 +86,7 @@ def _icmp_line(result: OnceResult) -> str:
     got = [r for r in obs.rtts_us if r is not None and r >= 0]
     sent = sum(r is not None for r in obs.rtts_us)
     return (
-        f"ICMP: {len(got)}/{sent} replies, median {fmt_ms(obs.median_rtt_us)} "
+        f"ICMP: {len(got)}/{counted(sent, 'reply')}, median {fmt_ms(obs.median_rtt_us)} "
         f"(min {fmt_ms(obs.min_rtt_us)}, max {fmt_ms(obs.max_rtt_us)}, "
         f"jitter {fmt_ms(obs.jitter_us)}): {obs.state.value}"
     )
@@ -128,7 +129,8 @@ def _snmp_line(result: OnceResult) -> str:
         text += f"; agent uptime {uptime_text(obs.sys_uptime_ticks)} (management uptime)"
     if obs.error_code:
         text += f"; error {obs.error_code}"
-    return f"{text}; {obs.request_count} requests, {obs.timeout_count} timeouts"
+    asked, lost = counted(obs.request_count, "request"), counted(obs.timeout_count, "timeout")
+    return f"{text}; {asked}, {lost}"
 
 
 def _counter_lines(result: OnceResult) -> list[str]:

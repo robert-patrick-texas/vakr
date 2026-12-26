@@ -26,6 +26,7 @@ from vakr.collectors.snmp.counters import InterfaceSample
 from vakr.collectors.snmp.observations import UptimeReading, uptime_continuity
 from vakr.collectors.snmp.poll import SnmpPollResult, snmp_state
 from vakr.discovery.model import DiscoveryResult
+from vakr.domain.plurals import counted
 from vakr.domain.quality import Quality
 from vakr.logic.baseline import RateContext
 from vakr.logic.capacity import CapacityInputs
@@ -179,12 +180,13 @@ def poll_report(
     lines = [
         f"SNMP poll of {last.target} with credential {credential!r} (SNMPv{version}): {state}",
         f"Stage 1: sysUpTime {uptime_text(s1.sys_uptime_ticks)} ({UPTIME_NOTE});",
-        f"  {len(s1.statuses)} interfaces checked, {up} admin up and oper up;",
+        f"  {counted(len(s1.statuses), 'interface')} checked, {up} admin up and oper up;",
         f"  {effort_text(s1.stats)}",
     ]
     if s2 is None:
         return [*lines, "Stage 2 was not run: Stage 1 got no answer."]
-    lines.append(f"Stage 2: {len(s2.samples)} up/up interfaces sampled; {effort_text(s2.stats)}")
+    sampled = counted(len(s2.samples), "up/up interface")
+    lines.append(f"Stage 2: {sampled} sampled; {effort_text(s2.stats)}")
     names = {i.if_index: i.if_name or UNKNOWN for i in discovery.interfaces}
     rates = derive_rates(discovery, polls[0], last) if len(polls) > 1 else None
     lines += _sample_rows(s2.samples, names, rates)

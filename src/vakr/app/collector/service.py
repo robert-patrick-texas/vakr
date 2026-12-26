@@ -60,6 +60,7 @@ from vakr.app.collector.timings import EX_PREFLIGHT, ServiceTimings
 from vakr.app.collector.usual_job import hourly_jobs
 from vakr.collectors.icmp.cycle import IcmpCollector
 from vakr.domain.ids import WorkerId, new_id
+from vakr.domain.plurals import counted
 from vakr.ingest import Ingester
 from vakr.ports.clock import Clock, SystemClock
 from vakr.scheduler.driver import Scheduler, SchedulerIds
@@ -217,13 +218,10 @@ class CollectorService:
                 extra={"event_id": "collector.plan_failed"},
             )
         tasks = self._start_tasks()
-        notify(f"READY=1\nSTATUS=collecting from {len(self.plans)} planned devices")
-        _LOG.info(
-            "collector %s (%s) is collecting",
-            self.parts.collector.name,
-            self.parts.collector.id,
-            extra={"event_id": "collector.started"},
-        )
+        notify(f"READY=1\nSTATUS=collecting from {counted(len(self.plans), 'planned device')}")
+        me = self.parts.collector
+        _LOG.info("collector %s (%s) is collecting", me.name, me.id,
+                  extra={"event_id": "collector.started"})  # fmt: skip
         stopper = asyncio.ensure_future(self._stop.wait())
         await asyncio.wait([stopper, *tasks.values()], return_when=asyncio.FIRST_COMPLETED)
         stopper.cancel()

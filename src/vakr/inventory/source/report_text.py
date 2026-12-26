@@ -131,7 +131,7 @@ def _hardware(seen: Mapping[str, Any]) -> str:
         None
     """
     if members := seen.get("observed_members"):
-        return f"; seen {len(members)} members"
+        return f"; seen {counted(len(members), 'member')}"
     found = [seen[name] for name in ("observed_pid", "observed_serial_number") if name in seen]
     return f"; seen {' '.join(found)}" if found else ""
 

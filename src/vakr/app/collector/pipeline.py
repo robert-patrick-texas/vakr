@@ -33,6 +33,7 @@ from collections.abc import Sequence
 from vakr.app.collector.timings import SPOOL_BATCH
 from vakr.domain.errors import ValidationError
 from vakr.domain.observations import Observation, observation_type
+from vakr.domain.plurals import counted
 from vakr.ingest import Spool, SpoolError
 from vakr.scheduler.outbox import Outbox
 from vakr.scheduler.records import PollResult
@@ -185,9 +186,8 @@ class SpoolPump:
             except SpoolError as exc:
                 self.refused += len(chunk)
                 _LOG.error(
-                    "the spool refused %d observations (%s); the loss is recorded as a "
-                    "telemetry-loss incident",
-                    len(chunk),
+                    "the spool refused %s (%s); the loss is recorded as a telemetry-loss incident",
+                    counted(len(chunk), "observation"),
                     type(exc).__name__,
                     extra={"event_id": "collector.spool_refused"},
                 )

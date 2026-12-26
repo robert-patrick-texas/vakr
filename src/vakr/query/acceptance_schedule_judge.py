@@ -23,6 +23,7 @@ Example:
 import math
 from datetime import UTC, datetime
 
+from vakr.domain.plurals import counted
 from vakr.query.acceptance_drift import slope
 from vakr.query.acceptance_limits import (
     DAY_US,
@@ -108,7 +109,8 @@ def _overlap(t: ScheduleTally) -> Check:
     if not t.records:
         return Check("overlap", Verdict.INCOMPLETE, "no poll records in the window")
     verdict = Verdict.PASS if t.overlaps == 0 and t.duplicates == 0 else Verdict.FAIL
-    detail = f"{t.overlaps} overlapping polls and {t.duplicates} slots recorded twice; 0 allowed"
+    twice = counted(t.duplicates, "slot")
+    detail = f"{counted(t.overlaps, 'overlapping poll')} and {twice} recorded twice; 0 allowed"
     return Check("overlap", verdict, detail)
 
 
@@ -134,13 +136,13 @@ def _drift(t: ScheduleTally) -> tuple[Check, tuple[DayDrift, ...], float | None,
     off, pha = slope(offsets), slope(phases)
     limit_ms = DRIFT_MAX_US_PER_DAY // 1_000
     if len(offsets) < DRIFT_MIN_DAYS or off is None or pha is None:
-        detail = f"{len(offsets)} UTC days with at least {DRIFT_MIN_POLLS_PER_DAY} polls; " \
-                 f"{DRIFT_MIN_DAYS} needed"  # fmt: skip
+        days = counted(len(offsets), "UTC day")
+        detail = f"{days} with at least {DRIFT_MIN_POLLS_PER_DAY} polls; {DRIFT_MIN_DAYS} needed"
         return Check("drift", Verdict.INCOMPLETE, detail), tuple(rows), off, pha
     worst = max(abs(off), abs(pha))
     verdict = Verdict.PASS if worst <= DRIFT_MAX_US_PER_DAY else Verdict.FAIL
     detail = (f"start offset {off / 1_000:+.3f} ms/day, slot phase {pha / 1_000:+.3f} ms/day "
-              f"over {len(offsets)} days; at most ±{limit_ms} ms/day")  # fmt: skip
+              f"over {counted(len(offsets), 'day')}; at most ±{limit_ms} ms/day")  # fmt: skip
     return Check("drift", verdict, detail), tuple(rows), off, pha
 
 
@@ -157,13 +159,14 @@ def _workload(t: ScheduleTally, interfaces: int | None) -> Check:
     Raises:
         None
     """
-    size = (f"{t.devices} devices, {'unknown' if interfaces is None else interfaces} "
-            f"interfaces (reference {REFERENCE_DEVICES} and {REFERENCE_INTERFACES})")  # fmt: skip
+    ports = "unknown interfaces" if interfaces is None else counted(interfaces, "interface")
+    size = (f"{counted(t.devices, 'device')}, {ports} "
+            f"(reference {REFERENCE_DEVICES} and {REFERENCE_INTERFACES})")  # fmt: skip
     if not t.counted:
         return Check("workload", Verdict.INCOMPLETE, f"no counted slots; {size}")
     other = t.offsets_ok[False]
     verdict = Verdict.PASS if other == 0 else Verdict.FAIL
-    detail = (f"{other} counted polls ran at an interval other than "
+    detail = (f"{counted(other, 'counted poll')} ran at an interval other than "
               f"{REFERENCE_INTERVAL_S} s; {size}")  # fmt: skip
     return Check("workload", verdict, detail)
 

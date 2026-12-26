@@ -28,6 +28,7 @@ from uuid import UUID
 
 from vakr.domain.enums import InterfaceLifecycle, ObservationType
 from vakr.domain.ids import CollectorId, DeviceId
+from vakr.domain.plurals import counted
 from vakr.domain.series import TimeWindow
 from vakr.ports.telemetry.acceptance import AcceptanceBackend
 from vakr.query.acceptance_causes import (
@@ -272,8 +273,8 @@ class GapScan:
             f"{unexplained} of {len(self.rows)} gap rows have no explanation; 0 allowed",
         )
         judged = self.devices > 0 and not self.truncated
-        detail = (f"{self.devices} devices and {self.interfaces} interfaces judged; "
-                  f"{self.truncated} reads cut short by a bound")  # fmt: skip
+        detail = (f"{counted(self.devices, 'device')} and {counted(self.interfaces, 'interface')} "
+                  f"judged; {counted(self.truncated, 'read')} cut short by a bound")  # fmt: skip
         evidence = Check("evidence", Verdict.PASS if judged else Verdict.INCOMPLETE, detail)
         checks = (gaps, evidence)
         return CollectorGaps(name, self.devices, self.interfaces, tuple(ordered[:limit]),

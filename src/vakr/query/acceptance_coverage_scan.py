@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from vakr.domain.enums import ObservationType, UptimeContinuity
 from vakr.domain.ids import CollectorId, DeviceId, InterfaceId
 from vakr.domain.observations import SnmpDeviceObservation
+from vakr.domain.plurals import counted
 from vakr.domain.quality import Quality
 from vakr.domain.series import TimeWindow
 from vakr.domain.timestamps import to_epoch_us
@@ -185,9 +186,9 @@ class CoverageScan:
                 for i, _ in monitored
             )
             self.spikes += verdicts["spike"]
-            detail = (f"{verdicts['reset']} interfaces reset, {verdicts['spike']} carried a "
-                      f"rate across the reload, {verdicts['unsampled']} not sampled within "
-                      "10 minutes")  # fmt: skip
+            detail = (f"{counted(verdicts['reset'], 'interface')} reset, {verdicts['spike']} "
+                      f"carried a rate across the reload, {verdicts['unsampled']} not sampled "
+                      "within 10 minutes")  # fmt: skip
             self.events.append(
                 EventRow(
                     "reload",
@@ -264,12 +265,13 @@ class CoverageScan:
                        f"{empty} of {self.interfaces} monitored interfaces have an empty graph "
                        "at some range; 0 allowed")  # fmt: skip
         spikes = Check("spikes", Verdict.PASS if not self.spikes else Verdict.FAIL,
-                       f"{self.spikes} spikes across {self.reloads} reloads and "
-                       f"{self.discontinuities} discontinuities; 0 allowed")  # fmt: skip
+                       f"{counted(self.spikes, 'spike')} across {counted(self.reloads, 'reload')} "
+                       f"and {counted(self.discontinuities, 'discontinuity')}; "
+                       "0 allowed")  # fmt: skip
         judged = self.interfaces > 0 and not self.truncated
         evidence = Check("evidence", Verdict.PASS if judged else Verdict.INCOMPLETE,
-                         f"{self.interfaces} monitored interfaces judged; "
-                         f"{self.truncated} reads cut short by a bound")  # fmt: skip
+                         f"{counted(self.interfaces, 'monitored interface')} judged; "
+                         f"{counted(self.truncated, 'read')} cut short by a bound")  # fmt: skip
         checks = (graphs, spikes, evidence)
         rows = sorted(self.rows, key=lambda r: (not r.missing, r.device, r.interface))
         events = sorted(self.events, key=lambda e: (not e.spikes, e.at, e.device))

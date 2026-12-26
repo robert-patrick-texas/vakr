@@ -20,6 +20,7 @@ Example:
 
 from vakr.collectors.icmp.cycle import IcmpCycle
 from vakr.domain.enums import IcmpState
+from vakr.domain.plurals import counted
 from vakr.logic.icmp import SnmpPlan
 from vakr.ports.icmp import CollectorFault, ProbeOutcome, ProbeSample
 
@@ -110,7 +111,7 @@ def render(cycle: IcmpCycle, name: str | None = None) -> list[str]:
     shown = f"{name} ({request.target}, {family})" if name else f"{request.target} ({family})"
     source = request.source or "the default source"
     lines = [
-        f"probing {shown} from {source}: {request.count} probes, "
+        f"probing {shown} from {source}: {counted(request.count, 'probe')}, "
         f"{request.spacing_s * 1000:g} ms apart, {request.timeout_s * 1000:g} ms timeout"
     ]
     lines += [_sample_line(s, request.timeout_s * 1000) for s in cycle.result.samples]
@@ -119,7 +120,7 @@ def render(cycle: IcmpCycle, name: str | None = None) -> list[str]:
     if summary.loss_percent is None:
         lines += ["", f"state: {state}: no probe could be sent"]
     else:
-        counts = f"{summary.received} of {summary.sent} replies"
+        counts = f"{summary.received} of {counted(summary.sent, 'reply')}"
         lines += ["", f"state: {state}: {counts}, {summary.loss_percent:.1f}% loss"]
     stats = (summary.min_rtt_us, summary.avg_rtt_us, summary.median_rtt_us, summary.max_rtt_us)
     if summary.received:

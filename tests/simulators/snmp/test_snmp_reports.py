@@ -116,6 +116,8 @@ def test_discovery_report_explains_gaps() -> None:
     assert "Interfaces with missing fields: 1 (ifAlias)" in text
     assert "sysDescr     ?" in text
     assert "1 d 00:00:00" in text
+    assert "1 interface discovered, 1 admin up and oper up:" in text  # E.73 #3
+    assert "1 request, 1 answered, 0 timed out, 0 retries" in text
     clean = "\n".join(discovery_report(discovery(complete=True), "net", SnmpVersion.V2C))
     assert "did not arrive" not in clean
 

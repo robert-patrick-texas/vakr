@@ -88,8 +88,9 @@ def effort_text(stats: SnmpStats) -> str:
         None
     """
     text = (
-        f"{stats.requests} requests, {stats.responses} answered, {stats.timeouts} timed out, "
-        f"{stats.retries} retries, {stats.elapsed_s:.2f} s waiting"
+        f"{counted(stats.requests, 'request')}, {stats.responses} answered, "
+        f"{stats.timeouts} timed out, {counted(stats.retries, 'retry')}, "
+        f"{stats.elapsed_s:.2f} s waiting"
     )
     if stats.size_reductions:
         text += f"; request size reduced {counted(stats.size_reductions, 'time')} after tooBig"
@@ -198,12 +199,13 @@ def discovery_report(result: DiscoveryResult, credential: str, version: SnmpVers
         detail = (
             _SKIP_REASON.get(t.name, "")
             if t.status is SubtableStatus.SKIPPED
-            else f"{t.rows} values"
+            else counted(t.rows, "value")
         )
         if t.error is not None:
             detail += f"; stopped early: {t.error.message}"
         lines.append(f"  {t.name:<15} {t.status.value:<9} {detail}")
-    lines += ["", f"{len(result.interfaces)} interfaces discovered, {up} admin up and oper up:"]
+    found = counted(len(result.interfaces), "interface")
+    lines += ["", f"{found} discovered, {up} admin up and oper up:"]
     lines += interface_rows(result.interfaces)
     return lines + discovery_notes(result)
 

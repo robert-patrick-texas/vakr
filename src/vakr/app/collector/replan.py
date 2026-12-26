@@ -40,6 +40,7 @@ from vakr.collectors.snmp import PollPlan
 from vakr.domain.errors import NotFoundError, StorageError
 from vakr.domain.ids import DeviceId, InterfaceId
 from vakr.domain.inventory import Device
+from vakr.domain.plurals import counted
 from vakr.logic.capacity import CapacityInputs
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
@@ -212,15 +213,15 @@ class Replanner:
         self.counter, self.replans = counter, self.replans + 1
         self.shortest_interval_s = min((t.effective_interval_s for t in targets), default=None)
         _LOG.info(
-            "planned %d devices (%d without a poll plan yet): %d added, %d removed, "
-            "%d rescheduled, %d kept; %d baselines dropped",
-            len(targets),
+            "planned %s (%d without a poll plan yet): %d added, %d removed, "
+            "%d rescheduled, %d kept; %s dropped",
+            counted(len(targets), "device"),
             len(targets) - len(planned),
             summary.added,
             len(summary.removed),
             summary.rescheduled,
             summary.kept,
-            forgotten,
+            counted(forgotten, "baseline"),
             extra={"event_id": "collector.replanned"},
         )
         return len(targets)

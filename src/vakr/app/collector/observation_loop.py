@@ -40,6 +40,7 @@ from vakr.domain.catalog import Collector
 from vakr.domain.enums import ManagedByKind
 from vakr.domain.errors import ValidationError
 from vakr.domain.ownership import ManagedBy
+from vakr.domain.plurals import counted
 from vakr.ports.metadata.unit_of_work import MetadataUnitOfWorkFactory
 from vakr.replication import observation_status as rec
 from vakr.replication.client import PartnerClient
@@ -174,7 +175,7 @@ async def observation_pull_loop(service: Any) -> None:
         try:
             stored = await asyncio.to_thread(_pull, service, pacer)
             if stored:
-                _LOG.info("stored %d observations from the other position", stored,
+                _LOG.info("stored %s from the other position", counted(stored, "observation"),
                           extra={"event_id": "replication.observations"})  # fmt: skip
         except (ObservationPullError, OSError) as exc:
             # OSError too: a state file that cannot be written must not end replication.

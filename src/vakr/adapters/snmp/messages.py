@@ -16,6 +16,7 @@ Example:
     'no answer from 192.0.2.1:161 within 2 s on any of 2 attempts'
 """
 
+from vakr.domain.plurals import counted
 from vakr.ports.snmp import STATUS_NAMES, SnmpError, SnmpErrorKind, format_oid
 from vakr.ports.snmp.errors import TOO_BIG
 from vakr.ports.snmp.values import Oid
@@ -74,7 +75,7 @@ def too_big(label: str, size: int) -> SnmpError:
     """
     return SnmpError(
         SnmpErrorKind.TOO_BIG,
-        f"{label} answered tooBig even for a request of {size} varbinds",
+        f"{label} answered tooBig even for a request of {counted(size, 'varbind')}",
         status=TOO_BIG,
     )
 
@@ -131,7 +132,8 @@ def walk_limit(label: str, rows: int) -> SnmpError:
     """
     return SnmpError(
         SnmpErrorKind.LIMIT,
-        f"stopped walking {label} after {rows} rows (snmp.max_walk_rows); data may be incomplete",
+        f"stopped walking {label} after {counted(rows, 'row')} (snmp.max_walk_rows); "
+        "data may be incomplete",
     )
 
 

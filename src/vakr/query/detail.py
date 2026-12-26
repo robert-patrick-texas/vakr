@@ -32,6 +32,7 @@ from vakr.domain.hardware import SystemGroup
 from vakr.domain.ids import CollectorId, DeviceId, InterfaceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device
+from vakr.domain.plurals import counted
 from vakr.domain.state import CurrentInterfaceState
 from vakr.ports.metadata import InterfaceFilter, MetadataUnitOfWork
 from vakr.ports.telemetry import TelemetryBackend
@@ -183,7 +184,7 @@ def _snmp_facts(j: Judgement) -> list[tuple[str, Reading]]:
         return [("SNMP requests", missing("not asked in the last poll"))]
     text = (
         f"{o.request_count} sent, {o.response_count} answered, "
-        f"{o.timeout_count} timed out, {o.retry_count} retries, {o.elapsed_ms} ms"
+        f"{o.timeout_count} timed out, {counted(o.retry_count, 'retry')}, {o.elapsed_ms} ms"
     )
     return [("SNMP requests", Reading(text, o.response_count))]
 

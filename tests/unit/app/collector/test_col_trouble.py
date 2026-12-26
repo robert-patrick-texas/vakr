@@ -117,6 +117,10 @@ def test_obs006_reasons_name_each_condition_with_counts() -> None:
     assert collector_reasons(errors, critical, {}, 60) == (
         "2 step errors in the last 60 s", "spool critical (91% full)",
     )  # fmt: skip
+    one = dataclasses.replace(IDLE, period=Counters(capacity=1, step_errors=1))  # E.73 #3
+    assert collector_reasons(one, SPOOL, {}, 60) == (
+        "capacity missed 1 poll", "1 step error in the last 60 s",
+    )  # fmt: skip
 
 
 def test_obs002_one_summary_event_names_at_most_five_of_1000_devices(

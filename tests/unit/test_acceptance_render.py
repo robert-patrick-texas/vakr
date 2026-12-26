@@ -60,7 +60,7 @@ def test_mvp_acc10_text_marks_unexplained_rows_and_caps_the_list() -> None:
     """
     lines = render(fleet().queries(NOW).gaps(SIX_HOURS), UTC)
     assert any(line.startswith(" ! interface core1 Gi1, Gi2, Gi3, Gi4, Gi5 (+1)") for line in lines)
-    assert any("more rows (raise --limit or use --json)" in line for line in lines)
+    assert any("  … 1 more row (raise --limit or use --json)" in line for line in lines)
     assert lines[-1] == "RESULT MVP-ACC-10: FAIL"
 
 

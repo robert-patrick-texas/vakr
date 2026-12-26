@@ -50,6 +50,7 @@ from starlette.types import Scope
 from vakr.api.app import WebMount
 from vakr.api.middleware_parts import content_security_policy
 from vakr.api.web_files import IMMUTABLE_PREFIX, WebBuild, WebBuildError, WebFile, load_web_build
+from vakr.domain.plurals import counted
 
 _LOG = logging.getLogger(__name__)
 IMMUTABLE = "public, max-age=31536000, immutable"
@@ -201,6 +202,6 @@ def mount_web(directory: Path) -> WebMount | None:
         _LOG.warning("web UI not served: %s; the API serves without pages", exc,
                      extra={"event_id": "api.web_unavailable"})  # fmt: skip
         return None
-    _LOG.info("web UI: %d files from %s", len(build.files), directory,
+    _LOG.info("web UI: %s from %s", counted(len(build.files), "file"), directory,
               extra={"event_id": "api.web_ready"})  # fmt: skip
     return web_mount(build)

@@ -24,6 +24,7 @@ Example:
 
 from datetime import tzinfo
 
+from vakr.domain.plurals import counted
 from vakr.query.acceptance_coverage_views import CollectorCoverage
 from vakr.query.acceptance_views import (
     AcceptanceReport,
@@ -64,16 +65,18 @@ def _schedule(c: CollectorSchedule, zone: tzinfo) -> list[str]:
     """
     share = "—" if c.on_time_share is None else f"{c.on_time_share:.4%}"
     lines = [
-        f"collector {c.collector}: {c.devices} devices, {c.records} poll records, "
-        f"{c.counted} slots counted, on time {share}",
+        f"collector {c.collector}: {counted(c.devices, 'device')}, "
+        f"{counted(c.records, 'poll record')}, {counted(c.counted, 'slot')} counted, "
+        f"on time {share}",
         f"  start offset p50 {c.offset_p50_ms} ms, |p99| {c.offset_p99_ms} ms, "
         f"max {c.offset_max_ms} ms; excluded {c.excluded or 'none'}; "
         f"slots without a record {c.slots_without_record}",
         f"  intervals {c.intervals}; drift slopes: offset {c.offset_slope_ms_per_day} "
         f"ms/day, phase {c.phase_slope_ms_per_day} ms/day",
     ]  # fmt: skip
-    lines += [f"  UTC day {d.day}: {d.polls} polls, median offset {d.median_offset_ms} ms, "
-              f"median phase {d.median_phase_ms} ms" for d in c.days]  # fmt: skip
+    lines += [f"  UTC day {d.day}: {counted(d.polls, 'poll')}, "
+              f"median offset {d.median_offset_ms} ms, median phase {d.median_phase_ms} ms"
+              for d in c.days]  # fmt: skip
     lines += [f"  overlap {o.device} at {shown(o.scheduled_at, zone)}: {o.overlap_ms} ms"
               for o in c.overlap_rows]  # fmt: skip
     return lines + _checks(c.checks)
@@ -92,8 +95,9 @@ def _gaps(c: CollectorGaps, zone: tzinfo) -> list[str]:
     Raises:
         None
     """
-    lines = [f"collector {c.collector}: {c.devices} devices, {c.interfaces} interfaces, "
-             f"{c.rows_total} gap rows, {c.unexplained} unexplained"]  # fmt: skip
+    lines = [f"collector {c.collector}: {counted(c.devices, 'device')}, "
+             f"{counted(c.interfaces, 'interface')}, {counted(c.rows_total, 'gap row')}, "
+             f"{c.unexplained} unexplained"]  # fmt: skip
     lines += [f"  subject-slots by cause: {c.by_cause or 'none'}"]
     lines += [f"  note: {n}" for n in c.notes]
     for r in c.rows:
@@ -101,9 +105,10 @@ def _gaps(c: CollectorGaps, zone: tzinfo) -> list[str]:
         who = r.device if not r.subjects else f"{r.device} {', '.join(r.subjects[:5])}" + (
             f" (+{len(r.subjects) - 5})" if len(r.subjects) > 5 else "")  # fmt: skip
         lines.append(f" {mark} {r.kind:9} {who}: {shown(r.start, zone)} → {shown(r.end, zone)} "
-                     f"({r.slots} slots) {r.cause}: {r.detail}")  # fmt: skip
+                     f"({counted(r.slots, 'slot')}) {r.cause}: {r.detail}")  # fmt: skip
     if len(c.rows) < c.rows_total:
-        lines.append(f"  … {c.rows_total - len(c.rows)} more rows (raise --limit or use --json)")
+        rest = counted(c.rows_total - len(c.rows), "more row")
+        lines.append(f"  … {rest} (raise --limit or use --json)")
     return lines + _checks(c.checks)
 
 
@@ -120,9 +125,10 @@ def _coverage(c: CollectorCoverage, zone: tzinfo) -> list[str]:
     Raises:
         None
     """
-    lines = [f"collector {c.collector}: {c.interfaces} monitored interfaces; "
-             f"{c.reloads} reloads, {c.discontinuities} discontinuities, {c.spikes} spikes, "
-             f"{c.over_capacity} other over-capacity samples"]  # fmt: skip
+    lines = [f"collector {c.collector}: {counted(c.interfaces, 'monitored interface')}; "
+             f"{counted(c.reloads, 'reload')}, {counted(c.discontinuities, 'discontinuity')}, "
+             f"{counted(c.spikes, 'spike')}, "
+             f"{counted(c.over_capacity, 'other over-capacity sample')}"]  # fmt: skip
     lines += [f"  note: {n}" for n in c.notes]
     lines += [f"  {r.range:>4} {r.family:8} data {r.data}, gap {r.gap}, pending {r.pending}, "
               f"missing {r.missing}" for r in c.ranges]  # fmt: skip
@@ -135,7 +141,7 @@ def _coverage(c: CollectorCoverage, zone: tzinfo) -> list[str]:
     for e in c.events:
         mark = "!" if e.spikes else " "
         lines.append(f" {mark} {e.kind} {e.device} {e.interface} at {shown(e.at, zone)}: "
-                     f"{e.resets} reset, {e.spikes} spikes; {e.detail}")  # fmt: skip
+                     f"{e.resets} reset, {counted(e.spikes, 'spike')}; {e.detail}")  # fmt: skip
     return lines + _checks(c.checks)
 
 

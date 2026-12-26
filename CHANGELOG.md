@@ -6,22 +6,36 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ## Unreleased
 
-The lists of interfaces, the WAN circuits, the custom pages and the first overview of a minute answer faster, above all on a large network with many unused ports. Two new themes are for colorblind readers, and the graphs have new colours. One small migration of the telemetry runs at this update.
+The lists of interfaces, the WAN circuits, the custom pages and the first overview of a minute answer faster, above all on a large network with many unused ports. The graphs have new colours, the peak of each step, a 95th percentile, and a drawing of the latency in the style of SmokePing, and two new themes are for colorblind readers. One small migration of the telemetry runs at this update.
 
 ### New
 
+- **The longer graphs of an interface show the peak of each step** (UI-002, UI-010, RATE-004, Appendix E.72). A point of a long window stands for many polls, and the line was their average alone, so a short burst did not show. A thin line now has the highest poll of each step, over the average. It is on the graphs of traffic, use, packets, errors and drops, and on custom pages.
+- **The 95th percentile of the window** (RATE-008, Appendix E.72). **Show the 95th percentile** draws a level line for each direction on the traffic and use graphs, and gives the figures and how much of the window was measured. It is on in windows of 10 days and more until you choose. It uses 15-minute averages. A carrier often uses 5-minute averages, so its bill may differ a little.
+- **Smoke, a latency graph in the style of SmokePing** (ICMP-009, UI-010, Appendix E.71). The median of each poll has the colour of its loss: green for none, blue up to 20%, orange up to 60%, and red above. A mark under it grows with the loss, so nobody needs the colour. The grey around it is the spread of the probes.
 - **Two themes for colorblind readers, Light-cb and Dark-cb** (UI-018, Appendix E.70). Their lines and states keep apart for red-green and for blue-yellow blindness. A page prints in Light-cb from either of them.
 
 ### Changed
 
 - **The graphs have new colours** (UI-018, Appendix E.70). Traffic is green in and blue out, errors are dark red in and amber out, and dropped packets are purple in and orange out. The median latency is green, and lime green from a second collector. Light themes have the darker shade of each colour and dark themes the lighter one. Inbound stays a solid line and outbound a dashed one.
 - **The buttons of Light and Dark are blue** (UI-018, Appendix E.70). They were violet.
-
+- **"Smoke" takes the place of "Line and range"** on a device's page and on custom pages (UI-010, Appendix E.71). Browsers and saved pages that had the old drawing show the new one. In it, two collectors have a graph each, one under the other on one scale. "Line" still draws both in one graph.
+- **"Largest use", and the minimum and maximum in the tables of numbers, are the real extremes** (UI-002, Appendix E.72). They were those of the averages. The largest use and the maximum say when they were.
+- **`vakr check health` names the build at the collector's start** and says since when (OBS-007, Appendix E.73). It warns after 15 minutes. It said that ingestion was behind, or that the collector did not report.
+- **A search hit says when its record is retired** (UI-017, Appendix E.73), on the page and in the API (`retired`).
+- **Command output, log lines and audit entries say "1 device" and "2 devices"** in place of "device(s)" (UI-011, Appendix E.73). A script that looks for the old words must look for the new ones.
+- **The API** (API-005, Appendix E.72) has `p95` for each series of a traffic or use graph, and lines of the kinds `p95_in` and `p95_out` in `references`. A reader that takes every line of `references` for a capacity must look at its kind.
 - **The lists in the order of traffic or of use answer faster** (UI-006, Appendix E.66, Appendix E.69). vakr now keeps one small row for each port with its newest sample and its last traffic, and no longer looks through 30 days of results for a port that is down. In a test with 78,000 interfaces and 30 days of results they took 4.6 to 4.9 s, and take 0.6 to 0.7 s now. The list of interfaces as the page opens took 3.2 s, and takes 0.8 s.
 - **Custom pages with many sections answer faster** (UI-004, DASH-010, Appendix E.67, Appendix E.69). All sections of a page share one choice of ports, and one state of the inventory. In the same test a page with 22 tables took 16.5 s, and takes 1.6 s now.
 - **The graphs of the WAN circuits, and every other graph, find their newest results at once** (DASH-010, Appendix E.69 decision 1). Each graph read the last 17 minutes of all ports. In a test with 78,000 interfaces the WAN page took 7 to 9 s in a browser, and takes about 1 s now.
 - **The first overview of each minute answers faster** (DASH-003, DASH-004, Appendix E.68). The rankings run beside the rest of the overview. In the same test it took 4.3 s, and takes 2.2 s now.
 - **A damaged result no longer hides the values of a whole list** (UI-006, Appendix E.69 decision 6). In the order of traffic or of use, only the page of the list that shows the damaged port now says "unavailable" and why. Before, one such result anywhere in the list did this on every page.
+
+### Fixed
+
+- **A small use no longer reads as none** (RATE-008, Appendix E.73). A use above 0 and below 0.1% reads "under 0.1%". It read "0.0%", as an idle port does.
+- **An account that can't read vakr's files is told so** (OPS-001, Appendix E.73). Each check of `vakr check health` names the file and says to run as root. Four checks answered as if there was nothing yet. They are UNKNOWN now, so the exit code can go from 1 to 3 for such an account.
+- **The search counts a carrier's interfaces as its list does** (UI-017, Appendix E.73), without retired ones. It says how many hits of a kind are shown when there are more.
 
 ### Additional Notes
 

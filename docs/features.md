@@ -129,7 +129,7 @@ Guides: [web UI](operations/web-ui.md), [web access](operations/web-access.md).
 - **Lists arranged by hand.** Operators drag the devices of a site and the interfaces of a device into one order for everybody, or move them by button, by place or by key. Each move is saved at once, with Undo.
 - **Comments and tags changed where they stand,** with Undo, and a word when somebody else changed them first.
 - **Made for a laptop's window.** The page of a device or an interface opens with its state, its figures and its graphs; the rest is in parts that open. No list of devices, interfaces or circuits scrolls sideways at 1265 pixels.
-- **SmokePing-style latency graphs.** The graph plots every probe's round-trip time as a dot (the "smoke"), the median as a line for each collector, and loss as bars. A ping strip for each collector shows at a glance when a device did not answer. A person can choose a plainer line, or steps of colour.
+- **SmokePing-style latency graphs.** The median of each poll has the colour of its loss, from green over blue and orange to red, with a mark that grows with the loss. The "smoke" around it is the spread of the probes, darker where they lie closer together. Each collector has a graph of its own, on one scale. A ping strip for each collector shows at a glance when a device did not answer. A person can choose a plainer line, or steps of colour.
 - **Traffic graphs** of traffic, utilization, packets, errors, and dropped packets, with an optional capacity line, or one for each direction when they differ.
 - **Small graphs side by side,** one for each interface of a device. Point at one to read its traffic and errors at that time.
 - **Pictures of a graph** through the browser's own Save image as and Copy image.

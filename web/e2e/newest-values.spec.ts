@@ -128,11 +128,13 @@ test('E.58 #19: a device that is down keeps its last delay, with its time', asyn
 	await settled(page);
 	const key = page.locator('[data-graph="delay"] .u-legend');
 	// Just after midnight the last delay is of the day before, and says so.
-	await expect(key).toContainText(/Median \(east\)\s*[\d.]+ ms at (\d\d-\d\d )?\d\d:\d\d/);
+	await expect(key).toContainText(
+		/Median \(east\)\s*[\d.]+ ms, [\d.]+ to [\d.]+ at (\d\d-\d\d )?\d\d:\d\d/
+	);
 	await expect(key).toContainText(/Loss \(east\)\s*100 %/);
 	await expect(page.getByRole('slider')).toHaveAttribute(
 		'aria-valuetext',
-		/^Newest values: Delay: from east median [\d.]+ ms at (\d\d-\d\d )?\d\d:\d\d, loss 100 %/
+		/^Newest values: Delay from east: median [\d.]+ ms at (\d\d-\d\d )?\d\d:\d\d, loss 100 %/
 	);
 });
 

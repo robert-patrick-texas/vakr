@@ -3,7 +3,7 @@
 A device's ping strips and its delay graph (12.4, 12.6, ICMP-009, MPOS-008, WEB-T05; Appendix
 E.58 #4 to #7).
 
-One strip and one line for each collector, never merged. A collector with no
+One strip and one graph or line for each collector, never merged. A collector with no
 reading in the window has one line of words, and no empty graph. `DelayNumbers`
 has the numbers, the notes and the exports of the same answer, once.
 
@@ -13,9 +13,9 @@ Example: `<ReachabilitySection deviceId={id} params={{ range: '24h' }} drawing="
 	import { createQuery } from '@tanstack/svelte-query';
 	import DelayShades from '#lib/charts/DelayShades.svelte';
 	import { hasReading } from '#lib/charts/latency.ts';
-	import type { DelayDrawing } from '#lib/charts/latency-options.ts';
 	import LatencyChart from '#lib/charts/LatencyChart.svelte';
 	import PingStrips from '#lib/charts/PingStrips.svelte';
+	import SmokeGraphs from '#lib/charts/SmokeGraphs.svelte';
 	import { knownZone } from '#lib/format/time.ts';
 	import { reachabilityQuery, type GraphParams } from '#lib/query/reads-history.ts';
 	import { completenessNotes, pageState } from '#lib/state/page-state.ts';
@@ -24,13 +24,16 @@ Example: `<ReachabilitySection deviceId={id} params={{ range: '24h' }} drawing="
 	interface Props {
 		deviceId: string;
 		params: GraphParams;
-		/** The median alone, with its range, or steps of colour. */
-		drawing: DelayDrawing | 'colour';
+		/** The smoke (`range`, the name that browsers keep), the median alone, or steps of colour. */
+		drawing: 'range' | 'line' | 'colour';
 		/** Since when the device is down (UTC), as the page says it. */
 		down?: string | null | undefined;
 	}
 
 	const { deviceId, params, drawing, down = null }: Props = $props();
+	/** Height of the smoke, and what each collector after the first adds: the first window has room for two (E.58 #2). */
+	const SMOKE = 200;
+	const MORE = 40;
 	const query = createQuery(() => reachabilityQuery(deviceId, params));
 	const shown = $derived(
 		pageState(query, {
@@ -60,8 +63,10 @@ Example: `<ReachabilitySection deviceId={id} params={{ range: '24h' }} drawing="
 				<h3 id="delay-h">Delay, {view.rtt_unit.display}</h3>
 				{#if drawing === 'colour'}
 					<DelayShades {...shared} />
+				{:else if drawing === 'range'}
+					<SmokeGraphs {...shared} height={SMOKE + MORE * (measured.length - 1)} />
 				{:else}
-					<LatencyChart {...shared} {drawing} />
+					<LatencyChart {...shared} />
 				{/if}
 			</section>
 		{/if}

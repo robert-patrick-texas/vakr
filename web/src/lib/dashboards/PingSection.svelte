@@ -16,6 +16,7 @@ Example: `<PingSection {view} number={2} deviceId={device.device_id} />`
 	import LatencyChart from '#lib/charts/LatencyChart.svelte';
 	import PingGraph from '#lib/charts/PingGraph.svelte';
 	import PingStrips from '#lib/charts/PingStrips.svelte';
+	import SmokeGraphs from '#lib/charts/SmokeGraphs.svelte';
 	import DelayNumbers from '#lib/components/DelayNumbers.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import { FULL_POINTS } from '#lib/query/reads-history.ts';
@@ -95,13 +96,20 @@ Example: `<PingSection {view} number={2} deviceId={device.device_id} />`
 						window={all.window}
 						now={all.generated_at}
 					/>
+				{:else if view.look === 'range'}
+					<SmokeGraphs
+						positions={measured}
+						rtt={all.rtt_unit}
+						window={all.window}
+						now={all.generated_at}
+						height={height * measured.length}
+					/>
 				{:else}
 					<LatencyChart
 						positions={measured}
 						rtt={all.rtt_unit}
 						window={all.window}
 						now={all.generated_at}
-						drawing={view.look === 'range' ? 'range' : 'line'}
 						{height}
 					/>
 				{/if}

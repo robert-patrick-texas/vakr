@@ -17,18 +17,17 @@ interface Counted {
 
 test.beforeEach(async ({ page }) => signIn(page));
 
-test('E.58 #6: the delay is drawn as a line, a line and its range, or colour', async ({ page }) => {
+test('E.58 #6, E.71: the delay is drawn as smoke, a line, or colour', async ({ page }) => {
 	await page.goto(`/devices/${fixtures().devices['core1']}?range=6h`);
 	await settled(page);
 	const delay = page.locator('[data-graph="delay"]');
 	const drawing = page.getByRole('group', { name: 'Show delay as' });
-	await expect(drawing.getByRole('button', { name: 'Line and range' })).toHaveAttribute(
-		'aria-pressed',
-		'true'
-	);
-	const range = await picture(delay);
+	await expect(drawing.getByRole('button')).toHaveText(['Smoke', 'Line', 'Colour']);
+	const smoke = drawing.getByRole('button', { name: 'Smoke' });
+	await expect(smoke).toHaveAttribute('aria-pressed', 'true');
+	const grey = await picture(delay);
 	await drawing.getByRole('button', { name: 'Line', exact: true }).click();
-	await expect.poll(async () => (await picture(delay)) === range).toBe(false);
+	await expect.poll(async () => (await picture(delay)) === grey).toBe(false);
 	await drawing.getByRole('button', { name: 'Colour' }).click();
 	const shades = page.getByTestId('delay-shades');
 	await expect(
@@ -43,6 +42,11 @@ test('E.58 #6: the delay is drawn as a line, a line and its range, or colour', a
 	await expect(shades).toBeVisible(); // this browser keeps it
 	expect(page.url()).not.toContain('colour');
 	expect(await page.evaluate(() => document.cookie)).not.toContain('delay');
+	// A browser that chose the drawing with the range, before it was the smoke, has the smoke now.
+	await page.evaluate(() => localStorage.setItem('vakr.delay', 'range'));
+	await page.reload();
+	await settled(page);
+	await expect(smoke).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('E.58 #6: a cell whose polls nobody answered says so, as the strip above it does', async ({
@@ -84,7 +88,7 @@ test('E.58 #4: in a long window the words count steps, and never say "some loss"
 	await expect(part.getByTestId('counts-west')).toContainText('Not measured in this window.');
 });
 
-test('MPOS-008, E.58 #4, #5: two collectors have a strip and a line each, never one mean', async ({
+test('MPOS-008, E.58 #4, #5: two collectors have a strip and a graph each, never one mean', async ({
 	page
 }) => {
 	await allCollectorsWell(page);
@@ -94,12 +98,14 @@ test('MPOS-008, E.58 #4, #5: two collectors have a strip and a line each, never 
 	await expect(page.locator('[data-track="ping"]')).toHaveCount(2);
 	await expect(page.getByRole('img', { name: /^Ping from west\. .*No answer/ })).toBeVisible();
 	const legend = page.locator('[data-graph="delay"] .u-legend');
-	for (const series of ['Median (east)', 'Loss (east)', 'Median (west)', 'Loss (west)'])
-		await expect(legend).toContainText(series);
+	await expect(legend).toContainText([
+		/Median \(east\).*Loss \(east\)/,
+		/Median \(west\).*Loss \(west\)/
+	]);
 	await page.getByRole('slider').press('PageDown');
 	const said = (await page.getByRole('slider').getAttribute('aria-valuetext')) ?? '';
 	const [, east, west] =
-		/from east median ([\d.]+) ms.*from west median ([\d.]+) ms/.exec(said) ?? [];
+		/from east: median ([\d.]+) ms.*from west: median ([\d.]+) ms/.exec(said) ?? [];
 	expect(Number(west) / Number(east)).toBeCloseTo(1.6, 1);
 });
 

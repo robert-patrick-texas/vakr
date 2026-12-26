@@ -92,7 +92,7 @@ Every section has a title, a drawing (`look`), a width (full or half), and a hei
 | Head of the device | `head` | Its state and since when, its place, its comment, and its warnings | Any device |
 | Key figures | `key_figures` | The newest figures of the page's device | Any device |
 | Ping strips | `ping_strips` | Its ping over the time range, one strip for each collector | Any device; collector |
-| Delay graph | `delay_graph` | Its delay | Any device; `line`, `range` (line and range), `color`; collector |
+| Delay graph | `delay_graph` | Its delay | Any device; `line`, `range` (Smoke: the median in the colour of its loss, with the spread of the probes; a graph for each collector), `color`; collector |
 | Ping graph | `ping_graph` | Its delay with the spread, the jitter, and the loss in one graph | Any device; collector |
 | About these graphs | `graph_numbers` | The numbers of the ping graphs, their quality markers, and the CSV and JSON files | Any device; collector |
 | Facts, hardware, discovery | `facts`, `hardware`, `discovery` | What the device's own page shows under its graphs | Any device |

@@ -75,10 +75,12 @@ Example: `<DelayNumbers deviceId={id} params={{ range: '24h' }} />`
 <PageStatus state={pageState(query)} label="Numbers">
 	{#snippet children(view)}
 		<p class="note">
-			The line is the median of each poll, and it breaks where every probe was lost. The bars are
-			lost probes, on the axis at the right. <b>Line and range</b> adds every probe as a dot, or in a
-			long window the band from the lowest to the highest median. A lost probe has no dot. A break is
-			missing data, never zero.
+			The line is the median of each poll. It breaks where every probe was lost, and where nothing
+			was measured. In <b>Smoke</b> its colour says how many probes were lost, and a tick on the
+			line “loss” grows with them. The whole height there means no answer. The grey around it is the
+			spread of the probes, darker where they lie closer together. In a long window it goes from the
+			lowest to the highest median. In <b>Line</b> the bars are lost probes, on the axis at the right.
+			A break is never zero.
 		</p>
 		{#each view.positions as p (p.collector_id)}
 			<p class="note" data-testid="counts-{p.position}">

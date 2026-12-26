@@ -151,15 +151,29 @@ The page opens with what you came for. It fits the first window of a laptop.
 
    The line above the strips names the newest stretch that was not answered. In a long window one step of the strip holds many polls, so the line counts the steps, such as "Lost probes in 3 steps of 10 min". **About these graphs** counts the polls themselves. A collector with no reading at all has its words there and no strip.
 
-5. **The delay graph,** with a line for each collector: the first solid, the second dashed. vakr never joins them. The bars are lost probes, on the axis at the right.
+5. **The delay graph,** with a graph or a line for each collector. vakr never joins them.
 
 **Show delay as** changes the drawing. Your browser keeps the choice, and nothing is sent to vakr.
 
 | Choice | Shows |
 |---|---|
-| **Line** | The median and the loss |
-| **Line and range** | Also every probe as a dot, or in a long window the band from the lowest to the highest median |
+| **Smoke** | The median of each poll in the colour of its loss, and around it, in grey, the spread of the probes. Each collector has a graph of its own, on one scale |
+| **Line** | The median of each collector as a line, the first solid and the second dashed. The bars are lost probes, on the axis at the right |
 | **Colour** | A row of cells for each collector, with more colour where it is slower. The scale runs from the lowest to the highest delay in the window. A crossed cell had no answer, and a hatched one was not measured |
+
+**Read the smoke so:**
+
+| In the graph | Means |
+|---|---|
+| Green stroke | No probe was lost |
+| Blue stroke, with a small mark on the line "loss" | Up to 20% of the probes were lost: 1 of 5 |
+| Orange stroke, with a taller mark | Up to 60% were lost: 2 or 3 of 5 |
+| Red stroke, with a mark that is taller still | More than 60% were lost: 4 of 5 |
+| No stroke, and a red mark of the whole height | No probe was answered |
+| Nothing at all | Nothing was measured. This is not "no loss" and not "no answer" |
+| Grey around the stroke | From the fastest to the slowest probe, and darker from the second to the second slowest. Wide smoke is a line with much jitter |
+
+In a window of more than 1,200 polls (about 20 hours) a stroke stands for a step of many polls. The grey then goes from the lowest to the highest median, and the key says "range of medians". The loss is that of all probes in the step, so a short outage in a long step reads as a small loss. Choose a shorter window to see its polls. The colours are those of the theme. Light-cb and Dark-cb have shades that colorblind readers tell apart, and the marks say the same in every theme.
 
 Below the interfaces are parts that open. The line of a closed part says what is in it, that it is loading, or that it could not be read. When you print the page, every part is on the paper.
 
@@ -201,7 +215,7 @@ Graphs follow blueprint 12.6:
 - **Resolution.** With the numbers of the graphs: native samples, native samples in buckets, or 15-minute rollups (used beyond 30 days). Points are capped at 1,200 per series; when the cap applies, the page says so.
 - **Missing data.** A missing or invalid value is a break in the line, never a drop to zero. Shaded stretches mark quality problems, each with a letter: G gap, B invalid counter baseline, R agent restart, D counter discontinuity, P partial collection, C collector trouble, O above capacity. **Quality markers** lists them with the reason. The small graphs in a table have the shade without the letters: point at one, and its title says what is shaded. The last step of a graph is no gap while its next poll is not due yet.
 - **Inbound and outbound.** Inbound is a solid line over a light fill; outbound is a dashed line. Traffic is green in and blue out, errors are dark red in and amber out, and dropped packets are purple in and orange out. Two collector positions differ by dash pattern as well. Each position is its own series; vakr never merges them.
-- **Latency.** One graph with a line for each collector: the median, which breaks where all probes were lost, and the loss as bars against the right-hand axis. With **Line and range**, every probe's round-trip time is a dot (the "smoke"). Beyond 1,200 polls, a band spans the lowest to highest median instead of the dots.
+- **Latency.** The median breaks where all probes were lost. **Smoke** gives it the colour of its loss, with the spread of the probes around it, and beyond 1,200 polls the band from the lowest to the highest median. **Line** has a line for each collector, and the loss as bars against the right-hand axis. [The page of one device](#the-page-of-one-device) says how to read both.
 - **Capacity.** On traffic graphs, the **Show … capacity** box draws the capacity line, or one line for each direction when they differ. Each line's label names its direction, its rate, and where the rate comes from.
 - **One cursor for the page.** Point at a graph, a ping strip or the state timeline: the same moment is marked in all of them, and each legend shows its values there. With nothing marked, the legends show the newest measured values. Values older than a poll interval have their time: "At: 17:14" in front of them, or "at 17:14" beside one. They are the last ones that vakr has, and not the current ones.
 - **The slider.** **Read values point by point**, under the range, holds a moment in every graph. A screen reader hears the time and the values of all graphs. **Now** lets the moment go. The bar with the range and the slider stays in sight down to the last graph.

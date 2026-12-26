@@ -23,7 +23,7 @@
  *
  * @packageDocumentation
  */
-import type { PositionLatency, Unit } from '#lib/api/types.ts';
+import type { PositionLatency, Series, Unit } from '#lib/api/types.ts';
 import { epoch } from './series.ts';
 
 /** One position's latency on one time axis. */
@@ -36,6 +36,17 @@ export interface LatencyData {
 	high: (number | null | undefined)[];
 	lostProbes: number;
 	probes: number;
+}
+
+/** One collector's part of a delay graph. */
+export interface DelayPart {
+	position: string;
+	data: LatencyData;
+	/** The answer's series, which say when their newest values were measured. */
+	median: Series;
+	loss: Series;
+	/** The spread is the band between the lowest and the highest median; false: every probe. */
+	envelope: boolean;
 }
 
 /**
@@ -110,4 +121,22 @@ export function latencyData(
 		if (i !== undefined) out.loss[i] = p.value;
 	}
 	return out;
+}
+
+/**
+ * Take one collector's part of an answer.
+ *
+ * @param position - The collector's entry.
+ * @param rtt - The unit of the delay.
+ * @param xs - The time axis; the collector's own when left out.
+ * @returns Its readings and its series.
+ */
+export function delayPart(position: PositionLatency, rtt: Unit, xs?: number[]): DelayPart {
+	return {
+		position: position.position,
+		data: latencyData(position, rtt, xs),
+		median: position.median,
+		loss: position.loss,
+		envelope: position.smoke_mode === 'median_envelope'
+	};
 }

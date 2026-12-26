@@ -57,7 +57,7 @@ export const KINDS: Record<Kind, KindSpec> = {
 	head: { name: 'Head of the device', about: 'Its state and since when, its place, its comment and its warnings', oneDevice: true },
 	key_figures: { name: 'Key figures', about: 'The newest figures of the device', oneDevice: true },
 	ping_strips: { name: 'Ping strips', about: 'Its ping over the time range, a strip for each collector', oneDevice: true, collector: 'both' },
-	delay_graph: { name: 'Delay graph', about: 'Its delay as a line, with its range, or in steps of colour', oneDevice: true, collector: 'both', height: true, looks: [['line', 'Line'], ['range', 'Line and range'], ['color', 'Colour']] },
+	delay_graph: { name: 'Delay graph', about: 'Its delay as a line, as smoke in the colours of its loss, or in steps of colour', oneDevice: true, collector: 'both', height: true, looks: [['line', 'Line'], ['range', 'Smoke'], ['color', 'Colour']] },
 	ping_graph: { name: 'Ping graph', about: 'Delay with its spread, jitter and loss in one graph', oneDevice: true, collector: 'both', height: true },
 	graph_numbers: { name: 'About these graphs', about: 'The numbers of the ping graphs, their marks, and the CSV and JSON files', oneDevice: true, collector: 'both' },
 	facts: { name: 'All facts', about: 'Every fact, and what each collector says', oneDevice: true },

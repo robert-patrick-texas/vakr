@@ -3,10 +3,9 @@
 The one place a uPlot chart is mounted, resized, updated, and destroyed (ADR-035 #8, #10).
 
 Pages never import uPlot; they use `TimeSeriesChart` or `LatencyChart`,
-which build the options and data and pass them here. A refresh with the
-same series updates the data in place (`setData`), so the chart does not
-flash and the cursor stays (UI-013); `liveOptions` draws it with the
-current options. New series or a new theme's colours build the chart
+which build the options and data and pass them here. A refresh with the same series updates the data
+in place (`setData`), so the chart does not flash and the cursor stays (UI-013); `liveOptions` draws it
+with the current options. New series or a new theme's colours build the chart
 again, with the cursor where it was and the lines that a person has
 switched off in the legend still off. The canvas has a text alternative
 (`label`). A native range control under it moves the cursor point by point; its value text says the
@@ -50,6 +49,8 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		name?: string;
 		/** The heading beside which the legend stands, above the drawing; it keeps that room free. */
 		heading?: string | undefined;
+		/** What else stands beside the heading, in pixels: a key of the graph's own (E.71). */
+		taken?: number;
 		/** A card's chart: the slider has the whole width, with its words under it. */
 		compact?: boolean;
 		/** A card's chart that follows the page's cursor, and has no slider of its own (E.63 #6). */
@@ -71,6 +72,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		time,
 		name = '',
 		heading,
+		taken = 0,
 		compact = false,
 		joins = false,
 		spark = false,
@@ -223,7 +225,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 
 <div
 	class={['canvas', { spark, headed: heading !== undefined }]}
-	style:--heading="{(heading?.length ?? 0) + 2}ch"
+	style:--heading="calc({(heading?.length ?? 0) + 2}ch + {taken}px)"
 	role="img"
 	aria-label={label}
 	title={spark ? label : null}

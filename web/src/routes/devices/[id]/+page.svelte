@@ -42,10 +42,10 @@ when, and when it last answered.
 	import RediscoverPanel from '#lib/components/RediscoverPanel.svelte';
 	import ViewSwitch from '#lib/components/ViewSwitch.svelte';
 
-	/** How the delay can be drawn (E.58 #6). */
+	/** How the delay can be drawn (E.58 #6). A browser keeps `range`, the first name of the smoke (E.71). */
 	const DRAWINGS = [
+		['range', 'Smoke'],
 		['line', 'Line'],
-		['range', 'Line and range'],
 		['colour', 'Colour']
 	] as const;
 	type Drawing = (typeof DRAWINGS)[number][0];

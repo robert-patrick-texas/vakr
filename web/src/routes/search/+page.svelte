@@ -111,9 +111,9 @@ record is found too, for its history, and is marked (E.73 #5).
 						<a href={hrefOf(hit)}>
 							{hit.label}{#if isPlace(hit)}<span class="sr-only">{` (${hit.detail})`}</span>{/if}
 						</a>
-						{#if hit.retired}<span class="t-badge">Retired</span>{/if}
+						{#if hit.retired}<span class="t-badge tag">Retired</span>{/if}
 						<span class="muted">
-							{hit.detail} · matched {FIELDS[hit.matched] ?? hit.matched}
+							{hit.detail ? `${hit.detail} · ` : ''}matched {FIELDS[hit.matched] ?? hit.matched}
 						</span>
 					</li>
 				{/each}
@@ -134,6 +134,9 @@ record is found too, for its history, and is marked (E.73 #5).
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: 0.3rem;
+	}
+	.tag {
+		padding: 0 0.4rem;
 	}
 	.kind {
 		display: inline-block;

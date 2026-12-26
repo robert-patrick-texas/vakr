@@ -48,6 +48,7 @@ from vakr.query.history_markers import (
     point_view,
     without_edges,
 )
+from vakr.query.history_percentile import percentile
 from vakr.query.history_requests import Plan
 from vakr.query.history_views import ResolutionView, SeriesView
 from vakr.query.units import DROPS
@@ -88,6 +89,8 @@ class SeriesAsk:
         label: Legend text without the position.
         interval_s: Effective poll interval, for E.19 gaps.
         scale: Factor applied to values, such as ``100 / capacity``.
+        p95_until: Also work out the 95th percentile of the window, from the quarter-hours
+            that have ended by this time (E.72); ``None`` leaves it out.
     """
 
     subject: UUID
@@ -96,6 +99,7 @@ class SeriesAsk:
     label: str
     interval_s: float
     scale: float = 1.0
+    p95_until: datetime | None = None
 
 
 def _raw(backend: TelemetryBackend, ask: SeriesAsk, window: TimeWindow, cap: int) -> Series:
@@ -117,6 +121,30 @@ def _raw(backend: TelemetryBackend, ask: SeriesAsk, window: TimeWindow, cap: int
     if ask.metric.observation_type is ObservationType.ICMP:
         return q.icmp_series(DeviceId(ask.subject), c, ask.metric, window, max_points=cap)
     return q.interface_series(InterfaceId(ask.subject), c, ask.metric, window, max_points=cap)
+
+
+def _bucketed(
+    backend: TelemetryBackend, ask: SeriesAsk, window: TimeWindow, how: Plan, cap: int
+) -> Series:
+    """Read buckets, with the averages of the quarter-hours when a 95th percentile is asked for.
+
+    Args:
+        backend: The telemetry view.
+        ask: What to read.
+        window: The window.
+        how: The forced source, if any.
+        cap: Point cap.
+
+    Returns:
+        Series: The port's series.
+
+    Raises:
+        StorageError: If the store cannot be read.
+    """
+    return history_of(backend).downsampled_series(
+        ask.subject, ask.collector.id, ask.metric, window, max_points=cap, source=how.source,
+        quarters=ask.p95_until is not None,
+    )  # fmt: skip
 
 
 def _with_gaps(series: Series, interval_s: float) -> list[SeriesPoint]:
@@ -219,16 +247,16 @@ def read_series(
         ValidationError: If the store refuses the request (bad cap, no rollups).
     """
     interval = timedelta(seconds=ask.interval_s)
-    late = GAP_FACTOR * interval
+    late, wanted = GAP_FACTOR * interval, ask.p95_until is not None
     if how.raw:
         series = _raw(backend, ask, window, cap)
+        quarters = _bucketed(backend, ask, window, how, cap).quarters if wanted else None
         points = _with_gaps(series, ask.interval_s)
         truncated = series.truncated or len(points) > cap
         points = points[:cap]
     else:
-        series = history_of(backend).downsampled_series(
-            ask.subject, ask.collector.id, ask.metric, window, max_points=cap, source=how.source
-        )
+        series = _bucketed(backend, ask, window, how, cap)
+        quarters = series.quarters
         if series.resolutions[-1].source is SeriesSource.ROLLUP:
             late = ROLLUP_LATE
         points, truncated = without_edges(series, late), series.truncated
@@ -259,4 +287,7 @@ def read_series(
         unit=DROPS if drops else None,
         newest_at=_newest(series, points),
         interval_seconds=round(ask.interval_s),
+        p95=None
+        if ask.p95_until is None or quarters is None
+        else percentile(quarters, window, ask.p95_until, ask.scale),
     )

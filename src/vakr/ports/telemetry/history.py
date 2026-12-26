@@ -15,6 +15,10 @@ reads the whole window from that source, so a 90-day or 400-day graph can
 come entirely from 15-minute rollups (10.6 table). Native data before the
 horizon has expired, so a forced native span shows gaps there.
 
+``quarters=True`` adds the average of each whole quarter-hour of the window to the
+series, by the rules of ``vakr.domain.quarters`` (E.72). It is one figure for every
+range, so ``source`` does not change it. A read of rollups gives both at once.
+
 Dependencies:
     vakr.domain: Series read models.
     vakr.ports.telemetry: The base backend protocol and the ranking port.
@@ -49,6 +53,7 @@ class HistoryQuery(RankingQuery, Protocol):
         *,
         max_points: int = MAX_SERIES_POINTS,
         source: SeriesSource | None = None,
+        quarters: bool = False,
     ) -> Series:
         """Return a metric bucketed on the fixed width ladder (10.6).
 
@@ -60,6 +65,7 @@ class HistoryQuery(RankingQuery, Protocol):
             max_points: Point cap, 1 to ``MAX_SERIES_POINTS``.
             source: ``None`` to split at the native horizon, else the one
                 source for the whole window.
+            quarters: Also give the averages of the quarter-hours (``Series.quarters``).
 
         Returns:
             Series: One mean/min/max point per bucket, ``None`` for an empty

@@ -22,15 +22,18 @@ Example:
 import math
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from uuid import UUID
 
+from vakr.adapters.memory.telemetry_cells import native_cells, rollup_cells
 from vakr.adapters.memory.telemetry_store import MemoryTelemetryStore
 from vakr.domain.checks import require_int
-from vakr.domain.downsampling import Cell, downsample_spans, downsampled, slot_times
-from vakr.domain.enums import ObservationType, SeriesSource
+from vakr.domain.downsampling import Cell, downsample_spans, downsampled
+from vakr.domain.enums import SeriesSource
 from vakr.domain.ids import CollectorId, InterfaceId
-from vakr.domain.observations import IcmpObservation, InterfaceObservation, observation_subject
+from vakr.domain.observations import InterfaceObservation
 from vakr.domain.quality import Quality
+from vakr.domain.quarters import quarter_averages
 from vakr.domain.rollups import ROLLUP_BUCKET_SECONDS
 from vakr.domain.series import (
     MAX_SERIES_POINTS,
@@ -38,7 +41,6 @@ from vakr.domain.series import (
     Series,
     SeriesResolution,
     TimeWindow,
-    metric_value,
 )
 from vakr.domain.timestamps import to_epoch_us
 from vakr.logic.stats import p95
@@ -74,6 +76,7 @@ class MemoryHistoryQuery:
     def downsampled_series(
         self, subject_id: UUID, collector_id: CollectorId, metric: Metric, window: TimeWindow,
         *, max_points: int = MAX_SERIES_POINTS, source: SeriesSource | None = None,
+        quarters: bool = False,
     ) -> Series:  # fmt: skip
         """Return a series bucketed on the fixed width ladder; see the port.
 
@@ -84,6 +87,7 @@ class MemoryHistoryQuery:
             window: The window.
             max_points: Point cap, 1 to ``MAX_SERIES_POINTS``.
             source: ``None`` to split at the native horizon, else one source throughout.
+            quarters: Also give the averages of the quarter-hours (E.72).
 
         Returns:
             Series: One point per bucket, gaps as ``None``.
@@ -93,7 +97,8 @@ class MemoryHistoryQuery:
                 forced on a store without them.
         """
         require_int(max_points, "max_points", minimum=1, maximum=MAX_SERIES_POINTS)
-        store = self._store
+        store, which = self._store, (subject_id, collector_id, metric)
+        rolled: dict[int, float | None] = {}
         spans = downsample_spans(window, store.horizon, rollups=store.capabilities.rollups,
                                  source=source)  # fmt: skip
 
@@ -111,72 +116,21 @@ class MemoryHistoryQuery:
             Raises:
                 None
             """
-            rollup = span.source is SeriesSource.ROLLUP
-            cells = self._rollup_cells if rollup else self._native_cells
-            return cells(subject_id, collector_id, metric, bounds, width)
+            if span.source is SeriesSource.ROLLUP:
+                return rollup_cells(store, which, bounds, width, rolled)
+            return native_cells(store, which, bounds, width)
 
-        return downsampled(subject_id, collector_id, metric, window, max_points, spans, read)
-
-    def _native_cells(
-        self, subject: UUID, collector: UUID, metric: Metric, bounds: tuple[int, int], width: int
-    ) -> dict[int, Cell]:
-        """Fold native samples of one span into buckets.
-
-        Args:
-            subject: Interface or device.
-            collector: The collector.
-            metric: The metric.
-            bounds: ``(start_us, end_us)`` of the span.
-            width: Bucket width in seconds.
-
-        Returns:
-            dict[int, Cell]: Bucket index to its folded aggregates.
-
-        Raises:
-            None
-        """
-        icmp = metric.observation_type is ObservationType.ICMP
-        expected = IcmpObservation if icmp else InterfaceObservation
-        cells: dict[int, Cell] = defaultdict(Cell)
-        for o in list(self._store.observations.values()):
-            if not isinstance(o, expected) or o.collector_id != collector:
-                continue
-            ts, v = to_epoch_us(o.timestamp), metric_value(o, metric)
-            if observation_subject(o) != subject or not bounds[0] <= ts < bounds[1]:
-                continue
-            cells[ts // (width * _US)].add(1, v is not None, v, v, v or 0.0, int(o.quality),
-                                          (ts, ts, None if v is None else ts))  # fmt: skip
-        return cells
-
-    def _rollup_cells(
-        self, subject: UUID, collector: UUID, metric: Metric, bounds: tuple[int, int], width: int
-    ) -> dict[int, Cell]:
-        """Re-bucket stored 15-minute rollups of one span to ``width``.
-
-        Args:
-            subject: Interface or device.
-            collector: The collector.
-            metric: The metric.
-            bounds: ``(start_us, end_us)`` on ``bucket_start``.
-            width: Bucket width in seconds, at least 15 minutes.
-
-        Returns:
-            dict[int, Cell]: Bucket index to its folded aggregates.
-
-        Raises:
-            None
-        """
-        cells: dict[int, Cell] = defaultdict(Cell)
-        for b in list(self._store.buckets.values()):
-            start = to_epoch_us(b.bucket_start)
-            if (b.subject_id, b.collector_id, b.metric) != (subject, collector, metric):
-                continue
-            if b.bucket_seconds != ROLLUP_BUCKET_SECONDS or not bounds[0] <= start < bounds[1]:
-                continue
-            total, times = (b.mean or 0.0) * b.valid_count, slot_times(start, b.valid_count)
-            cells[start // (width * _US)].add(b.sample_count, b.valid_count, b.minimum,
-                                              b.maximum, total, int(b.quality), times)  # fmt: skip
-        return cells
+        series = downsampled(subject_id, collector_id, metric, window, max_points, spans, read)
+        if not quarters:
+            return series
+        whole = (to_epoch_us(window.start), to_epoch_us(window.end))
+        if store.capabilities.rollups:
+            rollup_cells(store, which, whole, ROLLUP_BUCKET_SECONDS, rolled)
+        averages = quarter_averages(
+            window, store.horizon, rolled,
+            lambda bounds: native_cells(store, which, bounds, ROLLUP_BUCKET_SECONDS),
+        )  # fmt: skip
+        return replace(series, quarters=averages)
 
     def window_summaries(
         self, collector_id: CollectorId, window: TimeWindow, *, limit: int = MAX_RANKED_INTERFACES

@@ -51,6 +51,7 @@ class SqliteHistoryQuery:
     def downsampled_series(
         self, subject_id: UUID, collector_id: CollectorId, metric: Metric, window: TimeWindow,
         *, max_points: int = MAX_SERIES_POINTS, source: SeriesSource | None = None,
+        quarters: bool = False,
     ) -> Series:  # fmt: skip
         """Return a series bucketed on the fixed width ladder; see the port.
 
@@ -61,6 +62,7 @@ class SqliteHistoryQuery:
             window: The window.
             max_points: Point cap, 1 to ``MAX_SERIES_POINTS``.
             source: ``None`` to split at the native horizon, else one source throughout.
+            quarters: Also give the averages of the quarter-hours (E.72).
 
         Returns:
             Series: One point per bucket, gaps as ``None``.
@@ -69,7 +71,7 @@ class SqliteHistoryQuery:
             ValidationError: If ``max_points`` is out of range.
         """
         return downsampled_series(self._store, subject_id, collector_id, metric, window,
-                                  max_points, source)  # fmt: skip
+                                  max_points, source, quarters=quarters)  # fmt: skip
 
     def window_summaries(
         self, collector_id: CollectorId, window: TimeWindow, *, limit: int = MAX_RANKED_INTERFACES

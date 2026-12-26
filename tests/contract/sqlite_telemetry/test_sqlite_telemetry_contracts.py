@@ -13,6 +13,7 @@ Example:
 from tests.contract.contract_acceptance import AcceptanceContract
 from tests.contract.contract_changes import ChangesContract
 from tests.contract.contract_interface_status import InterfaceStatusContract
+from tests.contract.contract_quarters import QuarterAveragesContract
 from tests.contract.contract_ranking_projection import RankingProjectionContract
 from tests.contract.contract_rollup_source import RollupSourceContract
 from tests.contract.contract_telemetry_history import TelemetryHistoryContract
@@ -40,6 +41,10 @@ class TestSqliteRollupSource(RollupSourceContract):
 
 class TestSqliteTelemetryHistory(TelemetryHistoryContract):
     """10.6 downsampling, E.17 #13 ranking summaries, MPOS-008 on a SQLite telemetry file."""
+
+
+class TestSqliteQuarterAverages(QuarterAveragesContract):
+    """E.72, MPOS-008: the averages of the quarter-hours in a SQLite telemetry file."""
 
 
 class TestSqliteRankingProjection(RankingProjectionContract):

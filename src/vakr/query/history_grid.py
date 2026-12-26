@@ -85,7 +85,7 @@ def grid_request(
     if window.duration > BATCH_MAX_SPAN + timedelta(seconds=step):
         raise ValidationError("several graphs cover at most 7 days", field="range")
     fixed = replace(request, range=TimeRange(None, whole.start, whole.end),
-                    max_points=_cap(whole, step), step_s=step)  # fmt: skip
+                    max_points=_cap(whole, step), step_s=step, percentiles=False)  # fmt: skip
     return fixed, GridView(whole.start, whole.end, step, preset.value if preset else None)
 
 

@@ -76,6 +76,8 @@ def test_dash001_graphs_of_several_interfaces_in_one_answer() -> None:
     assert [g["subject_id"] for g in body["graphs"]] == [str(quiet.id), str(busy.id)]
     assert body["missing"] == [str(unknown)]
     single = client.get(f"/api/v1/interfaces/{busy.id}/history/traffic", params=params).json()
+    assert all(s.pop("p95")["measured"] == 2 for s in single["series"])
+    assert all(s.pop("p95") is None for s in body["graphs"][1]["series"])  # E.72
     assert body["graphs"][1] == single
     values = [p["value"] for s in body["graphs"][1]["series"] for p in s["points"]]
     assert None in values  # the outage is a gap

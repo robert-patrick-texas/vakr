@@ -27,6 +27,7 @@ from tests.contract.contract_metadata_rules import MetadataRulesContract
 from tests.contract.contract_metadata_source import MetadataSourceContract
 from tests.contract.contract_metadata_transitions import MetadataTransitionsContract
 from tests.contract.contract_model_catalog import ModelCatalogContract
+from tests.contract.contract_quarters import QuarterAveragesContract
 from tests.contract.contract_ranking_projection import RankingProjectionContract
 from tests.contract.contract_rollup_source import RollupSourceContract
 from tests.contract.contract_telemetry_history import TelemetryHistoryContract
@@ -98,6 +99,10 @@ class TestMemoryOperations(OperationsContract):
 
 class TestMemoryTelemetryHistory(TelemetryHistoryContract):
     """10.6 downsampling, E.17 #13 ranking summaries, MPOS-008 on the in-memory telemetry store."""
+
+
+class TestMemoryQuarterAverages(QuarterAveragesContract):
+    """E.72, MPOS-008: the averages of the quarter-hours on the in-memory telemetry store."""
 
 
 class TestMemoryRankingProjection(RankingProjectionContract):

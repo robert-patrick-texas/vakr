@@ -147,6 +147,8 @@ class GraphRequest:
         max_points: Point cap per series, 1 to 1,200 (E.19).
         step_s: The step of a shared grid (``history_grid``, E.60); ``None`` for a graph
             of its own.
+        percentiles: Work out the 95th percentile of traffic and utilization (E.72); a request
+            for several interfaces does not.
     """
 
     range: TimeRange = field(default_factory=TimeRange)
@@ -154,6 +156,7 @@ class GraphRequest:
     collector_id: CollectorId | None = None
     max_points: int = MAX_SERIES_POINTS
     step_s: int | None = None
+    percentiles: bool = True
 
     def __post_init__(self) -> None:
         """Validate the request.
@@ -191,7 +194,7 @@ def batch_request(request: GraphRequest, count: int, now: datetime) -> GraphRequ
     window, _ = request.range.resolve(now)
     if window.duration > BATCH_MAX_SPAN:
         raise ValidationError("several graphs cover at most 7 days", field="range")
-    return replace(request, max_points=min(request.max_points, BATCH_POINTS))
+    return replace(request, max_points=min(request.max_points, BATCH_POINTS), percentiles=False)
 
 
 class Plan(NamedTuple):

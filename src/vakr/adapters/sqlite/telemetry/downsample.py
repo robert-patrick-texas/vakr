@@ -19,6 +19,10 @@ the whole window (``source``); the bucketing rules are the backend-neutral
 ones in ``vakr.domain.downsampling``, which the memory adapter shares
 (``HistoryQuery.downsampled_series``, M4).
 
+The averages of the quarter-hours (``quarters``, E.72) come from the same read of the
+rollups and in the same snapshot. Only the part of a window that the graph reads from
+native samples has its rollups read beside them.
+
 Dependencies:
     vakr.adapters.sqlite.telemetry.*: Read helpers and rollup reads.
     vakr.domain: Series read models, spans, and the bucketing rules.
@@ -37,6 +41,7 @@ Example:
 
 import sqlite3
 from collections import defaultdict
+from dataclasses import replace
 from uuid import UUID
 
 from vakr.adapters.sqlite.telemetry.keys import find_key
@@ -60,6 +65,7 @@ from vakr.domain.downsampling import (
 from vakr.domain.enums import SeriesSource
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import CollectorId
+from vakr.domain.quarters import QUARTER_US, quarter_averages
 from vakr.domain.rollups import ROLLUP_BUCKET_SECONDS
 from vakr.domain.series import (
     MAX_SERIES_POINTS,
@@ -68,7 +74,7 @@ from vakr.domain.series import (
     SeriesResolution,
     TimeWindow,
 )
-from vakr.domain.timestamps import from_epoch_us
+from vakr.domain.timestamps import from_epoch_us, to_epoch_us
 
 __all__ = ["downsampled_series", "ladder_width"]
 
@@ -77,7 +83,8 @@ _US = 1_000_000
 
 def downsampled_series(
     store: SqliteTelemetryStore, subject: UUID, collector: CollectorId, metric: Metric,
-    window: TimeWindow, max_points: int, source: SeriesSource | None = None,
+    window: TimeWindow, max_points: int, source: SeriesSource | None = None, *,
+    quarters: bool = False,
 ) -> Series:  # fmt: skip
     """Return a bucketed series as the module docstring describes.
 
@@ -90,6 +97,7 @@ def downsampled_series(
         max_points: Point cap, 1 to ``MAX_SERIES_POINTS``.
         source: ``None`` to split at the native horizon, else the one source
             for the whole window.
+        quarters: Also give the averages of the quarter-hours (E.72).
 
     Returns:
         Series: Points per bucket, spans with their widths, and truncation.
@@ -99,10 +107,26 @@ def downsampled_series(
     """
     if not 1 <= max_points <= MAX_SERIES_POINTS:
         raise ValidationError("max_points is out of range", field="max_points")
+    rolled: dict[int, float | None] = {}
     with store.reading() as conn:
-        cut = horizon(conn)
-        spans = downsample_spans(window, None if cut is None else from_epoch_us(cut),
-                                 rollups=True, source=source)  # fmt: skip
+        cut_us = horizon(conn)
+        cut = None if cut_us is None else from_epoch_us(cut_us)
+        spans = downsample_spans(window, cut, rollups=True, source=source)
+
+        def native(bounds: tuple[int, int], width: int = ROLLUP_BUCKET_SECONDS) -> dict[int, Cell]:
+            """Fold native samples, into quarter-hours unless told otherwise.
+
+            Args:
+                bounds: ``(start_us, end_us)`` to read.
+                width: Bucket width in seconds.
+
+            Returns:
+                dict[int, Cell]: Bucket index to its merged aggregates.
+
+            Raises:
+                sqlite3.Error: If the query fails.
+            """
+            return _native_cells(store, conn, subject, collector, metric, bounds, width)
 
         def read(span: SeriesResolution, bounds: tuple[int, int], width: int) -> dict[int, Cell]:
             """Fold one span from its own source.
@@ -118,10 +142,18 @@ def downsampled_series(
             Raises:
                 StorageError: If a stored payload is damaged.
             """
-            cells = _rollup_cells if span.source is SeriesSource.ROLLUP else _native_cells
-            return cells(store, conn, subject, collector, metric, bounds, width)
+            if span.source is SeriesSource.NATIVE:
+                return native(bounds, width)
+            return _rollup_cells(store, conn, subject, collector, metric, bounds, width, rolled)
 
-        return downsampled(subject, collector, metric, window, max_points, spans, read)
+        series = downsampled(subject, collector, metric, window, max_points, spans, read)
+        if not quarters:
+            return series
+        for span in (s for s in spans if s.source is SeriesSource.NATIVE):
+            _rollup_cells(store, conn, subject, collector, metric,
+                          (to_epoch_us(span.start), to_epoch_us(span.end)), ROLLUP_BUCKET_SECONDS,
+                          rolled)  # fmt: skip
+        return replace(series, quarters=quarter_averages(window, cut, rolled, native))
 
 
 def _native_cells(
@@ -170,7 +202,7 @@ def _native_cells(
 
 def _rollup_cells(
     store: SqliteTelemetryStore, conn: sqlite3.Connection, subject: UUID, collector: UUID,
-    metric: Metric, bounds: tuple[int, int], width: int,
+    metric: Metric, bounds: tuple[int, int], width: int, rolled: dict[int, float | None],
 ) -> dict[int, Cell]:  # fmt: skip
     """Re-bucket stored 15-minute rollups to ``width``.
 
@@ -182,6 +214,7 @@ def _rollup_cells(
         metric: The metric.
         bounds: ``(start_us, end_us)`` of the rollup span.
         width: Bucket width in seconds, at least 15 minutes.
+        rolled: Receives the mean of each rollup by its quarter-hour.
 
     Returns:
         dict[int, Cell]: Bucket index to its merged aggregates.
@@ -193,6 +226,7 @@ def _rollup_cells(
     cells: dict[int, Cell] = defaultdict(Cell)
     for start, _seconds, a in stored_slots(store, conn, subject, collector, metric, bounds,
                                            ROLLUP_BUCKET_SECONDS):  # fmt: skip
+        rolled[start // QUARTER_US] = a.mean if a.valid_count else None
         cells[start // (width * _US)].add(a.sample_count, a.valid_count, a.minimum, a.maximum,
                                           (a.mean or 0.0) * a.valid_count, a.quality,
                                           slot_times(start, a.valid_count))  # fmt: skip

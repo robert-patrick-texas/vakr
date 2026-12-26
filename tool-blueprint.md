@@ -1831,7 +1831,7 @@ All graphs shall:
 - keep inbound and outbound visually distinct without relying only on hue;
 - permit bounded CSV/JSON export for authorized users.
 
-Traffic graphs shall optionally show the capacity as a reference line, or as one line for each direction when they differ (E.41 decision 16). Latency graphs shall show individual RTT distribution (“smoke”), median/summary line, and loss overlay: the median has the colour of its loss, and a mark under it (Appendix E.71). A person may choose a plainer drawing, the median line alone or steps of colour (Appendix E.58). One cursor moves over all the full graphs of a page.
+Traffic graphs shall optionally show the capacity as a reference line, or as one line for each direction when they differ (E.41 decision 16), and the 95th percentile of the window (E.72). Where a step of a graph holds more than one poll, the graph shall show the peak of the step beside its average (E.72). Latency graphs shall show individual RTT distribution (“smoke”), median/summary line, and loss overlay: the median has the colour of its loss, and a mark under it (Appendix E.71). A person may choose a plainer drawing, the median line alone or steps of colour (Appendix E.58). One cursor moves over all the full graphs of a page.
 
 ### 12.7 Public dashboards
 
@@ -4442,7 +4442,7 @@ Decisions taken with the M4 query services:
 6. **The master time zone** (ADR-039, the Architect's decision of 2026-12-10). The zone is `time.timezone`, `America/New_York` by default; the host's zone plays no part (TIME-002). A name that is not an IANA zone in the host's tz database, which only an unvalidated configuration can hold, gives the default zone; `localtime`, the host's own zone, is such a name. The session answer and every graph and ranking answer name the zone, and the subject's site zone is disclosed beside it, as information only, when the site has one. Text written for a person, such as the acceptance reports' notes, names its times in that zone; `--json` keeps UTC (TIME-004).
 7. **Gap points and markers.** A native gap point sits one interval after the earlier sample. Quality flags become merged marker stretches: restart, discontinuity, baseline, partial, collector, over capacity, and gap. The stretch before the first point and the stretch after the last point are gaps when they are longer than the threshold.
 8. **Loss in buckets.** Rollup buckets compute loss from summed probe counts (RET-008). Native buckets average per-poll loss percentages, which is equal to counted loss when every poll sent the same number of probes. That holds at the E.9 default of 5; a mixed probe count would need a probe-count series.
-9. **Smoke.** Every probe is shown for windows of at most 1,200 polls. Longer windows show the band between the lowest and highest per-poll median in each bucket. Re-bucketed rollups do not show their p95, because the p95 values of different buckets cannot be combined.
+9. **Smoke.** Every probe is shown for windows of at most 1,200 polls. Longer windows show the band between the lowest and highest per-poll median in each bucket. Re-bucketed rollups do not show their p95, because the p95 values of different buckets cannot be combined. A traffic graph has one 95th percentile for the whole window, which comes from the 15-minute averages instead (amended by E.72).
 10. **Inventory index.** Search, lists, and rankings read a bounded in-memory index of the inventory, reused until `change_counter()` moves; collectors are reread every time. E.61 #22 brings it up to date with the changed interfaces alone, and gives the device list the same copy. At MVP scale this meets 12.9 without a storage-side search port. A port is the enterprise-scale follow-up.
 11. **Overview events.** Restarts come from the status snapshot: management-agent restarts within `status.recent_restart_window`. Identity reviews come from the review repository. Telemetry-loss incidents come from a reader the caller injects. Manual rediscoveries are admin operations (E.32): the feed lists those requested in the last 24 hours, newest first, with their outcome. Scheduled rediscoveries are not recorded as events; each device shows its discovery age.
 12. **Browsing by carrier.** `browse(DeviceScope(carrier=...))` lists devices that have at least one interface of that carrier.
@@ -5055,7 +5055,7 @@ The first part of [ADR-037](docs/adr/ADR-037-inventory-from-hirdir.md): the fiel
 13. **The denominator for each direction (RATE-008).** In order: `capacity_override_bps`; the circuit's rate in that direction; the circuit's `port_mbps`; the reported speed, where E.17 #15 allows it. Each view names the one it used: "capacity override", "circuit rate", "circuit port speed", "ifHighSpeed" or "ifSpeed". A subinterface or a tunnel with a circuit rate or port speed gets a percentage, because a person stated that capacity.
 14. **Only views use the circuit's rate.** The collector still judges a sample by what the port can carry: the override, else the reported speed (RATE-009), and a wrap by the line rate (E.17 #8). A burst above the circuit's rate shows above 100% and sets no flag, because the flag is stored with the sample for good.
 15. **Past percentages change too.** A percentage is worked out when it is read, from today's capacity. The release notes say so.
-16. **One capacity in each direction in every answer.** Rankings and their export give an inbound and an outbound capacity, each with its source. A traffic graph draws one capacity line, or two, named by direction, when they differ. The contracted-rate line is gone: the rate is the capacity.
+16. **One capacity in each direction in every answer.** Rankings and their export give an inbound and an outbound capacity, each with its source. A traffic graph draws one capacity line, or two, named by direction, when they differ (E.72 adds the lines of the 95th percentile, which have kinds of their own). The contracted-rate line is gone: the rate is the capacity.
 17. **`contracted_bps` becomes both rates.** The migration rounds it half up to 0.01 Mb/s. A T1's 1,544,000 becomes 1.54. A rate too small to show becomes 0.01. One above the bound becomes the bound in storage; in a file, `vakr config upgrade` refuses it and names the key, because it can only be a typing error. The file migration scales the old key before it makes two of it: a file with no version counts as version 1, and one that already says `down_mbps` must keep its number. Both rates are set, so a later change of one leaves the other as it was. Since 2026-12-16 a cleared rate takes the port speed (decision 12). `capacity_override_bps` still holds an exact rate where one is needed.
 18. **Today's numbers stay** (2026-12-16). Metadata migration 0014 and configuration migration 4 to 5 copy the one rate into the blank direction where exactly one of `down_mbps` and `up_mbps` is set. A row or an entry with both, or neither, stays as it is. A CSV file has no version, so a row with one rate and no port speed is refused and must add one. A file with no `config_version` counts as version 1, so state `config_version = 5` in a new file. A circuit from hirdir has both rates wherever it has a port speed, because the pull filled a blank one before too, so the first pull after the update changes nothing at an A end. At a Z end with unequal rates it puts the rates the right way round.
 
@@ -6246,7 +6246,7 @@ This round puts what a person came for into the first window of a laptop. On the
 
 10. **The graphs stand before the facts** (amends 12.5). From the top: the device and the name, the port's state, tier and alias; the carrier, the circuit IDs, the tags and the comment; a strip of figures; the range; the graphs. Packets and the state timeline follow. One table then holds the numbers of all the graphs, with the quality markers once and the downloads. A marker names the graphs that have it, and the direction where only one has it. The facts are in parts that open: **Identity and circuit**, **Current values**, **Classification** and **Identity history**. The form opens with **Edit**, on the page, with its version check (DB-003). **Pin** opens the choice of a dashboard.
 11. **Two views, with a switch on the page:** **Three graphs** has the traffic at full width, with the use and the errors side by side under it. **One graph** has a switch between traffic and use, and then the errors. The address holds the view, so a link shows what its sender saw. With none in the address, the browser's last choice counts. The browser keeps it apart from the view of the interface list (E.59 #2), which has a "one" of its own.
-12. **The largest use in the window is a figure of its own**, with its direction and its time. It comes from the points of the use graph, so in a long window it is the largest mean of a bucket, and the figure says so.
+12. **The largest use in the window is a figure of its own**, with its direction and its time. It comes from the points of the use graph. In a long window it is the highest poll of all steps, and the figure names the step that holds it (amended by E.72; it was the largest mean of a bucket).
 
 **All graphs** (#13 to #17; UI-010, UI-011, 12.6).
 
@@ -6879,6 +6879,43 @@ The owner, 2026-12-26: "prefer an option for a smokeping style graph that combin
 **Measured** (2026-12-26, in Chromium in the test container): a redraw of 1,170 polls with 5 probes each takes 6 to 8 ms for one collector and 8 to 11 ms for two. Each shade and each colour is one path.
 
 **Gaps.** A stroke stands around the time of its poll, as the bars of "Line" do, and a ping strip begins at that time. In a window of one hour the two are half a poll apart, about 10 px.
+
+### E.72 Peaks and the 95th percentile on the traffic graphs
+
+The owner, 2026-12-26: "yes, add the peak line to the longer traffic graphs", "add a 95th-percentile line or number as option for traffic graphs, if there is no displayed 95th percentile today, especially on the longer range graphs (10-days and beyond)", and "use the single definition with 15-minute averages". No configuration key and no migration come with it: the rollups hold all that is needed (RET-004). The API gains fields and loses none.
+
+| Setting or rule | Default |
+|---|---|
+| Peaks are drawn | In a full graph whose steps are longer than the poll interval: traffic, use, packets, errors and drops |
+| Line of the peaks | 1 px, no dash, the colour of its average at 90% opacity |
+| 95th percentile | Nearest rank (E.17 #13) of the averages of the whole quarter-hours of the window |
+| Fewest measured quarter-hours | 20, which are 5 hours |
+| The box "Show the 95th percentile" | On from 10 days, off below, until a person chooses |
+| Its line | 1.5 px, dashes of 12, 3, 2 and 3 px, the colour of its direction |
+
+1. **A graph shows the peak of each step** (10.6, RET-004, 12.6). A step is 2 minutes in a window of 24 hours, 1 hour in 30 days and 12 hours in 400 days, and the line was its average alone. So a short burst did not show. The API sent the highest value of each step already (`high`). Now a thin line has it, over the average, with a light fill between the two. The average stays on top and has its thick line. The peak has no dash, so the two read apart without colour (WEB-T09). In a graph with peaks, the inbound average has no fill down to 0.
+2. **A step without a highest value has no peak** (invariant 1): the thin line breaks. It never takes the average or 0 in its place. In a window of single polls nothing changes.
+3. **Opacity of 90%.** A lighter line falls under 3 to 1 on the light themes. `themes.test.js` measures the six lines in every theme.
+4. **The key says both values,** such as "Average / peak: Inbound (east): 255 / 412". It keeps to one line beside its heading where it can. In a graph narrower than 768 px the first words are left to a screen reader, and the wide graph above shows them. Where a key still takes a second line, the drawing gives up that height, so nothing under it moves (as E.58 #15). The slider says "average 255, peak 412 Mbit/s". A click on a series in the key switches both of its lines.
+5. **"Largest use" and the maximum in the table are the real peak, with its time** (amends E.58 #12). vakr keeps no moment for a peak, only the step that holds it. So the words are "inbound, in the 2 h from 14:00". The window can cut the first and the last step, and then the words have the shorter time. The minimum in the table is the lowest poll as well.
+6. **A small graph keeps the average alone:** the cards, and the rows of a list. The lines of the Health page have no direction and no peak.
+7. **One 95th percentile for the window,** for each direction of each collector (MPOS-008), never for each step. It is the nearest-rank p95 of the 15-minute averages. The stored p95 values of the quarter-hours cannot be combined (E.28 #9). The definition is one for all ranges. No 5-minute figure exists, because the one-minute results are gone after 30 days.
+8. **Which quarter-hours count.** They start at :00, :15, :30 and :45 UTC. Only whole ones that have ended count: not the one that still runs, and not the two that the window's ends cut. Each counts once, by its number. Its rollup gives the average, on both sides of the native horizon. Where no rollup is stored yet, the mean of its valid samples does. So none is missing in the newest 90 minutes, or where a rollup is late. The figure does not depend on the `source` that a request asks for. A rollup that waits for a late result (E.60 #24) counts as it is until the next pass.
+9. **Missing data.** A quarter-hour without a valid result does not count, and never as 0. The answer gives `measured` and `quarter_hours`, and the page says "98% measured". One valid poll is enough for a quarter-hour to count as measured. With fewer than 20 the 95th percentile is only the largest average, so there is no line, and `reason` says why.
+10. **In the API** each series of a traffic and a use graph has `p95`. `references` has a line of the kind `p95_in` or `p95_out` for each figure, after the capacity. In the use graph it is in percent of today's capacity. A reader of `references` takes only the kinds that it knows. The answer for several interfaces has neither, so the rows of a list and a custom page of up to 7 days read no more than before. The CSV file has the peaks (`high`) and no 95th percentile; the JSON file has both.
+11. **On the page** the box stands beside the one for the capacity, with the figures after it. It switches the traffic and the use together, and the browser keeps the choice. The labels of the lines never cover each other, and stand on the colour of the page. **Numbers of these graphs** has the figure of each series, whatever the box says.
+12. **Not on a custom page.** Its graphs share one read for several interfaces, up to 7 days. The figure would need a read of its own for each.
+13. **It is not the bill.** A carrier often takes 5-minute averages, and those usually give a slightly higher figure. The table and the guide say so.
+14. **Speed** (MVP-ACC-05, 12.9). A graph of rollups takes the averages from the rows that it reads for its points. Native samples are read once for each run of quarter-hours without a rollup, and runs less than a day apart are one run. With one rollup missing on each of the last 30 days, a graph of 400 days takes 407 ms. Measured on SQLite, with 400 days of rollups and 30 days of samples of one interface, both directions, the median of 7 warm reads:
+
+| Range | Before | After |
+|---|---:|---:|
+| 6 hours | 5 ms | 8 ms |
+| 24 hours | 12 ms | 13 ms |
+| 7 days | 22 ms | 29 ms |
+| 30 days | 40 ms | 66 ms |
+| 90 days | 90 ms | 94 ms |
+| 400 days | 345 ms | 367 ms |
 
 ### E.73 Small fixes of the texts, the checks and the search
 

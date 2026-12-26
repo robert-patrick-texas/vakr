@@ -86,5 +86,23 @@ def si_text(value: float, base: str) -> str:
     Raises:
         None
     """
+    if base == PERCENT:
+        return "under 0.001%" if 0 < value < 0.0005 else f"{_digits(value)}%"
     unit = scaled(base, [value])
-    return f"{value / unit.divisor:.3g} {unit.display}"
+    return f"{_digits(value / unit.divisor)} {unit.display}"
+
+
+def _digits(value: float) -> str:
+    """Write a number with three significant digits, and never with an exponent.
+
+    Args:
+        value: The number.
+
+    Returns:
+        str: Such as ``"412"``; ``"1000"`` for 999.7, which three digits write as ``1e+03``.
+
+    Raises:
+        None
+    """
+    text = f"{value:.3g}"
+    return text if "e" not in text else f"{value:.4f}" if abs(value) < 1 else f"{value:.0f}"

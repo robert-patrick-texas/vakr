@@ -146,6 +146,23 @@ class Cell:
     last: int | None = None
     valued: int | None = None
 
+    @property
+    def mean(self) -> float | None:
+        """Return the mean of the values, which rounding never takes past the lowest or highest.
+
+        Args:
+            None
+
+        Returns:
+            float | None: ``None`` without a valid sample.
+
+        Raises:
+            None
+        """
+        if not self.valid or self.low is None or self.high is None:
+            return None
+        return min(max(self.total / self.valid, self.low), self.high)
+
     def add(
         self, count: int, valid: int, low: float | None, high: float | None, total: float,
         quality: int, times: tuple[int, int, int | None] | None = None,
@@ -228,11 +245,8 @@ def bucket_points(
         cell = cells.get(bucket, Cell())
         first, last = (None if us is None else from_epoch_us(us)
                        for us in (cell.first, cell.last))  # fmt: skip
-        if not cell.valid or cell.low is None or cell.high is None:
-            out.append(SeriesPoint(at, None, Quality(cell.quality), first=first, last=last))
-            continue
-        mean = min(max(cell.total / cell.valid, cell.low), cell.high)
-        out.append(SeriesPoint(at, mean, Quality(cell.quality), cell.low, cell.high, first, last))
+        out.append(SeriesPoint(at, cell.mean, Quality(cell.quality), cell.low, cell.high,
+                               first, last))  # fmt: skip
     return out
 
 
@@ -275,4 +289,4 @@ def downsampled(
     times = [None if t is None else min(from_epoch_us(t), window.end)
              for t in (first, last, valued)]  # fmt: skip
     return Series(subject, collector, metric, window, tuple(points[:max_points]), tuple(shown),
-                  len(points) > max_points, *times)  # fmt: skip
+                  len(points) > max_points, times[0], times[1], times[2])  # fmt: skip

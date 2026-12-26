@@ -4179,7 +4179,8 @@ export interface components {
          *         source: Requested source: ``auto``, ``native``, or ``rollup``.
          *         unit: Unit of every value.
          *         series: One per metric and collector; never merged (MPOS-008).
-         *         references: The capacity line, or one for each direction, when known.
+         *         references: The capacity line of a traffic graph, or one for each direction, when known;
+         *             then the 95th percentiles of the series that have one.
          *         truncated: True when any series hit the point cap.
          *         available: False when the graph cannot be drawn at all.
          *         reason: Why not, in operator words.
@@ -6104,6 +6105,29 @@ export interface components {
          */
         PerSite: "one" | "two" | "all";
         /**
+         * PercentileView
+         * @description The 95th percentile of one series over the whole window, from 15-minute averages (E.72).
+         *
+         *     Attributes:
+         *         value: The nearest-rank 95th percentile of the averages of the quarter-hours, in the
+         *             unit of the series; ``None`` when there is none. A carrier often takes it from
+         *             5-minute averages, which usually gives a slightly higher figure.
+         *         measured: Quarter-hours that count: whole ones of the window with a valid result.
+         *         quarter_hours: Whole quarter-hours of the window that have ended. They start at :00,
+         *             :15, :30 and :45 UTC. ``measured / quarter_hours`` is the share that was measured.
+         *         reason: Why there is no value, in operator words.
+         */
+        PercentileView: {
+            /** Measured */
+            measured: number;
+            /** Quarter Hours */
+            quarter_hours: number;
+            /** Reason */
+            reason: string | null;
+            /** Value */
+            value: number | null;
+        };
+        /**
          * PingGraphIn
          * @description The device's delay with its spread, its jitter and its loss in one graph.
          */
@@ -6717,13 +6741,16 @@ export interface components {
         };
         /**
          * ReferenceView
-         * @description A horizontal reference line: what a direction's traffic is measured against (12.6).
+         * @description A horizontal reference line: a capacity, or a 95th percentile (12.6).
          *
          *     Attributes:
          *         kind: ``capacity`` for both directions, or ``capacity_in`` and
-         *             ``capacity_out`` when they differ (E.41 decision 16).
+         *             ``capacity_out`` when they differ (E.41 decision 16). ``p95_in`` and
+         *             ``p95_out`` for the 95th percentile of the window, one for each direction of
+         *             each collector (E.72). Read only the kinds that you know.
          *         value: Value in the graph's base unit.
-         *         label: Operator words, such as ``Capacity 1 Gbit/s (ifHighSpeed)``.
+         *         label: Operator words, such as ``Capacity 1 Gbit/s (ifHighSpeed)`` or
+         *             ``95th percentile out: 412 Mbit/s``.
          */
         ReferenceView: {
             /** Kind */
@@ -7375,6 +7402,8 @@ export interface components {
          *             sample, where ``t`` of a point is the start of its bucket. ``None`` without a value.
          *         interval_seconds: Effective poll interval. A value older than this is not the current
          *             one, so show it with its time (UI-010, invariant 2).
+         *         p95: The 95th percentile of the window, for traffic and utilization; ``None`` in an
+         *             answer that does not work it out, such as one for several interfaces (E.72).
          */
         SeriesView: {
             /**
@@ -7394,6 +7423,7 @@ export interface components {
             metric: string;
             /** Newest At */
             newest_at?: string | null;
+            p95?: components["schemas"]["PercentileView"] | null;
             /** Points */
             points: components["schemas"]["PointView"][];
             /** Position */

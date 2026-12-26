@@ -5,9 +5,8 @@ collector, in this window". Three rules make it honest:
 
 - every query has a bounded ``TimeWindow`` and a ``max_points`` cap
   (API-006); ``truncated`` says when the cap cut the answer short;
-- a gap is a point whose value is ``None``, never a missing point and never zero: an
-  observation without a value stays in the series, and every rollup bucket in the
-  window appears even when it holds no data (STORE-012);
+- a gap is a point whose value is ``None``, never a missing point and never zero: every sample
+  without a value and every empty bucket of the window has its point (STORE-012);
 - ``resolutions`` discloses which tier produced each part of the window and at what bucket
   width, so a graph over the native/rollup boundary says so (STATE-005, DB-006).
 
@@ -255,6 +254,7 @@ class Series:
         truncated: ``True`` when ``max_points`` cut off later points.
         first_sample_at, last_sample_at, last_value_at: Times of the oldest sample, of the newest
             one, and of the newest one with a value; of a bucketed read only (E.19).
+        quarters: The average of each whole quarter-hour, when asked for (``quarters``, E.72).
     """
 
     subject_id: UUID
@@ -267,6 +267,7 @@ class Series:
     first_sample_at: datetime | None = None
     last_sample_at: datetime | None = None
     last_value_at: datetime | None = None
+    quarters: tuple[tuple[int, float], ...] | None = None
 
     def __post_init__(self) -> None:
         """Validate ordering, uniqueness, and span coverage.

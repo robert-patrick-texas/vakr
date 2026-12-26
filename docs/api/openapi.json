@@ -5716,7 +5716,7 @@
         "type": "object"
       },
       "GraphView": {
-        "description": "An interface graph: traffic, packets, errors, or utilization (12.5, 12.6).\n\nAttributes:\n    kind: ``traffic``, ``packets``, ``errors``, or ``utilization``.\n    subject_id: The interface.\n    subject: Display text, such as ``core1 Gi0/0/1``.\n    window: Window and zone.\n    source: Requested source: ``auto``, ``native``, or ``rollup``.\n    unit: Unit of every value.\n    series: One per metric and collector; never merged (MPOS-008).\n    references: The capacity line, or one for each direction, when known.\n    truncated: True when any series hit the point cap.\n    available: False when the graph cannot be drawn at all.\n    reason: Why not, in operator words.\n    generated_at: When the view was computed (UTC).\n    notes: Standing explanations.",
+        "description": "An interface graph: traffic, packets, errors, or utilization (12.5, 12.6).\n\nAttributes:\n    kind: ``traffic``, ``packets``, ``errors``, or ``utilization``.\n    subject_id: The interface.\n    subject: Display text, such as ``core1 Gi0/0/1``.\n    window: Window and zone.\n    source: Requested source: ``auto``, ``native``, or ``rollup``.\n    unit: Unit of every value.\n    series: One per metric and collector; never merged (MPOS-008).\n    references: The capacity line of a traffic graph, or one for each direction, when known;\n        then the 95th percentiles of the series that have one.\n    truncated: True when any series hit the point cap.\n    available: False when the graph cannot be drawn at all.\n    reason: Why not, in operator words.\n    generated_at: When the view was computed (UTC).\n    notes: Standing explanations.",
         "properties": {
           "available": {
             "title": "Available",
@@ -9460,6 +9460,49 @@
         "title": "PerSite",
         "type": "string"
       },
+      "PercentileView": {
+        "description": "The 95th percentile of one series over the whole window, from 15-minute averages (E.72).\n\nAttributes:\n    value: The nearest-rank 95th percentile of the averages of the quarter-hours, in the\n        unit of the series; ``None`` when there is none. A carrier often takes it from\n        5-minute averages, which usually gives a slightly higher figure.\n    measured: Quarter-hours that count: whole ones of the window with a valid result.\n    quarter_hours: Whole quarter-hours of the window that have ended. They start at :00,\n        :15, :30 and :45 UTC. ``measured / quarter_hours`` is the share that was measured.\n    reason: Why there is no value, in operator words.",
+        "properties": {
+          "measured": {
+            "title": "Measured",
+            "type": "integer"
+          },
+          "quarter_hours": {
+            "title": "Quarter Hours",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "measured",
+          "quarter_hours",
+          "reason"
+        ],
+        "title": "PercentileView",
+        "type": "object"
+      },
       "PingGraphIn": {
         "additionalProperties": false,
         "description": "The device's delay with its spread, its jitter and its loss in one graph.",
@@ -10524,7 +10567,7 @@
         "type": "object"
       },
       "ReferenceView": {
-        "description": "A horizontal reference line: what a direction's traffic is measured against (12.6).\n\nAttributes:\n    kind: ``capacity`` for both directions, or ``capacity_in`` and\n        ``capacity_out`` when they differ (E.41 decision 16).\n    value: Value in the graph's base unit.\n    label: Operator words, such as ``Capacity 1 Gbit/s (ifHighSpeed)``.",
+        "description": "A horizontal reference line: a capacity, or a 95th percentile (12.6).\n\nAttributes:\n    kind: ``capacity`` for both directions, or ``capacity_in`` and\n        ``capacity_out`` when they differ (E.41 decision 16). ``p95_in`` and\n        ``p95_out`` for the 95th percentile of the window, one for each direction of\n        each collector (E.72). Read only the kinds that you know.\n    value: Value in the graph's base unit.\n    label: Operator words, such as ``Capacity 1 Gbit/s (ifHighSpeed)`` or\n        ``95th percentile out: 412 Mbit/s``.",
         "properties": {
           "kind": {
             "title": "Kind",
@@ -11666,7 +11709,7 @@
         "type": "object"
       },
       "SeriesView": {
-        "description": "One metric from one collector over the window.\n\nAttributes:\n    metric: Metric key, such as ``in_bps``.\n    label: Legend text, such as ``Inbound (east)``.\n    collector_id: The one collector whose evidence this is (STATE-004).\n    position: That collector's position label.\n    points: Points in time order, gaps included.\n    resolutions: Spans covering the window, oldest first.\n    truncated: True when the point cap cut off later points.\n    gaps: Points with no value, including inserted gap points (E.19).\n    markers: Gaps and quality context, oldest first.\n    unit: The base unit of this series where it is not the graph's: ``drop/s`` for\n        dropped packets in the errors graph (E.57); else ``None``. The graph's divisor\n        is not for such a series: show its values as they are.\n    newest_at: When the last value among the points was measured (UTC): the time of its\n        sample, where ``t`` of a point is the start of its bucket. ``None`` without a value.\n    interval_seconds: Effective poll interval. A value older than this is not the current\n        one, so show it with its time (UI-010, invariant 2).",
+        "description": "One metric from one collector over the window.\n\nAttributes:\n    metric: Metric key, such as ``in_bps``.\n    label: Legend text, such as ``Inbound (east)``.\n    collector_id: The one collector whose evidence this is (STATE-004).\n    position: That collector's position label.\n    points: Points in time order, gaps included.\n    resolutions: Spans covering the window, oldest first.\n    truncated: True when the point cap cut off later points.\n    gaps: Points with no value, including inserted gap points (E.19).\n    markers: Gaps and quality context, oldest first.\n    unit: The base unit of this series where it is not the graph's: ``drop/s`` for\n        dropped packets in the errors graph (E.57); else ``None``. The graph's divisor\n        is not for such a series: show its values as they are.\n    newest_at: When the last value among the points was measured (UTC): the time of its\n        sample, where ``t`` of a point is the start of its bucket. ``None`` without a value.\n    interval_seconds: Effective poll interval. A value older than this is not the current\n        one, so show it with its time (UI-010, invariant 2).\n    p95: The 95th percentile of the window, for traffic and utilization; ``None`` in an\n        answer that does not work it out, such as one for several interfaces (E.72).",
         "properties": {
           "collector_id": {
             "format": "uuid",
@@ -11714,6 +11757,16 @@
               }
             ],
             "title": "Newest At"
+          },
+          "p95": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PercentileView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "points": {
             "items": {

@@ -11,7 +11,8 @@ stated); otherwise the view is unavailable with the reason, while its
 traffic graph still works. Today's capacity is used for the whole window;
 vakr keeps no capacity history yet. The view notes that, and names the
 capacity. A traffic graph carries it as a reference line, or as two when the
-directions differ (12.6, E.41 decision 16).
+directions differ (12.6, E.41 decision 16). Both carry the 95th percentile of
+the window as lines of their own (``history_percentile``, E.72).
 
 Dependencies:
     vakr.query.history_*: Context, requests, reads, and views.
@@ -33,6 +34,7 @@ from vakr.logic.circuit_capacity import DirectionalCapacity
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.history_context import Subject, choose_collectors, interval_of
 from vakr.query.history_fetch import SeriesAsk, read_series
+from vakr.query.history_percentile import percentile_lines
 from vakr.query.history_requests import GraphKind, GraphRequest, plan_of
 from vakr.query.history_views import GraphView, ReferenceView, SeriesView, UnitView, WindowView
 from vakr.query.interface_capacity import capacity_of, no_capacity_reason
@@ -51,6 +53,9 @@ METRICS: dict[GraphKind, tuple[tuple[Metric, str], ...]] = {
     ),
 }
 """Metrics and legend words per graph kind, inbound first; drops never add to errors (E.57)."""
+
+WITH_P95 = frozenset({GraphKind.TRAFFIC, GraphKind.UTILIZATION})
+"""Graphs with the 95th percentile of the window: the rate, and its share of the capacity (E.72)."""
 
 _BASE = {
     GraphKind.TRAFFIC: BITS,
@@ -202,12 +207,13 @@ def interface_graph_view(
     if kind is GraphKind.UTILIZATION and cap is not None:
         scales = {Metric.IN_BPS: 100.0 / cap.inbound.bps, Metric.OUT_BPS: 100.0 / cap.outbound.bps}
     horizon, rollups = backend.retention.native_horizon(), backend.capabilities.rollups
+    until = now if request.percentiles and kind in WITH_P95 else None
     series: list[SeriesView] = []
     for c in chosen:
         interval = interval_of(backend, subject.device, c, settings, now)
         how = plan_of(request, window, interval, horizon=horizon, rollups=rollups)
         for metric, label in METRICS[kind]:
-            ask = SeriesAsk(iface.id, c, metric, label, interval, scales.get(metric, 1.0))
+            ask = SeriesAsk(iface.id, c, metric, label, interval, scales.get(metric, 1.0), until)
             series.append(read_series(backend, ask, window, how, request.max_points))
     lines = _references(cap)
     notes = {GraphKind.UTILIZATION: (*(f"{r.label}." for r in lines), CAPACITY_NOTE),
@@ -216,7 +222,10 @@ def interface_graph_view(
         base,
         unit=_unit(kind, series),
         series=tuple(series),
-        references=lines if kind is GraphKind.TRAFFIC else (),
+        references=(
+            *(lines if kind is GraphKind.TRAFFIC else ()),
+            *percentile_lines(series, _BASE[kind]),
+        ),
         truncated=any(s.truncated for s in series),
         notes=notes.get(kind, ()),
     )

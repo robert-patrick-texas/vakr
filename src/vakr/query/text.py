@@ -5,7 +5,8 @@ Rates use SI prefixes on bits per second, as interface speeds are quoted
 operator scanning a list needs "3 min", not "187.4 s". Every formatter takes
 a real number; missing values never reach them, so a missing rate can never
 print as ``0 b/s`` (invariant 1). A measured zero still prints as zero, and only
-that does: a rate that would round to 0 reads ``under 1 pps`` (E.54 #5).
+that does: a rate that would round to 0 reads ``under 1 pps`` (E.54 #5), and a
+share below a tenth of a percent reads ``under 0.1%`` (E.73 #1).
 ``local_time`` and ``shown`` write a time in the master time zone, on the
 24-hour clock, with the zone named (ADR-039).
 
@@ -18,6 +19,8 @@ Safety:
 Example:
     >>> bits_per_second(1_234_000), age_text(187.4), percent(37.25)
     ('1.23 Mb/s', '3 min', '37.2%')
+    >>> percent(0.00097), percent(0)
+    ('under 0.1%', '0.0%')
     >>> uptime_text(123_456_789)
     '14 d 6 h'
     >>> shown(datetime(2026, 12, 10, 19, 3, tzinfo=UTC), display_zone("America/New_York"))
@@ -32,6 +35,8 @@ from zoneinfo import ZoneInfo
 from vakr.query.zone import UTC_NAME, zone_name
 
 _PREFIXES = ("", "k", "M", "G", "T")
+UNDER_A_TENTH = "under 0.1%"
+"""A share above 0 that one decimal can't show (E.73 #1). The web UI has the same words."""
 
 
 def _decimals(value: float) -> int:
@@ -108,12 +113,12 @@ def percent(value: float) -> str:
         value: Percent, such as ``37.25``.
 
     Returns:
-        str: Such as ``"37.2%"``.
+        str: Such as ``"37.2%"``; ``"0.0%"`` for a measured zero alone (E.73 #1).
 
     Raises:
         None
     """
-    return f"{round(value, 1):.1f}%"
+    return UNDER_A_TENTH if 0 < value < 0.1 else f"{round(value, 1):.1f}%"
 
 
 def milliseconds(microseconds: int) -> str:

@@ -53,15 +53,29 @@ export function bitRate(bps: number | null | undefined): string {
 }
 
 /**
- * Format a percentage.
+ * Format a percentage. A share above 0 and below a tenth of a percent reads `under 0.1%`, as in the
+ * API's texts, so that it never reads as none (E.73 #1).
  *
  * @param pct - Percent (0–100, may exceed 100), or `null`.
+ * @param digits - How the number is written: three digits, or as the caller says.
  * @returns Such as `42.1%`, or `—`.
  */
-export function percent(pct: number | null | undefined): string {
+export function percent(
+	pct: number | null | undefined,
+	digits: (value: number) => string = threeDigits
+): string {
 	if (pct === null || pct === undefined || !Number.isFinite(pct)) return DASH;
-	return `${threeDigits(pct)}%`;
+	return pct > 0 && pct < 0.1 ? 'under 0.1%' : `${digits(pct)}%`;
 }
+
+/**
+ * Format the use of a capacity with one decimal, as the API writes it.
+ *
+ * @param pct - Percent of the capacity, or `null`.
+ * @returns Such as `5.3%`, `100.4%`, `under 0.1%`, or `—`.
+ */
+export const usePercent = (pct: number | null | undefined): string =>
+	percent(pct, (value) => value.toFixed(1));
 
 /**
  * Tell whether any use is over its capacity (E.54 #4).

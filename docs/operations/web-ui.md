@@ -226,7 +226,7 @@ The lists of devices, interfaces and WAN circuits fit a laptop's window ([E.59](
 - **More filters** opens the filters with no room in the row. The number beside it says how many of them are in use.
 - **Old values** are faint. The end of the row says "(stale)" once, under the age, for all of them.
 - **A device's name** is shown without the domain that all the names on the page share. A long one is cut with "…", never at the letters that tell it from the others. Rest the pointer on it for the whole name; a screen reader hears it whole.
-- **Use** is in percent of the capacity in its direction. From 80% it is amber with ▲, and from 95% red with ■. These marks change no state. A line under the table says what they mean. The bar beside the number is left out where it has no room.
+- **Use** is in percent of the capacity in its direction. A use below a tenth of a percent reads "under 0.1%"; "0.0%" means no traffic. From 80% it is amber with ▲, and from 95% red with ■. These marks change no state. A line under the table says what they mean. The bar beside the number is left out where it has no room.
 - **A device's state** is short here: **✖ Down**, or the reason alone, such as **▲ packet loss**, **▲ high latency** or **▲ SNMP failing**. An unknown state has its reason under it.
 
 #### Two views of the interface list

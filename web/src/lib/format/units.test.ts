@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { parted } from './readings.ts';
-import { bitRate, threeDigits, useLevel } from './units.ts';
+import { bitRate, percent, threeDigits, useLevel, usePercent } from './units.ts';
 
 describe('E.59 #3: how near a use is to the capacity', () => {
 	it('starts at 80% and at 95%, as the text rounds them', () => {
@@ -38,6 +38,22 @@ describe('E.54 #5: a rate has three digits once it is rounded, as in the API', (
 			'125'
 		]);
 		expect([999.4e6, 999.97e6].map(bitRate)).toEqual(['999 Mb/s', '1.00 Gb/s']);
+	});
+});
+
+describe('E.73 #1: a share above 0 never reads as 0', () => {
+	it('says "under 0.1%" below a tenth, in the words of the API', () => {
+		for (const write of [percent, usePercent]) {
+			expect([0.00097, 0.04, 0.0999].map((n) => write(n))).toEqual(Array(3).fill('under 0.1%'));
+			expect([null, undefined, Number.NaN].map((n) => write(n))).toEqual(['—', '—', '—']);
+		}
+		expect([0, 0.1, 5.25, 42.123].map((n) => percent(n))).toEqual([
+			'0.00%',
+			'0.10%',
+			'5.25%',
+			'42.1%'
+		]);
+		expect([0, 0.1, 5.31, 100.4].map(usePercent)).toEqual(['0.0%', '0.1%', '5.3%', '100.4%']);
 	});
 });
 

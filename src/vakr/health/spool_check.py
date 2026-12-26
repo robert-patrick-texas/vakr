@@ -29,7 +29,7 @@ Safety:
 
 Example:
     $ vakr check health
-    VAKR OK - ...; spool: 1 MiB (0.0%) used; nothing waiting | spool_bytes=1048576B ...
+    VAKR OK - ...; spool: 1 MiB (under 0.1%) used; nothing waiting | spool_bytes=1048576B ...
 """
 
 from dataclasses import dataclass
@@ -45,6 +45,7 @@ from vakr.ingest.settings import MIB, SpoolSettings
 from vakr.ingest.status import refuses_writes
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
+from vakr.query.text import percent
 
 NAME = "spool"
 BEHIND_INTERVALS = 6
@@ -117,7 +118,8 @@ def evaluate(found: SpoolInspection, settings: SpoolSettings, now_us: int) -> Fi
     Raises:
         None
     """
-    prefix = f"{found.total_bytes // MIB} MiB ({found.used_pct:.1f}%) used"
+    size = "under 1" if 0 < found.total_bytes < MIB else str(found.total_bytes // MIB)
+    prefix = f"{size} MiB ({percent(found.used_pct)}) used"
     if found.state is not CapacityState.NORMAL:
         pause = "; normal polling paused" if found.state is CapacityState.EXHAUSTED else ""
         reason = f"{prefix}, {found.state.value}{pause}; telemetry is waiting for the database"

@@ -24,6 +24,7 @@ from vakr.query.text import (
     local_time,
     milliseconds,
     packets_per_second,
+    percent,
     utc_iso,
 )
 
@@ -88,6 +89,27 @@ def test_a_rate_above_zero_never_reads_as_zero() -> None:
     assert packets_per_second(0.17) == "under 1 pps"
     assert packets_per_second(0.6) == "1 pps"
     assert bits_per_second(0.4) == "under 1 b/s"
+
+
+@pytest.mark.parametrize(
+    ("share", "text"),
+    [(0, "0.0%"), (0.00097, "under 0.1%"), (0.04, "under 0.1%"), (0.0999, "under 0.1%"),
+     (0.1, "0.1%"), (0.96, "1.0%"), (37.25, "37.2%"), (263.21, "263.2%")],
+)  # fmt: skip
+def test_e73_1_a_share_above_zero_never_reads_as_zero(share: float, text: str) -> None:
+    """E.73 #1, RATE-008: 97 kb/s of 10 Gb/s is "under 0.1%"; "0.0%" is a measured zero.
+
+    Args:
+        share: Percent.
+        text: Expected text.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    assert percent(share) == text
 
 
 def test_small_formats() -> None:

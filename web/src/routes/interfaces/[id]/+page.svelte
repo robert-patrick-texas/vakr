@@ -25,6 +25,7 @@ came from a list.
 	import TimeBar from '#lib/charts/TimeBar.svelte';
 	import { parted } from '#lib/format/readings.ts';
 	import { shortInstant } from '#lib/format/time.ts';
+	import { usePercent } from '#lib/format/units.ts';
 	import AnnotationFacts from '#lib/inventory/AnnotationFacts.svelte';
 	import { query as qs } from '#lib/links.ts';
 	import { interfaceQuery } from '#lib/query/reads.ts';
@@ -117,7 +118,7 @@ came from a list.
 			{
 				name: 'Largest use',
 				reading: peak
-					? { text: `${peak.value.toFixed(1)}%`, value: peak.value, reason: null, stale: false }
+					? { text: usePercent(peak.value), value: peak.value, reason: null, stale: false }
 					: { ...none, reason: noteOf(pageState(use), (v) => v.reason ?? 'no use in this window') },
 				note: peak
 					? `${peak.direction}, ${shortInstant(peak.at, zone, new Date(d.generated_at), true)}${

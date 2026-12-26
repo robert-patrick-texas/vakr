@@ -42,3 +42,19 @@ export function luminance(colour) {
 	);
 	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
+
+/**
+ * Tell whether a colour is a green or a blue, which stand for what is well (E.70 #7).
+ *
+ * @param colour - Red, green and blue (0 to 255).
+ * @returns True for a hue from 70 to 250 degrees, from a yellow green to blue.
+ */
+export function looksWell(colour) {
+	const [r, g, b] = colour;
+	const [most, least] = [Math.max(r, g, b), Math.min(r, g, b)];
+	if (most === least) return false;
+	const wide = most - least;
+	const sixth = most === r ? (g - b) / wide : most === g ? 2 + (b - r) / wide : 4 + (r - g) / wide;
+	const hue = (60 * sixth + 360) % 360;
+	return hue >= 70 && hue <= 250;
+}

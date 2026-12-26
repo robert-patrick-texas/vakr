@@ -10,7 +10,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { colours, luminance, over } from './contrast.js';
+import { colours, looksWell, luminance, over } from './contrast.js';
 
 const COPY = new URL('../static/themes/', import.meta.url);
 const SOURCE = new URL('../src/', import.meta.url);
@@ -232,6 +232,18 @@ describe('contrast in every theme (UI-011)', () => {
 
 	it('gives words 4.5 to 1', () => {
 		expect(tooFaint(WORDS, 4.5)).toEqual([]);
+	});
+
+	it('gives errors, drops and losses no green and no blue (E.70 #7)', () => {
+		const trouble = [
+			...['error-in', 'error-out', 'drop-in', 'drop-out'].map((line) => `--series-${line}`),
+			...[2, 3, 4].map((step) => `--loss-scale-${step}`)
+		];
+		const well = (id, name) => looksWell(colours(readTheme(id).get(name))[0]);
+		expect(THEMES.flatMap((id) => trouble.filter((name) => well(id, name)))).toEqual([]);
+		// The judge knows a green and a blue: the traffic and "no loss" have them.
+		for (const name of ['--series-in', '--series-out', '--loss-scale-1'])
+			expect(THEMES.filter((id) => !well(id, name))).toEqual([]);
 	});
 
 	it('gives edges, marks and lines 3 to 1', () => {

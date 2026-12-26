@@ -6825,15 +6825,15 @@ At 100 devices with 1,600 interfaces a minute of results takes 0.07 s to write (
 
 ### E.70 Colours of the graphs, and two themes for colorblind readers
 
-The owner, 2026-12-26: "before next release add light and dark themes that are colorblind aware, and remove the restriction for colorblind awareness on the other themes - avoid fuschia and purple for buttons and graph primary colors, use blue (outbound) and green (inbound) for traffic graphs, green for latency median in graphs, blue/green for buttons where that fits in a theme, use amber and dark red for error graphs (dark red inbound, amber for outbound)", and "consider darker shades on light and lighter shades on darker themes". On the pictures of each theme he said: "use theme names Light-cb and Dark-cb, replace the greens in Drops with Purples; yes, approved with orange". The colours come with the shared themes (E.53 #1). The round adds no configuration key and changes nothing on the server.
+The owner, 2026-12-26: "before next release add light and dark themes that are colorblind aware, and remove the restriction for colorblind awareness on the other themes - avoid fuschia and purple for buttons and graph primary colors, use blue (outbound) and green (inbound) for traffic graphs, green for latency median in graphs, blue/green for buttons where that fits in a theme, use amber and dark red for error graphs (dark red inbound, amber for outbound)", and "consider darker shades on light and lighter shades on darker themes". On the pictures of each theme he said: "use theme names Light-cb and Dark-cb, replace the greens in Drops with Purples; yes, approved with orange", and on the drops: "don't use green, use violet and orange or other color pairs that are warning/error related versus all-good, avoid green and blues with drops as drop's aren't good". The colours come with the shared themes (E.53 #1). The round adds no configuration key and changes nothing on the server.
 
 | Line or button | Light themes | Dark themes | Theme variable |
 |---|---|---|---|
 | Traffic, packets and use, inbound / outbound | green / blue | lighter green / lighter blue | `--series-in`, `--series-out` |
 | Errors, inbound / outbound | dark red / dark amber | lighter red / amber | `--series-error-in`, `--series-error-out` |
-| Dropped packets, inbound / outbound | purple / orange | lighter purple / lighter orange | `--series-drop-in`, `--series-drop-out` |
+| Dropped packets, inbound / outbound | violet / orange | lighter violet / lighter orange | `--series-drop-in`, `--series-drop-out` |
 | Median latency, first / second collector | dark green / lime | green / light lime | `--series-latency-1`, `--series-latency-2` |
-| Lost probes, from none to most | green, blue, orange, dark red | green, light blue, orange, red | `--loss-scale-1` to `--loss-scale-4` |
+| Lost probes, from none to most | green, violet, orange, dark red | green, lighter violet, orange, red | `--loss-scale-1` to `--loss-scale-4` |
 | Main button | blue; olive green in Military | blue | `--action` |
 
 1. **What a line measures and its direction decide its colour** (UI-018, 12.6). Traffic was blue and purple, and errors had the same two colours. Now a person tells an error graph from a traffic graph at a glance. The style of the line stays: inbound is solid and outbound is dashed, so no line is told by its colour alone (WEB-T09).
@@ -6842,11 +6842,12 @@ The owner, 2026-12-26: "before next release add light and dark themes that are c
 4. **The other seven themes no longer keep the limits for colorblind readers.** They keep the contrast, and the distance between two lines for normal sight. The themes' own build measures all of this. Its README has the limits.
 5. **A line may have the colour of a state** (12.8). Inbound traffic is green as a healthy state is, and errors are red and amber. A state always has its icon and its words. Orange is close to amber, so errors and dropped packets never share a graph: the drops keep their small graph under the errors (E.58 #15).
 6. **A page prints in Light-cb from Light-cb and from Dark-cb,** and in Light from the others (E.53 #7; the owner agreed, 2026-12-26).
-7. **No colour of the plots means a direction.** The first collector has the colour of its latency line on every plot, and the second has its own. The cells of the drawing "Colour" take the green of the median. Stacked bands keep the colours of the third to the sixth line, which are neither violet nor pink now.
+7. **Green and blue never stand for trouble.** Errors, dropped packets and lost probes are red, amber, violet or orange. Green is for "no loss" alone. The first step of loss was light blue at first, and has the violet of the drops now. The themes' build refuses a green or a blue for these lines, and so does `themes.test.js`.
+8. **No colour of the plots means a direction.** The first collector has the colour of its latency line on every plot, and the second has its own. The cells of the drawing "Colour" take the green of the median. Stacked bands keep the colours of the third to the sixth line, which are neither violet nor pink now.
 
 ### E.71 The drawing "Smoke" of the delay
 
-The owner, 2026-12-26: "prefer an option for a smokeping style graph that combines latency median with smoke for jitter, and colors for drop levels that run light blue to orange to red". "Smoke" takes the place of "Line and range" (E.58 #6), which drew the same data. The API and the stored values are the same as before, so there is no migration and no new configuration key.
+The owner, 2026-12-26: "prefer an option for a smokeping style graph that combines latency median with smoke for jitter, and colors for drop levels that run light blue to orange to red". The light blue is violet now, on the owner's later word (E.70 #7). "Smoke" takes the place of "Line and range" (E.58 #6), which drew the same data. The API and the stored values are the same as before, so there is no migration and no new configuration key.
 
 | Loss of a poll or a step | Colour of the median (E.70) | Mark on the foot | Words in the key |
 |---|---|---|---|

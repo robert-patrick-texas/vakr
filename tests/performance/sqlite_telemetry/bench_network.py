@@ -25,6 +25,7 @@ from typing import Any
 from tests.performance.sqlite_telemetry.history_load import (
     build_topology,
     load_minutes,
+    load_past,
     load_topology,
     open_store,
     save_topology,
@@ -57,7 +58,8 @@ _TOPOLOGY = "topology.json"
 class Network:
     """The stores of one network, and the services over them."""
 
-    def __init__(self, directory: Path, devices: int, minutes: int, ports: int = PORTS) -> None:
+    def __init__(self, directory: Path, devices: int, minutes: int, ports: int = PORTS,
+                 days: int = 0) -> None:  # fmt: skip
         """Open a network, and fill it first when the directory is new.
 
         Args:
@@ -65,6 +67,7 @@ class Network:
             devices: How many devices a new network has.
             minutes: Minutes of telemetry of a new network, and of the kept one.
             ports: Ports of each device of a large new network.
+            days: Days with a few polls before those minutes, for a new network.
 
         Returns:
             None
@@ -75,19 +78,21 @@ class Network:
         kept = directory / _TOPOLOGY
         if kept.exists():
             self.topology = load_topology(kept)
-            self._store = SqliteTelemetryStore(directory / TELEMETRY_FILE)
-            telemetry = sqlite_telemetry_factory(self._store)
+            self.store = SqliteTelemetryStore(directory / TELEMETRY_FILE)
+            telemetry = sqlite_telemetry_factory(self.store)
             self._inventory = SqliteMetadataStore(directory / METADATA_FILE)
         else:
             directory.mkdir(parents=True)
             self.topology = (build_topology(21) if devices == MVP_DEVICES
                              else large_topology(devices, ports))  # fmt: skip
-            self._store, telemetry = open_store(directory)
+            self.store, telemetry = open_store(directory)
             self._inventory = page_metadata(self.topology, directory)
-            load_minutes(SqliteTelemetry(self._store), self.topology, minutes, STAGED)
-            usual_figures(self._store, START + timedelta(minutes=minutes))
+            backend = SqliteTelemetry(self.store)
+            answering = load_past(backend, self.topology, days) if days else self.topology
+            load_minutes(backend, answering, minutes, STAGED)
+            usual_figures(self.store, START + timedelta(minutes=minutes))
             save_topology(self.topology, kept)
-        clock = ManualClock(START + timedelta(minutes=minutes))
+        self.clock = clock = ManualClock(START + timedelta(minutes=minutes))
         self.metadata = sqlite_uow_factory(self._inventory)
         self.overview = OverviewQueries(self.metadata, telemetry, QuerySettings(timezone="UTC"),
                                         clock)  # fmt: skip
@@ -121,17 +126,19 @@ class Network:
             None
         """
         self._inventory.close()
-        self._store.close()
+        self.store.close()
 
 
-def arguments(about: str) -> argparse.Namespace:
+def arguments(about: str, **more: type) -> argparse.Namespace:
     """Read the arguments that the benchmarks share.
 
     Args:
         about: What the benchmark times.
+        **more: Options of one benchmark alone, by name, with the type of the value.
 
     Returns:
-        argparse.Namespace: ``directory``, ``devices``, ``ports``, ``minutes`` and ``runs``.
+        argparse.Namespace: ``directory``, ``devices``, ``ports``, ``days``, ``minutes`` and
+        ``runs``.
 
     Raises:
         SystemExit: If an argument is not valid.
@@ -140,8 +147,11 @@ def arguments(about: str) -> argparse.Namespace:
     parser.add_argument("directory", type=Path, help="a new directory, or one that a run left")
     parser.add_argument("--devices", type=int, default=MVP_DEVICES)
     parser.add_argument("--ports", type=int, default=PORTS, help="of each device, over 100")
+    parser.add_argument("--days", type=int, default=0, help="before the minutes, 4 polls each")
     parser.add_argument("--minutes", type=int, default=17)
     parser.add_argument("--runs", type=int, default=10)
+    for name, kind in more.items():
+        parser.add_argument(f"--{name}", type=kind)
     return parser.parse_args()
 
 

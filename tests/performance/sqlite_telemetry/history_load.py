@@ -19,6 +19,7 @@ Example:
 
 import json
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import timedelta
 from itertools import batched
 from pathlib import Path
@@ -45,6 +46,10 @@ from vakr.ports.telemetry import TelemetryBackend
 BUCKET = timedelta(seconds=ROLLUP_BUCKET_SECONDS)
 WRITE_ROWS = 20_000
 """Rows of one write: a minute of a large network is more than one batch may hold."""
+POLLS_A_DAY = 4
+"""Polls of each day before ``START`` in ``load_past``."""
+SILENT_EACH = 10
+"""One device in so many falls silent in ``load_past``."""
 
 
 def metadata_for(topo: Topology) -> MetadataUnitOfWorkFactory:
@@ -123,6 +128,38 @@ def load_minutes(backend: SqliteTelemetry, topo: Topology, minutes: int, staged:
             last = minutes - staged + 2 if staged else m + 4  # a move leaves the last 2 minutes
             backend.maintain(START + timedelta(minutes=max(min(m + 4, last), 0)))
     return rows
+
+
+def load_past(backend: SqliteTelemetry, topo: Topology, days: int) -> Topology:
+    """Write some days before ``START`` with a few polls each, and let some devices fall silent.
+
+    A read of the newest samples finds the ports of a silent device in the table of its last
+    day alone, so it asks every later table first. What counts for that is the number of the
+    tables, not of the polls in them.
+
+    Args:
+        backend: The adapter.
+        topo: The topology.
+        days: Days before ``START``; one device in ten fell silent on one of them.
+
+    Returns:
+        Topology: The devices that still answer at ``START``, with their interfaces.
+
+    Raises:
+        None
+    """
+    gen = Generator(topo, 22)
+    last = {d: n // SILENT_EACH % days for n, d in enumerate(topo.devices) if n % SILENT_EACH == 7}
+    for day in range(days, 0, -1):
+        for poll in range(POLLS_A_DAY):
+            minute = poll * (1440 // POLLS_A_DAY) - day * 1440
+            seen = (o for o in gen.minute(minute)
+                    if day > last.get(getattr(o, "device_id", None), 0))  # fmt: skip
+            for part in batched(seen, WRITE_ROWS, strict=False):
+                backend.writer.write_batch(new_id(BatchId), part)
+        backend.maintain(START - timedelta(days=day - 1))
+    return replace(topo, devices=tuple(d for d in topo.devices if d not in last),
+                   interfaces=tuple(i for i in topo.interfaces if i[1] not in last))  # fmt: skip
 
 
 def rollup_days(backend: TelemetryBackend, iface: InterfaceId, col: CollectorId, days: int) -> int:

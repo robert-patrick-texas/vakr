@@ -87,7 +87,21 @@ function wideValues(current: Record<string, object>, word: Word): void {
 }
 
 /**
- * Give every device of an answer a long name, and every third row the widest values there are.
+ * Give a row a use too small for a number, whose words are wider than any number (E.73 #1).
+ *
+ * @param current - The row's current values, changed in place.
+ */
+function smallUse(current: Record<string, object>): void {
+	for (const name of ['in_util', 'out_util']) {
+		const reading = current[name] as Reading | undefined;
+		if (reading && reading.value !== null)
+			current[name] = { ...reading, text: 'under 0.1% (stale)', value: 0.04, stale: true };
+	}
+}
+
+/**
+ * Give every device of an answer a long name, every third row the widest values there are, and the
+ * row after it a use too small for a number.
  *
  * @param part - The answer, or a part of it, changed in place.
  * @param word - The state of the ports in those rows.
@@ -100,6 +114,7 @@ function widen(part: unknown, word: Word, name: string, place = 0): void {
 		const row = part as Part;
 		if (row.ref?.device) row.ref.device = name;
 		if (row.ref && row.current && place % 3 === 0) wideValues(row.current, word);
+		if (row.ref && row.current && place % 3 === 1) smallUse(row.current);
 		if (row.address && row.status) {
 			row.name = name;
 			if (place === 0)

@@ -16,6 +16,8 @@
  */
 
 const DASH = '—';
+/** `under 0.1%`, with a space that does not break: a narrow column keeps it on one line. */
+const UNDER_A_TENTH = 'under\xa00.1%';
 const PREFIXES = [
 	[1e12, 'Tb/s'],
 	[1e9, 'Gb/s'],
@@ -65,7 +67,7 @@ export function percent(
 	digits: (value: number) => string = threeDigits
 ): string {
 	if (pct === null || pct === undefined || !Number.isFinite(pct)) return DASH;
-	return pct > 0 && pct < 0.1 ? 'under 0.1%' : `${digits(pct)}%`;
+	return pct > 0 && pct < 0.1 ? UNDER_A_TENTH : `${digits(pct)}%`;
 }
 
 /**

@@ -2,7 +2,8 @@
  * The lists on a laptop (UI-011, 12.3, 12.5, Appendix E.59), beside what `laptop.spec.ts` checks of
  * every page: no table scrolls sideways at 1265 px in any theme, or with the hardware of devices; the
  * first row stands at most 220 px from the top at 1351 x 640; a port that is down makes its row no
- * higher; and one row of filters stands over the list.
+ * higher; and one row of filters stands over the list. A use "under 0.1%" is among the wide values
+ * (E.73 #1).
  *
  * The seed's names are short, so `wide-rows.ts` gives the devices longer ones in the answers.
  * `wall-lists.spec.ts` has the kiosk displays.

@@ -44,7 +44,7 @@ describe('E.54 #5: a rate has three digits once it is rounded, as in the API', (
 describe('E.73 #1: a share above 0 never reads as 0', () => {
 	it('says "under 0.1%" below a tenth, in the words of the API', () => {
 		for (const write of [percent, usePercent]) {
-			expect([0.00097, 0.04, 0.0999].map((n) => write(n))).toEqual(Array(3).fill('under 0.1%'));
+			expect([0.00097, 0.04, 0.0999].map((n) => write(n))).toEqual(Array(3).fill('under\xa00.1%'));
 			expect([null, undefined, Number.NaN].map((n) => write(n))).toEqual(['—', '—', '—']);
 		}
 		expect([0, 0.1, 5.25, 42.123].map((n) => percent(n))).toEqual([

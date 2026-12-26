@@ -7160,6 +7160,8 @@ export interface components {
          *         truncated: True when a kind had more matches than shown, or the
          *             inventory was larger than one index reads.
          *         generated_at: When the view was computed (UTC).
+         *         partial: True when the inventory was larger than one index reads, so that
+         *             the totals count only what was read.
          */
         SearchView: {
             /**
@@ -7169,6 +7171,11 @@ export interface components {
             generated_at: string;
             /** Hits */
             hits: components["schemas"]["SearchHit"][];
+            /**
+             * Partial
+             * @default false
+             */
+            partial: boolean;
             /** Text */
             text: string;
             /** Totals */

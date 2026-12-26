@@ -172,6 +172,8 @@ class SearchView:
         truncated: True when a kind had more matches than shown, or the
             inventory was larger than one index reads.
         generated_at: When the view was computed (UTC).
+        partial: True when the inventory was larger than one index reads, so that
+            the totals count only what was read.
     """
 
     text: str
@@ -179,3 +181,4 @@ class SearchView:
     totals: tuple[tuple[str, int], ...]
     truncated: bool
     generated_at: datetime
+    partial: bool = False

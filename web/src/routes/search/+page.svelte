@@ -16,7 +16,7 @@ record is found too, for its history, and is marked (E.73 #5).
 	import { createQuery } from '@tanstack/svelte-query';
 	import { announce } from '#lib/a11y/announce.svelte.ts';
 	import type { SearchHit } from '#lib/api/types.ts';
-	import { foundText } from '#lib/format/found.ts';
+	import { foundText, noneText } from '#lib/format/found.ts';
 	import { deviceHref, devicesHref, interfaceHref, interfacesHref, siteHref } from '#lib/links.ts';
 	import { searchQuery } from '#lib/query/reads-catalog.ts';
 	import { pageState } from '#lib/state/page-state.ts';
@@ -99,7 +99,7 @@ record is found too, for its history, and is marked (E.73 #5).
 	<button type="submit">Search</button>
 </form>
 {#if q}
-	<PageStatus state={shown} label="Results" emptyText="Nothing matches “{q}”.">
+	<PageStatus state={shown} label="Results" emptyText={noneText(q, query.data?.partial)}>
 		{#snippet children(d)}
 			<p class="muted">
 				{foundText(d)}

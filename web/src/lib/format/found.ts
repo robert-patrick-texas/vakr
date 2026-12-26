@@ -11,12 +11,16 @@
 import type { SearchHit } from '#lib/api/types.ts';
 import { some } from './counts.ts';
 
+/** Said whenever the search did not read all: a count, or none, is then not the last word. */
+const MISSING = ' vakr holds more records than a search reads, so some may be missing.';
+
 /** The parts of a search's answer that the words need. */
 export interface Found {
 	hits: Pick<SearchHit, 'kind'>[];
 	/** Pairs of a kind and its number of matches. */
 	totals: (string | number)[][];
-	truncated: boolean;
+	/** The search did not read the whole inventory. */
+	partial: boolean;
 }
 
 /**
@@ -26,17 +30,23 @@ export interface Found {
  * @returns One or two sentences. A kind without a match is left out.
  */
 export function foundText(found: Found): string {
-	let cut = false;
 	const parts = found.totals
 		.map(([kind, n]) => [String(kind), Number(n)] as const)
 		.filter(([, n]) => n > 0)
 		.map(([kind, n]) => {
 			const shown = found.hits.filter((hit) => hit.kind === kind).length;
 			if (shown >= n) return some(n, kind);
-			cut = true;
 			return `${some(n, kind)} (the first ${shown} are shown)`;
 		});
-	// Cut, but no kind has more than the page shows: the search itself did not read everything.
-	const unread = found.truncated && !cut;
-	return `${parts.join(', ')}.${unread ? ' vakr holds more records than a search reads, so some may be missing.' : ''}`;
+	return `${parts.join(', ')}.${found.partial ? MISSING : ''}`;
 }
+
+/**
+ * Say that nothing matches.
+ *
+ * @param q - The text of the search.
+ * @param partial - The search did not read the whole inventory.
+ * @returns One or two sentences.
+ */
+export const noneText = (q: string, partial = false): string =>
+	`Nothing matches “${q}”.${partial ? MISSING : ''}`;

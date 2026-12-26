@@ -207,7 +207,8 @@ def _named[R: Tag | Group](
 def _carriers(index: CatalogIndex, needle: str) -> list[SearchHit]:
     """Match carrier names from interface annotations, once per carrier whatever its case.
 
-    A hit counts the interfaces that the list behind it shows, so none that is retired.
+    A hit counts the interfaces that the list behind it shows: those in use, or, where each one
+    is retired, the retired ones, which the page's link then asks for (E.73 #5).
 
     Args:
         index: The inventory.
@@ -226,9 +227,9 @@ def _carriers(index: CatalogIndex, needle: str) -> list[SearchHit]:
             found.setdefault(name.casefold(), (name, []))[1].append(i)
     hits = []
     for name, all_of_it in sorted(found.values(), key=lambda kv: natural_key(kv[0])):
-        live = counted(sum(not retired(index, i) for i in all_of_it), "interface")
-        gone = all(retired(index, i) for i in all_of_it)
-        hits.append(SearchHit(SearchKind.CARRIER, None, name, live, "carrier", retired=gone))
+        live = sum(not retired(index, i) for i in all_of_it)
+        shown = counted(live or len(all_of_it), "interface" if live else "retired interface")
+        hits.append(SearchHit(SearchKind.CARRIER, None, name, shown, "carrier", retired=not live))
     return hits
 
 
@@ -249,7 +250,7 @@ def search_index(index: CatalogIndex, text: str, per_kind: int, now: datetime) -
     """
     needle = text.strip().casefold()
     if not needle:
-        return SearchView("", (), (), index.truncated, now)
+        return SearchView("", (), (), index.truncated, now, index.truncated)
     interfaces, circuits = _interfaces(index, needle)
     regions, sites = find_places(index, needle)
     by_kind = {
@@ -269,4 +270,4 @@ def search_index(index: CatalogIndex, text: str, per_kind: int, now: datetime) -
     hits = tuple(h for kind in ORDER for h in by_kind[kind][:per_kind])
     totals = tuple((kind.value, len(by_kind[kind])) for kind in ORDER)
     cut = index.truncated or any(len(by_kind[k]) > per_kind for k in ORDER)
-    return SearchView(needle, hits, totals, cut, now)
+    return SearchView(needle, hits, totals, cut, now, index.truncated)

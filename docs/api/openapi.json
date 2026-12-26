@@ -11320,7 +11320,7 @@
         "type": "string"
       },
       "SearchView": {
-        "description": "Global search results, grouped by kind in a fixed order (12.1).\n\nAttributes:\n    text: The normalised search text.\n    hits: Hits, devices first, then interfaces, regions, sites, carriers,\n        circuits, tags, groups.\n    totals: ``(kind, matches)`` per kind, before the per-kind cap.\n    truncated: True when a kind had more matches than shown, or the\n        inventory was larger than one index reads.\n    generated_at: When the view was computed (UTC).",
+        "description": "Global search results, grouped by kind in a fixed order (12.1).\n\nAttributes:\n    text: The normalised search text.\n    hits: Hits, devices first, then interfaces, regions, sites, carriers,\n        circuits, tags, groups.\n    totals: ``(kind, matches)`` per kind, before the per-kind cap.\n    truncated: True when a kind had more matches than shown, or the\n        inventory was larger than one index reads.\n    generated_at: When the view was computed (UTC).\n    partial: True when the inventory was larger than one index reads, so that\n        the totals count only what was read.",
         "properties": {
           "generated_at": {
             "format": "date-time",
@@ -11333,6 +11333,11 @@
             },
             "title": "Hits",
             "type": "array"
+          },
+          "partial": {
+            "default": false,
+            "title": "Partial",
+            "type": "boolean"
           },
           "text": {
             "title": "Text",

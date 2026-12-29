@@ -8,9 +8,8 @@ than the screen, or push the table past the page's edge, where the reader finds
 the scrollbar only at the table's end. This module finds those tables in the
 parsed page and writes each as one column: a row for each item, the item's name
 first, its short facts beside the name, and its long text below. A wide table
-of short figures keeps its columns, which readers compare, and gets smaller
-type. Every other table stays as it was. The Markdown is never changed. Like
-the rest of md2html it imports nothing from the project that vendors it.
+of short figures keeps its columns, in smaller type. The Markdown stays as it
+is. Like the rest of md2html it imports nothing from the project around it.
 
 Dependencies:
     markdown-it-py: The token stream that ``md2html_render.py`` parsed.
@@ -168,8 +167,8 @@ def longest_word(cell: Token) -> int:
 def fit_tables(tokens: list[Token]) -> None:
     """Change a page's crowded tables, in place, so that the page can show them.
 
-    Tables on one page with the same column names are treated alike, so that a
-    page of one table for each topic reads the same from top to bottom.
+    Tables on one page with the same column names are treated alike. A table that
+    the author wrote as one column only gets the same look.
 
     Args:
         tokens (list[Token]): The page's block tokens, after its links are
@@ -182,14 +181,16 @@ def fit_tables(tokens: list[Token]) -> None:
         None.
     """
     tables = find_tables(tokens)
-    crowded = {names(table) for table in tables if is_crowded(table)}
+    crowded = {names(table) for table in tables if len(table.rows[0]) > 1 and is_crowded(table)}
     # From the last to the first, so that the places of the others stay true.
     for table in reversed(tables):
         alike = [row for other in tables if names(other) == names(table) for row in other.rows]
         widest = [
             max(len(cell_text(cell)) for cell in column) for column in zip(*alike, strict=True)
         ]
-        if names(table) not in crowded:
+        if len(table.rows[0]) == 1:
+            tokens[table.start].attrJoin("class", "items")
+        elif names(table) not in crowded:
             keep_ids_whole(tokens, table)
         elif max(widest) <= FIGURE_CHARS:
             tokens[table.start].attrJoin("class", "figures")

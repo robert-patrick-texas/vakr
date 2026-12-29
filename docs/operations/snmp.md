@@ -131,32 +131,32 @@ capability_reprobe_interval = "7d"    # retry counters a device said it lacks
 
 These are the standard objects of blueprint 9.4, from SNMPv2-MIB (RFC 3418), IF-MIB (RFC 2863), and IP-MIB (RFC 4293). "Fixture" names the interfaces of the simulated fleet (`tests/simulators/snmp/ports.py`) that exercise each case.
 
-| Object | OID | Type and units | Stage | Fallback and notes | Fixture |
-|---|---|---|---|---|---|
-| `sysDescr.0` | 1.3.6.1.2.1.1.1.0 | DisplayString | Discovery | Multi-line on IOS XE; the first line is shown | all devices |
-| `sysObjectID.0` | 1.3.6.1.2.1.1.2.0 | OID | Discovery | Platform hint | routers, switches |
-| `sysUpTime.0` | 1.3.6.1.2.1.1.3.0 | TimeTicks (0.01 s) | Discovery, Stage 1 | Agent uptime; wraps at 2^32 (497 days); continuity per E.5 | all devices; agent restart |
-| `sysContact.0`, `sysName.0`, `sysLocation.0` | 1.3.6.1.2.1.1.4.0, .5.0, .6.0 | DisplayString | Discovery | Display only | all devices |
-| `ifDescr` | 1.3.6.1.2.1.2.2.1.2 | DisplayString | Discovery | Identity evidence | all |
-| `ifType` | 1.3.6.1.2.1.2.2.1.3 | IANAifType | Discovery | Decides "physical": ports yes; loopback, SVI, tunnel, subinterface, LAG no; others unknown | `Null0` (unknown), `Gi0/0/0.100` |
-| `ifMtu` | 1.3.6.1.2.1.2.2.1.4 | Integer (octets) | Discovery | | `Tunnel10` (9976) |
-| `ifSpeed` | 1.3.6.1.2.1.2.2.1.5 | Gauge32 (b/s) | Discovery | 4294967295 means saturated; used below 20 Mb/s | `Te0/1/0`; tunnels at 100 kb/s |
-| `ifPhysAddress` | 1.3.6.1.2.1.2.2.1.6 | octets | Discovery | Empty on logical interfaces; SVIs share the chassis MAC | switch `VlanN` |
-| `ifAdminStatus`, `ifOperStatus` | 1.3.6.1.2.1.2.2.1.7, .8 | enum | Discovery, Stage 1 | Only up/up interfaces go to Stage 2; unknown is not up | `Gi0/0/3` (down/down), `Te0/1/2` (notPresent) |
-| `ifLastChange` | 1.3.6.1.2.1.2.2.1.9 | TimeTicks | Discovery | State context | all |
-| `ifInOctets`, `ifOutOctets` | 1.3.6.1.2.1.2.2.1.10, .16 | Counter32 (octets) | Stage 2 | Used only where HC counters are missing; wraps per E.4 | `Tunnel20` |
-| `ifInUcastPkts`, `ifOutUcastPkts` | 1.3.6.1.2.1.2.2.1.11, .17 | Counter32 | Stage 2 | 32-bit packet component | `Tunnel20` |
-| `ifInErrors`, `ifOutErrors` | 1.3.6.1.2.1.2.2.1.14, .20 | Counter32 | Stage 2 | 32-bit only, even on HC interfaces | router `Gi0/0/0` (rising) |
-| `ifInDiscards`, `ifOutDiscards` | 1.3.6.1.2.1.2.2.1.13, .19 | Counter32 | Stage 2 | Dropped packets, 32-bit only. Each counter that a device lacks is learned by itself and reads "not supported", never 0 (E.57) | router `Gi0/0/0` (output drops rising) |
-| `ifName` | 1.3.6.1.2.1.31.1.1.1.1 | DisplayString | Discovery | Display and identity | all |
-| `ifIn/OutMulticastPkts`, `ifIn/OutBroadcastPkts` | 1.3.6.1.2.1.31.1.1.1.2 to .5 | Counter32 | Stage 2 | 32-bit packet components | `Tunnel20` |
-| `ifHCInOctets`, `ifHCOutOctets` | 1.3.6.1.2.1.31.1.1.1.6, .10 | Counter64 (octets) | Discovery probe, Stage 2 | Preferred; absence is learned and 32-bit is used | all but `Tunnel20` |
-| `ifHCIn/Out{Ucast,Multicast,Broadcast}Pkts` | 1.3.6.1.2.1.31.1.1.1.7 to .9, .11 to .13 | Counter64 | Stage 2 | Summed into one total per direction and not stored separately (ADR-006); a missing component leaves the total missing | all HC interfaces |
-| `ifHighSpeed` | 1.3.6.1.2.1.31.1.1.1.15 | Gauge32 (Mb/s) | Discovery | Preferred speed source | `Te0/1/0` (10000) |
-| `ifAlias` | 1.3.6.1.2.1.31.1.1.1.18 | DisplayString | Discovery | Description keywords (META-012); see `ifalias long` above | router `Gi0/0/0` (ISP), `Gi0/0/1` (UPLINK) |
-| `ifCounterDiscontinuityTime` | 1.3.6.1.2.1.31.1.1.1.19 | TimeTicks | Discovery probe, Stage 2 | A change invalidates that interface's rate baseline | router `Gi0/0/1` only |
-| `ipAddressIfIndex`, `ipAddressType`, `ipAddressPrefix` | 1.3.6.1.2.1.4.34.1.3, .4, .5 | Integer, enum, OID | Discovery | IPv4 and IPv6; prefix length from the pointer into `ipAddressPrefixTable` (1.3.6.1.2.1.4.32); broadcast rows ignored | router `Gi0/0/0` (one IPv4, two IPv6) |
-| `ipAdEntIfIndex`, `ipAdEntNetMask` | 1.3.6.1.2.1.4.20.1.2, .3 | Integer, IpAddress | Discovery | IPv4 fallback when `ipAddressTable` has no IPv4 | `rtr-sim-009` (legacy variant) |
+| Object · OID · Type and units · Stage · Fallback and notes · Fixture |
+|---|
+| **`sysDescr.0`** · **OID:** 1.3.6.1.2.1.1.1.0 · **Type and units:** DisplayString · **Stage:** Discovery · **Fixture:** all devices<br>Multi-line on IOS XE; the first line is shown |
+| **`sysObjectID.0`** · **OID:** 1.3.6.1.2.1.1.2.0 · **Type and units:** OID · **Stage:** Discovery · **Fixture:** routers, switches<br>Platform hint |
+| **`sysUpTime.0`** · **OID:** 1.3.6.1.2.1.1.3.0 · **Type and units:** TimeTicks (0.01 s) · **Stage:** Discovery, Stage 1 · **Fixture:** all devices; agent restart<br>Agent uptime; wraps at 2^32 (497 days); continuity per E.5 |
+| **`sysContact.0`, `sysName.0`, `sysLocation.0`** · **OID:** 1.3.6.1.2.1.1.4.0, .5.0, .6.0 · **Type and units:** DisplayString · **Stage:** Discovery · **Fixture:** all devices<br>Display only |
+| **`ifDescr`** · **OID:** 1.3.6.1.2.1.2.2.1.2 · **Type and units:** DisplayString · **Stage:** Discovery · **Fixture:** all<br>Identity evidence |
+| **`ifType`** · **OID:** 1.3.6.1.2.1.2.2.1.3 · **Type and units:** IANAifType · **Stage:** Discovery · **Fixture:** `Null0` (unknown), `Gi0/0/0.100`<br>Decides "physical": ports yes; loopback, SVI, tunnel, subinterface, LAG no; others unknown |
+| **`ifMtu`** · **OID:** 1.3.6.1.2.1.2.2.1.4 · **Type and units:** Integer (octets) · **Stage:** Discovery · **Fixture:** `Tunnel10` (9976) |
+| **`ifSpeed`** · **OID:** 1.3.6.1.2.1.2.2.1.5 · **Type and units:** Gauge32 (b/s) · **Stage:** Discovery · **Fixture:** `Te0/1/0`; tunnels at 100 kb/s<br>4294967295 means saturated; used below 20 Mb/s |
+| **`ifPhysAddress`** · **OID:** 1.3.6.1.2.1.2.2.1.6 · **Type and units:** octets · **Stage:** Discovery · **Fixture:** switch `VlanN`<br>Empty on logical interfaces; SVIs share the chassis MAC |
+| **`ifAdminStatus`, `ifOperStatus`** · **OID:** 1.3.6.1.2.1.2.2.1.7, .8 · **Type and units:** enum · **Stage:** Discovery, Stage 1 · **Fixture:** `Gi0/0/3` (down/down), `Te0/1/2` (notPresent)<br>Only up/up interfaces go to Stage 2; unknown is not up |
+| **`ifLastChange`** · **OID:** 1.3.6.1.2.1.2.2.1.9 · **Type and units:** TimeTicks · **Stage:** Discovery · **Fixture:** all<br>State context |
+| **`ifInOctets`, `ifOutOctets`** · **OID:** 1.3.6.1.2.1.2.2.1.10, .16 · **Type and units:** Counter32 (octets) · **Stage:** Stage 2 · **Fixture:** `Tunnel20`<br>Used only where HC counters are missing; wraps per E.4 |
+| **`ifInUcastPkts`, `ifOutUcastPkts`** · **OID:** 1.3.6.1.2.1.2.2.1.11, .17 · **Type and units:** Counter32 · **Stage:** Stage 2 · **Fixture:** `Tunnel20`<br>32-bit packet component |
+| **`ifInErrors`, `ifOutErrors`** · **OID:** 1.3.6.1.2.1.2.2.1.14, .20 · **Type and units:** Counter32 · **Stage:** Stage 2 · **Fixture:** router `Gi0/0/0` (rising)<br>32-bit only, even on HC interfaces |
+| **`ifInDiscards`, `ifOutDiscards`** · **OID:** 1.3.6.1.2.1.2.2.1.13, .19 · **Type and units:** Counter32 · **Stage:** Stage 2 · **Fixture:** router `Gi0/0/0` (output drops rising)<br>Dropped packets, 32-bit only. Each counter that a device lacks is learned by itself and reads "not supported", never 0 (E.57) |
+| **`ifName`** · **OID:** 1.3.6.1.2.1.31.1.1.1.1 · **Type and units:** DisplayString · **Stage:** Discovery · **Fixture:** all<br>Display and identity |
+| **`ifIn/OutMulticastPkts`, `ifIn/OutBroadcastPkts`** · **OID:** 1.3.6.1.2.1.31.1.1.1.2 to .5 · **Type and units:** Counter32 · **Stage:** Stage 2 · **Fixture:** `Tunnel20`<br>32-bit packet components |
+| **`ifHCInOctets`, `ifHCOutOctets`** · **OID:** 1.3.6.1.2.1.31.1.1.1.6, .10 · **Type and units:** Counter64 (octets) · **Stage:** Discovery probe, Stage 2 · **Fixture:** all but `Tunnel20`<br>Preferred; absence is learned and 32-bit is used |
+| **`ifHCIn/Out{Ucast,Multicast,Broadcast}Pkts`** · **OID:** 1.3.6.1.2.1.31.1.1.1.7 to .9, .11 to .13 · **Type and units:** Counter64 · **Stage:** Stage 2 · **Fixture:** all HC interfaces<br>Summed into one total per direction and not stored separately (ADR-006); a missing component leaves the total missing |
+| **`ifHighSpeed`** · **OID:** 1.3.6.1.2.1.31.1.1.1.15 · **Type and units:** Gauge32 (Mb/s) · **Stage:** Discovery · **Fixture:** `Te0/1/0` (10000)<br>Preferred speed source |
+| **`ifAlias`** · **OID:** 1.3.6.1.2.1.31.1.1.1.18 · **Type and units:** DisplayString · **Stage:** Discovery · **Fixture:** router `Gi0/0/0` (ISP), `Gi0/0/1` (UPLINK)<br>Description keywords (META-012); see `ifalias long` above |
+| **`ifCounterDiscontinuityTime`** · **OID:** 1.3.6.1.2.1.31.1.1.1.19 · **Type and units:** TimeTicks · **Stage:** Discovery probe, Stage 2 · **Fixture:** router `Gi0/0/1` only<br>A change invalidates that interface's rate baseline |
+| **`ipAddressIfIndex`, `ipAddressType`, `ipAddressPrefix`** · **OID:** 1.3.6.1.2.1.4.34.1.3, .4, .5 · **Type and units:** Integer, enum, OID · **Stage:** Discovery · **Fixture:** router `Gi0/0/0` (one IPv4, two IPv6)<br>IPv4 and IPv6; prefix length from the pointer into `ipAddressPrefixTable` (1.3.6.1.2.1.4.32); broadcast rows ignored |
+| **`ipAdEntIfIndex`, `ipAdEntNetMask`** · **OID:** 1.3.6.1.2.1.4.20.1.2, .3 · **Type and units:** Integer, IpAddress · **Stage:** Discovery · **Fixture:** `rtr-sim-009` (legacy variant)<br>IPv4 fallback when `ipAddressTable` has no IPv4 |
 
 ## Object sets
 

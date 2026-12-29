@@ -176,6 +176,23 @@ def test_a_wide_table_of_figures_keeps_its_columns(tmp_path: Path) -> None:
     assert body.count("<td>") == 12
 
 
+def test_a_table_written_as_one_column_is_left_as_written(tmp_path: Path) -> None:
+    """DOCPUB-003: long rows of one column are never bold, and only take the look.
+
+    Args:
+        tmp_path (Path): Per-test temporary directory from pytest.
+
+    Returns:
+        None.
+
+    Raises:
+        None.
+    """
+    body = render(tmp_path, table("ID · Decision", f"**D-01** {LONG}"))
+    assert '<table class="items">' in body
+    assert "<td><strong>D-01</strong> One thing" in body
+
+
 def test_a_column_name_is_escaped(tmp_path: Path) -> None:
     """DOCPUB-003: a name used as a label is text, never markup.
 

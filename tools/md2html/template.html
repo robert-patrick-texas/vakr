@@ -96,6 +96,14 @@ pre code { font-size: 1em; }
 table { border-collapse: collapse; overflow-wrap: normal; }
 th, td { border: 1px solid var(--border); padding: .4rem .75rem; text-align: left; vertical-align: top; }
 th { font-weight: 600; }
+/* From md2html_tables.py: an ID on one line, a wide table of figures, and one item to a row. */
+td.id { white-space: nowrap; }
+.figures { font-size: .8rem; }
+.figures :is(th, td) { padding: .3rem .4rem; }
+.items { width: 100%; overflow-wrap: anywhere; }
+.items p { margin: 0; }
+.items p + p { margin-top: .4rem; }
+.fact { margin-left: 1.25rem; color: var(--muted); }
 blockquote { margin: 1rem 0; padding: 0 1rem; color: var(--muted); border-left: .25em solid var(--border); }
 img { max-width: 100%; height: auto; }
 hr { border: 0; border-top: 1px solid var(--border); margin: 2rem 0; }

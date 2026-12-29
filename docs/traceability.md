@@ -917,7 +917,7 @@ Devices and sites added, changed, and retired by hand, devices moved and retired
 | TOOLS-005 | Implemented | `tools/check-updates/check_updates.py` (`--gate`), `updates_report.py`; `tools/release/release_currency.py`, `update_check` in `tools/release/release.toml` | `test_updates_gate.py` (TOOLS-T07), `tools/release/test_release_currency.py` (TOOLS-T08) | `tools/release/README.md`, `docs/development/release.md`, ADR-036 | The gate fails on `unknown` too; `held` and `reference` pass. |
 | DOCPUB-001 | Implemented | `tools/md2html/`, `.github/workflows/pages.yml` | `tools/md2html/test_md2html.py`, `tools/md2html/test_md2html_git.py` | `tools/md2html/README.md` | Markdown files git ignores, such as private notes kept beside the tree, are not in the repository and are never rendered (`md2html_git.py`). |
 | DOCPUB-002 | Implemented | `tools/md2html/md2html_render.py` | `tools/md2html/test_md2html.py` | `tools/md2html/README.md` | Also covers QG-009 for Markdown. |
-| DOCPUB-003 | Implemented | `tools/md2html/template.html` | `test_md2html.py`, `test_md2html_nav.py` | `tools/md2html/README.md` | |
+| DOCPUB-003 | Implemented | `tools/md2html/template.html`, `tools/md2html/md2html_tables.py` | `test_md2html.py`, `test_md2html_nav.py`, `test_md2html_tables.py` | `tools/md2html/README.md` | A table too crowded for the page becomes one column, with a row for each item. |
 | DOCPUB-004 | Implemented | `tools/md2html/md2html_nav.py`, `template.html` | `tools/md2html/test_md2html_nav.py` | `tools/md2html/README.md` | |
 | QG-001 | Implemented | `Makefile` (`lint`), `pyproject.toml` | CI `gates` job | `CLAUDE.md` | |
 | QG-002 | Implemented | `Makefile` (`types`) | CI `gates` job | `CLAUDE.md` | |

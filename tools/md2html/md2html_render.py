@@ -13,6 +13,8 @@ nothing from the project that vendors it.
 Dependencies:
     markdown-it-py: CommonMark parser whose token stream lets links be
         rewritten and recorded before rendering, instead of editing HTML.
+    md2html_tables: Sibling module that lays out the tables a page is too narrow
+        to show side by side.
     mdit-py-plugins: Footnote, task-list and heading-anchor extensions from
         the same maintainers, so no Markdown syntax is parsed by hand.
 
@@ -38,6 +40,7 @@ from typing import NamedTuple
 from urllib.parse import quote, unquote, urlsplit, urlunsplit
 
 from markdown_it import MarkdownIt
+from md2html_tables import fit_tables
 from mdit_py_plugins.anchors import anchors_plugin
 from mdit_py_plugins.footnote import footnote_plugin
 from mdit_py_plugins.tasklists import tasklists_plugin
@@ -208,6 +211,7 @@ def render_page(md: MarkdownIt, rel: str, src: Path, blob: str | None) -> Page:
             if attr := REF_ATTRS.get(child.type):
                 child.attrSet(attr, resolve_ref(page, str(child.attrs[attr]), line, src, blob))
     page.title = page.title or rel
+    fit_tables(tokens)
     page.body = md.renderer.render(tokens, md.options, env)
     page.anchors = {html.unescape(a) for a in ANCHOR_ATTR.findall(page.body)}
     return page

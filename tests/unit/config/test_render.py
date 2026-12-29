@@ -139,8 +139,8 @@ def test_reference_page_lists_every_option_and_keyword() -> None:
     """
     page = project.reference_markdown()
     for option in project.catalog().options:
-        assert f"| `{option.key}` |" in page
-        assert f"| v{option.since} |" in page
+        assert f"| **`{option.key}`** · **Type:** " in page
+        assert f" · **Added in:** v{option.since}<br>" in page
     assert '| `"UPLINK"` | `"uplink"` | `"primary"` | `false` | `false` |' in page
 
 
@@ -181,5 +181,9 @@ def test_literals_and_markdown_cells_are_escaped() -> None:
     )
     page = render_markdown(catalog, "T", ["Intro."], tag_prefix="")
     assert "### Top level" in page
-    assert '| `top` | str | `"a\\|b"` | live | 1.0.0 | x \\| y |' in page
+    row = (
+        '| **`top`** · **Type:** str · **Default:** `"a\\|b"` · **Reload:** live '
+        "· **Added in:** 1.0.0<br>x \\| y |"
+    )
+    assert row in page
     assert with_field_defaults(catalog.options[0].spec, []) == []

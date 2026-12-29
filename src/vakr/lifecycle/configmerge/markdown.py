@@ -111,13 +111,15 @@ def render_markdown(
         out += [
             f"### {heading}",
             "",
-            "| Option | Type | Default | Reload | Added in | Description |",
+            "| Option · Type · Default · Reload · Added in · Description |",
         ]
-        out.append("|---|---|---|---|---|---|")
+        out.append("|---|")
+        # One cell for each option: six columns were wider than GitHub's page.
         for option in options:
             out.append(
-                f"| `{option.key}` | {_cell(type_label(option.spec))} | {_default_cell(option)} "
-                f"| {option.reload} | {tag_prefix}{option.since} | {_cell(option.description)} |"
+                f"| **`{option.key}`** · **Type:** {_cell(type_label(option.spec))} "
+                f"· **Default:** {_default_cell(option)} · **Reload:** {option.reload} "
+                f"· **Added in:** {tag_prefix}{option.since}<br>{_cell(option.description)} |"
             )
         for option in options:
             if option.spec.kind == "list[table]":

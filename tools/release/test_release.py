@@ -175,6 +175,51 @@ def test_release_tags_and_publishes_after_verification(
     assert not run_git(repo, "ls-remote", "--tags", "origin").strip()  # push was faked
 
 
+def test_a_new_key_is_refused_until_the_last_release_lists_it(
+    repo: Path,
+    run_git: Callable[..., str],
+    fake_runner: Any,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """UPD-001: the new tree and the last release must both list the key, before any tag.
+
+    Args:
+        repo: Throwaway repository on ``main``.
+        run_git: Helper that runs git in a repository.
+        fake_runner: ``FakeRunner`` class from ``conftest.py``.
+        tmp_path: Per-test temporary directory.
+        capsys: Captures the tool's report.
+
+    Returns:
+        None
+
+    Raises:
+        AssertionError: If a key that one of them lacks signs a release, or a
+            right release or a dry run without the key is refused.
+    """
+    old = trust_new_key(repo, run_git, tmp_path)
+    old_line = (repo / "signers").read_text("utf-8")
+    run_git(repo, "tag", "v1.2.2")
+    (tmp_path / "new").mkdir()
+    new = trust_new_key(repo, run_git, tmp_path / "new")
+    fake = fake_runner(repo, FAKES)
+    cfg = load_config(write_config(repo, run_git, old), repo)
+    assert release.release(cfg, fake, dry_run=False, environ={}) == 1
+    assert "a host would refuse this signature (signers)" in capsys.readouterr().out
+    with (repo / "signers").open("a", encoding="utf-8") as signers:
+        signers.write(old_line)
+    run_git(repo, "commit", "-q", "-am", "trust both keys")
+    cfg = load_config(write_config(repo, run_git, new), repo)
+    assert release.release(cfg, fake, dry_run=False, environ={}) == 1
+    assert "a host would refuse this signature (v1.2.2-signers)" in capsys.readouterr().out
+    cfg = load_config(write_config(repo, run_git, tmp_path / "absent_key"), repo)
+    assert release.release(cfg, fake, dry_run=True, environ={}) == 0
+    assert not [c for c in fake.calls if c[:2] == ["git", "tag"]]
+    cfg = load_config(write_config(repo, run_git, old), repo)
+    assert release.release(cfg, fake, dry_run=False, environ={}) == 0
+
+
 def test_failed_preflight_stops_before_build(
     repo: Path, run_git: Callable[..., str], fake_runner: Any, tmp_path: Path
 ) -> None:

@@ -18,7 +18,7 @@ to a release: it checks that the tree is clean, on the release branch, not
 yet tagged, and green in CI, and that the host has the configured build
 tools (Node and npm, ADR-035); runs the configured clean-container build;
 checksums and SSH-signs the artifacts; verifies that signature against the
-signers file the package ships; checks that every asset is there and the
+signers file the package ships and the last release's; checks that every asset is there and the
 package holds what it must (QG-011); and only then tags, pushes, and creates the
 GitHub release with notes from the changelog, checked against the
 configured layout and followed by generated lines-of-code and versions
@@ -142,17 +142,18 @@ def build_sign_verify(
     staged = artifacts.stage(artifacts.collect(cfg, version), out_dir)
     sums = artifacts.write_sha256sums(staged, out_dir)
     print(f"checksums: {sums} ({len(staged)} artifact(s))")
-    key, signers = cfg.signing_key, cfg.allowed_signers
+    key, trusted = cfg.signing_key, artifacts.trusted_signers(cfg, runner, workdir)
     if not key.is_file():
         if not dry_run:
             raise artifacts.ArtifactError(f"signing key not found: {key}")
-        key, signers = artifacts.throwaway_signer(runner, workdir, cfg.identity, cfg.namespace)
+        key, *trusted = artifacts.throwaway_signer(runner, workdir, cfg.identity, cfg.namespace)
         print(f"sign: {cfg.signing_key} absent; dry run uses a throwaway key")
     signature = artifacts.sign(runner, key, cfg.namespace, sums)
-    ok, detail = artifacts.verify(runner, signers, cfg.identity, cfg.namespace, sums)
-    print(f"verify against {signers}: {detail}")
-    if not ok:
-        raise artifacts.ArtifactError("signature does not verify against the trusted signers")
+    for signers in trusted:
+        ok, detail = artifacts.verify(runner, signers, cfg.identity, cfg.namespace, sums)
+        print(f"verify against {signers}: {detail}")
+        if not ok:
+            raise artifacts.ArtifactError(f"a host would refuse this signature ({signers.name})")
     if not _report(contents.check_contents(cfg, version, out_dir, (sums.name, signature.name))):
         raise artifacts.ArtifactError("the release's contents are incomplete (QG-011)")
     return [*staged, sums, signature]

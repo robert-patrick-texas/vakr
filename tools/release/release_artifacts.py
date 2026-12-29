@@ -209,6 +209,43 @@ def throwaway_signer(
     return key, signers
 
 
+def trusted_signers(cfg: ReleaseConfig, runner: Runner, workdir: Path) -> list[Path]:
+    """List the signers files that must all accept a release's signature.
+
+    A host checks a release against the signers its installed package brought
+    (UPD-001), not the new tree's. A key that only the new tree lists would
+    pass here, and every host would refuse the release. The last release is
+    the last final one: a host need not take release candidates.
+
+    Args:
+        cfg: Release configuration.
+        runner: Command runner in the repository.
+        workdir: Temporary directory for a copy of the last release's file.
+
+    Returns:
+        list[Path]: The tree's file, then the last release's, named after its
+        tag, when there is an earlier release and it lists a signer.
+
+    Raises:
+        ArtifactError: If this clone lacks the tags of the remote's releases.
+        OSError: If the copy cannot be written.
+        release_proc.CommandError: If the remote's tags cannot be listed.
+    """
+    signers = cfg.allowed_signers
+    find = ["git", "describe", "--tags", "--abbrev=0", "--match", "v[0-9]*", "--exclude", "*-*"]
+    last = runner.run(find, check=False).stdout.strip()
+    if not last:
+        tags = runner.run(["git", "ls-remote", "--tags", cfg.remote, "v[0-9]*"]).stdout.split()
+        if any(tag.startswith("refs/tags/") and "-" not in tag for tag in tags):
+            raise ArtifactError("no release tag in this clone: run git fetch --tags")
+        return [signers]
+    name = signers.relative_to(runner.cwd).as_posix()
+    shown = runner.run(["git", "show", f"{last}:{name}"], check=False)
+    copy = workdir / f"{last}-{signers.name}"
+    copy.write_text(shown.stdout, encoding="utf-8")
+    return [signers, copy] if signer_entries(copy) else [signers]
+
+
 def signer_entries(signers: Path) -> int:
     """Count key entries in an ``allowed_signers`` file, ignoring comments.
 

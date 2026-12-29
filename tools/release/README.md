@@ -30,7 +30,7 @@ Exit status: 0 on success (or a dry run that a real release would pass), 1 when 
 2. **Build** with `build_command`, with `VERSION_OVERRIDE` removed from its environment.
 3. **Stage** the files matching `artifacts` (required) and `optional_artifacts` into `output_dir`, and write `SHA256SUMS` in `sha256sum` format.
 4. **Sign** with `ssh-keygen -Y sign -f <signing_key> -n <namespace> SHA256SUMS`.
-5. **Verify** with `ssh-keygen -Y verify -f <allowed_signers> -I <identity> -n <namespace>`, and stop if it fails.
+5. **Verify** with `ssh-keygen -Y verify -f <allowed_signers> -I <identity> -n <namespace>`, and stop if it fails. Then do the same with the signers file of the last final release (its `v<version>` tag), when that lists a key; a clone without the tags stops here. The reason: a host checks with the signers it has installed, so it refuses a release signed with a newer key.
    Then **check the contents** of `output_dir`: every required artifact, `SHA256SUMS`, and `SHA256SUMS.sig`, and with a `[contents]` table every member the package must hold. A gap stops the release.
 6. **Notes:** write `release-notes.txt` into `output_dir`: the changelog section, and with a `[notes]` table, the lines-of-code and versions tables after it.
 7. **Publish:** `git tag --annotate`, `git push <remote> refs/tags/<tag>`, then `gh release create <tag> --verify-tag` with those notes and `--prerelease` according to the `prerelease` rule.

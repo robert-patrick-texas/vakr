@@ -24,6 +24,8 @@ Example:
 import hashlib
 import re
 import shutil
+from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -208,3 +210,39 @@ def test_signer_entries_ignores_comments(tmp_path: Path) -> None:
     assert artifacts.signer_entries(signers) == 0
     signers.write_text('# c\nr namespaces="r" ssh-ed25519 AAAA k\n', encoding="utf-8")
     assert artifacts.signer_entries(signers) == 1
+
+
+def test_trusted_signers_are_the_trees_and_the_last_releases(
+    repo: Path, run_git: Callable[..., str], tmp_path: Path
+) -> None:
+    """UPD-001: a final release's tag counts, when its file lists a key; a missing tag stops.
+
+    Args:
+        repo: Throwaway repository whose signers file is a placeholder.
+        run_git: Helper that runs git in a repository.
+        tmp_path: Directory for the copy.
+
+    Returns:
+        None
+
+    Raises:
+        AssertionError: If the wrong files, or a clone without its tags, are taken.
+    """
+    cfg = replace(config(repo), allowed_signers=repo / "signers", remote="origin")
+
+    run_git(repo, "tag", "v1.2.1-rc.1")
+    run_git(repo, "push", "-q", "--tags", "origin")
+    assert artifacts.trusted_signers(cfg, Runner(repo), tmp_path) == [cfg.allowed_signers]
+    run_git(repo, "tag", "v1.2.1")
+    assert artifacts.trusted_signers(cfg, Runner(repo), tmp_path) == [cfg.allowed_signers]
+    for tag in ("v1.2.2", "v1.2.3-rc.1", "rework"):
+        cfg.allowed_signers.write_text(f'r namespaces="r" ssh-ed25519 {tag} k\n', encoding="utf-8")
+        run_git(repo, "commit", "-q", "-am", tag)
+        run_git(repo, "tag", tag)
+    _, last = artifacts.trusted_signers(cfg, Runner(repo), tmp_path)
+    assert last.name == "v1.2.2-signers"
+    assert " v1.2.2 " in last.read_text(encoding="utf-8")
+    run_git(repo, "push", "-q", "--tags", "origin")
+    run_git(repo, "tag", "-d", "v1.2.1", "v1.2.2")
+    with pytest.raises(artifacts.ArtifactError, match="git fetch --tags"):
+        artifacts.trusted_signers(cfg, Runner(repo), tmp_path)

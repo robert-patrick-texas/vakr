@@ -21,8 +21,9 @@ Dependencies:
 Safety considerations:
     Targets are normalised and flagged when they escape SRC_DIR, so callers
     never copy files from outside it. Raw HTML in Markdown passes through
-    unchanged (markdown-it still refuses ``javascript:`` link URLs), so only
-    render documentation written by trusted authors.
+    with only its pictures resolved (markdown-it still refuses
+    ``javascript:`` link URLs), so only render documentation written by
+    trusted authors.
 
 Example:
     >>> github_slug("5.2 Mandatory persistence ports")
@@ -50,6 +51,8 @@ IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp")
 # punctuation such as "_", plus " " and "-"; every other character is dropped.
 SLUG_KEEP = ("L", "M", "Nd", "Nl", "Pc")
 REF_ATTRS = {"link_open": "href", "image": "src"}
+# The src or srcset of a raw HTML tag, which names the pictures of <img> and <source>.
+HTML_IMAGE = re.compile(r"""(\ssrc(set)?\s*=\s*)(["'])(.*?)\3""", re.IGNORECASE | re.DOTALL)
 # Rendered code escapes its quotes, so only real HTML attributes match here.
 ANCHOR_ATTR = re.compile(r'\s(?:id|name)="([^"]*)"')
 
@@ -179,6 +182,48 @@ def resolve_ref(page: Page, href: str, line: int, src: Path, blob: str | None) -
     return href if new == parts.path else urlunsplit(("", "", new, parts.query, parts.fragment))
 
 
+def resolve_html(page: Page, markup: str, line: int, src: Path, blob: str | None) -> str:
+    """Resolve the pictures that raw HTML names, as ``resolve_ref`` does for Markdown.
+
+    Documentation uses ``<img>`` for a picture's width and ``<source>`` for its
+    dark version. Without this they would neither be copied nor checked.
+
+    Args:
+        page (Page): Page being rendered; its ``refs``/``images`` grow.
+        markup (str): The raw HTML of one block or one inline tag.
+        line (int): 1-based source line on which ``markup`` starts.
+        src (Path): SRC_DIR.
+        blob (str | None): Repository file-view URL prefix ending in ``/``.
+
+    Returns:
+        str: The HTML to emit; only ``src`` and ``srcset`` values change.
+
+    Raises:
+        None.
+    """
+
+    def attribute(match: re.Match[str]) -> str:
+        """Resolve the pictures of one attribute.
+
+        Args:
+            match (re.Match[str]): What ``HTML_IMAGE`` found.
+
+        Returns:
+            str: The attribute with its resolved value.
+
+        Raises:
+            None.
+        """
+        at = line + markup.count("\n", 0, match.start(4))
+        # A srcset is a list, such as "a.png 1x, b.png 2x"; a src is one name.
+        names = match[4].split(",") if match[2] else [match[4]]
+        parts = [n.split(maxsplit=1) if match[2] else [n] for n in names if n.strip()]
+        value = ", ".join(" ".join([resolve_ref(page, p[0], at, src, blob), *p[1:]]) for p in parts)
+        return f"{match[1]}{match[3]}{value}{match[3]}"
+
+    return HTML_IMAGE.sub(attribute, markup)
+
+
 def render_page(md: MarkdownIt, rel: str, src: Path, blob: str | None) -> Page:
     """Parse one Markdown file, rewrite its local references and render it.
 
@@ -202,14 +247,18 @@ def render_page(md: MarkdownIt, rel: str, src: Path, blob: str | None) -> Page:
             words = tokens[index + 1].children or []
             text = "".join(w.content for w in words if w.type in ("text", "code_inline"))
             page.title = text.strip()
+        line = (token.map[0] if token.map else 0) + 1
+        if token.type == "html_block":
+            token.content = resolve_html(page, token.content, line, src, blob)
         if token.type != "inline":
             continue
         # Inline tokens only know their block's first line, so count breaks.
-        line = (token.map[0] if token.map else 0) + 1
         for child in token.children or []:
             line += child.type in ("softbreak", "hardbreak")
             if attr := REF_ATTRS.get(child.type):
                 child.attrSet(attr, resolve_ref(page, str(child.attrs[attr]), line, src, blob))
+            if child.type == "html_inline":
+                child.content = resolve_html(page, child.content, line, src, blob)
     page.title = page.title or rel
     fit_tables(tokens)
     page.body = md.renderer.render(tokens, md.options, env)

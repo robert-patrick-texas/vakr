@@ -48,11 +48,11 @@ md2html: broken links: 1
 - **One page per Markdown file:** `a/b.md` becomes `a/b.html`. The page `<title>` is the first H1.
 - **Directory index pages:** `README.md` also renders as `index.html` in the same directory, unless an `index.md` is there. If the root has neither, the listing below also serves as `index.html`, so the **Home** link always works.
 - **`all-docs.html`:** every page title, grouped by directory.
-- **Markdown flavor:** CommonMark plus GitHub-style tables, strikethrough, task lists (`- [ ]`), footnotes, and fenced code blocks with a `language-*` class. Raw HTML passes through unchanged, so render only documentation from authors you trust.
+- **Markdown flavor:** CommonMark plus GitHub-style tables, strikethrough, task lists (`- [ ]`), footnotes, and fenced code blocks with a `language-*` class. Raw HTML passes through, so render only documentation from authors you trust.
 - **Tables:** a table that fits keeps its columns, and an ID such as `D-01` stays on one line. A table that would scroll sideways, or that has a very tall row, becomes one column with a row for each item: the first cell as the item's name, its short cells beside the name, and its long cells below, each with its column's name. Tables with the same column names on one page are shown alike. A table that is already written as one column gets the same look. A wide table of short figures keeps its columns in smaller type. The width is estimated from the text for the column that `template.html` sets, so change `LINE_CHARS` in `md2html_tables.py` with it. On a narrower screen, a table that keeps its columns can still scroll inside its own box.
 - **Heading anchors:** every heading gets GitHub's `id`. The text is lowercased, characters other than letters, digits, spaces, hyphens and underscores are dropped, and spaces become hyphens. Repeated headings get `-1`, `-2`, and so on. A "¶" self-link appears when you hover over a heading.
 - **Links:** relative `x.md` and `x.md#frag` links become `x.html` and `x.html#frag`. Root-relative links (`/docs/x.md`) are resolved from `SRC_DIR` and made page-relative, so the site also works under a sub-path such as `/project/`. Absolute URLs, `mailto:`, and pure `#frag` links stay as they are.
-- **Images:** local PNG, JPEG, GIF, SVG, and WebP files referenced from inside `SRC_DIR` are copied to the same relative path in `OUT_DIR`.
+- **Images:** local PNG, JPEG, GIF, SVG, and WebP files referenced from inside `SRC_DIR` are copied to the same relative path in `OUT_DIR`. The `src` and `srcset` of raw HTML count too, so a picture can have a width (`<img width="600">`) or a dark version (`<picture>`).
 - **Page template:** [`template.html`](template.html) holds the page shell and all CSS inline. Nothing loads from a CDN, and no page uses JavaScript. It has a max-width text column, light and dark themes through `prefers-color-scheme`, a top bar, the page index on the left, and a footer with the release (`--release`) and "Source:".
 - **Top bar:** the site title, then **Home**, **All docs**, and, with `--repo-url`, a **GitHub** link to the repository. The link carries an inline GitHub mark (the Octicons `mark-github` icon, MIT License, GitHub Inc.) and `aria-label="GitHub repository"`. For a host whose name does not contain `github`, the link reads **Repository** and has no mark.
 - **Page index:** every page has a `<nav aria-label="All pages">` listing every published page, labelled with its first H1 or, without one, its file name:
@@ -99,7 +99,7 @@ When you bump a dependency, change the pin in `md2html.py`'s inline metadata and
 
 ## Known limitations
 
-- Links inside raw HTML (`<a href>`, `<img src>`) are neither rewritten nor checked.
+- Links inside raw HTML (`<a href>`) are neither rewritten nor checked.
 - Footer source paths are computed from the Git checkout that contains `SRC_DIR`. Without a `.git` directory they are relative to `SRC_DIR`.
 - Only lowercase `.md` files are rendered.
 - In a git work tree, Markdown files git ignores are not rendered, so private notes kept beside the tree (listed in `.gitignore`) never become pages. A tracked file always renders, and so does a new file git doesn't ignore. Outside a work tree, or without git, every file is rendered.

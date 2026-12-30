@@ -295,3 +295,64 @@ def test_page_template_and_github_features(tmp_path: Path) -> None:
         assert part in page
     assert "http://" not in page
     assert "//cdn" not in page
+
+
+def test_pictures_of_raw_html_are_copied_and_resolved(tmp_path: Path) -> None:
+    """The src and srcset of raw HTML work as a Markdown image does (DOCPUB-002).
+
+    Args:
+        tmp_path (Path): Per-test temporary directory from pytest.
+
+    Returns:
+        None.
+
+    Raises:
+        AssertionError: If a picture is not copied, or its name does not suit
+            the page.
+    """
+    names = ("dark.png", "dark2.png", "light.png", "wide one.png", "root.png")
+    files = {f"img/{name}": "x" for name in names} | {
+        "README.md": '<picture>\n  <source srcset="img/dark.png, img/dark2.png 2x">\n'
+        '  <img alt="a" src="img/light.png">\n</picture>\n\n'
+        "Inline <IMG SRC='img/wide one.png' width='9'> tag, <img src=\"https://example.com/x.png\">\n"
+        'and <img src="data:image/gif;base64,R0lGOD,x">. `<img src="shown.png">`\n\n'
+        '```html\n<img src="example.png">\n```\n',
+        "docs/a.md": '<img src="/img/root.png">\n',
+    }
+    status, out = build(tmp_path, files, "--check")
+    assert status == 0
+    assert sorted(p.name for p in (out / "img").iterdir()) == sorted(names)
+    page = (out / "index.html").read_text(encoding="utf-8")
+    assert 'srcset="img/dark.png, img/dark2.png 2x"' in page
+    assert "SRC='img/wide one.png' width='9'" in page
+    assert 'src="data:image/gif;base64,R0lGOD,x"' in page
+    assert 'src="../img/root.png"' in (out / "docs/a.html").read_text(encoding="utf-8")
+
+
+def test_check_reports_a_missing_picture_of_raw_html(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """--check names the file and line of each picture that is not there (DOCPUB-002).
+
+    Args:
+        tmp_path (Path): Per-test temporary directory from pytest.
+        capsys (pytest.CaptureFixture[str]): Captures the report.
+
+    Returns:
+        None.
+
+    Raises:
+        AssertionError: If a missing picture passes, or its line is wrong.
+    """
+    text = (
+        '# T\n\n<picture>\n<source srcset="gone.png 2x">\n<img src="../out.png">\n</picture>\n'
+        '\nSee <img src="no.png">\n'
+    )
+    status, _ = build(tmp_path, {"README.md": text}, "--check")
+    assert status == 1
+    lines = [line.split("README.md:")[1] for line in capsys.readouterr().out.splitlines()]
+    assert lines == [
+        "4: broken link -> gone.png",
+        "5: broken link -> ../out.png",
+        "8: broken link -> no.png",
+    ]

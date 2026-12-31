@@ -26,7 +26,7 @@ SNMP now stays inside one packet of the path, 1400 bytes by default, so a link t
 - **The API's hardware answer has new fields** (META-023, Appendix E.76): `maker`, `identity.software`, `identity.chassis_number`, and `vendor_type` for each entry. A missing maker can have the new reason `conflict`.
 - **The field kit takes 100,000 records a walk** in place of 50,000 (FIELD-002, Appendix E.74). A real stack of three had 17,782, so a stack of nine did not fit.
 - **The field kit gives each walk 180 seconds** in place of 60 (FIELD-009, Appendix E.16). The hardware table of a Nexus 7718 took 71 seconds on a fast path. Once `--time-budget` is used up, the kit also stops between two walks of a device, and `manifest.json` names what it did not walk.
-- **Updates** (TOOLS-002): FastAPI 0.170.8 (0.168.5), anyio 4.17.0 (4.16.0) and annotated-types 0.9.0 (0.8.0), and in the web UI Svelte 5.64.0 (5.63.0) and TanStack Svelte Query 6.4.15 (6.4.13). For the tests and the lint: httpx2 and httpcore2 2.18.4 (2.18.2), coverage 7.18.1 (7.18.0), typescript-eslint 8.79.0 (8.77.0), eslint-plugin-jsdoc 65.12.0 (65.10.3), eslint-plugin-svelte 3.25.0 (3.24.1), js-yaml 4.3.3 (4.3.2) and @redocly/openapi-core 1.34.25.
+- **Updates** (TOOLS-002): FastAPI 0.170.8 (0.168.5), anyio 4.17.0 (4.16.0) and annotated-types 0.9.0 (0.8.0), and in the web UI Svelte 5.64.0 (5.63.0), SvelteKit 3.7.1 (3.7.0) and TanStack Svelte Query 6.4.15 (6.4.13). For its build, the tests and the lint: adapter-static 4.0.3 (4.0.2), httpx2 and httpcore2 2.18.4 (2.18.2), coverage 7.18.1 (7.18.0), typescript-eslint 8.79.0 (8.77.0), eslint-plugin-jsdoc 65.12.0 (65.10.3), eslint-plugin-svelte 3.25.0 (3.24.1), js-yaml 4.3.3 (4.3.2) and @redocly/openapi-core 1.34.25.
 
 ### Fixed
 

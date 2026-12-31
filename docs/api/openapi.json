@@ -4210,7 +4210,7 @@
         "type": "object"
       },
       "DeviceRow": {
-        "description": "One line of the device list (12.3, 13.2, TUI-002, TUI-004).\n\nAttributes:\n    device_id: Device UUID.\n    name: Display name.\n    address: Poll address.\n    site: Site name, or missing; other sites may share it (E.41).\n    region: The path of the site's region, such as ``Americas > Central``, or missing.\n    tags: Tag names, sorted.\n    admin_state: Operator-set state (7.5).\n    status: Composite status across positions.\n    freshness: ``fresh``, ``stale``, or missing (TIME-005).\n    age: Age of the newest evidence.\n    observed_at: Time of the newest evidence, if any (UTC).\n    last_poll: Outcome and age of the latest poll record.\n    icmp: ICMP reachability state.\n    loss: ICMP loss percent of the latest probe group.\n    latency: Median RTT of the latest probe group.\n    snmp: SNMP state of the latest poll.\n    uptime: Management-agent uptime (``sysUpTime``).\n    collector: Position whose evidence the row shows.\n    interfaces: Active / total interfaces in inventory.\n    interval: Effective poll interval.\n    status_since: When the status it shows began (UTC), where the stored readings\n        tell; ``None``: not known (E.56).\n    positions: Every position's own verdict, in natural position order.\n    hid: The device's key in hirdir, if any (META-016).\n    operator: The label of the operator that runs it, from hirdir, if any.\n    source: The inventory source that manages it, such as ``hirdir``, if one does (META-020).\n    form: What it is made of, from hirdir, if any.\n    observed_vendor: The maker the device reports: its chassis's, or a stack's active\n        member's (ADR-038). ``None`` where the answer does not read the hardware.\n    observed_pid: The model name (PID) the device reports, likewise.\n    observed_serial_number: The serial number the device reports, likewise.\n    observed_model: The model that vakr recognizes from the catalog, by name and PID;\n        \"—\" with the reason when none fits, never hirdir's (E.49 #1).\n    observed_catalog_entry_hid: That model's catalog entry, else ``None``.\n    place: Its number in our order of its site's devices, if any (E.60).\n    key_device: It is a key device of its site (E.60).\n    kind: The type of its model, such as ``switch`` (E.60 #17, E.62 #13); ``None`` where\n        nobody knows it.",
+        "description": "One line of the device list (12.3, 13.2, TUI-002, TUI-004).\n\nAttributes:\n    device_id: Device UUID.\n    name: Display name.\n    address: Poll address.\n    site: Site name, or missing; other sites may share it (E.41).\n    region: The path of the site's region, such as ``Americas > Central``, or missing.\n    tags: Tag names, sorted.\n    admin_state: Operator-set state (7.5).\n    status: Composite status across positions.\n    freshness: ``fresh``, ``stale``, or missing (TIME-005).\n    age: Age of the newest evidence.\n    observed_at: Time of the newest evidence, if any (UTC).\n    last_poll: Outcome and age of the latest poll record.\n    icmp: ICMP reachability state.\n    loss: ICMP loss percent of the latest probe group.\n    latency: Median RTT of the latest probe group.\n    snmp: SNMP state of the latest poll.\n    uptime: Management-agent uptime (``sysUpTime``).\n    collector: Position whose evidence the row shows.\n    interfaces: Active / total interfaces in inventory.\n    interval: Effective poll interval.\n    status_since: When the status it shows began (UTC), where the stored readings\n        tell; ``None``: not known (E.56).\n    positions: Every position's own verdict, in natural position order.\n    hid: The device's key in hirdir, if any (META-016).\n    operator: The label of the operator that runs it, from hirdir, if any.\n    source: The inventory source that manages it, such as ``hirdir``, if one does (META-020).\n    form: What it is made of, from hirdir, if any.\n    observed_vendor: The maker, by the one rule: the enterprise number's name, else the\n        device's own words (E.76). ``None`` where the answer does not read the hardware.\n    observed_pid: The model name (PID) the device reports: its chassis's, or a stack's\n        active member's (ADR-038).\n    observed_serial_number: The serial number the device reports, likewise.\n    observed_model: The model that vakr recognizes from the catalog, by name and PID;\n        \"—\" with the reason when none fits, never hirdir's (E.49 #1).\n    observed_catalog_entry_hid: That model's catalog entry, else ``None``.\n    place: Its number in our order of its site's devices, if any (E.60).\n    key_device: It is a key device of its site (E.60).\n    kind: The type of its model, such as ``switch`` (E.60 #17, E.62 #13); ``None`` where\n        nobody knows it.",
         "properties": {
           "address": {
             "title": "Address",
@@ -4945,7 +4945,7 @@
         "type": "object"
       },
       "EntryOut": {
-        "description": "One chassis(3) or stack(11) entry of ENTITY-MIB's physical table.\n\nAttributes:\n    index: ``entPhysicalIndex``: where the row is now, never identity.\n    entity_class: ``chassis`` or ``stack``.\n    descr: ``entPhysicalDescr``.\n    name: ``entPhysicalName``.\n    model_name: ``entPhysicalModelName``: on Cisco, the PID.\n    serial_number: ``entPhysicalSerialNum``.\n    software_rev: ``entPhysicalSoftwareRev``.\n    hardware_rev: ``entPhysicalHardwareRev``.\n    mfg_name: ``entPhysicalMfgName``.\n    contained_in: The parent's index; 0 for none.\n    position: The position in the parent; -1 for none.\n    reasons: Why each ``null`` text field is missing.",
+        "description": "One chassis(3) or stack(11) entry of ENTITY-MIB's physical table.\n\nAttributes:\n    index: ``entPhysicalIndex``: where the row is now, never identity.\n    entity_class: ``chassis`` or ``stack``.\n    descr: ``entPhysicalDescr``.\n    name: ``entPhysicalName``.\n    model_name: ``entPhysicalModelName``: on Cisco, the PID.\n    serial_number: ``entPhysicalSerialNum``.\n    software_rev: ``entPhysicalSoftwareRev``.\n    hardware_rev: ``entPhysicalHardwareRev``.\n    mfg_name: ``entPhysicalMfgName``.\n    contained_in: The parent's index; 0 for none.\n    position: The position in the parent; -1 for none.\n    vendor_type: ``entPhysicalVendorType``: the maker's own code for the part, an OID.\n    reasons: Why each ``null`` text field is missing.",
         "properties": {
           "contained_in": {
             "anyOf": [
@@ -5056,6 +5056,17 @@
               }
             ],
             "title": "Software Rev"
+          },
+          "vendor_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor Type"
           }
         },
         "required": [
@@ -5070,6 +5081,7 @@
           "mfg_name",
           "contained_in",
           "position",
+          "vendor_type",
           "reasons"
         ],
         "title": "EntryOut",
@@ -6021,7 +6033,7 @@
         "type": "object"
       },
       "HardwareView": {
-        "description": "``GET /api/v1/devices/{uuid}/hardware``: a device's hardware, observed and declared.\n\nAttributes:\n    device_id: The device.\n    name: Its display name.\n    source: The inventory source that declares its hardware, such as ``hirdir``;\n        ``null`` when none does.\n    form: The form hirdir declares.\n    observed_form: The form the device reports.\n    system: The system group.\n    entries: The chassis and stack entries, by index.\n    members: A stack's members, by switch number; empty without the switch table.\n    stack_ports: A stack's ports, by member, then ``ifIndex``; empty without the port table.\n    identity: The observed vendor, PID and serial number.\n    model: The model that vakr recognizes from the catalog.\n    declared: hirdir's declared hardware.\n    differences: Each value declared and reported otherwise. A missing value\n        differs from nothing (E.46 #48 to #50).\n    reads: The last read of each set, by set name.\n    reasons: Why ``observed_form`` is ``null``, or why ``entries`` is empty.",
+        "description": "``GET /api/v1/devices/{uuid}/hardware``: a device's hardware, observed and declared.\n\nAttributes:\n    device_id: The device.\n    name: Its display name.\n    source: The inventory source that declares its hardware, such as ``hirdir``;\n        ``null`` when none does.\n    form: The form hirdir declares.\n    observed_form: The form the device reports.\n    system: The system group.\n    entries: The chassis and stack entries, by index.\n    members: A stack's members, by switch number; empty without the switch table.\n    stack_ports: A stack's ports, by member, then ``ifIndex``; empty without the port table.\n    identity: The observed vendor, PID, serial number and software version.\n    maker: The maker that vakr names from it.\n    model: The model that vakr recognizes from the catalog.\n    declared: hirdir's declared hardware.\n    differences: Each value declared and reported otherwise. A missing value\n        differs from nothing (E.46 #48 to #50).\n    reads: The last read of each set, by set name.\n    reasons: Why ``observed_form`` is ``null``, or why ``entries`` is empty.",
         "properties": {
           "declared": {
             "$ref": "#/components/schemas/DeclaredOut"
@@ -6057,6 +6069,9 @@
           },
           "identity": {
             "$ref": "#/components/schemas/IdentityOut"
+          },
+          "maker": {
+            "$ref": "#/components/schemas/MakerOut"
           },
           "members": {
             "items": {
@@ -6125,6 +6140,7 @@
           "members",
           "stack_ports",
           "identity",
+          "maker",
           "model",
           "declared",
           "differences",
@@ -6569,8 +6585,19 @@
         "type": "object"
       },
       "IdentityOut": {
-        "description": "What the device says it is: from its chassis, or a stack's active member.\n\nAttributes:\n    vendor: The maker's name (``entPhysicalMfgName``).\n    pid: The model name (``entPhysicalModelName``).\n    serial_number: The serial number (``entPhysicalSerialNum``).\n    enterprise_number: The arc after ``1.3.6.1.4.1.`` in ``sysObjectID``.\n    reasons: Why each ``null`` field is missing.",
+        "description": "What the device says it is: from its chassis, or a stack's active member.\n\nAttributes:\n    vendor: The maker's name in the device's own words (``entPhysicalMfgName``).\n    pid: The model name (``entPhysicalModelName``).\n    serial_number: The serial number (``entPhysicalSerialNum``).\n    enterprise_number: The arc after ``1.3.6.1.4.1.`` in ``sysObjectID``.\n    chassis_number: The same arc in the chassis' ``entPhysicalVendorType``.\n    software: The software version in ``sysDescr``, else ``entPhysicalSoftwareRev``.\n    reasons: Why each ``null`` field is missing.",
         "properties": {
+          "chassis_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chassis Number"
+          },
           "enterprise_number": {
             "anyOf": [
               {
@@ -6607,6 +6634,17 @@
             ],
             "title": "Serial Number"
           },
+          "software": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Software"
+          },
           "vendor": {
             "anyOf": [
               {
@@ -6624,6 +6662,8 @@
           "pid",
           "serial_number",
           "enterprise_number",
+          "chassis_number",
+          "software",
           "reasons"
         ],
         "title": "IdentityOut",
@@ -8724,6 +8764,70 @@
         "title": "LoginRequest",
         "type": "object"
       },
+      "MakerOut": {
+        "description": "The maker that vakr names: one name for one maker (E.76).\n\nAttributes:\n    name: The name, from the enterprise number where it is known.\n    source: ``catalog`` or ``built_in`` for a name from the enterprise number,\n        ``device`` for the device's own words, ``model`` for the recognized model's vendor.\n    confirmed: Whether the chassis gives the same enterprise number as ``sysObjectID``.\n    note: Where the name comes from, for people, with the device's own words where\n        they differ; both numbers where they disagree.\n    reasons: Why ``name`` is ``null``: ``conflict`` where the two numbers disagree.",
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reasons": {
+            "$ref": "#/components/schemas/Reasons"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MakerSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "source",
+          "confirmed",
+          "note",
+          "reasons"
+        ],
+        "title": "MakerOut",
+        "type": "object"
+      },
+      "MakerSource": {
+        "description": "Where the name of a maker comes from.",
+        "enum": [
+          "catalog",
+          "built_in",
+          "device",
+          "model"
+        ],
+        "title": "MakerSource",
+        "type": "string"
+      },
       "ManagedByKind": {
         "description": "Which source owns a configurable record (META-008, blueprint 11.2).",
         "enum": [
@@ -8896,13 +9000,14 @@
         "type": "object"
       },
       "MissingReason": {
-        "description": "Why a value is ``None`` (DISC-008): never an empty string or a zero in its place.",
+        "description": "Why a value is ``None`` (DISC-008): never an empty string or a zero in its place.\n\n``conflict`` is for a value that vakr works out from two others which disagree (E.76).",
         "enum": [
           "not_read",
           "unsupported",
           "read_failed",
           "blank",
-          "not_found"
+          "not_found",
+          "conflict"
         ],
         "title": "MissingReason",
         "type": "string"

@@ -5,7 +5,8 @@
 # entityPhysical 1; entPhysicalTable 1; entPhysicalEntry 1: 1.3.6.1.2.1.47.1.1.1.1. Each column is
 # "entPhysicalEntry N" there. The class's values are IANAPhysicalClass: chassis(3) and stack(11).
 # Text columns are SnmpAdminString; entPhysicalSerialNum and entPhysicalModelName may be a
-# zero-length string, which ENTITY-MIB uses for "not known".
+# zero-length string, which ENTITY-MIB uses for "not known". entPhysicalVendorType is an OID; there
+# "not known" is 0.0.
 #
 # The object names are what vakr.domain.observed reads: rename none of them.
 
@@ -18,6 +19,7 @@ class = "inventory"
 rows = { column = "class", values = ["3", "11"] }
 objects = [
   { name = "descr", oid = "1.3.6.1.2.1.47.1.1.1.1.2", table = true, syntax = "text" },            # entPhysicalDescr
+  { name = "vendor_type", oid = "1.3.6.1.2.1.47.1.1.1.1.3", table = true, syntax = "oid" },       # entPhysicalVendorType
   { name = "contained_in", oid = "1.3.6.1.2.1.47.1.1.1.1.4", table = true, syntax = "integer" },  # entPhysicalContainedIn
   { name = "class", oid = "1.3.6.1.2.1.47.1.1.1.1.5", table = true, syntax = "integer" },         # entPhysicalClass
   { name = "parent_rel_pos", oid = "1.3.6.1.2.1.47.1.1.1.1.6", table = true, syntax = "integer" }, # entPhysicalParentRelPos

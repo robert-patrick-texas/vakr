@@ -6,6 +6,7 @@ the changes (E.46 #64). They are two parts of the page that open, and the first 
 differences there are (E.58 #3). The system group is in **All facts** (E.55 #18). A missing value
 shows "—" and a short reason, never an empty cell. A stack port is named by the interface that
 has its ifIndex in the last discovery, for display only, else "ifIndex N" (E.46 #65).
+The Vendor row says where the name comes from, in the server's words (E.76).
 
 Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 -->
@@ -32,7 +33,8 @@ Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 		unsupported: 'not supported',
 		read_failed: 'read failed',
 		blank: 'left blank',
-		not_found: 'not found'
+		not_found: 'not found',
+		conflict: 'two maker IDs'
 	};
 
 	const { deviceId, zone }: Props = $props();
@@ -54,7 +56,8 @@ Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 	 * Find what hirdir declares otherwise than the device reports.
 	 *
 	 * @param v - The answer.
-	 * @param field - `form`, `vendor`, `model`, `pid`, `serial_number` or `members`.
+	 * @param field - `form`, `vendor`, `model`, `pid`, `serial_number` or `members`; hirdir
+	 * declares no `software`.
 	 * @param member - The member's switch number, or `null` for the device.
 	 * @returns The declared value, or `null` when the two agree or one is missing.
 	 */
@@ -102,8 +105,7 @@ Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 		const seen = v.members.filter((m) => m.role !== 'not_member').length;
 		return [
 			['Form', v.observed_form, why(v.reasons, 'observed_form'), v.form, 'form'],
-			// Where the device names no vendor, the one that vakr recognizes stands in (E.47 #4).
-			['Vendor', i.vendor ?? v.model.vendor, why(i.reasons, 'vendor'), v.declared.vendor, 'vendor'],
+			['Vendor', v.maker.name, why(v.maker.reasons, 'name'), v.declared.vendor, 'vendor'],
 			[
 				'Model',
 				label(v.model.model_name, v.model.pid),
@@ -119,6 +121,7 @@ Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 				v.declared.serial_number,
 				'serial_number'
 			],
+			['Software', i.software, why(i.reasons, 'software'), null, 'software'],
 			[
 				'Members',
 				v.members.length ? String(seen) : null,
@@ -167,7 +170,12 @@ Example: `<DeviceHardware deviceId={id} zone="America/New_York" />`
 						{const other = $derived(field ? differs(v, field, null) : null)}
 						<tr data-row={label} class={{ differs: other !== null }}>
 							<th scope="row">{label}</th>
-							<td>{@render value(seen, reason)}</td>
+							<td>
+								{@render value(seen, reason)}
+								{#if field === 'vendor' && v.maker.note}
+									<span class="muted" data-testid="maker-note">{v.maker.note}</span>
+								{/if}
+							</td>
 							{#if v.source}<td>{@render value(said, null)}</td>{/if}
 							<td>{@render mark(other)}</td>
 						</tr>

@@ -26,7 +26,7 @@ from fieldkit_scrub import Scrubber
 from tests.simulators.snmp.hardware_dataset import CSW_SWITCH, ENT, STACK_SERIALS, hardware_records
 from tests.simulators.snmp.snmprec import Record
 
-_TYPES = {"2": "INTEGER", "66": "Gauge32"}
+_TYPES = {"2": "INTEGER", "6": "OID", "66": "Gauge32"}
 SERIAL = ".".join(map(str, (*ENT, 11))) + "."
 MAC = ".".join(map(str, (*CSW_SWITCH, 7))) + "."
 
@@ -49,7 +49,8 @@ def walk_line(record: Record) -> str:
         return f"{oid} = Hex-STRING: {' '.join(octets)}"
     if record.tag == "4":
         return f'{oid} = STRING: "{record.value}"'
-    return f"{oid} = {_TYPES[record.tag]}: {record.value}"
+    dot = "." if record.tag == "6" else ""  # net-snmp -On prints an OID with its first dot
+    return f"{oid} = {_TYPES[record.tag]}: {dot}{record.value}"
 
 
 def test_field005_a_scrubbed_stack_walk_converts_to_the_same_fixture(tmp_path: Path) -> None:

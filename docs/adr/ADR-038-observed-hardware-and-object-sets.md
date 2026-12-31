@@ -76,6 +76,8 @@ sections after it:
   2026-12-19; E.46 #11). The form is compared where hirdir records `single` or `stack`
   (E.46 #50).
 - The vendor is compared with the names of the vendor that vakr recognizes from the catalog (phase 1b, E.47 #4).
+- The maker has one name in every place, from its enterprise number, and the chassis'
+  `entPhysicalVendorType` confirms it. A set's `syntax` may be `oid` (E.76).
 - The report gives each member's role, and no observed master: the role names the master
   (E.46 #37).
 - `cisco-stackwise` matches the enterprise number 9 with the form or the observed form

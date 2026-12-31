@@ -199,6 +199,20 @@ class ModelIndex:
         self._alias = _group((a, e) for e in catalog.entries for a in {*map(fold, e.pid_aliases)})
         self._oid = _group((o, e) for e in catalog.entries for o in {*e.sys_object_ids})
 
+    def vendor_of(self, number: int) -> CatalogVendor | None:
+        """Return the vendor of an enterprise number.
+
+        Args:
+            number: The IANA Private Enterprise Number, such as 9.
+
+        Returns:
+            CatalogVendor | None: The vendor; ``None`` for none, or for two with the number.
+
+        Raises:
+            None
+        """
+        return _one(self._number.get(number, ()))
+
     def recognize(self, pid: str | None, sys_object_id: str | None) -> Recognized:
         """Recognize a device's model: by PID, then by a PID alias, then by ``sysObjectID``.
 
@@ -213,7 +227,7 @@ class ModelIndex:
             None
         """
         number = enterprise_number(sys_object_id)
-        vendor = None if number is None else _one(self._number.get(number, ()))
+        vendor = None if number is None else self.vendor_of(number)
         wanted, oid = fold(pid or ""), sys_object_id or ""
         for how, fits in (
             (MatchedBy.PID, self._pid.get(wanted, ()) if wanted else ()),

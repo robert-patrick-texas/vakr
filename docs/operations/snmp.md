@@ -178,7 +178,7 @@ These are the standard objects of blueprint 9.4, from SNMPv2-MIB (RFC 3418), IF-
 Each discovery on the primary also reads the device's object sets (ADR-038, Appendix E.46), in the same session:
 
 - **`system`**: the system group that discovery reads already. A blank value is kept as the device gave it, and shown as missing.
-- **`entity-physical`**: ENTITY-MIB's `entPhysicalTable` (RFC 6933), for every device. vakr walks the class column, keeps the chassis(3) and stack(11) rows, and reads the other columns of those rows by GET: name, description, model, serial number, maker, hardware and software revisions.
+- **`entity-physical`**: ENTITY-MIB's `entPhysicalTable` (RFC 6933), for every device. vakr walks the class column, keeps the chassis(3) and stack(11) rows, and reads the other columns of those rows by GET: name, description, model, serial number, maker, the maker's own code for the part (`entPhysicalVendorType`), hardware and software revisions.
 - **`cisco-stackwise`**: CISCO-STACKWISE-MIB, for a Cisco device (`enterprise_number` 9) whose form, declared or seen, is `stack`. vakr walks the switch numbers, reads each switch's role, state and MAC address by GET, and walks the stack ports' states. Nothing else is read unless the switch table answers.
 
 The files are in `/opt/vakr/share/defaults/objects/`, read-only. [The policy guide](policies.md#object-sets-what-vakr-reads-of-a-devices-hardware) shows how to leave a set out.

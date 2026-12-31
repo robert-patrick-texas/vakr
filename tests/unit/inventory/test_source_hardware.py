@@ -30,9 +30,10 @@ from vakr.domain.enums import DeviceForm
 from vakr.domain.errors import ValidationError
 from vakr.domain.hardware import DeclaredHardware, DeclaredMember
 from vakr.domain.inventory import Device
+from vakr.domain.maker import maker
 from vakr.domain.model_catalog import ModelIndex
-from vakr.domain.object_sets import SYSTEM_SET
-from vakr.domain.observed_identity import HARDWARE_SETS
+from vakr.domain.object_sets import ENTITY_SET, SYSTEM_SET
+from vakr.domain.observed_identity import HARDWARE_SETS, device_hardware
 from vakr.domain.set_values import ReadOutcome, SetRead, SetValue
 from vakr.domain.source import FromSource
 from vakr.inventory.source.bundle import read_bundle
@@ -342,6 +343,34 @@ def test_meta023_a_stack_row_gives_its_members(shape: str, positions: list[int])
         for n in positions]  # fmt: skip
     assert row["members_observed_at"] == stamp(SEEN_AT)
     assert "observed_pid" not in row
+
+
+def test_e76_a_name_that_vakr_works_out_is_never_sent() -> None:
+    """E.76, E.46 #38, DISC-008: a switch alone that leaves its maker blank sends no vendor.
+
+    vakr shows "Cisco" for it, from its enterprise number.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet()
+    one = joined(fleet)
+    write_sets(fleet, one, "stack3")
+    with fleet.uow() as uow:
+        stack = uow.inventory_values.sets([one.id], [ENTITY_SET])[one.id][ENTITY_SET]
+        alone = [v for v in stack.values if v.row_index in {"1", "1000"}]
+        uow.inventory_values.replace_set(stack.read, alone, source="discovery")
+        uow.commit()
+        sets_now = uow.inventory_values.sets([one.id], HARDWARE_SETS)[one.id]
+    assert maker(device_hardware(sets_now), None).name == "Cisco"
+    row = report(fleet, device(1, "r1", "192.0.2.1"))["items"][0]
+    assert (row["observed_pid"], "observed_vendor" in row) == (PID, False)
 
 
 def test_e46_a_cluster_row_gives_no_members() -> None:

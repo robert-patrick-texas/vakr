@@ -10,8 +10,11 @@ Example:
 """
 
 import asyncio
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+
+import pytest
 
 from tests.contract import contract_samples as s
 from tests.simulators.snmp.hardware_dataset import (
@@ -19,6 +22,7 @@ from tests.simulators.snmp.hardware_dataset import (
     CSW_SWITCH,
     ENT,
     PID,
+    STACK_CODE,
     STACK_SERIALS,
     hardware_records,
 )
@@ -40,7 +44,7 @@ from vakr.domain.object_sets import (
 from vakr.domain.set_changes import apply_read
 from vakr.domain.set_values import MAX_ROW_INDEX_CHARS, ReadOutcome
 from vakr.policy.object_sets_file import packaged_sets
-from vakr.ports.snmp import Oid, ValueKind, VarBind, WalkResult, parse_oid
+from vakr.ports.snmp import GetResult, Oid, ValueKind, VarBind, WalkResult, parse_oid
 
 SETS = {r.object_set.name: r.object_set for r in packaged_sets()}
 _AT = datetime(2026, 12, 1, tzinfo=UTC)
@@ -486,13 +490,14 @@ async def _read_both(session: EngineSession) -> list[SetReading]:
     return [await read_set(session, SETS[name]) for name in (ENTITY_SET, STACKWISE_SET)]
 
 
-def test_e46_a_stack_of_three_takes_eight_requests() -> None:
-    """E.46 #22: a stack of three takes 8 SNMP requests for both sets, each in one packet (E.74).
+def test_e46_a_stack_of_three_takes_nine_requests() -> None:
+    """E.46 #22: a stack of three takes 9 SNMP requests for both sets, each in one packet (E.74).
 
-    ``entity-physical``: two GETBULKs of the class column, then 36 values in
-    three GETs, since 13 texts fit in one packet. ``cisco-stackwise``: a GETBULK of the switch
-    numbers, one of the stack ports, then one GET of 9 values. Before, each of
-    the switch table's four columns took its own GETBULK.
+    ``entity-physical``: two GETBULKs of the class column, then 40 values in
+    four GETs, since 13 texts fit in one packet (36 values in three GETs before the
+    maker's code, E.76). ``cisco-stackwise``: a GETBULK of the switch numbers, one
+    of the stack ports, then one GET of 9 values. Before, each of the switch
+    table's four columns took its own GETBULK.
 
     Args:
         None
@@ -507,7 +512,7 @@ def test_e46_a_stack_of_three_takes_eight_requests() -> None:
     readings = asyncio.run(_read_both(session))
     assert [r.outcome for r in readings] == [ReadOutcome.COMPLETE] * 2
     kinds = [p.kind.value for p in session.transport.sent]
-    assert kinds == ["getbulk", "getbulk", "get", "get", "get", "getbulk", "getbulk", "get"]
+    assert kinds == ["getbulk", "getbulk", *["get"] * 4, "getbulk", "getbulk", "get"]
 
 
 def test_e46_a_column_of_another_table_is_walked_whole() -> None:
@@ -651,3 +656,72 @@ def test_e46_render_by_syntax() -> None:
     assert render(mac, Syntax.HEX) == ("00:ab:12", False)
     assert render(VarBind((1, 3, 6, 1), ValueKind.GAUGE32, 7), Syntax.GAUGE) == ("7", False)
     assert render(mac, Syntax.INTEGER) == (None, False)
+
+
+def test_e76_an_oid_is_kept_in_dotted_decimal() -> None:
+    """E.76, E.46 #4, #24: the maker's code of each kept row; another type fails its object.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    reading = asyncio.run(read_set(RecordSession(hardware_records("stack3")), SETS[ENTITY_SET]))
+    codes = _rows(reading.values, "vendor_type")
+    assert codes == {"1": "1.3.6.1.4.1.9.12.3.1.11.22"} | dict.fromkeys(
+        ("1000", "2000", "3000"), STACK_CODE
+    )
+    code = VarBind((1, 3, 6, 1), ValueKind.OBJECT_ID, parse_oid(STACK_CODE))
+    assert render(code, Syntax.OID) == (STACK_CODE, False)
+    assert render(code, Syntax.TEXT) == (None, False)
+    text = VarBind((1, 3, 6, 1), ValueKind.OCTET_STRING, STACK_CODE.encode())
+    assert render(text, Syntax.OID) == (None, False)
+
+
+@pytest.mark.parametrize(("name", "long"), [("vendor_type", True), ("descr", True),
+                                            ("contained_in", False)])  # fmt: skip
+def test_e76_a_get_of_oids_asks_for_room(
+    monkeypatch: pytest.MonkeyPatch, name: str, *, long: bool
+) -> None:
+    """E.74, E.76: an OID may be longer than a number, so its GET holds fewer rows.
+
+    Args:
+        monkeypatch: Records what each GET says of its values.
+        name: The object read beside the class.
+        long: Whether its GET must ask for the room of a text.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    said: list[bool] = []
+    real = RecordSession.get
+
+    async def noted(self: RecordSession, oids: Sequence[Oid], *, text: bool = False) -> GetResult:
+        """Note the size hint, then answer.
+
+        Args:
+            self: The session.
+            oids: The OIDs.
+            text: The hint.
+
+        Returns:
+            GetResult: The answers.
+
+        Raises:
+            None
+        """
+        said.append(text)
+        return await real(self, oids, text=text)
+
+    monkeypatch.setattr(RecordSession, "get", noted)
+    objects = tuple(o for o in SETS[ENTITY_SET].objects if o.name in ("class", name))
+    one = ObjectSet("one", objects, rows=RowFilter("class", ("3",)))
+    asyncio.run(read_set(RecordSession(hardware_records("stack3")), one))
+    assert said == [long]

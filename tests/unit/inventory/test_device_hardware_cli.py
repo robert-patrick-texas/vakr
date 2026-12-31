@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 
 from tests.contract import contract_samples as samples
-from tests.simulators.snmp.hardware_dataset import PID, STACK_SERIALS
+from tests.simulators.snmp.hardware_dataset import PID, SOFTWARE, STACK_SERIALS
 from tests.unit.query.hardware_testkit import declared_stack, store_hardware
 from vakr.adapters.sqlite.metadata import (
     METADATA_FILE,
@@ -33,6 +33,9 @@ from vakr.cli.main import main
 from vakr.domain.enums import DeviceForm
 from vakr.domain.source import HIRDIR, FromSource
 from vakr.inventory.source.render import plain
+
+NOTE = "from the SNMP ID, confirmed by the chassis"
+"""Where the maker's name comes from (E.76)."""
 
 
 @pytest.fixture
@@ -111,9 +114,11 @@ def test_meta001_hardware_prints_both_sides_and_each_difference(
     assert code == 0, text
     lines = text.splitlines()
     assert lines[:5] == ["stack1 (hirdir)", "Form: stack (hirdir: stack)",
-                         "Vendor: — (left blank) (hirdir: Cisco)", f"PID: {PID} (hirdir: {PID})",
+                         f"Vendor: Cisco (hirdir: Cisco), {NOTE}",
+                         f"PID: {PID} (hirdir: {PID})",
                          f"Serial: {STACK_SERIALS[1]} (hirdir: FOC0000Z111)"]  # fmt: skip
     assert lines[5].startswith("Model: — (not found) (hirdir: ")  # no catalog yet (E.47)
+    assert lines[6] == f"Software: {SOFTWARE}"
     assert f"  serial_number: hirdir FOC0000Z111, device {STACK_SERIALS[1]}" in lines
     assert f"  1: master, ready, {PID}, {STACK_SERIALS[1]}, yes" in lines
     ports = lines.index("Stack ports: switch, port, state")

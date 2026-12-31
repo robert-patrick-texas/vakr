@@ -15,7 +15,8 @@ Four shapes of hardware, added to a device of ``iosxe_dataset``:
 - ``none``: no ENTITY-MIB at all, as every device of ``iosxe_dataset`` is today.
 
 Values follow the shape of Cisco's ENTITY-MIB on IOS XE: the model name is the
-PID, the name is ``Switch N``, and a stack's maker name is blank. Serial
+PID, the name is ``Switch N``, and a stack's maker name is blank. Each chassis
+and the stack row have the maker's code, ``entPhysicalVendorType``, under Cisco's number. Serial
 numbers are made up (``FOC0000`` prefix) and match no real device.
 
 Dependencies:
@@ -41,12 +42,16 @@ STACK_SERIALS = {1: "FOC0000A101", 2: "FOC0000A102", 3: "FOC0000A103"}
 """The made-up serial number of each switch of the stack, by switch number."""
 ROUTER_SERIAL = "FGL0000R201"
 ROUTER_PID = "C8300-1N1S-6T"
-_SOFTWARE = "17.09.05"
+STACK_CODE = "1.3.6.1.4.1.9.12.3.1.9.127.11"
+"""entPhysicalVendorType of a Catalyst 9300's chassis (E.76)."""
+ROUTER_CODE = "1.3.6.1.4.1.9.12.3.1.3.2071"
+SOFTWARE = "17.09.05"
 _ROLES = {1: 1, 2: 4, 3: 2}  # master, standby, member
 
 
 def _entity(index: int, cls: int, parent: int, pos: int, descr: str, name: str, *,
-            model: str = "", serial: str = "", mfg: str = "") -> list[Record]:  # fmt: skip
+            model: str = "", serial: str = "", mfg: str = "",
+            code: str = "0.0") -> list[Record]:  # fmt: skip
     """Build the columns of one entPhysicalTable row that the sets read.
 
     Args:
@@ -59,6 +64,7 @@ def _entity(index: int, cls: int, parent: int, pos: int, descr: str, name: str, 
         model: entPhysicalModelName; blank for none.
         serial: entPhysicalSerialNum; blank for none.
         mfg: entPhysicalMfgName; blank for none.
+        code: entPhysicalVendorType; ``0.0`` for not known.
 
     Returns:
         list[Record]: The row's columns.
@@ -66,11 +72,11 @@ def _entity(index: int, cls: int, parent: int, pos: int, descr: str, name: str, 
     Raises:
         None
     """
-    software = _SOFTWARE if cls == 3 else ""
+    software = SOFTWARE if cls == 3 else ""
     hardware = "V02" if cls == 3 else ""
-    cols = {2: ("4", descr), 4: ("2", str(parent)), 5: ("2", str(cls)), 6: ("2", str(pos)),
-            7: ("4", name), 8: ("4", hardware), 10: ("4", software), 11: ("4", serial),
-            12: ("4", mfg), 13: ("4", model)}  # fmt: skip
+    cols = {2: ("4", descr), 3: ("6", code), 4: ("2", str(parent)), 5: ("2", str(cls)),
+            6: ("2", str(pos)), 7: ("4", name), 8: ("4", hardware), 10: ("4", software),
+            11: ("4", serial), 12: ("4", mfg), 13: ("4", model)}  # fmt: skip
     return [Record((*ENT, col, index), tag, value) for col, (tag, value) in cols.items()]
 
 
@@ -91,7 +97,7 @@ def _member(number: int, present: bool) -> list[Record]:
     rows = []
     if present:
         rows += _entity(base, 3, 1, number, PID, f"Switch {number}", model=PID,
-                        serial=STACK_SERIALS[number])  # fmt: skip
+                        serial=STACK_SERIALS[number], code=STACK_CODE)  # fmt: skip
         rows += _entity(base + 10, 6, base, 1, "Power Supply A", f"Switch {number} - PSA")
         rows += _entity(base + 20, 7, base, 2, "Fan Tray 1", f"Switch {number} - Fan 1")
         rows += _entity(base + 101, 10, base, 3, "Gigabit Ethernet",
@@ -123,11 +129,13 @@ def hardware_records(shape: str) -> list[Record]:
         return []
     if shape == "router":
         rows = _entity(1, 3, 0, -1, "Cisco C8300-1N1S-6T Chassis", "Chassis", model=ROUTER_PID,
-                       serial=ROUTER_SERIAL, mfg="Cisco Systems Inc")  # fmt: skip
+                       serial=ROUTER_SERIAL, mfg="Cisco Systems Inc", code=ROUTER_CODE)  # fmt: skip
         rows += _entity(2, 9, 1, 0, "Cisco C8300-1N1S-6T Built-In NIM", "module 0")
         rows += _entity(3, 6, 1, 1, "Cisco C8300 Power Supply", "Power Supply Module 0")
     elif shape in ("stack3", "stack_missing"):
-        rows = _entity(1, 11, 0, -1, "c93xx Stack", "c93xx Stack")
+        rows = _entity(
+            1, 11, 0, -1, "c93xx Stack", "c93xx Stack", code="1.3.6.1.4.1.9.12.3.1.11.22"
+        )
         for number in (1, 2, 3):
             rows += _member(number, present=shape == "stack3" or number != 3)
     else:

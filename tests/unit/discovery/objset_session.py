@@ -35,10 +35,11 @@ from vakr.ports.snmp import (
     VarBind,
     WalkResult,
     in_subtree,
+    parse_oid,
 )
 
 _KINDS = {"2": ValueKind.INTEGER, "66": ValueKind.GAUGE32, "4": ValueKind.OCTET_STRING,
-          "4x": ValueKind.OCTET_STRING}  # fmt: skip
+          "4x": ValueKind.OCTET_STRING, "6": ValueKind.OBJECT_ID}  # fmt: skip
 
 
 def varbind(record: Record) -> VarBind:
@@ -58,6 +59,8 @@ def varbind(record: Record) -> VarBind:
         return VarBind(record.oid, kind, bytes.fromhex(record.value))
     if kind is ValueKind.OCTET_STRING:
         return VarBind(record.oid, kind, record.value.encode())
+    if kind is ValueKind.OBJECT_ID:
+        return VarBind(record.oid, kind, parse_oid(record.value))
     return VarBind(record.oid, kind, int(record.value))
 
 

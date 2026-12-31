@@ -29,6 +29,7 @@ from typing import Any
 from uuid import UUID
 
 from vakr.domain.ids import DeviceId
+from vakr.domain.maker import maker
 from vakr.domain.model_catalog import ModelIndex, model_label
 from vakr.domain.observed_identity import HARDWARE_SETS, DeviceHardware, device_hardware
 from vakr.domain.set_values import MissingReason
@@ -71,26 +72,29 @@ def observed(seen: DeviceHardware, index: ModelIndex | None) -> SeenHardware:
         index: The catalog, indexed; ``None`` while this process has read no copy.
 
     Returns:
-        SeenHardware: Vendor, PID, serial number and model, each a reading ("—" with its
-        reason in words when missing), and the model.
+        SeenHardware: The maker by the one rule (E.76), PID, serial number and model, each
+        a reading ("—" with its reason in words when missing), and the model.
 
     Raises:
         None
     """
-    i = seen.identity
-    found = {"vendor": i.vendor, "pid": i.pid, "serial_number": i.serial_number}
+    i, made = seen.identity, maker(seen, index)
+    why = {**i.reasons, "vendor": made.reason or MissingReason.NOT_FOUND}
+    found = {"vendor": made.name, "pid": i.pid, "serial_number": i.serial_number}
     out: dict[str, Any] = {
         f"observed_{key}": Reading(value, value) if value is not None
-        else missing(REASON_WORDS[i.reasons.get(key, MissingReason.NOT_FOUND)])
+        else missing(REASON_WORDS[why.get(key, MissingReason.NOT_FOUND)])
         for key, value in found.items()
     }  # fmt: skip
+    if index is None and made.name is None and i.number is not None and not i.two_makers:
+        out["observed_vendor"] = missing(CATALOG_UNREAD)  # the catalog may name the number
     if index is None:  # storage trouble, never "not found" on every row (blueprint 4.3)
         out |= {"observed_model": missing(CATALOG_UNREAD), "observed_catalog_entry_hid": None}
         return SeenHardware(out, catalog_read=False)
     recognized, model = seen_model(index, seen)
     label = model_label(model.model_name, model.pid)
-    why = model.reasons.get("catalog_entry_hid", MissingReason.NOT_FOUND)
-    out["observed_model"] = Reading(label, label) if label else missing(REASON_WORDS[why])
+    gone = model.reasons.get("catalog_entry_hid", MissingReason.NOT_FOUND)
+    out["observed_model"] = Reading(label, label) if label else missing(REASON_WORDS[gone])
     out["observed_catalog_entry_hid"] = model.catalog_entry_hid
     entry = recognized.entry
     return SeenHardware(out, entry.hid if entry else None, entry.type or None if entry else None)

@@ -140,9 +140,10 @@ class DeviceRow:
         operator: The label of the operator that runs it, from hirdir, if any.
         source: The inventory source that manages it, such as ``hirdir``, if one does (META-020).
         form: What it is made of, from hirdir, if any.
-        observed_vendor: The maker the device reports: its chassis's, or a stack's active
-            member's (ADR-038). ``None`` where the answer does not read the hardware.
-        observed_pid: The model name (PID) the device reports, likewise.
+        observed_vendor: The maker, by the one rule: the enterprise number's name, else the
+            device's own words (E.76). ``None`` where the answer does not read the hardware.
+        observed_pid: The model name (PID) the device reports: its chassis's, or a stack's
+            active member's (ADR-038).
         observed_serial_number: The serial number the device reports, likewise.
         observed_model: The model that vakr recognizes from the catalog, by name and PID;
             "—" with the reason when none fits, never hirdir's (E.49 #1).

@@ -26,7 +26,7 @@ Example: `<DeviceFilters filters={f} options={o} operators={[]} onChange={apply}
 		filters: DeviceQuery;
 		options: FilterOptions;
 		compact: boolean;
-		/** Shows the vendor, PID and serial number that each device reports. */
+		/** Shows the maker's one name (E.76), and each device's PID and serial number. */
 		hardware: boolean;
 		/** The operators that run devices; hirdir gives them. */
 		operators: string[];

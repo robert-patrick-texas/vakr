@@ -397,7 +397,7 @@ def test_adr038_the_set_files_hold_every_object_the_derivation_reads() -> None:
     entity, stackwise = packaged(ENTITY_SET), packaged(STACKWISE_SET)
     assert {o.name for o in entity.objects} == {
         "descr", "contained_in", "class", "parent_rel_pos", "name", "hardware_rev",
-        "software_rev", "serial_num", "mfg_name", "model_name"}  # fmt: skip
+        "software_rev", "serial_num", "mfg_name", "model_name", "vendor_type"}  # fmt: skip
     assert entity.rows == RowFilter("class", ("3", "11"))
     assert entity.match == ()
     assert {o.name for o in stackwise.objects} == {

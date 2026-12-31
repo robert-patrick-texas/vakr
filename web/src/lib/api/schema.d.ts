@@ -3429,9 +3429,10 @@ export interface components {
          *         operator: The label of the operator that runs it, from hirdir, if any.
          *         source: The inventory source that manages it, such as ``hirdir``, if one does (META-020).
          *         form: What it is made of, from hirdir, if any.
-         *         observed_vendor: The maker the device reports: its chassis's, or a stack's active
-         *             member's (ADR-038). ``None`` where the answer does not read the hardware.
-         *         observed_pid: The model name (PID) the device reports, likewise.
+         *         observed_vendor: The maker, by the one rule: the enterprise number's name, else the
+         *             device's own words (E.76). ``None`` where the answer does not read the hardware.
+         *         observed_pid: The model name (PID) the device reports: its chassis's, or a stack's
+         *             active member's (ADR-038).
          *         observed_serial_number: The serial number the device reports, likewise.
          *         observed_model: The model that vakr recognizes from the catalog, by name and PID;
          *             "—" with the reason when none fits, never hirdir's (E.49 #1).
@@ -3785,6 +3786,7 @@ export interface components {
          *         mfg_name: ``entPhysicalMfgName``.
          *         contained_in: The parent's index; 0 for none.
          *         position: The position in the parent; -1 for none.
+         *         vendor_type: ``entPhysicalVendorType``: the maker's own code for the part, an OID.
          *         reasons: Why each ``null`` text field is missing.
          */
         EntryOut: {
@@ -3811,6 +3813,8 @@ export interface components {
             serial_number: string | null;
             /** Software Rev */
             software_rev: string | null;
+            /** Vendor Type */
+            vendor_type: string | null;
         };
         /**
          * ErrorEnvelope
@@ -4375,7 +4379,8 @@ export interface components {
          *         entries: The chassis and stack entries, by index.
          *         members: A stack's members, by switch number; empty without the switch table.
          *         stack_ports: A stack's ports, by member, then ``ifIndex``; empty without the port table.
-         *         identity: The observed vendor, PID and serial number.
+         *         identity: The observed vendor, PID, serial number and software version.
+         *         maker: The maker that vakr names from it.
          *         model: The model that vakr recognizes from the catalog.
          *         declared: hirdir's declared hardware.
          *         differences: Each value declared and reported otherwise. A missing value
@@ -4396,6 +4401,7 @@ export interface components {
             entries: components["schemas"]["EntryOut"][];
             form: components["schemas"]["DeviceForm"] | null;
             identity: components["schemas"]["IdentityOut"];
+            maker: components["schemas"]["MakerOut"];
             /** Members */
             members: components["schemas"]["MemberOut"][];
             model: components["schemas"]["ModelOut"];
@@ -4654,13 +4660,17 @@ export interface components {
          * @description What the device says it is: from its chassis, or a stack's active member.
          *
          *     Attributes:
-         *         vendor: The maker's name (``entPhysicalMfgName``).
+         *         vendor: The maker's name in the device's own words (``entPhysicalMfgName``).
          *         pid: The model name (``entPhysicalModelName``).
          *         serial_number: The serial number (``entPhysicalSerialNum``).
          *         enterprise_number: The arc after ``1.3.6.1.4.1.`` in ``sysObjectID``.
+         *         chassis_number: The same arc in the chassis' ``entPhysicalVendorType``.
+         *         software: The software version in ``sysDescr``, else ``entPhysicalSoftwareRev``.
          *         reasons: Why each ``null`` field is missing.
          */
         IdentityOut: {
+            /** Chassis Number */
+            chassis_number: number | null;
             /** Enterprise Number */
             enterprise_number: number | null;
             /** Pid */
@@ -4668,6 +4678,8 @@ export interface components {
             reasons: components["schemas"]["Reasons"];
             /** Serial Number */
             serial_number: string | null;
+            /** Software */
+            software: string | null;
             /** Vendor */
             vendor: string | null;
         };
@@ -5716,6 +5728,35 @@ export interface components {
             username: string;
         };
         /**
+         * MakerOut
+         * @description The maker that vakr names: one name for one maker (E.76).
+         *
+         *     Attributes:
+         *         name: The name, from the enterprise number where it is known.
+         *         source: ``catalog`` or ``built_in`` for a name from the enterprise number,
+         *             ``device`` for the device's own words, ``model`` for the recognized model's vendor.
+         *         confirmed: Whether the chassis gives the same enterprise number as ``sysObjectID``.
+         *         note: Where the name comes from, for people, with the device's own words where
+         *             they differ; both numbers where they disagree.
+         *         reasons: Why ``name`` is ``null``: ``conflict`` where the two numbers disagree.
+         */
+        MakerOut: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Name */
+            name: string | null;
+            /** Note */
+            note: string | null;
+            reasons: components["schemas"]["Reasons"];
+            source: components["schemas"]["MakerSource"] | null;
+        };
+        /**
+         * MakerSource
+         * @description Where the name of a maker comes from.
+         * @enum {string}
+         */
+        MakerSource: "catalog" | "built_in" | "device" | "model";
+        /**
          * ManagedByKind
          * @description Which source owns a configurable record (META-008, blueprint 11.2).
          * @enum {string}
@@ -5802,9 +5843,11 @@ export interface components {
         /**
          * MissingReason
          * @description Why a value is ``None`` (DISC-008): never an empty string or a zero in its place.
+         *
+         *     ``conflict`` is for a value that vakr works out from two others which disagree (E.76).
          * @enum {string}
          */
-        MissingReason: "not_read" | "unsupported" | "read_failed" | "blank" | "not_found";
+        MissingReason: "not_read" | "unsupported" | "read_failed" | "blank" | "not_found" | "conflict";
         /**
          * ModelOut
          * @description The model that vakr recognizes from the catalog (ADR-038 phase 1b, E.47 #3).

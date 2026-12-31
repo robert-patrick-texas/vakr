@@ -70,12 +70,13 @@ class Syntax(StrEnum):
     """How a value is rendered as stored text.
 
     ``text`` is an OCTET STRING as UTF-8 text; ``hex`` is one shown as
-    colon-separated hex bytes, such as a MAC address; the three numbers are
-    decimal text.
+    colon-separated hex bytes, such as a MAC address; ``oid`` is an OBJECT
+    IDENTIFIER in dotted decimal; the three numbers are decimal text.
     """
 
     TEXT = "text"
     HEX = "hex"
+    OID = "oid"
     INTEGER = "integer"
     GAUGE = "gauge"
     COUNTER = "counter"

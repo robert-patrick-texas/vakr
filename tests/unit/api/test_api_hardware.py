@@ -17,7 +17,7 @@ from uuid import UUID, uuid7
 
 import pytest
 
-from tests.simulators.snmp.hardware_dataset import PID, STACK_SERIALS
+from tests.simulators.snmp.hardware_dataset import PID, SOFTWARE, STACK_CODE, STACK_SERIALS
 from tests.unit.api.api_testkit import ApiKit
 from tests.unit.query.hardware_testkit import declared_stack, store_hardware
 from vakr.domain.enums import DeviceForm
@@ -89,6 +89,12 @@ def test_meta001_every_role_reads_a_stack_s_hardware(kit: ApiKit, role: Role) ->
     assert body["identity"]["serial_number"] == STACK_SERIALS[1]
     assert body["identity"]["vendor"] is None
     assert body["identity"]["reasons"] == {"vendor": "blank"}
+    assert (body["identity"]["enterprise_number"], body["identity"]["chassis_number"]) == (9, 9)
+    assert body["maker"] == {
+        "name": "Cisco", "source": "built_in", "confirmed": True, "reasons": {},
+        "note": "from the SNMP ID, confirmed by the chassis"}  # fmt: skip
+    assert body["identity"]["software"] == SOFTWARE
+    assert body["entries"][1]["vendor_type"] == STACK_CODE
     assert body["declared"]["members"][1]["serial_number"] == STACK_SERIALS[2]
     assert body["differences"] == []
     assert body["entries"][0]["entity_class"] == "stack"
@@ -152,8 +158,8 @@ def test_e46_the_device_list_carries_the_observed_values(kit: ApiKit) -> None:
     found = {r["name"]: r for r in rows}
     assert found["stack1"]["observed_pid"]["value"] == PID
     assert found["stack1"]["observed_serial_number"]["text"] == STACK_SERIALS[1]
-    blank = {"text": "—", "value": None, "reason": "left blank", "stale": False}
-    assert found["stack1"]["observed_vendor"] == blank
+    named = {"text": "Cisco", "value": "Cisco", "reason": None, "stale": False}
+    assert found["stack1"]["observed_vendor"] == named  # its own maker's name is blank (E.76)
     assert found["r1"]["observed_pid"]["reason"] == "not supported"
 
 

@@ -2,7 +2,7 @@
 
 ``core1`` is a stack of three, which hirdir records with switch 2's serial
 number swapped, so the device page marks one difference in the members. Its
-switch 3 went and came back, so it has 30 changes (E.46 #64), and its interface
+switch 3 went and came back, so it has 32 changes (E.46 #64), and its interface
 ``StackPort1/1`` has the ``ifIndex`` of a stack port (E.46 #65). ``edge-a`` is a
 router with one chassis, and ``edge-b`` answers no ENTITY-MIB at all. The
 values are the simulator's (``hardware_dataset``), with made-up serials.

@@ -6,10 +6,12 @@ of a stack's active member, with ``hardware_observed_at``. A stack's row gives
 ``members_observed_at``. hirdir takes these since 0.9.20.
 
 Only what was seen is sent: a value that is missing is left out, never sent
-blank (DISC-008). A read counts while the device still has the address and the
-hirdir key that it had when the read began (E.46 #39). New hardware comes with a
-new key or a new address, so a read of the old hardware never counts for the new.
-A rename, a change of state or a pull that changes other fields keeps it.
+blank (DISC-008), and the vendor is the device's own words, never the name that
+vakr works out (``vakr.domain.maker``, E.46 #38, E.76). A read counts while the device
+still has the address and the hirdir key that it had when the read began (E.46
+#39). New hardware comes with a new key or a new address, so a read of the old
+hardware never counts for the new. A rename, a change of state or a pull that
+changes other fields keeps it.
 
 Dependencies:
     vakr.domain.observed_identity: What is derived from the stored sets.
@@ -168,8 +170,9 @@ def model_notes(devices: Sequence[Device], sets: Mapping[DeviceId, Mapping[str, 
     """
     out = []
     for d in devices:
-        found = recognized(index, device_hardware(sets.get(d.id, {})))
+        seen = device_hardware(sets.get(d.id, {}))
+        found = recognized(index, seen)
         out += [{"device": d.name, "field": one.field, "declared": one.declared,
                  "observed": one.observed}
-                for one in model_differences(d.from_source.hardware, found)]  # fmt: skip
+                for one in model_differences(d.from_source.hardware, seen, found)]  # fmt: skip
     return out

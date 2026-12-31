@@ -1,10 +1,10 @@
 """The device CSV export carries what each device reports of its hardware (ADR-038, E.46, META-010).
 
 ``observed_vendor``, ``observed_pid`` and ``observed_serial_number`` are
-information columns: an export writes them, and an import reads none of them,
-so an export still plans as no changes. A device that reports none has empty
-cells, as every missing value in an export (E.38). The store is read once for
-each 1,000 devices, never once a row.
+information columns (the vendor is the maker's one name, E.76): an export writes
+them, and an import reads none of them, so an export still plans as no changes.
+A device that reports none has empty cells, as every missing value in an export
+(E.38). The store is read once for each 1,000 devices, never once a row.
 
 Dependencies:
     pytest; tests.unit.inventory.bulk_fixtures, tests.unit.query.hardware_testkit.
@@ -51,7 +51,7 @@ def test_meta010_the_csv_shows_the_observed_hardware_and_still_plans_as_no_chang
     text = export_csv(found, "devices")
     rows = {r["name"]: r for r in csv.DictReader(io.StringIO(text))}
     edge = rows["edge1.example.net"]
-    assert tuple(edge[c] for c in COLUMNS) == ("Cisco Systems Inc", ROUTER_PID, ROUTER_SERIAL)
+    assert tuple(edge[c] for c in COLUMNS) == ("Cisco", ROUTER_PID, ROUTER_SERIAL)  # E.76
     assert tuple(rows["core9"][c] for c in COLUMNS) == ("", "", "")
     assert plan_text(store.factory, text.encode(), "export.csv") == ["export.csv: no changes"]
     monkeypatch.setattr(seen, "MAX_DEVICES_PER_READ", 1)

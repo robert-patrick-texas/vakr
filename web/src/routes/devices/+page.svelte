@@ -4,9 +4,9 @@ The device list (12.3, UI-005, UI-009, WEB-T01).
 
 Default order is the 7.7 order: Attention, then Active, then
 Offline/Retired. Filters, sort, page size, and density live in the URL; a
-change starts again at the first page. "Show hardware" adds the vendor, PID and serial number that
-each device reports, and the model that vakr recognizes, off at first (`columns=hardware`, E.46 #67,
-E.49 #1). Browsing by region, site, tag, group, carrier, admin state, or model (`model=`, a
+change starts again at the first page. "Show hardware" adds the maker's one name (E.76), the PID and
+serial number that each device reports, and the model that vakr recognizes, off at first
+(`columns=hardware`, E.46 #67, E.49 #1). Browsing by region, site, tag, group, carrier, admin state, or model (`model=`, a
 link in the Model column, E.49 #2) is the same list with that filter (UI-009), named at the
 top. `/devices?hid=`, the address that hirdir links to, opens the device with that key
 (META-016). The list refreshes every 30 s in place. Operators and

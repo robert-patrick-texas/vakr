@@ -29,6 +29,9 @@ from vakr.ports.snmp import Oid, SnmpSession, ValueKind, VarBind, format_oid, pa
 
 __all__ = ["ObjectRead", "ValueKind", "get_rows", "read_object", "render", "walk_object"]
 
+_LONG = frozenset({Syntax.TEXT, Syntax.HEX, Syntax.OID})
+"""The syntaxes whose values need more room in an answer than a number does (E.74, E.76)."""
+
 
 @dataclass(slots=True)
 class ObjectRead:
@@ -72,6 +75,9 @@ def render(vb: VarBind, syntax: Syntax) -> tuple[str | None, bool]:
     elif syntax is Syntax.HEX:
         raw = vb.octets()
         text = None if raw is None else ":".join(f"{b:02x}" for b in raw)
+    elif syntax is Syntax.OID:
+        oid = vb.object_id()
+        text = None if oid is None else format_oid(oid)
     else:
         number = vb.integer()
         text = None if number is None else str(number)
@@ -155,8 +161,7 @@ async def get_rows(
     got = {obj.name: ObjectRead() for obj in asked.values()}
     if not asked:
         return got
-    text = any(obj.syntax in (Syntax.TEXT, Syntax.HEX) for obj in asked.values())
-    result = await session.get(list(asked), text=text)
+    result = await session.get(list(asked), text=any(o.syntax in _LONG for o in asked.values()))
     answers = result.by_oid()
     for oid, obj in asked.items():
         if oid in answers:

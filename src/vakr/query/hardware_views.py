@@ -3,15 +3,16 @@
 ``GET /api/v1/devices/{uuid}/hardware`` and ``vakr device hardware`` answer
 a ``HardwareView``: the system group, ENTITY-MIB's chassis(3) and stack(11)
 entries, the observed form beside the declared ``form``, a stack's members,
-the observed vendor, PID and serial number, the model recognized from the
-catalog (E.47), hirdir's declared hardware, each difference between the two,
-and each stack port's state (E.46 #44 to #53, #65). A missing value is ``null``,
-and its field's name is a key of ``reasons`` with a ``MissingReason``
-(DISC-008): never an empty string or a zero. The shapes are explicit
+the observed vendor, PID and serial number, the maker that vakr names (E.76),
+the model recognized from the catalog (E.47), hirdir's declared hardware, each
+difference between the two, and each stack port's state (E.46 #44 to #53, #65).
+A missing value is ``null``, and its field's name is a key of ``reasons`` with a
+``MissingReason`` (DISC-008): never an empty string or a zero. The shapes are explicit
 allowlists, as in ``vakr.api.schemas`` (API-004).
 
 Dependencies:
     dataclasses, datetime, uuid: Frozen records; vakr.domain: enums and reasons.
+    vakr.query.hardware_identity_views: Who made the device and what it is.
 
 Safety:
     Text that a device reports is untrusted: the store bounds it at 1,024
@@ -28,10 +29,8 @@ from uuid import UUID
 
 from vakr.domain.enums import DeviceForm
 from vakr.domain.hardware import PortState, StackRole, SwitchState
-from vakr.domain.model_catalog import MatchedBy
-from vakr.domain.set_values import MissingReason, ReadOutcome
-
-type Reasons = dict[str, MissingReason]
+from vakr.domain.set_values import ReadOutcome
+from vakr.query.hardware_identity_views import IdentityOut, MakerOut, ModelOut, Reasons
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +70,7 @@ class EntryOut:
         mfg_name: ``entPhysicalMfgName``.
         contained_in: The parent's index; 0 for none.
         position: The position in the parent; -1 for none.
+        vendor_type: ``entPhysicalVendorType``: the maker's own code for the part, an OID.
         reasons: Why each ``null`` text field is missing.
     """
 
@@ -85,6 +85,7 @@ class EntryOut:
     mfg_name: str | None
     contained_in: int | None
     position: int | None
+    vendor_type: str | None
     reasons: Reasons
 
 
@@ -134,46 +135,6 @@ class StackPortOut:
     interface: str | None
     member: int | None
     state: PortState | None
-    reasons: Reasons
-
-
-@dataclass(frozen=True, slots=True)
-class IdentityOut:
-    """What the device says it is: from its chassis, or a stack's active member.
-
-    Attributes:
-        vendor: The maker's name (``entPhysicalMfgName``).
-        pid: The model name (``entPhysicalModelName``).
-        serial_number: The serial number (``entPhysicalSerialNum``).
-        enterprise_number: The arc after ``1.3.6.1.4.1.`` in ``sysObjectID``.
-        reasons: Why each ``null`` field is missing.
-    """
-
-    vendor: str | None
-    pid: str | None
-    serial_number: str | None
-    enterprise_number: int | None
-    reasons: Reasons
-
-
-@dataclass(frozen=True, slots=True)
-class ModelOut:
-    """The model that vakr recognizes from the catalog (ADR-038 phase 1b, E.47 #3).
-
-    Attributes:
-        catalog_entry_hid: The model's entry: the device's ``observed_catalog_entry_hid``.
-        vendor: The vendor's name in the catalog, from the enterprise number.
-        pid: The model's PID in the catalog.
-        model_name: The model's name for people.
-        matched_by: ``pid``, ``alias`` or ``sys_object_id``.
-        reasons: Why each ``null`` field is missing.
-    """
-
-    catalog_entry_hid: UUID | None
-    vendor: str | None
-    pid: str | None
-    model_name: str | None
-    matched_by: MatchedBy | None
     reasons: Reasons
 
 
@@ -274,7 +235,8 @@ class HardwareView:
         entries: The chassis and stack entries, by index.
         members: A stack's members, by switch number; empty without the switch table.
         stack_ports: A stack's ports, by member, then ``ifIndex``; empty without the port table.
-        identity: The observed vendor, PID and serial number.
+        identity: The observed vendor, PID, serial number and software version.
+        maker: The maker that vakr names from it.
         model: The model that vakr recognizes from the catalog.
         declared: hirdir's declared hardware.
         differences: Each value declared and reported otherwise. A missing value
@@ -293,6 +255,7 @@ class HardwareView:
     members: tuple[MemberOut, ...]
     stack_ports: tuple[StackPortOut, ...]
     identity: IdentityOut
+    maker: MakerOut
     model: ModelOut
     declared: DeclaredOut
     differences: tuple[HardwareDifference, ...]

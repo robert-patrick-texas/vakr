@@ -39,7 +39,7 @@ Several devices or interfaces can now share one graph: the delay of up to 8 devi
 
 ### Additional Notes
 
-- The update changes no database schema and no configuration. **A release older than this one cannot read a page with one of the two new sections.** After a rollback it names such a page and says "update vakr", and it hides no other page.
+- The update changes no database schema and no configuration. **A release older than this one cannot open a custom page that was saved after the update,** also one without the new sections. After a rollback it names each such page and says "update vakr". Pages that nobody saved since the update open as before.
 - **The build of the web UI fails when a page that people open all day loads more script than its budget** (12.9, Appendix E.82). The overview, the lists, and the pages of a device and an interface ask the API for the same as before.
 
 ## 0.24.0 - 2026-12-31

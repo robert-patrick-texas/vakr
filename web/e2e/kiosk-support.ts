@@ -59,9 +59,10 @@ export async function newToken(
  *
  * @param page - The display's page (no cookies yet).
  * @param token - Its kiosk token.
+ * @param base - The server; that of the test when empty.
  */
-export async function setUp(page: Page, token: string): Promise<void> {
-	await page.goto('/kiosk/setup');
+export async function setUp(page: Page, token: string, base = ''): Promise<void> {
+	await page.goto(`${base}/kiosk/setup`);
 	await page.getByLabel('Kiosk token').fill(token);
 	await page.getByRole('button', { name: 'Set up' }).click();
 	await expect(page).toHaveURL(/\/kiosk$/);

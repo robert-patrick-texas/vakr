@@ -7,7 +7,7 @@
 import type uPlot from 'uplot';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GraphView, Series, TimelineView } from '#lib/api/types.ts';
-import { lackWords, lackingOf, reasonsOf, slackOf, type Clock } from './lack-words.ts';
+import { isHere, lackWords, lackingOf, reasonsOf, slackOf, type Clock } from './lack-words.ts';
 import { newestText } from './newest.ts';
 import type { Palette } from './palette.ts';
 import { epoch } from './series.ts';
@@ -127,7 +127,7 @@ const segment = (from: number, to: number, oper: string | null, admin = 'up') =>
 	samples: oper === 'up' ? to - from : 0
 });
 
-const page: Clock = { zone: 'UTC', end: T(120), live: true, newest: T(118) };
+const page: Clock = { zone: 'UTC', end: T(120), live: true, newest: T(118), here: false };
 const say = (from: number, to: number, segments: TimelineView['segments'], clock = page, slack = 180) =>
 	lackWords('ACME-7001', reasonsOf([T(from), T(to)], segments, slack), clock); // prettier-ignore
 
@@ -183,6 +183,34 @@ describe('the time of a missing one', () => {
 		expect(say(100, 117, back)).toBe('ACME-7001 was down 21:40 to 21:57');
 		// It is back in the newest step, which lacks it for a part.
 		expect(say(60, 120, back, { ...page, newest: T(60) }, 3720)).toBe('ACME-7001 was down 21:40 to 21:57'); // prettier-ignore
+	});
+	it('does not say "since" without a reason for one that has a reading in the newest step', () => {
+		// Silent from 40 to 3 minutes ago, in steps of 10 minutes: the newest step has it for a part.
+		const steps = { ...page, newest: T(110), here: true };
+		expect(say(80, 120, [], steps, 600)).toBe('ACME-7001 not measured 21:20 to 22:00');
+		expect(say(80, 120, [], { ...steps, here: false }, 600)).toBe('ACME-7001 not measured since 21:20'); // prettier-ignore
+		// The timeline proves that a port is down, whatever a step has.
+		expect(say(80, 120, [segment(80, 120, 'down')], steps, 600)).toBe('ACME-7001 down since 21:20'); // prettier-ignore
+	});
+	it('knows which one is back: in every sum that has it', () => {
+		const back = part('b', FULL);
+		for (const s of back.view?.series ?? []) s.partial_steps = [{ t: at(5), measured: 0.2 }];
+		const away = part('d', [10, 10, 10, 10, 10, null]);
+		const sums = sumOf([part('a', FULL), back, away, silent])?.series ?? [];
+		expect(sums[0]?.sum.lacks.at(-1)?.ids).toEqual(['b', 'd']);
+		expect(['a', 'b', 'd'].map((id) => isHere(sums, id))).toEqual([true, true, false]);
+		const drops = sumOf([part('a', FULL), part('b', DOWN), silent])?.series ?? [];
+		expect(isHere([...sums, ...drops], 'b')).toBe(true);
+		const none = sumOf([part('a', FULL), part('b', [10, 10, 10, 10, 10, null])])?.series ?? [];
+		expect(isHere([...sums, ...none], 'b')).toBe(false);
+	});
+	it('names an outage that is known before a longer stretch without a reason', () => {
+		// Over 7 days a step is an hour, so a gap of half an hour looks longer than an outage of 50 minutes.
+		const known = [segment(0, 12, 'up'), segment(12, 62, 'down'), segment(62, 239, 'up')];
+		const all = [reasonsOf([T(0), T(70)], known, 720), reasonsOf([T(100), T(160)], [], 720), reasonsOf([T(170), T(230)], [], 720)]; // prettier-ignore
+		expect(lackWords('x', all.flat(), { ...page, end: T(239), newest: T(238) })).toBe(
+			'x was down 20:12 to 21:02, not measured 21:40 to 22:40 and 1 more'
+		);
 	});
 	it('names the two longest, and counts the others', () => {
 		const reasons = [[0, 1], [10, 30], [40, 45], [50, 80]].flatMap(([a = 0, b = 0]) => reasonsOf([T(a), T(b)], [], 0)); // prettier-ignore

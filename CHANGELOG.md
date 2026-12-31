@@ -33,6 +33,7 @@ Several devices or interfaces can now share one graph: the delay of up to 8 devi
 - **A changed poll interval makes no false gaps** (UI-010, Appendix E.82). After a change from 5 minutes to 1, every graph had a gap at each older poll. Now each part of a window is judged by the interval of its time.
 - **The slider of a custom page says the values of both graphs of one name** (UI-011, Appendix E.79), such as Inbound in two sections of stacked bands. It said only one.
 - **The strip of key figures no longer runs out of a section of half the width** (UI-011, Appendix E.80).
+- **Nothing under a graph of stacked bands moves when the words of its key come and go** (UI-011, Appendix E.78). The page jumped by a line each time the pointer came onto the graph or left it.
 - **A line on the graph of the delay stops through a whole outage** (UI-010, invariant 1, Appendix E.79), also where two collectors poll the device at different moments. Pieces of it went on.
 - **Leave without saving closes the box also where Back stays on the same page** (UI-011, Appendix E.77). The box stayed open with the text that was given up, and nothing asked about that text any more.
 

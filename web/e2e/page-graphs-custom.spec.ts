@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import { makePage, section, sectionOf } from './pages-support.ts';
+import { holding, makePage, section, sectionOf } from './pages-support.ts';
 import { expect, rewrite, settled, test } from './support.ts';
 
 test('UI-002, E.63 #7, #29: packets and states stand on the time axis of the traffic, with one mark', async ({
@@ -128,7 +128,6 @@ test('UI-013, E.63 #8: a refresh keeps the marks, the strips and the bands until
 	const { interfaces } = campus.fixtures;
 	const circuits = reading(interfaces['core1/Gi0/0/1'], interfaces['core1/Gi0/0/2']);
 	const made = await makePage(page, campus.url, circuits, { refresh_s: 15 });
-	let held = false;
 	let views = 0;
 	await page.route(/\/view/, async (route) => {
 		const response = await route.fetch();
@@ -137,12 +136,8 @@ test('UI-013, E.63 #8: a refresh keeps the marks, the strips and the bands until
 		views += 1;
 		await route.fulfill({ response, json });
 	});
-	const waiting: string[] = [];
-	await page.route(/\/api\/v1\/(latency|(devices|interfaces)\/history\/)/, async (route) => {
-		if (held) waiting.push(route.request().url());
-		while (held) await new Promise((done) => setTimeout(done, 50));
-		await route.continue().catch(() => undefined);
-	});
+	const reads = /\/api\/v1\/(latency|(devices|interfaces)\/history\/)/;
+	const hold = await holding(page, reads);
 	await page.clock.install();
 	await page.setViewportSize({ width: 1400, height: 3200 });
 	await page.goto(`${campus.url}/dashboards/${made.id}`);
@@ -154,11 +149,12 @@ test('UI-013, E.63 #8: a refresh keeps the marks, the strips and the bands until
 	};
 	for (const one of Object.values(shown)) await expect(one).toBeVisible();
 	await settled(page);
-	held = true;
+	hold.on = true;
+	const waiting = page.waitForRequest(reads);
 	await page.clock.runFor('00:16');
-	await expect.poll(() => waiting.length).toBeGreaterThan(0);
+	await waiting;
 	for (const [name, one] of Object.entries(shown)) await expect(one, name).toBeVisible();
 	await expect(page.locator('[data-section] [data-state="loading"]')).toHaveCount(0);
-	held = false;
+	hold.on = false;
 	for (const one of Object.values(shown)) await expect(one).toBeVisible();
 });

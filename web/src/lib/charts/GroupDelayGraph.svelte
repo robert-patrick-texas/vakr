@@ -13,7 +13,7 @@ Example: `<GroupDelayGraph {group} rtt={view.rtt_unit} window={view.window} now=
 	import type uPlot from 'uplot';
 	import type { Unit, WindowView } from '#lib/api/types.ts';
 	import { formatInstant, knownZone } from '#lib/format/time.ts';
-	import { measured } from '#lib/plots/letters.ts';
+	import { measured, SIZE } from '#lib/plots/letters.ts';
 	import { delayAt, groupOptions, newestDelay, ownSample, type GroupDelay } from './group-delay.ts';
 	import { readPalette } from './palette.ts';
 	import { timeSpan } from './plot-area.ts';
@@ -34,8 +34,6 @@ Example: `<GroupDelayGraph {group} rtt={view.rtt_unit} window={view.window} now=
 	}
 
 	const { group, rtt, window, now, name, top = null, height = 170 }: Props = $props();
-	/** Size of the letters in the key against those that `measured` takes. */
-	const LARGER = 13.6 / 12;
 	const room = plotRoom();
 	const zone = $derived(knownZone(window.timezone) ? window.timezone : 'UTC');
 	const words = $derived({ rtt, now, zone, live: window.preset !== null });
@@ -48,13 +46,15 @@ Example: `<GroupDelayGraph {group} rtt={view.rtt_unit} window={view.window} now=
 		})
 	);
 	/**
-	 * The room that the longest of some texts takes in the key, which is written larger than a plot.
+	 * The room that the longest of some texts takes in the key, by the size of its letters: a wall display has
+	 * larger ones.
 	 *
 	 * @param texts - The texts.
-	 * @returns Such as `81.6px`.
+	 * @param bold - Written as the names are.
+	 * @returns Such as `6.1em`.
 	 */
-	const roomFor = (texts: string[]) =>
-		`${Math.max(0, ...texts.map((text) => measured(text))) * LARGER}px`;
+	const roomFor = (texts: string[], bold: boolean) =>
+		`${Math.max(0, ...texts.map((text) => measured(text, bold))) / SIZE}em`;
 	const newest = $derived(group.lines.map((l) => newestDelay(l, words)));
 	const data = $derived([group.xs, ...group.lines.map((l) => l.delay)] as uPlot.AlignedData);
 
@@ -84,8 +84,11 @@ Example: `<GroupDelayGraph {group} rtt={view.rtt_unit} window={view.window} now=
 <section
 	class="graph"
 	data-graph="group-delay"
-	style:--name={roomFor(group.lines.map((l) => l.name))}
-	style:--newest={roomFor(newest)}
+	style:--name={roomFor(
+		group.lines.map((l) => l.name),
+		true
+	)}
+	style:--newest={roomFor(newest, false)}
 >
 	<h3>Delay, {rtt.display}</h3>
 	<UPlotCanvas
@@ -118,7 +121,7 @@ Example: `<GroupDelayGraph {group} rtt={view.rtt_unit} window={view.window} now=
 		display: grid;
 		grid-template-columns: repeat(
 			auto-fill,
-			minmax(min(100%, calc(var(--name) + max(13rem, var(--newest) + 3rem))), 1fr)
+			minmax(min(100%, calc(var(--name) + max(14em, var(--newest) + 3.2em))), 1fr)
 		);
 		text-align: left;
 	}

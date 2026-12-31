@@ -8,7 +8,7 @@ import type uPlot from 'uplot';
 import { describe, expect, it } from 'vitest';
 import type { GraphView, PositionLatency, Series } from '#lib/api/types.ts';
 import { byteSize, unmeasured } from '#lib/format/volume.ts';
-import { newestSum, rateUnit, stackOf, stackTime } from './bands.ts';
+import { newestSum, stackOf, stackTime } from './bands.ts';
 import {
 	delayRange,
 	delayWords,
@@ -187,13 +187,6 @@ describe('the circuits of a stack, and its newest sum', () => {
 		expect(newestSum(stack)).toBe(2);
 		expect(stackTime(stack, at(3), 'UTC')).toBe('');
 		expect(stackTime(stack, at(8), 'UTC')).toBe('10:02');
-	});
-	it('chooses a unit that reads well', () => {
-		expect([rateUnit(2e9), rateUnit(3e6), rateUnit(10)].map((u) => u.display)).toEqual([
-			'Gbit/s',
-			'Mbit/s',
-			'bit/s'
-		]);
 	});
 });
 

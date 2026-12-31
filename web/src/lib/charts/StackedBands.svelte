@@ -5,14 +5,17 @@ One graph of stacked bands: circuits on each other (Appendix E.63 #23, E.78, E.8
 The key beside the heading names the circuits from the bottom up, each with its own traffic at the
 page's mark, and then the sum. The line on top of the stack is the sum. Where a circuit was not measured, its band and
 its line stop, and those above it move down. That stretch is hatched, with the circuit's name where it has the
-room, and the sum is "at least". Grey is a time at which none was measured.
+room, and the sum is "at least". So is the number of a circuit that was measured for a part of the step only.
+Grey is a time at which none was measured.
 
-Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={highest} … />`
+Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" subject="Internet" top={highest} … />`
 -->
 <script lang="ts">
 	import uPlot from 'uplot';
+	import type { Unit } from '#lib/api/types.ts';
 	import { formatInstant } from '#lib/format/time.ts';
-	import { newestSum, stackTime, type RateUnit, type Stack } from './bands.ts';
+	import { newestSum, stackTime, type Stack } from './bands.ts';
+	import { legendLines } from './legend-lines.ts';
 	import { atNewest, pageGraph } from './page-graph.ts';
 	import { PLOT_LEFT } from './plot-area.ts';
 	import { plotRoom } from './plot-room.ts';
@@ -26,9 +29,11 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 		stack: Stack;
 		/** Names the graph, such as `Inbound`. */
 		name: string;
+		/** Names the circuits together on the page's slider, which may have several such graphs. */
+		subject: string;
 		/** The highest rate of the scale, which several graphs may share. */
 		top: number;
-		unit: RateUnit;
+		unit: Unit;
 		/** When the answer was made (UTC ISO 8601). */
 		now: string;
 		/** The window, in Unix seconds. */
@@ -37,8 +42,15 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 		height?: number;
 	}
 
-	const { stack, name, top, unit, now, span, zone, height = 170 }: Props = $props();
+	const { stack, name, subject, top, unit, now, span, zone, height = 170 }: Props = $props();
 	const room = plotRoom();
+	/** Least height of the drawing, in CSS pixels. */
+	const LEAST = 80;
+	/** What the key takes beyond one line: now, and when it was first drawn. */
+	let extra = $state(0);
+	let atFirst = $state<number | null>(null);
+	/** The lines that come and go in the key are those of the drawing, so nothing under it moves (E.72). */
+	const drawn = $derived(Math.max(LEAST, height + (atFirst ?? 0) - extra));
 	/** Opacity of the first four bands, of the next four, and of the last four: a sum has up to twelve. */
 	const FILLS = [0.7, 0.4, 0.15];
 	const scaled = (column: (number | null)[]) =>
@@ -47,6 +59,16 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 	const tops = $derived(stack.tops.map(scaled));
 	const sum = $derived(tops.at(-1) ?? []);
 	const data = $derived([stack.xs, ...tops, sum] as uPlot.AlignedData);
+
+	/**
+	 * Hear how high the key is.
+	 *
+	 * @param px - What it takes beyond one line.
+	 */
+	function onKey(px: number): void {
+		atFirst ??= px;
+		extra = px;
+	}
 
 	/** The time of the newest values, once they are old. */
 	const old = $derived(stackTime(stack, now, zone));
@@ -72,6 +94,23 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 	function together(i: number): string {
 		const said = formatValue(sum[i], unit.display);
 		return sumText(stack.total?.sum ?? null, stack.xs[i] ?? 0, said);
+	}
+
+	/**
+	 * Say what one circuit carries at one time. One that was measured for a part of the step counts for that
+	 * part, so its band is lower than its traffic.
+	 *
+	 * @param k - Its place in the stack.
+	 * @param i - Index on the time axis.
+	 * @returns Such as `155 Mbit/s`, `at least 31.0 Mbit/s`, or `—` where it was not measured.
+	 */
+	function alone(k: number, i: number): string {
+		const value = own[k]?.[i];
+		const said = formatValue(value, unit.display);
+		const x = stack.xs[i] ?? 0;
+		const lack = stack.total?.sum.lacks.find((l) => x >= l.start && x < l.end);
+		const some = value != null && lack?.ids.includes(stack.circuits[k]?.id ?? '');
+		return some ? `at least ${said}` : said;
 	}
 
 	const linear = uPlot.paths.linear?.();
@@ -129,7 +168,7 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 			spanGaps: false,
 			paths: edge(k),
 			points: { show: false },
-			value: (_u, _v, _s, i) => formatValue(i === null ? null : own[k]?.[i], unit.display)
+			value: (_u, _v, _s, i) => (i === null ? '—' : alone(k, i))
 		};
 	}
 
@@ -151,7 +190,7 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 		const four = BAND_COLOURS.map(themeColor);
 		const colourOf = (k: number) => four[k % four.length] ?? palette.muted;
 		return {
-			height,
+			height: drawn,
 			tzDate: zonedDate(zone),
 			legend: {
 				show: true,
@@ -202,9 +241,7 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 	 * @returns Such as `east line 120 Mbit/s, west line —, together at least 120 Mbit/s (1 of 2)`.
 	 */
 	function readout(i: number): string {
-		const said = stack.circuits.map(
-			(c, k) => `${c.name} ${formatValue(own[k]?.[i], unit.display)}`
-		);
+		const said = stack.circuits.map((c, k) => `${c.name} ${alone(k, i)}`);
 		return [...said, `together ${together(i)}`].join(', ');
 	}
 
@@ -222,16 +259,18 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 
 <section class="graph" data-graph="bands">
 	<h3>{name}, {unit.display}</h3>
-	<UPlotCanvas
-		{options}
-		{data}
-		label="{name}: {stack.circuits.map((c) => c.name).join(', ')}, one on the other"
-		{name}
-		heading="{name}, {unit.display}"
-		{readout}
-		{newest}
-		{time}
-	/>
+	<div {@attach legendLines(onKey)}>
+		<UPlotCanvas
+			{options}
+			{data}
+			label="{name}: {stack.circuits.map((c) => c.name).join(', ')}, one on the other"
+			name={[subject, name].filter(Boolean).join(', ')}
+			heading="{name}, {unit.display}"
+			{readout}
+			{newest}
+			{time}
+		/>
+	</div>
 </section>
 
 <style>

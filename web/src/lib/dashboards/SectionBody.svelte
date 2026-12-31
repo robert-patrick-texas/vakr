@@ -22,6 +22,7 @@ Example: `<SectionBody {view} number={0} cards={[]} />`
 	import { frameOf } from './page-frame.ts';
 	import PingSection from './PingSection.svelte';
 	import PlotSection from './PlotSection.svelte';
+	import { roomOf } from './rooms.ts';
 	import SiteFacts from './SiteFacts.svelte';
 	import SiteGraphs from './SiteGraphs.svelte';
 	import TableSection from './TableSection.svelte';
@@ -67,7 +68,10 @@ Example: `<SectionBody {view} number={0} cards={[]} />`
 		<SiteGraphs view={w} {number} />
 	{:else if load}
 		{#await load()}
-			<p class="muted" data-state="loading">Loading…</p>
+			<!-- With the room that the page kept for it, or a reader far down is thrown up. -->
+			<div style:min-height="{roomOf(w)}px">
+				<p class="muted" data-state="loading">Loading…</p>
+			</div>
 		{:then { default: Section }}
 			<Section view={w} {number} />
 		{:catch}

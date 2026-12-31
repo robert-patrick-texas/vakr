@@ -27,8 +27,8 @@ const READS: Record<string, (id: string) => object> = {
 	'a part of a section': (id) => sectionQuery({ ...part, device: id }),
 	'the pings of a group': (id) => graphs.pingsQuery([id], WINDOW, 150, id),
 	'the pings on a custom page': (id) => graphs.pingsOfDevice(id, WINDOW, 150),
-	'the traffic of a group': (id) => graphs.trafficsQuery([id], WINDOW, 150, null, id),
-	'the errors of several interfaces': (id) => graphs.portsQuery('errors', [id], WINDOW, 150, null),
+	'the traffic of a group': (id) => graphs.graphsQuery('traffic', [id], WINDOW, 150, null, id),
+	'the errors of several interfaces': (id) => graphs.graphsQuery('errors', [id], WINDOW, 150, null),
 	'the packets of an interface': (id) => graphs.portQuery('packets', id, WINDOW, 150, null),
 	'the states on a custom page': (id) => graphs.stateQuery(id, WINDOW, null),
 	'the volume of circuits': (id) =>

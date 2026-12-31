@@ -233,9 +233,10 @@ Example: `<CombinedSection {view} number={0} />`
 		margin: 0 0 0.2rem;
 		font-size: 0.87rem;
 	}
+	/* Two columns at most: the wide graphs keep a third one open, and it would stand empty. */
 	.graphs {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(30rem, 100%), 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(max(min(30rem, 100%), calc(50% - 0.5rem)), 1fr));
 		gap: 0.2rem 1rem;
 	}
 	.graphs > div {

@@ -121,3 +121,19 @@ export async function hold(page: Page, path: string, ms: number): Promise<void> 
 		await route.continue().catch(() => undefined);
 	});
 }
+
+/**
+ * Hold answers back while a test looks at a page that waits for them.
+ *
+ * @param page - The page, before it asks.
+ * @param path - Which requests.
+ * @returns Set `on` to hold them; false lets them go on.
+ */
+export async function holding(page: Page, path: RegExp): Promise<{ on: boolean }> {
+	const hold = { on: false };
+	await page.route(path, async (route) => {
+		while (hold.on) await new Promise((done) => setTimeout(done, 50));
+		await route.fallback().catch(() => undefined);
+	});
+	return hold;
+}

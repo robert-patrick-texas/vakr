@@ -13,7 +13,7 @@ Example: `<SumNotes sums={graph.series} interfaces={[{ id: '…', name: 'ACME-70
 <script lang="ts">
 	import { createQueries } from '@tanstack/svelte-query';
 	import type { TimelineView } from '#lib/api/types.ts';
-	import { lackWords, lackingOf, reasonsOf, slackOf } from '#lib/charts/lack-words.ts';
+	import { isHere, lackWords, lackingOf, reasonsOf, slackOf } from '#lib/charts/lack-words.ts';
 	import { stepText } from '#lib/charts/ping.ts';
 	import { epoch } from '#lib/charts/series.ts';
 	import { hatchedOf } from '#lib/charts/sum-words.ts';
@@ -85,7 +85,7 @@ Example: `<SumNotes sums={graph.series} interfaces={[{ id: '…', name: 'ACME-70
 		return interfaces.flatMap(({ id, name }) => {
 			const segments = states.find((t) => t.interface_id === id)?.segments ?? [];
 			const reasons = lacking.get(id)?.flatMap((s) => reasonsOf(s, segments, slack));
-			return reasons ? [lackWords(name, reasons, clock)] : [];
+			return reasons ? [lackWords(name, reasons, { ...clock, here: isHere(sums, id) })] : [];
 		});
 	});
 	const averaged = $derived(sums.find((s) => s.sum.averaged !== null));

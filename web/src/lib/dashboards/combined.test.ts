@@ -146,17 +146,29 @@ describe('the figures of a sum (E.80 #2)', () => {
 		expect(newestFigure(old, ['in_bps'], 'UTC')).toMatchObject({ note: 'at 10:05' }); // prettier-ignore
 		expect(newestFigure(old, ['in_pps'], 'UTC').reading).toMatchObject({ text: '—', value: null });
 	});
+});
+
+describe('the fullest interface of a sum (E.80 #2)', () => {
+	const parts = [traffic('a', 600, 50), traffic('b', 200, 100, [8, 9])];
 	it('names the fullest of those that were measured last, not one that is down now', () => {
 		expect(fullestOf(parts, 'UTC')).toEqual({ id: 'a', metric: 'in_bps', percent: 60, time: '' });
 		expect(fullestOf([traffic('a', 600, 50), traffic('b', 990, 1, [9])], 'UTC')?.id).toBe('a');
 		expect(fullestOf([traffic('a', 6, 5, [], null)], 'UTC')).toBeNull();
+	});
+	it('takes the mean of one that is just back, and does not count its missing polls as 0', () => {
+		const back = traffic('a', 900, 50);
+		for (const s of back.view?.series ?? [])
+			s.partial_steps = [{ t: at(MINUTES - 1), measured: 0.2 }];
+		const fullest = fullestOf([back, traffic('b', 300, 1)], 'UTC');
+		expect(fullest).toMatchObject({ id: 'a', metric: 'in_bps', time: '' });
+		expect(fullest?.percent).toBeCloseTo(90);
 	});
 	it('says in the strip why a figure is missing', () => {
 		const state = pageState<GraphView[]>({ data: undefined, error: null, isPending: true, dataUpdatedAt: 0 }); // prettier-ignore
 		const waiting = trafficFigures({ sum: null, use: null, fullest: null, state }, String, 'UTC');
 		expect(waiting.map((f) => f.reading.reason)).toEqual(new Array(4).fill('loading'));
 		const ready = pageState({ data: [] as GraphView[], error: null, isPending: false, dataUpdatedAt: 0 }); // prettier-ignore
-		const fullest = fullestOf(parts, 'UTC');
+		const [sum, fullest] = [sumOf(parts), fullestOf(parts, 'UTC')];
 		const [into, , , most] = trafficFigures({ sum, use: useOf(parts), fullest, state: ready }, () => 'ACME-7001', 'UTC'); // prettier-ignore
 		expect(into?.reading.text).toBe('at least 600 bit/s (1 of 2)');
 		expect(most).toMatchObject({ reading: { text: '60.0%' }, note: 'ACME-7001, inbound' });

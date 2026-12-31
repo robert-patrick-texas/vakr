@@ -6,9 +6,9 @@
  * @packageDocumentation
  */
 import type { Page } from '@playwright/test';
-import { circuitsOf, example } from './groups-support.ts';
-import { unique } from './kiosk-support.ts';
-import { makePage, sectionOf } from './pages-support.ts';
+import { circuitsOf, example } from './examples-support.ts';
+import { setUp, shown, unique } from './kiosk-support.ts';
+import { makePage, section, sectionOf } from './pages-support.ts';
 import { expect, settled, test } from './support.ts';
 
 const CIRCUITS = ['east-rtr-01', 'east-rtr-02', 'west-rtr-01', 'west-rtr-02'];
@@ -124,10 +124,39 @@ test('four east routers from the list, then beside four west routers on one page
 	// One of the west does not answer: its line stops, and the words say since when.
 	await expect(key(west).filter({ hasText: 'west-rtr-03' })).toHaveText(/no answer since/);
 	await expect(key(east).filter({ hasText: 'no answer' })).toHaveCount(0);
+	// One height for both, so that one delay stands at one height on the same scale.
+	const tops = await page.locator('[data-graph="group-delay"] .u-over').evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().top))); // prettier-ignore
+	expect(new Set(tops).size, tops.join()).toBe(1);
 	await page.getByRole('button', { name: 'Same scale' }).click();
 	await expect(page.getByRole('button', { name: 'Same scale' })).toHaveAttribute(
 		'aria-pressed',
 		'true'
 	);
 	await expect(sectionOf(page, 'Internet').locator('[data-graph="traffic"] canvas')).toBeVisible();
+});
+
+test('UI-011, UI-013, E.79 #6: on a wall display nothing in the key of eight routers is cut', async ({
+	page,
+	groups
+}) => {
+	const { url } = groups;
+	const devices = ['east', 'west'].map((side) => ({ by: 'pattern', text: `${side}-rtr-*`, without: false })); // prettier-ignore
+	const made = await makePage(page, url, [section('group_delay', 'All routers', { devices })]);
+	const answer = await page.request.post(`${url}/api/v1/kiosk-tokens`, {
+		data: { label: unique('wall') },
+		headers: made.csrf
+	});
+	const { token } = (await answer.json()) as { token: string };
+	await page.context().clearCookies();
+	await setUp(page, token, url);
+	const key = sectionOf(page, 'All routers').locator('.u-legend .u-series:not(.u-quiet)');
+	for (const width of [1920, 2560]) {
+		await page.setViewportSize({ width, height: 1080 });
+		await page.goto(`${url}/kiosk/dashboard/${made.id}`);
+		await shown(page);
+		await expect(key).toHaveCount(8);
+		await expect(key.filter({ hasText: 'west-rtr-03' })).toHaveText(/no answer since/);
+		const cut = await key.evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent)); // prettier-ignore
+		expect(cut, `${width}`).toEqual([]);
+	}
 });

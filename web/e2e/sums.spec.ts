@@ -6,7 +6,7 @@
  */
 import type { Page } from '@playwright/test';
 import type { GraphView, TimelineView } from '../src/lib/api/types.ts';
-import { makePage, section, sectionOf, watchGraphs } from './pages-support.ts';
+import { holding, makePage, section, sectionOf, watchGraphs } from './pages-support.ts';
 import { expect, rewrite, settled, test } from './support.ts';
 
 const MINUTE = 60_000;
@@ -88,13 +88,7 @@ test('UI-013, E.78 #3: the reason stays in a refresh, until the next answer is t
 		json.generated_at = new Date(Date.parse(json.generated_at) + moved).toISOString();
 		views += 1;
 	});
-	let held = false;
-	const waiting: string[] = [];
-	await page.route(/\/history\/status/, async (route) => {
-		if (held) waiting.push(route.request().url());
-		while (held) await new Promise((done) => setTimeout(done, 50));
-		await route.fallback().catch(() => undefined);
-	});
+	const hold = await holding(page, /\/history\/status/);
 	const bands = section('bands', 'Bands', { look: 'inbound', interfaces: ids });
 	const made = await makePage(page, campus.url, [bands], { refresh_s: 15 });
 	await page.clock.install();
@@ -102,11 +96,12 @@ test('UI-013, E.78 #3: the reason stays in a refresh, until the next answer is t
 	const line = sectionOf(page, 'Bands').getByTestId('whose-gaps');
 	await expect(line).toHaveText(LINE);
 	await settled(page);
-	held = true;
+	hold.on = true;
+	const waiting = page.waitForRequest(/\/history\/status/);
 	await page.clock.runFor('00:16');
-	await expect.poll(() => waiting.length).toBeGreaterThan(0);
+	await waiting;
 	await expect(line).toHaveText(LINE);
-	held = false;
+	hold.on = false;
 	await settled(page);
 	await expect(line).toHaveText(LINE);
 });

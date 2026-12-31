@@ -1,5 +1,5 @@
 /**
- * The Architect's examples of combined graphs, on the server `groups` (UI-004, Appendix E.82): four east
+ * The owner's examples of combined graphs, on the server `groups` (UI-004, Appendix E.82): four east
  * routers beside four west routers, and four internet circuits added up. One circuit was down for 50 minutes,
  * and the other three carried its traffic. The seed is `tests/e2e/groups.py`.
  *

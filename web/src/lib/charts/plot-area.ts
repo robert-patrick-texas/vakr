@@ -17,10 +17,10 @@ export const LOSS_AXIS = 50;
 /**
  * The time window of a graph, as every graph of a page draws it.
  *
- * @param window - The answer's window.
+ * @param window - The window of the answer, or of the page.
  * @returns Start and end, in Unix seconds.
  */
-export function timeSpan(window: WindowView): [number, number] {
+export function timeSpan(window: Pick<WindowView, 'start' | 'end'>): [number, number] {
 	return [epoch(window.start), epoch(window.end)];
 }
 

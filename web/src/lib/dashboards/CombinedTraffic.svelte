@@ -9,12 +9,10 @@ no drawing asks again.
 Example: `<CombinedTraffic drawing="stacked" {sum} {circuits} subject="Internet" … />`
 -->
 <script lang="ts">
-	import { FLOW_WORDS, rateUnit, stackOf, type Circuit, type Flow } from '#lib/charts/bands.ts';
-	import { epoch } from '#lib/charts/series.ts';
-	import StackedBands from '#lib/charts/StackedBands.svelte';
+	import { stackOf, type Circuit, type Flow } from '#lib/charts/bands.ts';
 	import type { SummedGraph } from '#lib/charts/sums.ts';
 	import Near from './Near.svelte';
-	import { frameOf } from './page-frame.ts';
+	import Stacks from './Stacks.svelte';
 	import type { SumRead } from './sum-read.svelte.ts';
 	import SumGraph from './SumGraph.svelte';
 	import TrafficGraph from './TrafficGraph.svelte';
@@ -33,31 +31,16 @@ Example: `<CombinedTraffic drawing="stacked" {sum} {circuits} subject="Internet"
 
 	const { drawing, sum, circuits, read, subject, points, collector, height }: Props = $props();
 	const FLOWS: Flow[] = ['in', 'out'];
-	const page = frameOf();
-	const span = $derived<[number, number]>([epoch(page().window.start), epoch(page().window.end)]);
 	const stacks = $derived(
 		drawing === 'stacked' ? FLOWS.map((flow) => ({ flow, stack: stackOf(circuits, flow) })) : []
 	);
-	/** Both directions have one scale, so their heights compare. */
-	const top = $derived(Math.max(0, ...stacks.map((s) => s.stack.highest)));
 	const groupOf = (id: string) => read.groups.find((g) => g.includes(id)) ?? [id];
 </script>
 
 {#if drawing === 'total'}
 	<SumGraph kind="traffic" title="Traffic" view={sum} {subject} {height} />
 {:else if drawing === 'stacked'}
-	{#each stacks as { flow, stack } (flow)}
-		<StackedBands
-			{stack}
-			name={FLOW_WORDS[flow]}
-			{top}
-			unit={rateUnit(top)}
-			now={sum.generated_at}
-			{span}
-			zone={page().zone}
-			{height}
-		/>
-	{/each}
+	<Stacks {stacks} {subject} now={sum.generated_at} {height} />
 {:else}
 	<div class="each">
 		{#each circuits as c (c.id)}

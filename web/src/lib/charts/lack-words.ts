@@ -28,7 +28,7 @@ export interface Reason {
 	open: boolean;
 }
 
-/** Stretches of one interface that the words name: the longest ones. */
+/** Stretches of one interface that the words name: those with a reason first, and then the longest. */
 const NAMED = 2;
 
 /**
@@ -119,6 +119,19 @@ export interface Clock {
 	live: boolean;
 	/** The start of the newest step of the sums, in Unix seconds. */
 	newest: number;
+	/** The interface has a reading in that step. So it is back, though a part of the step may be missing. */
+	here: boolean;
+}
+
+/**
+ * Tell whether an interface is back in the newest step of every sum that has it.
+ *
+ * @param sums - The sums.
+ * @param id - The interface.
+ * @returns False while one of them lacks it for the whole step.
+ */
+export function isHere(sums: readonly SummedSeries[], id: string): boolean {
+	return sums.every(({ sum }) => sum.never.includes(id) || sum.here.includes(id));
 }
 
 /**
@@ -132,18 +145,23 @@ export interface Clock {
 export function lackWords(name: string, reasons: readonly Reason[], page: Clock): string {
 	const time = (t: number) => clock(t, page.zone, page.end);
 	const length = (r: Reason) => r.end - r.start;
-	const longest = [...reasons].sort((a, b) => length(b) - length(a)).slice(0, NAMED);
+	const known = (r: Reason) => Number(r.state !== null);
+	// A stretch without a reason has the length of whole steps, so it may look longer than an outage.
+	const named = [...reasons]
+		.sort((a, b) => known(b) - known(a) || length(b) - length(a))
+		.slice(0, NAMED);
 	let before = '';
 	const said = reasons
-		.filter((r) => longest.includes(r))
+		.filter((r) => named.includes(r))
 		.map((r) => {
-			const lasts = page.live && r.open && r.end > page.newest;
+			const back = r.state === null && page.here;
+			const lasts = page.live && r.open && r.end > page.newest && !back;
 			const when = lasts ? `since ${time(r.start)}` : `${time(r.start)} to ${time(r.end)}`;
 			const what = r.state ? `${lasts ? '' : 'was '}${r.state} ` : 'not measured ';
 			const again = what === before;
 			before = what;
 			return `${again ? '' : what}${when}`;
 		});
-	const more = reasons.length - longest.length;
+	const more = reasons.length - named.length;
 	return `${name} ${said.join(', ')}${more > 0 ? ` and ${more} more` : ''}`;
 }

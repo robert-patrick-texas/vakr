@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import { readFileSync } from 'node:fs';
-import { circuitsOf } from './groups-support.ts';
+import { circuitsOf } from './examples-support.ts';
 import {
 	OPERATOR,
 	expect,

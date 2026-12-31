@@ -6,7 +6,8 @@
   all 1,600 MVP interfaces answer within the 2 s dashboard budget.
 - E.82: a day of the 12 interfaces of a sum and of the 8 devices of a group, each
   answer in under 2 s. The reads are counted too: packets cost what traffic costs, and
-  errors with the drops cost twice the series and no more.
+  errors with the drops cost twice the series and no more. The 12 ports of one device
+  whose poll interval changed cost three reads more, and not three for each port.
 
 ``bench_history`` measures the same reads over full days (including the
 24-hour ranking) and is run by hand; its numbers are in
@@ -39,13 +40,16 @@ from tests.performance.sqlite_telemetry.history_load import (
     rollup_days,
 )
 from tests.performance.sqlite_telemetry.tele_workload import START
+from tests.performance.sqlite_telemetry.tele_workload import Generator as Workload
 from vakr.adapters.sqlite.telemetry import SqliteTelemetry, SqliteTelemetryStore
-from vakr.domain.ids import DeviceId, InterfaceId
+from vakr.domain.ids import BatchId, DeviceId, InterfaceId, new_id
+from vakr.domain.polls import DevicePoll
 from vakr.ports.clock import ManualClock
 from vakr.query import QuerySettings, to_jsonable
 from vakr.query.history import HistoryQueries
 from vakr.query.history_limits import GRAPHS_PER_REQUEST, GRID_POINTS, RangePreset
 from vakr.query.history_requests import GraphKind, GraphRequest, TimeRange
+from vakr.query.history_views import MarkerKind
 from vakr.query.ranking_views import RankingRequest
 from vakr.query.rankings import RankingQueries
 
@@ -210,3 +214,54 @@ def test_e82_a_day_of_a_sum_and_of_a_group_within_the_budget(
     n = len(ids)
     assert cost == {"traffic": 4 * n + 1, "packets": 4 * n + 1, "errors": 6 * n + 1,
                     "pings": 7 * GROUP + 1}  # fmt: skip
+
+
+@pytest.mark.parametrize("grid", [True, False])
+def test_e82_6_the_ports_of_a_device_share_the_read_of_its_changed_interval(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, grid: bool
+) -> None:
+    """E.82 #6, UI-004: 12 ports of a device that was polled every 5 minutes, and now every minute.
+
+    Each port sees a gap between the older polls. The longest interval and the poll records
+    are then read once for the answer, with or without a shared grid.
+
+    Args:
+        tmp_path: Directory for the database file.
+        monkeypatch: Counts the reads of the store.
+        grid: Whether the graphs share a time grid.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    topo = build_topology(21)
+    device = topo.devices[0]
+    twelve = enumerate(topo.interfaces[:GRAPHS_PER_REQUEST], 1)
+    ports = tuple((i, device, n, base, size) for n, (i, _, _, base, size) in twelve)
+    topo = replace(topo, collectors=topo.collectors[:1], devices=(device,), interfaces=ports)
+    store, telemetry = open_store(tmp_path)
+    try:
+        backend, made = SqliteTelemetry(store), Workload(topo, 21)
+        for m in [*range(0, 60, 5), *range(60, 120)]:
+            rows = [replace(o, effective_interval_s=300) if m < 60 and isinstance(o, DevicePoll)
+                    else o for o in made.minute(m)]  # fmt: skip
+            backend.writer.write_batch(new_id(BatchId), rows)
+        backend.maintain(START + timedelta(minutes=123))
+        clock = ManualClock(START + timedelta(hours=2))
+        sets = HistoryQueries(metadata_for(topo), telemetry, SETTINGS, clock).sets
+        reads = count_reads(store, monkeypatch)
+        asked = GraphRequest(TimeRange(RangePreset.H6), collector_id=topo.collectors[0],
+                             max_points=GRID_POINTS)  # fmt: skip
+        found = sets.graphs(
+            [InterfaceId(i) for i, *_ in ports], GraphKind.TRAFFIC, asked, grid=grid
+        )
+    finally:
+        store.close()
+    assert len(found.graphs) == len(ports) == GRAPHS_PER_REQUEST
+    for line in (s for g in found.graphs for s in g.series):
+        assert line.longest_interval_seconds == 300
+        # Only the hours before the first poll have none.
+        assert [m.end for m in line.markers if m.kind is MarkerKind.GAP] == [START]
+    assert len(reads) == 4 * len(ports) + grid + 2

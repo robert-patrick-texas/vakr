@@ -13,7 +13,9 @@
  * A step may be longer than an outage. The mean of its polls then stands for a part of the step only, and
  * the traffic of that interface may be in the others for the rest. So it counts for that part alone, and
  * the interface is one that the sum lacks there. The API does not say where in the step that part was. So the
- * parts of several interfaces count as if they came one after the other: the sum is never too high.
+ * parts of several interfaces count as if they came one after the other: the sum is never too high. Beside a
+ * step in which none was measured they all touch the same gap. So there they cover the longest of them, and the
+ * edge of a stop of the collector makes no false dip.
  *
  * @packageDocumentation
  */
@@ -215,12 +217,15 @@ export function stepsOf(parts: readonly Part[], metrics: readonly string[]): Ste
 	const first = Math.min(
 		...inside.flatMap(({ values, gaps }) => [...values.keys(), ...gaps.map((g) => epoch(g.start))])
 	);
-	const any = shared.map((step) =>
-		Math.min(
+	const none = (step: number) => columns.every((c) => c.get(step) === null);
+	const any = shared.map((step) => {
+		const shares = columns.map((c) => c.get(step)?.share ?? 0);
+		if (none(step - width) || none(step + width)) return Math.max(...shares);
+		return Math.min(
 			1,
-			columns.reduce((n, c) => n + (c.get(step)?.share ?? 0), 0)
-		)
-	);
+			shares.reduce((n, one) => n + one, 0)
+		);
+	});
 	const share = columns.map((column) =>
 		shared.map((step, i) => (column.get(step)?.share ?? 0) / (any[i] || 1))
 	);

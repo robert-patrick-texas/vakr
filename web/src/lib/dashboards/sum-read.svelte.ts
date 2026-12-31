@@ -10,7 +10,7 @@
 import { createQueries, type CreateQueryResult } from '@tanstack/svelte-query';
 import type { GraphView } from '#lib/api/types.ts';
 import { keepEach } from '#lib/query/keep.ts';
-import { perRequest, portsQuery, trafficsQuery } from '#lib/query/reads-sections.ts';
+import { graphsQuery, perRequest } from '#lib/query/reads-sections.ts';
 import { groupsOf } from '#lib/query/recent-graphs.svelte.ts';
 import { completenessNotes, pageState, type PageState } from '#lib/state/page-state.ts';
 import { frameOf, type PageFrame } from './page-frame.ts';
@@ -46,10 +46,7 @@ export class SumRead {
 		this.#queries = createQueries(() => {
 			const { kind, points, collector, drawn } = wanted();
 			const { window } = this.#page();
-			const read = (ids: string[]) =>
-				kind === 'traffic'
-					? trafficsQuery(ids, window, points, collector)
-					: portsQuery(kind, ids, window, points, collector);
+			const read = (ids: string[]) => graphsQuery(kind, ids, window, points, collector);
 			return { queries: drawn ? this.groups.map(read) : [] };
 		});
 	}

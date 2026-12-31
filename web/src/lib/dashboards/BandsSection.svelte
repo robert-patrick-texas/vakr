@@ -11,8 +11,7 @@ Example: `<BandsSection {view} number={0} />`
 -->
 <script lang="ts">
 	import type { SectionView } from '#lib/api/types.ts';
-	import { FLOW_WORDS, rateUnit, stackOf, type Flow } from '#lib/charts/bands.ts';
-	import StackedBands from '#lib/charts/StackedBands.svelte';
+	import { stackOf, type Flow } from '#lib/charts/bands.ts';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import { noteNames } from '#lib/plots/plot-names.svelte.ts';
 	import BandsVolume from './BandsVolume.svelte';
@@ -22,6 +21,7 @@ Example: `<BandsSection {view} number={0} />`
 	import { roomOf } from './rooms.ts';
 	import { SectionChoice } from './section-choice.svelte.ts';
 	import { beside } from './section-tools.svelte.ts';
+	import Stacks from './Stacks.svelte';
 	import { sumNames } from './sum-names.ts';
 	import { SumRead } from './sum-read.svelte.ts';
 	import SumNotes from './SumNotes.svelte';
@@ -63,10 +63,6 @@ Example: `<BandsSection {view} number={0} />`
 	const stacks = $derived(
 		(FLOWS[view.look] ?? ['in']).map((flow) => ({ flow, stack: stackOf(circuits, flow) }))
 	);
-	const top = $derived(Math.max(0, ...stacks.map((s) => s.stack.highest)));
-	const span = $derived(
-		[page().window.start, page().window.end].map((t) => Date.parse(t) / 1000) as [number, number]
-	);
 	const sums = $derived(stacks.flatMap(({ stack }) => stack.total ?? []));
 	const measured = $derived(stacks.some(({ stack }) => stack.circuits.length > 0));
 	beside(() => who);
@@ -83,18 +79,12 @@ Example: `<BandsSection {view} number={0} />`
 		<PageStatus state={read.state} label="Traffic">
 			<SumNotes {sums} interfaces={circuits} />
 			{#if measured}
-				{#each stacks as { flow, stack } (flow)}
-					<StackedBands
-						{stack}
-						name={FLOW_WORDS[flow]}
-						{top}
-						unit={rateUnit(top)}
-						now={read.views[0]?.generated_at ?? page().moment}
-						{span}
-						zone={page().zone}
-						height={GRAPH_HEIGHT[view.height]}
-					/>
-				{/each}
+				<Stacks
+					{stacks}
+					subject={view.title}
+					now={read.views[0]?.generated_at ?? page().moment}
+					height={GRAPH_HEIGHT[view.height]}
+				/>
 			{/if}
 		</PageStatus>
 	</KeepRoom>

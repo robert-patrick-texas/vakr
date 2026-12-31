@@ -14,7 +14,7 @@ Example: `<TrafficGraph id="…" group={ids} name="core1 Gi0/0/1" use collector=
 	import TimeSeriesChart from '#lib/charts/TimeSeriesChart.svelte';
 	import { useGraph } from '#lib/charts/use-graph.ts';
 	import PageStatus from '#lib/components/PageStatus.svelte';
-	import { trafficsQuery } from '#lib/query/reads-sections.ts';
+	import { graphsQuery } from '#lib/query/reads-sections.ts';
 	import { completenessNotes, pageState } from '#lib/state/page-state.ts';
 	import { frameOf } from './page-frame.ts';
 	import { inWindow, LEAST } from './window.ts';
@@ -40,7 +40,7 @@ Example: `<TrafficGraph id="…" group={ids} name="core1 Gi0/0/1" use collector=
 	let extra = $state(0);
 	const page = frameOf();
 	const query = createQuery(() => ({
-		...trafficsQuery(group, page().window, points, collector, id),
+		...graphsQuery('traffic', group, page().window, points, collector, id),
 		select: (graphs) => {
 			const found = graphs.find((g) => g.subject_id === id);
 			if (!found) return null;

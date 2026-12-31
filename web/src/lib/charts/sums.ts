@@ -37,6 +37,8 @@ export interface Whole {
 	never: string[];
 	/** How many interfaces each point has for the whole of its step, in the order of the points. */
 	measured: number[];
+	/** Those with a reading in the newest step, also where it is for a part of it. */
+	here: string[];
 	/** Where the sum lacks an interface that it has elsewhere, earliest first; one set for each. */
 	lacks: Lack[];
 	/** Seconds of a step that holds more than one poll of an interface; null where each is one poll. */
@@ -158,6 +160,7 @@ export function totalOf(parts: readonly Part[], metrics: readonly string[]): Tot
 			of: parts.length,
 			never: parts.map(({ id }) => id).filter((id) => !steps.ids.includes(id)),
 			measured: steps.xs.map((_, i) => steps.share.filter((c) => c[i] === 1).length),
+			here: steps.ids.filter((_, k) => (steps.share[k]?.at(-1) ?? 0) > 0),
 			lacks,
 			averaged: averagedOver(steps.width, inside)
 		}

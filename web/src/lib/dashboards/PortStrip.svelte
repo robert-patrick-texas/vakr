@@ -11,10 +11,9 @@ Example: `<PortStrip port={named} collector={null} patterns={id} />`
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
 	import PingRect from '#lib/charts/PingRect.svelte';
-	import { LOSS_AXIS, stretchOf } from '#lib/charts/plot-area.ts';
+	import { LOSS_AXIS, stretchOf, timeSpan } from '#lib/charts/plot-area.ts';
 	import { plotRoom } from '#lib/charts/plot-room.ts';
 	import { PORT_LOOK, portStretches, stateWords } from '#lib/charts/port-states.ts';
-	import { epoch } from '#lib/charts/series.ts';
 	import TimeTrack from '#lib/charts/TimeTrack.svelte';
 	import Link from '#lib/components/Link.svelte';
 	import { interfaceHref } from '#lib/links.ts';
@@ -35,7 +34,7 @@ Example: `<PortStrip port={named} collector={null} patterns={id} />`
 	const page = frameOf();
 	const room = plotRoom();
 	const query = createQuery(() => stateQuery(port.id, page().window, collector));
-	const span = $derived<[number, number]>([epoch(page().window.start), epoch(page().window.end)]);
+	const span = $derived(timeSpan(page().window));
 	const stretches = $derived(portStretches(query.data?.segments ?? [], query.data?.truncated));
 	const words = $derived(
 		noteOf(pageState(query), (d) => {

@@ -7,10 +7,11 @@ a short outage of a faster present, which is worse. So each part is judged by it
 
 The poll records say which interval was in force. They are read only where the newest
 interval sees a gap, and only when an older one was longer: a graph without a gap costs
-nothing more, and one with a gap costs one read of the longest interval.
+nothing more, and one with a gap costs one read of the longest interval. The graphs of
+several ports of one device share what was read (``shared_intervals``).
 
 Dependencies:
-    vakr.ports.telemetry: The poll records, and the longest interval of a window.
+    vakr.ports.telemetry: The poll records as marks, and the longest interval of a window.
 
 Safety:
     Read-only and bounded by ``TIMELINE_MAX_OBSERVATIONS`` records. A change from a short
@@ -25,20 +26,20 @@ Example:
     (300, 60)
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from itertools import groupby, pairwise
 from operator import attrgetter
 from typing import cast
 
-from vakr.domain.enums import ObservationType
 from vakr.domain.ids import CollectorId, DeviceId
-from vakr.domain.polls import DevicePoll
 from vakr.domain.series import TimeWindow
+from vakr.domain.timestamps import from_epoch_us
 from vakr.ports.telemetry import TelemetryBackend
+from vakr.ports.telemetry.acceptance import AcceptanceBackend
 from vakr.ports.telemetry.changes import ChangeBackend
 from vakr.query.history_limits import GAP_FACTOR, TIMELINE_MAX_OBSERVATIONS
-from vakr.query.snapshot import pages
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,19 +155,65 @@ def read_intervals(
     longest = cast(ChangeBackend, backend).changes.intervals(collector, [device], window)
     if longest.get(device, 0) <= newest:
         return PollIntervals(newest)
-    found, more = pages(
-        lambda p: backend.query.read_raw(ObservationType.DEVICE_POLL, device, window, p,
-                                         collector_id=collector),
-        TIMELINE_MAX_OBSERVATIONS)  # fmt: skip
-    polls = [o for o in found if isinstance(o, DevicePoll)]
-    after = polls.pop().timestamp if more else None
+    marks = cast(AcceptanceBackend, backend).acceptance.poll_marks(
+        device, collector, window, limit=TIMELINE_MAX_OBSERVATIONS
+    )
+    polls = list(marks.items)
+    after = polls.pop() if marks.truncated else None
     runs = [(seconds, list(run)) for seconds, run in
-            groupby(polls, key=attrgetter("effective_interval_s"))]  # fmt: skip
+            groupby(polls, key=attrgetter("interval_s"))]  # fmt: skip
     changes: list[tuple[datetime, float]] = []
     for (before, old), (seconds, new) in pairwise(runs):
-        ended = old[-1].timestamp + timedelta(seconds=before)
-        changes.append((min(new[0].timestamp, ended), seconds))
+        ended = from_epoch_us(old[-1].scheduled_us) + timedelta(seconds=before)
+        changes.append((min(from_epoch_us(new[0].scheduled_us), ended), seconds))
     if after is not None:
-        changes.append((after, newest))
+        changes.append((from_epoch_us(after.scheduled_us), newest))
     # The records may have expired since the first read.
     return PollIntervals(runs[0][0] if runs else newest, tuple(changes))
+
+
+type IntervalReader = Callable[
+    [TelemetryBackend, DeviceId, CollectorId, TimeWindow, float], PollIntervals
+]
+"""Reads the intervals as ``read_intervals`` does."""
+
+
+def shared_intervals() -> IntervalReader:
+    """Make a reader for the graphs of one answer, which reads each device once (E.82 #6).
+
+    Args:
+        None
+
+    Returns:
+        IntervalReader: ``read_intervals``, which keeps what it read. Use it for one answer
+            only: its graphs have one window, though each may end some microseconds later.
+
+    Raises:
+        None
+    """
+    found: dict[tuple[DeviceId, CollectorId, float], PollIntervals] = {}
+
+    def read(
+        backend: TelemetryBackend, device: DeviceId, collector: CollectorId, window: TimeWindow,
+        newest: float,
+    ) -> PollIntervals:  # fmt: skip
+        """Read the intervals of a device, or give those that were read before.
+
+        Args:
+            backend: The telemetry view.
+            device: The device.
+            collector: The collector.
+            window: The window.
+            newest: The interval in force now, in seconds.
+
+        Returns:
+            PollIntervals: As ``read_intervals``.
+
+        Raises:
+            StorageError: If the store cannot be read.
+        """
+        if (key := (device, collector, newest)) not in found:
+            found[key] = read_intervals(backend, device, collector, window, newest)
+        return found[key]
+
+    return read

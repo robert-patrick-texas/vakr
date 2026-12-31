@@ -47,6 +47,8 @@ interface Graph {
 export interface Known {
 	/** The place of the circuit that is down, from 0; null for none. */
 	down: number | null;
+	/** The place of the circuit that is just back: it has one poll of five in the newest step. */
+	back?: number;
 	/** The place of the circuit whose packets nobody counts. */
 	uncounted?: number;
 	/** The place of the circuit whose device counts no drops inbound, and does outbound. */
@@ -83,7 +85,8 @@ export async function knownTraffic(page: Page, campus: Server, known: Known): Pr
 				return { ...p, value: now, low: now, high: now };
 			});
 			// The seed has stretches without samples: with these values no step is measured in part.
-			s.partial_steps = null;
+			const newest = s.points.findLast((p) => p.value !== null);
+			s.partial_steps = n === known.back && newest ? [{ t: newest.t, measured: 0.2 }] : null;
 			s.markers =
 				n === known.down
 					? [{ kind: 'gap', start: from, end: graph.window.end, text: 'no data' }]
@@ -93,22 +96,6 @@ export async function knownTraffic(page: Page, campus: Server, known: Known): Pr
 	await rewrite(page, /\/interfaces\/history\/(traffic|packets|errors)$/, (json: { graphs: Graph[] }) =>
 		json.graphs.forEach(change)
 	); // prettier-ignore
-}
-
-/**
- * Hold answers back while a test looks at a page that waits for them.
- *
- * @param page - The page, before it asks.
- * @param path - Which requests.
- * @returns Set `on` to hold them; false lets them go on.
- */
-export async function holding(page: Page, path: RegExp): Promise<{ on: boolean }> {
-	const hold = { on: false };
-	await page.route(path, async (route) => {
-		while (hold.on) await new Promise((done) => setTimeout(done, 50));
-		await route.fallback().catch(() => undefined);
-	});
-	return hold;
 }
 
 /**

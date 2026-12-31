@@ -9,7 +9,7 @@
  * @packageDocumentation
  */
 import type { Page } from '@playwright/test';
-import { circuitsOf, example } from './groups-support.ts';
+import { circuitsOf, example } from './examples-support.ts';
 import { makePage, section, sectionOf, watchGraphs } from './pages-support.ts';
 import { expect, fixtures, settled, signIn, test } from './support.ts';
 

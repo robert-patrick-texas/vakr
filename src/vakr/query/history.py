@@ -57,6 +57,7 @@ from vakr.query.history_views import GraphView
 from vakr.query.latency import latency_positions, notes_for
 from vakr.query.latency_views import LatencyView, TimelineView
 from vakr.query.link_events import links_lost
+from vakr.query.poll_intervals import IntervalReader, read_intervals
 from vakr.query.settings import QuerySettings
 from vakr.query.timeline import read_timeline
 from vakr.query.units import MICROSECONDS, PERCENT, fixed
@@ -130,17 +131,16 @@ class HistoryQueries:
         return self._telemetry()
 
     def interface_graph(
-        self,
-        interface_id: InterfaceId,
-        kind: GraphKind = GraphKind.TRAFFIC,
-        request: GraphRequest | None = None,
-    ) -> GraphView | None:
+        self, interface_id: InterfaceId, kind: GraphKind = GraphKind.TRAFFIC,
+        request: GraphRequest | None = None, intervals: IntervalReader = read_intervals,
+    ) -> GraphView | None:  # fmt: skip
         """Return an interface's traffic, packet, error, or utilization graph (12.5, 12.6).
 
         Args:
             interface_id: The interface.
             kind: Which graph.
             request: Range, source, collector, and point cap; defaults when ``None``.
+            intervals: Reads the poll intervals; the graphs of one answer share it.
 
         Returns:
             GraphView | None: ``None`` when the interface does not exist.
@@ -159,7 +159,7 @@ class HistoryQueries:
         try:
             backend = self._backend()
             return interface_graph_view(
-                backend, subject, kind, request, window, shown, self._settings, now
+                backend, subject, kind, request, shown, self._settings, now, intervals
             )
         except StorageError as exc:
             return unavailable_graph(subject, kind, request, shown, now, _trouble(exc))

@@ -39,7 +39,7 @@ from vakr.query.history_percentile import PercentileAsk, percentile_lines
 from vakr.query.history_requests import GraphKind, GraphRequest, plan_of
 from vakr.query.history_views import GraphView, ReferenceView, SeriesView, UnitView, WindowView
 from vakr.query.interface_capacity import capacity_of, no_capacity_reason
-from vakr.query.poll_intervals import read_intervals
+from vakr.query.poll_intervals import IntervalReader, read_intervals
 from vakr.query.settings import QuerySettings
 from vakr.query.units import BITS, ERRORS, PACKETS, PERCENT, fixed, scaled, si_text
 
@@ -169,10 +169,10 @@ def interface_graph_view(
     subject: Subject,
     kind: GraphKind,
     request: GraphRequest,
-    window: TimeWindow,
     shown: WindowView,
     settings: QuerySettings,
     now: datetime,
+    intervals: IntervalReader = read_intervals,
 ) -> GraphView:
     """Read and assemble an interface graph.
 
@@ -181,10 +181,10 @@ def interface_graph_view(
         subject: The interface's inventory (``interface`` is set).
         kind: Which graph.
         request: The request.
-        window: The resolved window.
-        shown: Window and zone for the view.
+        shown: The resolved window, with its zone.
         settings: Defaults (local collector, default interval).
         now: Reference time (UTC).
+        intervals: Reads the poll intervals of a window; the graphs of one answer share it.
 
     Returns:
         GraphView: The graph, or an unavailable view with the reason.
@@ -208,6 +208,7 @@ def interface_graph_view(
     scales: dict[Metric, float] = {}
     if kind is GraphKind.UTILIZATION and cap is not None:
         scales = {Metric.IN_BPS: 100.0 / cap.inbound.bps, Metric.OUT_BPS: 100.0 / cap.outbound.bps}
+    window = TimeWindow(shown.start, shown.end)
     horizon, rollups = backend.retention.native_horizon(), backend.capabilities.rollups
     wanted = request.percentiles and kind in WITH_P95
     p95 = PercentileAsk(now, _BASE[kind]) if wanted else None
@@ -215,7 +216,7 @@ def interface_graph_view(
     for c in chosen:
         interval = interval_of(backend, subject.device, c, settings, now)
         how = plan_of(request, window, interval, horizon=horizon, rollups=rollups)
-        every = cache(partial(read_intervals, backend, subject.device.id, c.id, window, interval))
+        every = cache(partial(intervals, backend, subject.device.id, c.id, window, interval))
         for metric, label in METRICS[kind]:
             ask = SeriesAsk(iface.id, c, metric, label, interval, every, scales.get(metric, 1.0),
                             p95)  # fmt: skip

@@ -30,6 +30,7 @@ Example: `<DelayGroupSection {view} number={0} />`
 	import { SectionChoice } from './section-choice.svelte.ts';
 	import SectionPager from './SectionPager.svelte';
 	import { beside } from './section-tools.svelte.ts';
+	import { TOGETHER } from './together.ts';
 	import { GRAPH_HEIGHT, inWindow, POINTS, rangeName } from './window.ts';
 
 	interface Props {
@@ -39,8 +40,6 @@ Example: `<DelayGroupSection {view} number={0} />`
 	}
 
 	const { view, number }: Props = $props();
-	/** Devices of one graph (`MAX_GROUP` of the API). */
-	const MOST = 8;
 	/** Most room of a name in the key, in pixels: about 28 letters. */
 	const NAME = 190;
 	const page = frameOf();
@@ -150,7 +149,13 @@ Example: `<DelayGroupSection {view} number={0} />`
 	</KeepRoom>
 {/if}
 <!-- Outside: a group that got smaller has no device in this part, and the way back must stay. -->
-<SectionPager {choice} shown={devices.length} {total} first={MOST} noun="devices" />
+<SectionPager
+	{choice}
+	shown={devices.length}
+	{total}
+	first={TOGETHER.group_delay.most}
+	noun="devices"
+/>
 
 <style>
 	.rest {

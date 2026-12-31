@@ -114,13 +114,13 @@ type GraphOf = 'traffic' | 'packets' | 'errors';
  * @param shown - The interface of the answer that is drawn: its old graph stays until the new one comes.
  * @returns Query options; the data is one graph for each interface that exists.
  */
-function graphsQuery(
+export function graphsQuery(
 	kind: GraphOf,
 	ids: readonly string[],
 	window: GraphWindow,
 	points: number,
 	collector: string | null,
-	shown: string | null
+	shown: string | null = null
 ) {
 	const query = { ...window, max_points: points, collector };
 	const read = async (signal: AbortSignal): Promise<GraphView[]> => {
@@ -156,46 +156,6 @@ function readOne(
 ): Promise<GraphView> {
 	const params = { path: { interface_uuid: id }, query };
 	return unwrap(api.GET(`/api/v1/interfaces/{interface_uuid}/history/${kind}`, { params, signal }));
-}
-
-/**
- * The traffic of some interfaces over a window.
- *
- * @param ids - Interface UUIDs: at most `perRequest(window)`.
- * @param window - The window.
- * @param points - Points of each series.
- * @param collector - The one collector to read; null for every one.
- * @param shown - The interface of the answer that is drawn: its old graph stays until the new one comes.
- * @returns Query options; the data is one graph for each interface that exists.
- */
-export function trafficsQuery(
-	ids: readonly string[],
-	window: GraphWindow,
-	points: number,
-	collector: string | null,
-	shown: string | null = null
-) {
-	return graphsQuery('traffic', ids, window, points, collector, shown);
-}
-
-/**
- * The packets of some interfaces over a window, or their errors with the dropped packets.
- *
- * @param kind - Which graph.
- * @param ids - Interface UUIDs: at most `perRequest(window)`.
- * @param window - The window.
- * @param points - Points of each series.
- * @param collector - The one collector to read; null for every one.
- * @returns Query options; the data is one graph for each interface that exists.
- */
-export function portsQuery(
-	kind: 'packets' | 'errors',
-	ids: readonly string[],
-	window: GraphWindow,
-	points: number,
-	collector: string | null
-) {
-	return graphsQuery(kind, ids, window, points, collector, null);
 }
 
 /**

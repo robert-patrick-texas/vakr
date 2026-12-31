@@ -17,8 +17,8 @@ import { createSubscriber } from 'svelte/reactivity';
 /** Measures a name: bold, as the names that count are, or not. */
 export type Measure = (text: string, bold?: boolean) => number;
 
-/** The letters of a plot (`PlotFrame`), in CSS pixels. */
-const SIZE = 12;
+/** The letters of a plot (`PlotFrame`), in CSS pixels: the size that `measured` takes. */
+export const SIZE = 12;
 const LETTER = 6.6;
 
 /**

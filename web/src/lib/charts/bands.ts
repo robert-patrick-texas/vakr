@@ -11,7 +11,7 @@
  */
 import { oldTime } from './newest.ts';
 import { oneCollector, type Part } from './sum-steps.ts';
-import { totalOf, unitFor, type SummedSeries } from './sums.ts';
+import { totalOf, type SummedSeries } from './sums.ts';
 
 /** Which traffic a stack counts. */
 export type Flow = 'in' | 'out' | 'both';
@@ -99,20 +99,4 @@ export function stackTime(stack: Stack, now: string, zone: string): string {
  */
 export function newestSum(stack: Stack): number {
 	return stack.total?.points.findLastIndex((p) => p.value !== null) ?? -1;
-}
-
-/** A unit for a scale of rates. */
-export interface RateUnit {
-	display: string;
-	divisor: number;
-}
-
-/**
- * The unit in which a highest rate reads well.
- *
- * @param highest - Bits per second.
- * @returns Such as `{ display: 'Mbit/s', divisor: 1e6 }`.
- */
-export function rateUnit(highest: number): RateUnit {
-	return unitFor('bit/s', highest);
 }

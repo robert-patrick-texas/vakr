@@ -5,8 +5,8 @@
  * @packageDocumentation
  */
 import type { Page } from '@playwright/test';
-import { combinedPage, holding, knownTraffic } from './combined-support.ts';
-import { makePage, section, sectionOf, watchGraphs } from './pages-support.ts';
+import { combinedPage, knownTraffic } from './combined-support.ts';
+import { holding, makePage, section, sectionOf, watchGraphs } from './pages-support.ts';
 import { expect, rewrite, settled, test } from './support.ts';
 
 /**
@@ -257,4 +257,28 @@ test('UI-014, E.80 #1: an answer that fails gives no sum that is too small, and 
 	await expect(twice).toContainText('Port-channel1 and Gi1/0/2');
 	await page.getByRole('checkbox', { name: 'core1 Port-channel1 in the sum' }).uncheck();
 	await expect(twice).toHaveCount(0);
+});
+
+test('RATE-004, RATE-008, E.78 #1, E.80 #2: a circuit that is just back is "at least" what the stack says, and still the fullest', async ({
+	page,
+	campus
+}) => {
+	await knownTraffic(page, campus, { down: null, back: 3 });
+	const made = await combinedPage(page, campus, { look: 'traffic' });
+	await page.goto(`${campus.url}/dashboards/${made.id}?range=1h`);
+	// 100, 200 and 300 for the whole step, and 400 for a fifth of it.
+	await expect(figure(page, 'In')).toContainText('at least 680 Mbit/s (3 of 4)');
+	await expect(figure(page, 'Fullest')).toContainText('40.0%');
+	await expect(figure(page, 'Fullest')).toContainText('Globex GLX-2002, inbound');
+	const internet = sectionOf(page, 'Internet');
+	await internet.getByRole('button', { name: 'Stacked' }).click();
+	const key = internet.locator('[data-graph="bands"]').first().locator('.u-legend .u-series');
+	await expect(key.filter({ hasText: 'GLX-2002' })).toContainText('at least 0.080 Gbit/s');
+	await expect(key.filter({ hasText: 'GLX-7002' })).toContainText(/GLX-7002\s*0\.200 Gbit\/s/);
+	// Two sections of stacked bands on one page: each graph says whose it is.
+	const slider = page.getByRole('slider', { name: 'Read values point by point' });
+	await expect(slider).toHaveAttribute(
+		'aria-valuetext',
+		/Internet, Inbound: .*Globex GLX-2002 at least 0\.080 Gbit\/s, together at least 0\.680 Gbit\/s/
+	);
 });

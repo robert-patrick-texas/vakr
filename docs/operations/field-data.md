@@ -161,7 +161,7 @@ The community or the SNMPv3 settings are handed to net-snmp through an `snmp.con
 
 Every external program is started with an argument list and never through a shell.
 
-**Load on devices.** Devices are walked one at a time, with one request in flight, 10 repetitions per GETBULK, and a pause of `--device-pause` seconds between devices. Each walk stops at `--walk-timeout` seconds or `--max-walk-records` records, whichever comes first. The kit then stops the walk, so the device gets no more requests, and keeps what came before. A walk stopped at its record limit is noted in `manifest.json`, and is not an error. A run of 100 devices normally takes a few minutes, and `--time-budget` caps the whole run.
+**Load on devices.** Devices are walked one at a time, with one request in flight, 10 repetitions per GETBULK, and a pause of `--device-pause` seconds between devices. Each walk stops at `--walk-timeout` seconds or `--max-walk-records` records, whichever comes first. The kit then stops the walk, so the device gets no more requests, and keeps what came before. A walk stopped at its record limit is noted in `manifest.json`, and is not an error. If a device that answers loses a large answer on the way, the kit does that walk once more with 3 rows a request. That takes longer: on a slow path, raise `--walk-timeout`. A run of 100 devices normally takes a few minutes, and `--time-budget` caps the whole run.
 
 ### A switch stack
 
@@ -179,7 +179,7 @@ vakr field collect --profile snmp --devices stack.txt \
     --community-file ~/.vakr-community --pseudonymize
 ```
 
-The bundle holds `snmp/<device>/entPhysicalTable.txt` and `cswStackInfo.txt` for each device. The default limit, 50,000 records a walk, is meant to hold a stack of nine with every port in use. If `manifest.json` says that a walk stopped, run the kit again with a higher `--max-walk-records`.
+The bundle holds `snmp/<device>/entPhysicalTable.txt` and `cswStackInfo.txt` for each device. The default limit, 100,000 records a walk, is meant to hold a stack of nine: a real stack of three had about 18,000. If `manifest.json` says that a walk stopped, run the kit again with a higher `--max-walk-records`. If a walk of a large stack timed out on a slow path, raise `--walk-timeout`.
 
 On the development host, [walk2rec](../../tools/snmpsim/README.md) turns the walks of one device into a simulator file:
 
@@ -286,7 +286,7 @@ To replace the recipient, generate a new key pair, commit the new certificate in
 | `--output-dir` | current directory | Where the bundle is written |
 | `--time-budget` | 1800 s | Upper bound for the whole run |
 | `--walk-timeout` | 60 s | Per walk and per `snmpget` |
-| `--max-walk-records` | 50000 | Records per walk, 100 to 1000000; the walk stops there |
+| `--max-walk-records` | 100000 | Records per walk, 100 to 1000000; the walk stops there |
 | `--snmp-timeout`, `--snmp-retries` | 2 s, 1 | net-snmp `-t` and `-r` |
 | `--snmpv3-file` | none | SNMPv3 settings (TOML, mode 0600) in place of `--community-file` |
 | `--snmp-port` | 161 | UDP port of the devices, 1 to 65535 |

@@ -35,7 +35,7 @@ from pysnmp.entity.engine import SnmpEngine
 from pysnmp.error import PySnmpError
 
 from vakr.adapters.snmp import messages
-from vakr.adapters.snmp.usm import AUTH, PRIV, PeerKey, UsmEngine
+from vakr.adapters.snmp.usm import AUTH, MAX_MESSAGE, PRIV, PeerKey, UsmEngine
 from vakr.adapters.snmp.usm_transport import UsmTransport
 from vakr.credentials.model import SnmpV3Credential
 from vakr.ports.snmp import SnmpErrorKind, SnmpSessionError, SnmpTarget
@@ -177,8 +177,9 @@ class UsmEngines:
 
 @asynccontextmanager
 async def open_v3(
-    engines: UsmEngines, credential: SnmpV3Credential, peer: PeerKey, target: SnmpTarget
-) -> AsyncGenerator[UsmTransport]:
+    engines: UsmEngines, credential: SnmpV3Credential, peer: PeerKey, target: SnmpTarget,
+    limit: int = MAX_MESSAGE,
+) -> AsyncGenerator[UsmTransport]:  # fmt: skip
     """Open an SNMPv3 transport to the agent on the credential's engine.
 
     Args:
@@ -186,6 +187,7 @@ async def open_v3(
         credential: The resolved SNMPv3 credential.
         peer: The agent's resolved address and port.
         target: The agent, for its source address, context, and label.
+        limit: The largest answer that the agent may send (E.74).
 
     Returns:
         AsyncGenerator[UsmTransport]: Yields the transport once.
@@ -210,7 +212,7 @@ async def open_v3(
         engines.release(usm)
         raise SnmpSessionError(messages.collector(SnmpErrorKind.TRANSPORT, target.label, what))
     try:
-        yield UsmTransport(usm, domain, peer, target.context or "", target.label)
+        yield UsmTransport(usm, domain, peer, target.context or "", target.label, limit)
     finally:
         usm.detach(peer, domain)
         engines.release(usm)

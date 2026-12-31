@@ -40,7 +40,7 @@ from vakr.adapters.snmp import messages
 from vakr.adapters.snmp.codec import decode_varbind, request_pdu
 from vakr.adapters.snmp.pdu import Pdu, PduError, Reply
 from vakr.adapters.snmp.transport import GRACE_S, _reason, require_socket
-from vakr.adapters.snmp.usm import PeerKey, UsmEngine
+from vakr.adapters.snmp.usm import MAX_MESSAGE, PeerKey, UsmEngine
 from vakr.ports.snmp import SnmpError, SnmpErrorKind
 
 _HANDSHAKE = (errind.UnknownEngineID, errind.NotInTimeWindow)
@@ -81,8 +81,9 @@ class UsmTransport:
     """Sends single SNMPv3 PDU attempts to one agent (``PduTransport``)."""
 
     def __init__(
-        self, usm: UsmEngine, domain: tuple[int, ...], peer: PeerKey, context: str, label: str
-    ) -> None:
+        self, usm: UsmEngine, domain: tuple[int, ...], peer: PeerKey, context: str, label: str,
+        limit: int = MAX_MESSAGE,
+    ) -> None:  # fmt: skip
         """Bind an engine, its socket, and the agent together.
 
         Args:
@@ -91,6 +92,7 @@ class UsmTransport:
             peer: The agent's resolved address and port.
             context: The SNMPv3 context name; empty for the default context.
             label: The agent as ``address:port``.
+            limit: The largest answer that the agent may send (E.74).
 
         Returns:
             None
@@ -103,6 +105,7 @@ class UsmTransport:
         self._peer = peer
         self._context = rfc1902.OctetString(context.encode("utf-8"))
         self._label = label
+        self._limit = limit
 
     def __repr__(self) -> str:
         """Describe the transport by its agent only.
@@ -185,6 +188,7 @@ class UsmTransport:
             PduError: ``TRANSPORT`` if PySNMP cannot send the message.
         """
         request = request_pdu(pdu)
+        usm.limit_answers(self._limit)  # agents share the engine; nothing awaits before the send
         engine = usm.engine
         answer: asyncio.Future[tuple[Any, Any]] = asyncio.get_running_loop().create_future()
         done = partial(self._take, usm, answer)

@@ -43,6 +43,7 @@ from vakr.adapters.snmp.guards import DECODE_ERRORS, sender_key
 from vakr.credentials.model import SnmpV3Credential
 from vakr.credentials.vocabulary import AuthProtocol, PrivProtocol, SecurityLevel
 
+MAX_MESSAGE = 65_507  # the largest UDP datagram, and PySNMP's own default
 MAX_PEERS = 4_096  # E.51: agents or handshakes of one engine before it is rebuilt
 _LOG = logging.getLogger(__name__)
 AUTH = {
@@ -113,6 +114,27 @@ class UsmEngine:
         self._open: dict[PeerKey, int] = {}
         self._domains: dict[tuple[str, str | None], tuple[int, ...]] = {}
         self._users: dict[tuple[int, ...], int] = {}
+
+    def limit_answers(self, limit: int) -> None:
+        """Set the ``msgMaxSize`` of the next message (RFC 3412 section 6, E.74).
+
+        An agent must not answer with more, so it cuts a GETBULK answer there
+        and answers ``tooBig`` to a GET.
+
+        Args:
+            limit: The largest answer to accept, in bytes.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        (size,) = self.engine.get_mib_builder().import_symbols(
+            "__SNMP-FRAMEWORK-MIB", "snmpEngineMaxMessageSize"
+        )
+        if int(size.syntax) != limit:
+            size.syntax = size.syntax.clone(limit)
 
     def __repr__(self) -> str:
         """Describe the engine by its credential name only.

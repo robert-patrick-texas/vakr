@@ -6,6 +6,7 @@ per device:
 
 - answer ``tooBig`` above a varbind count, or silently drop large requests,
   as fragmenting agents do (SNMP-T10);
+- lose answers larger than a path's MTU allows (SNMP-017, E.74);
 - drop requests (all, the next N, or those touching a subtree) to produce
   timeouts and partial walks (SNMP-T08, DISC-T04);
 - answer an error status for a subtree (SNMP-T09);
@@ -171,6 +172,10 @@ class SimAgent(asyncio.DatagramProtocol):
         if self._transport is None or self._transport.is_closing():
             return
         wire = encoder.encode(answer)
+        device.answer_sizes.append(len(wire))
+        limit = device.faults.path_limit
+        if limit is not None and len(wire) > limit:
+            return
         for _ in range(device.faults.truncated_copies):
             self._transport.sendto(wire[:-3], addr)  # decodable version, broken PDU
         if device.faults.stranger_copy and self._stranger is not None:

@@ -155,7 +155,8 @@ async def get_rows(
     got = {obj.name: ObjectRead() for obj in asked.values()}
     if not asked:
         return got
-    result = await session.get(list(asked))
+    text = any(obj.syntax in (Syntax.TEXT, Syntax.HEX) for obj in asked.values())
+    result = await session.get(list(asked), text=text)
     answers = result.by_oid()
     for oid, obj in asked.items():
         if oid in answers:

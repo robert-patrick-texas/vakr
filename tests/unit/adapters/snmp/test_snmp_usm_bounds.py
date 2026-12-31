@@ -15,6 +15,7 @@ Example:
 
 import asyncio
 import secrets
+from contextlib import asynccontextmanager
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -27,14 +28,15 @@ from pysnmp.proto.api import v2c
 from pysnmp.proto.mpmod.rfc3412 import ScopedPDU, SNMPv3Message
 from pysnmp.proto.secmod.rfc3414.service import UsmSecurityParameters
 
-from vakr.adapters.snmp import usm
+from tests.simulators.snmp.simkit import StaticResolver
+from vakr.adapters.snmp import PysnmpSessionFactory, usm
 from vakr.adapters.snmp.pdu import Pdu, PduError, PduKind
 from vakr.adapters.snmp.usm_registry import UsmEngines, open_v3
 from vakr.adapters.snmp.usm_transport import UsmTransport
 from vakr.credentials import Secret
 from vakr.credentials.model import SnmpV3Credential
 from vakr.credentials.vocabulary import AuthProtocol, PrivProtocol, SecurityLevel
-from vakr.ports.snmp import SnmpErrorKind, SnmpTarget
+from vakr.ports.snmp import SnmpErrorKind, SnmpSettings, SnmpTarget
 
 UPTIME = Pdu(PduKind.GET, ((1, 3, 6, 1, 2, 1, 1, 3, 0),))
 UNKNOWN_USER = "1.3.6.1.6.3.15.1.1.3.0"  # usmStatsUnknownUserNames
@@ -309,7 +311,10 @@ def test_snmp_001_a_reply_from_another_agent_answers_nothing() -> None:
         None
     """
     dispatcher = SimpleNamespace(get_timer_resolution=lambda: 0.1)
-    engine = SimpleNamespace(message_dispatcher=_Messages(), transport_dispatcher=dispatcher)
+    size = SimpleNamespace(syntax=usm.MAX_MESSAGE)
+    mib = SimpleNamespace(import_symbols=lambda *_: (size,))
+    engine = SimpleNamespace(message_dispatcher=_Messages(), transport_dispatcher=dispatcher,
+                             get_mib_builder=lambda: mib)  # fmt: skip
     shared = usm.UsmEngine(engine, PRIV, b"")  # ty: ignore[invalid-argument-type]
     polled, other = ("192.0.2.1", 161), ("192.0.2.2", 161)
     shared._open.update({polled: 1, other: 1})
@@ -342,3 +347,119 @@ def test_snmp_001_a_reply_from_another_agent_answers_nothing() -> None:
     assert not ended
     assert error.error.kind is SnmpErrorKind.CREDENTIAL
     assert (shared.unexpected, shared.reports, shared.sender) == (1, 2, None)
+
+
+def test_snmp_017_a_request_states_the_largest_answer_that_fits() -> None:
+    """SNMP-017, E.74: ``msgMaxSize`` on the wire is the path's limit, for each agent its own.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    got: list[bytes] = []
+
+    class Silent(asyncio.DatagramProtocol):
+        """Keeps what it receives and never answers."""
+
+        def datagram_received(self, data: bytes, addr: Any) -> None:  # noqa: ARG002
+            """Keep one datagram.
+
+            Args:
+                data: The datagram.
+                addr: The sender.
+
+            Returns:
+                None
+
+            Raises:
+                None
+            """
+            got.append(data)
+
+    async def scenario() -> None:
+        """Send one request with each limit, on one engine.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        loop = asyncio.get_running_loop()
+        agent, _ = await loop.create_datagram_endpoint(Silent, local_addr=("127.0.0.1", 0))
+        peer = ("127.0.0.1", agent.get_extra_info("sockname")[1])
+        target, engines = SnmpTarget("127.0.0.1", "a", port=peer[1]), UsmEngines()
+        ask = Pdu(PduKind.GET, ((1, 3, 6, 1, 2, 1, 1, 3, 0),))
+        for limit in (1372, 1352):
+            async with open_v3(engines, PRIV, peer, target, limit) as transport:
+                assert await transport.send(ask, 0.1) is None
+        agent.close()
+
+    asyncio.run(scenario())
+    heads = [decoder.decode(data, asn1Spec=SNMPv3Message())[0][1] for data in got]
+    assert [int(head["msgMaxSize"]) for head in heads] == [1372, 1352]
+
+
+@pytest.mark.parametrize(("address", "limit"), [("192.0.2.1", 1252), ("2001:db8::1", 1232)])
+def test_snmp_017_the_setting_reaches_the_snmpv3_message_and_the_request_size(
+    address: str, limit: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SNMP-017, E.74: a session of the factory takes both limits from ``mtu`` and the family.
+
+    Args:
+        address: The agent's address.
+        limit: The largest message expected at an MTU of 1280.
+        monkeypatch: Replaces the SNMPv3 transport.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    stated: list[int] = []
+
+    @asynccontextmanager
+    async def no_socket(*args: Any) -> Any:
+        """Keep the limit; open nothing.
+
+        Args:
+            *args: What the factory gives ``open_v3``; the limit is last.
+
+        Returns:
+            Any: Yields a transport that only forgets.
+
+        Raises:
+            None
+        """
+        stated.append(args[-1])
+        yield SimpleNamespace(forget=lambda: None)
+
+    async def scenario() -> int:
+        """Open one session.
+
+        Args:
+            None
+
+        Returns:
+            int: The limit of its request engine.
+
+        Raises:
+            None
+        """
+        target = SnmpTarget(address, PRIV.name)
+        async with factory.open(target, SnmpSettings(mtu=1280)) as session:
+            return session._engine.limit  # ty: ignore[missing-attribute]
+
+    monkeypatch.setattr("vakr.adapters.snmp.factory.open_v3", no_socket)
+    factory = PysnmpSessionFactory(StaticResolver({}, [PRIV]))
+    assert asyncio.run(scenario()) == limit
+    assert stated == [limit]

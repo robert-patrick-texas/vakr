@@ -42,17 +42,18 @@ def test_meta001_stack_ports_are_named_by_interface_and_listed_by_member() -> No
     store_hardware(fleet.uow, device.id, "stack3")
     fleet.interface(device, "StackPort2/2", if_index=66)
     fleet.interface(device, "StackPort1/1", if_index=63)
-    fleet.interface(device, "StackSub-St3-1", if_index=67)  # a name that gives no member
+    fleet.interface(device, "StackSub-St3-1", if_index=67)  # as a Catalyst 9300 names it
+    fleet.interface(device, "StackPort2", if_index=68)  # a name that gives no member
     fleet.interface(device, "Te1/1/1", if_index=101)  # no stack port
     view = read_hardware(fleet.uow, "stack1")
     assert view is not None
     assert [(p.if_index, p.interface, p.member, p.state) for p in view.stack_ports] == [
-        (63, "StackPort1/1", 1, UP), (66, "StackPort2/2", 2, UP), (64, None, None, UP),
-        (65, None, None, UP), (67, "StackSub-St3-1", None, UP), (68, None, None, UP)]  # fmt: skip
+        (63, "StackPort1/1", 1, UP), (66, "StackPort2/2", 2, UP), (67, "StackSub-St3-1", 3, UP),
+        (64, None, None, UP), (65, None, None, UP), (68, "StackPort2", None, UP)]  # fmt: skip
     assert view.stack_ports[0].reasons == {}
-    assert view.stack_ports[2].reasons == GONE
-    assert view.stack_ports[4].reasons == {"member": MissingReason.NOT_FOUND}
-    assert [port_label(p) for p in view.stack_ports[1:3]] == ["StackPort2/2", "ifIndex 64"]
+    assert view.stack_ports[3].reasons == GONE
+    assert view.stack_ports[5].reasons == {"member": MissingReason.NOT_FOUND}
+    assert [port_label(p) for p in view.stack_ports[2:4]] == ["StackSub-St3-1", "ifIndex 64"]
 
 
 def test_disc008_ports_toward_a_gone_member_are_down() -> None:

@@ -12,6 +12,11 @@ or a switch stack (ADR-038). For each listed device this profile runs one
 first, so development can check the agent's tick rate (uptime
 classification, section 8.8).
 
+A device's answer larger than the path's MTU travels in fragments, and a
+firewall or an IPsec tunnel may drop them. A walk that then times out, on a
+device that did answer, is done once more with 3 rows a request: 3 of the
+longest texts (255 octets) fit in one packet of 1400 bytes (E.74).
+
 Dependencies:
     fieldkit_snmpconf: Private net-snmp configuration holding the credentials:
         a community, or an SNMPv3 user (E.51), and the version and port.
@@ -38,7 +43,7 @@ import time
 from typing import Any
 
 from fieldkit_context import Context
-from fieldkit_run import run_command
+from fieldkit_run import CommandResult, run_command
 from fieldkit_snmpconf import private_snmp_env
 from fieldkit_walk import bounded_walk
 
@@ -53,6 +58,7 @@ WALKS = (
     ("cswStackInfo", "1.3.6.1.4.1.9.9.500.1.2"),
 )
 SYS_UPTIME = "1.3.6.1.2.1.1.3.0"
+REPETITIONS = (10, 3)  # E.74: rows a request, and rows of the second walk after a timeout
 _TICKS_RE = re.compile(r"= (?:Timeticks: )?\(?(\d+)\)?")
 
 
@@ -114,9 +120,32 @@ def _uptime(ctx: Context, device: str, env: dict[str, str]) -> dict[str, Any]:
     return sample
 
 
+def _bulk(
+    ctx: Context, device: str, oid: str, env: dict[str, str], rows: int
+) -> CommandResult:  # fmt: skip
+    """Walk one subtree once.
+
+    Args:
+        ctx: Run context.
+        device: Agent address.
+        oid: The subtree.
+        env: Environment with the private net-snmp configuration.
+        rows: Rows to ask for in each request.
+
+    Returns:
+        CommandResult: The walk's output.
+
+    Raises:
+        None
+    """
+    argv = ["snmpbulkwalk", *_snmp_options(ctx), f"-Cr{rows}", device, oid]
+    return bounded_walk(argv, ctx.args.walk_timeout, ctx.args.max_walk_records, env)
+
+
 def _walk(
-    ctx: Context, device: str, label: str, walk: tuple[str, str], env: dict[str, str]
-) -> None:
+    ctx: Context, device: str, label: str, walk: tuple[str, str], env: dict[str, str],
+    answers: bool = True,
+) -> None:  # fmt: skip
     """Run one bounded subtree walk as one step and store its output.
 
     Args:
@@ -125,6 +154,8 @@ def _walk(
         label: Path label for the device.
         walk: ``(name, oid)`` of the subtree.
         env: Environment with the private net-snmp configuration.
+        answers: Whether the device answered before, so that a timeout may
+            mean an answer too large for the path.
 
     Returns:
         None
@@ -135,8 +166,11 @@ def _walk(
     name, oid = walk
     member = f"snmp/{label}/{name}.txt"
     with ctx.steps.step(f"snmp.{label}.{name}") as record:
-        argv = ["snmpbulkwalk", *_snmp_options(ctx), "-Cr10", device, oid]
-        result = bounded_walk(argv, ctx.args.walk_timeout, ctx.args.max_walk_records, env)
+        result = _bulk(ctx, device, oid, env, REPETITIONS[0])
+        if answers and not result.ok and "Timeout" in result.stderr:
+            again = _bulk(ctx, device, oid, env, REPETITIONS[1])
+            result = max(result, again, key=lambda r: len(r.stdout))
+            record["walked_again"] = f"{REPETITIONS[1]} rows a request, after a timeout"
         record["returncode"] = result.returncode
         record["records"] = sum(1 for line in result.stdout.splitlines() if line.startswith("."))
         if result.truncated and not result.error:
@@ -167,7 +201,7 @@ def _device(ctx: Context, device: str, env: dict[str, str]) -> None:
     first = _uptime(ctx, device, env)
     extra = tuple((f"extra-{oid}", oid) for oid in ctx.args.extra_oid)
     for walk in WALKS + extra:
-        _walk(ctx, device, label, walk, env)
+        _walk(ctx, device, label, walk, env, answers=first["ticks"] is not None)
     # Space the two samples so the tick rate is measurable (~100 ticks/s).
     time.sleep(max(0.0, ctx.args.uptime_gap - (time.monotonic() - first["monotonic"])))
     second = _uptime(ctx, device, env)

@@ -52,6 +52,8 @@ class Faults:
         too_big_over: Answer tooBig when an answer would hold more varbinds.
         bulk_too_big: Apply ``too_big_over`` to GETBULK too, instead of
             truncating it as RFC 3416 asks.
+        path_limit: Lose answers of more bytes than this, as a path does that
+            drops fragments (E.74).
         drop_subtrees: Drop requests touching these subtrees.
         error_subtrees: Answer this error status for these subtrees.
         delay_s: Seconds to wait before answering.
@@ -65,6 +67,7 @@ class Faults:
     drop_over: int | None = None
     too_big_over: int | None = None
     bulk_too_big: bool = False
+    path_limit: int | None = None
     drop_subtrees: tuple[Oid, ...] = ()
     error_subtrees: dict[Oid, int] = field(default_factory=dict)
     delay_s: float = 0.0
@@ -138,6 +141,7 @@ class AgentDevice:
         self.faults = Faults()
         self.requests = 0
         self.seen: list[tuple[str, tuple[Oid, ...]]] = []
+        self.answer_sizes: list[int] = []
         self.in_flight = 0
         self.max_in_flight = 0
 

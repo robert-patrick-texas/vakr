@@ -50,6 +50,10 @@ if host.startswith("dead"):
             print("Cannot find module (%s): At line 1 in (none)" % mib, file=sys.stderr)
     print("Timeout: No Response from " + host, file=sys.stderr)
     sys.exit(1)
+if host.startswith("mtu") and oid == "1.3.6.1.2.1.31.1.1" and "-Cr10" in sys.argv:
+    print(".1.3.6.1.2.1.31.1.1.1.1.1 = STRING: Gi1/0/1")  # the next answer is too large
+    print("Timeout: No Response from " + host, file=sys.stderr)
+    sys.exit(1)
 community = text.split("defCommunity ", 1)[-1].strip() if text else ""
 walks = {
     "1.3.6.1.2.1.1": [
@@ -349,6 +353,34 @@ def test_field002_a_silent_device_is_recorded_as_a_timeout(
     uptime = json.loads(content["snmp/dead.example/uptime.json"])
     for sample in ("first", "second"):
         assert uptime[sample]["error"] == "Timeout: No Response from dead.example"
+
+
+def test_field002_a_walk_lost_to_large_answers_is_done_again_with_small_ones(
+    snmp_env: dict[str, Path],
+) -> None:
+    """A path that drops fragments costs a second walk, not the table (FIELD-002, E.74).
+
+    A device that never answered gets no second walk.
+
+    Args:
+        snmp_env: Fake SNMP environment.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    snmp_env["devices"].write_text("mtu.example\ndead.example\n", encoding="ascii")
+    assert collect(snmp_env)[0] == 0
+    content = members(snmp_env["out"])
+    assert b"QZ77123" in content["snmp/mtu.example/ifXTable.txt"]
+    manifest = json.loads(content["manifest.json"])
+    assert not any("mtu.example" in e for e in manifest["errors"])
+    again = [s["name"] for s in manifest["steps"] if "walked_again" in s]
+    assert again == ["snmp.mtu.example.ifXTable"]
+    calls = [json.loads(line)["argv"] for line in snmp_env["log"].read_text().splitlines()]
+    assert sum("-Cr3" in argv for argv in calls) == 1
 
 
 @pytest.mark.parametrize(

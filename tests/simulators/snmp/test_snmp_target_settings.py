@@ -17,6 +17,7 @@ import pytest
 
 from tests.simulators.snmp.snmpsim_server import SnmpsimFleet
 from tests.unit.credentials.credentials_testkit import Install, v2c_table
+from vakr.cli import cmd_snmp
 from vakr.cli.main import main
 from vakr.paths import InstallPaths
 
@@ -57,3 +58,29 @@ def test_snmp_t11_the_credentials_port_and_the_source_reach_the_agent(
     else:
         assert "cannot send from 192.0.2.99" in out.err
     assert community not in out.out + out.err
+
+
+def test_snmp_017_the_command_keeps_to_the_mtu(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SNMP-017, E.74: ``vakr snmp`` takes ``snmp.mtu`` from the configuration, as polling does.
+
+    Args:
+        tmp_path: Test directory.
+        monkeypatch: Sets ``VAKR_ROOT`` and catches the request.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    monkeypatch.setenv("VAKR_ROOT", str(tmp_path))
+    Install.under(tmp_path).write(v2c_table("rtr", "generated-for-this-test"))
+    config_dir = InstallPaths.from_environment().config_dir
+    config_dir.mkdir(parents=True, exist_ok=True)
+    (config_dir / "config.toml").write_text("[snmp]\nmtu = 1280\n")
+    made, real = [], cmd_snmp._request
+    monkeypatch.setattr(cmd_snmp, "_request", lambda args: made.append(real(args)))
+    main(["snmp", "discover", "192.0.2.1", "--credential", "rtr", "--dev"])
+    assert [request.settings.mtu for request in made if request is not None] == [1280]

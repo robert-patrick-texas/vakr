@@ -6,7 +6,7 @@ vakr reads devices over SNMPv2c or SNMPv3 (see [credentials](credentials.md#reco
 - **Stage 1** runs on every poll, every 60 seconds by default. It reads `sysUpTime.0` and the admin and operational state of each known interface, by exact OID. It never walks whole tables.
 - **Stage 2** reads traffic, packet, and error counters, but only for interfaces that are *admin up and oper up right now*. Interfaces that are down or shut are still inventoried and status-checked; there is just nothing to count.
 
-Each device gets at most one SNMP request in flight at a time, because weak agents drop or time out parallel requests. A request carries at most 30 values and is halved automatically if the device answers `tooBig`.
+Each device gets at most one SNMP request in flight at a time, because weak agents drop or time out parallel requests. A request carries at most 30 values and is halved automatically if the device answers `tooBig`. It also asks for no more than should fit in one packet of the path (see [Links with a small MTU](#links-with-a-small-mtu)).
 
 ## Credentials: by name only
 
@@ -108,7 +108,7 @@ IFINDEX  NAME                  TYPE  ADMIN  OPER  SPEED   COUNTERS   DESCRIPTION
 - **`sysUpTime` is the management agent's uptime.** An SNMP agent restart resets it without the chassis rebooting. vakr reports a drop as an agent restart, never as a proven reboot. The counter also wraps to 0 every 497 days, and vakr recognizes that as continuous.
 - **Missing is not zero.** A value the device did not return is shown as `?` and stored as missing. The quality flags say why: `MISSING_FIELDS` when the device said "no such object", and `PARTIAL_RESPONSE` when a request timed out or failed.
 - **Collector problems are not device problems.** A missing credential, a DNS failure, or the collector's own socket failing makes the SNMP state *unknown* (`COLLECTOR_DEGRADED`), never *timeout*. One misconfigured collector therefore cannot paint every device red.
-- **Effort is recorded.** Each SNMP observation keeps its requests, answers, timeouts, and retries. `RETRIED` means a request needed a second attempt. `REQUEST_SIZE_REDUCED` means the device answered `tooBig` and vakr halved its requests.
+- **Effort is recorded.** Each SNMP observation keeps its requests, answers, timeouts, and retries. `RETRIED` means a request needed a second attempt. `REQUEST_SIZE_REDUCED` means that vakr made its requests smaller, because the device answered `tooBig` or an answer that may have been too large was lost.
 - **Rates need a valid baseline.** After an agent restart, a counter discontinuity, a change between 32-bit and 64-bit counters, or a long gap, the first sample only starts a new baseline. The graph shows a gap, not a spike.
 - **Drops are not errors.** `ifOutDiscards` counts packets that the device threw away, most often because a queue was full. A circuit at its limit has drops and no errors. A device without the counters is shown as "not supported".
 - **On a Catalyst 9000 switch, a drop may be a byte.** Cisco says that these switches show output drops [in bytes and not in packets by default](https://www.cisco.com/c/en/us/support/docs/switches/catalyst-9600-series-switches/220491-understand-output-drops-on-high-speed-in.html). It doesn't say which of the two `ifOutDiscards` gives. Compare it with the switch's own output before you read the number as packets.
@@ -122,10 +122,23 @@ All options live under `[snmp]`; see the [configuration reference](configuration
 timeout = "2s"                        # per attempt, 1s to 30s
 retries = 1                           # complete new attempts after a timeout, 0 to 5
 max_varbinds = 30                     # per request; halves after tooBig, down to 5
-max_repetitions = 25                  # GETBULK rows per discovery request
+max_repetitions = 25                  # most GETBULK rows per discovery request
+mtu = 1400                            # largest IP packet on the way to a device
 rediscovery_interval = "24h"
 capability_reprobe_interval = "7d"    # retry counters a device said it lacks
 ```
+
+### Links with a small MTU
+
+An IPsec tunnel leaves less room in a packet, and many tunnels and firewalls drop the fragments of a larger one. An SNMP answer that is too large is then lost, and the device looks as if it did not answer. Typical signs are a device that polls well but whose discovery is incomplete, with port descriptions missing.
+
+`snmp.mtu` is the largest IP packet, in bytes, that SNMP may need. vakr asks for fewer values at a time, so that each answer should fit. The default, 1400, suits most IPsec links.
+
+- **Set it to the smallest MTU** between this collector and its devices. Each collector has its own setting.
+- **To find the MTU of a path,** send a ping that must not be fragmented from the collector: `ping -M do -s 1372 <device>`. The packet is 28 bytes larger than the number, so 1372 tests 1400.
+- **A change needs no restart:** run `vakr config edit`, or edit the file and reload vakr.
+- **With SNMPv3,** vakr also tells the device its limit, and the device must keep to it.
+- **With SNMPv2c,** the device decides, so vakr estimates. A port description of more than 64 characters can still be lost once. vakr then asks for 4 rows at a time.
 
 ## What vakr reads (OID catalog)
 

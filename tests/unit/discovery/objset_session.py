@@ -102,11 +102,12 @@ class RecordSession:
         self.walks += 1
         return WalkResult(root, tuple(v for v in self._vbs if in_subtree(v.oid, root)), True)
 
-    async def get(self, oids: Sequence[Oid]) -> GetResult:
+    async def get(self, oids: Sequence[Oid], *, text: bool = False) -> GetResult:  # noqa: ARG002
         """Return each OID's varbind, or noSuchInstance.
 
         Args:
             oids: The OIDs.
+            text: Whether values may be texts.
 
         Returns:
             GetResult: The answers.
@@ -201,11 +202,12 @@ class EngineSession:
         """
         return self._engine.max_varbinds
 
-    async def get(self, oids: Sequence[Oid]) -> GetResult:
+    async def get(self, oids: Sequence[Oid], *, text: bool = False) -> GetResult:
         """GET exact OIDs in batches, as the session does.
 
         Args:
             oids: The OIDs.
+            text: Whether values may be texts.
 
         Returns:
             GetResult: The answers.
@@ -213,7 +215,7 @@ class EngineSession:
         Raises:
             ValueError: If ``oids`` is empty.
         """
-        return await getbatch.get(self._engine, oids)
+        return await getbatch.get(self._engine, oids, text=text)
 
     async def walk(self, root: Oid) -> WalkResult:
         """Walk one subtree with GETBULK, as the session does.

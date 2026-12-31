@@ -37,6 +37,9 @@ MAX_VARBINDS_LIMIT = 100  # E.23
 MAX_REPETITIONS_LIMIT = 100  # E.23
 MAX_WALK_ROWS_LIMIT = 100_000  # E.23
 MAX_ABANDON_AFTER = 10  # E.23
+DEFAULT_MTU = 1400  # E.74: an IPsec link's; every message fits in one packet of this size
+MIN_MTU = 1280  # E.74: the smallest MTU of an IPv6 link (RFC 8200)
+MAX_MTU = 9000  # E.74: jumbo frames
 
 
 def require_int(value: object, field: str, low: int, high: int) -> None:
@@ -73,6 +76,7 @@ class SnmpSettings:
             of the same request is abandoned instead of sent.
         targets: The target guardrails the resolved address must pass (SEC-015,
             E.51); ``None`` applies only the fixed rules, as ``vakr snmp`` does.
+        mtu: Largest IP packet, in bytes, that a request or its answer should need (E.74).
     """
 
     timeout_s: float = DEFAULT_TIMEOUT_S
@@ -83,6 +87,7 @@ class SnmpSettings:
     max_walk_rows: int = DEFAULT_MAX_WALK_ROWS
     abandon_after: int = DEFAULT_ABANDON_AFTER
     targets: TargetPolicy | None = None
+    mtu: int = DEFAULT_MTU
 
     def __post_init__(self) -> None:
         """Validate the budget.
@@ -108,6 +113,7 @@ class SnmpSettings:
         require_int(self.max_repetitions, "max_repetitions", 1, MAX_REPETITIONS_LIMIT)
         require_int(self.max_walk_rows, "max_walk_rows", 1, MAX_WALK_ROWS_LIMIT)
         require_int(self.abandon_after, "abandon_after", 1, MAX_ABANDON_AFTER)
+        require_int(self.mtu, "mtu", MIN_MTU, MAX_MTU)
         if self.targets is not None and not isinstance(self.targets, TargetPolicy):
             raise ValidationError("targets must be a TargetPolicy", field="targets")
 

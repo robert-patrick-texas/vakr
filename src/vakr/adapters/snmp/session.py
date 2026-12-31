@@ -202,11 +202,12 @@ class PysnmpSession:
         """
         return self._engine.stats
 
-    async def get(self, oids: Sequence[Oid]) -> GetResult:
+    async def get(self, oids: Sequence[Oid], *, text: bool = False) -> GetResult:
         """GET exact OIDs in batches (SNMP-014, SNMP-017).
 
         Args:
             oids: OIDs to fetch.
+            text: Whether values may be texts (E.74).
 
         Returns:
             GetResult: What arrived and what did not.
@@ -214,7 +215,7 @@ class PysnmpSession:
         Raises:
             ValueError: If ``oids`` is empty.
         """
-        return await getbatch.get(self._engine, oids)
+        return await getbatch.get(self._engine, oids, text=text)
 
     async def walk(self, root: Oid) -> WalkResult:
         """Walk one subtree with GETBULK (DISC-008).

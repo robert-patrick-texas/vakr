@@ -396,7 +396,7 @@ def test_walk_keeps_rows_received_before_a_timeout_or_limit() -> None:
     calls = iter(range(100))
     e = engine(lambda pdu: serve(pdu) if next(calls) < 2 else None)
     timed_out = asyncio.run(walking.walk(e, COLUMN))
-    assert len(timed_out.varbinds) == 50
+    assert len(timed_out.varbinds) == 38  # 13 rows while a text may come, then 25 numbers
     assert timed_out.error is not None
     assert timed_out.error.kind is SnmpErrorKind.TIMEOUT
     limited = asyncio.run(walking.walk(engine(bulk(500), max_walk_rows=60), COLUMN))

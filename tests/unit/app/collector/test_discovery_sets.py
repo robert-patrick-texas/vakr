@@ -114,11 +114,12 @@ class _SlowSession(RecordSession):
         self._clock.now += timedelta(minutes=1)
         return await super().walk(root)
 
-    async def get(self, oids: Sequence[Oid]) -> GetResult:
+    async def get(self, oids: Sequence[Oid], *, text: bool = False) -> GetResult:
         """Get, a minute later.
 
         Args:
             oids: The OIDs.
+            text: Whether values may be texts.
 
         Returns:
             GetResult: The answers.
@@ -127,7 +128,7 @@ class _SlowSession(RecordSession):
             None
         """
         self._clock.now += timedelta(minutes=1)
-        return await super().get(oids)
+        return await super().get(oids, text=text)
 
 
 def _setup() -> tuple[SetReadingService, Device, _Clock]:

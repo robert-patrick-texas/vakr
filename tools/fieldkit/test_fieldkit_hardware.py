@@ -157,7 +157,7 @@ def test_field002_walks_entity_mib_and_stackwise_and_only_reads(stack_env: dict[
     assert walked[-2:] == [ENTITY, STACKWISE]
     assert all("-Cr10" in argv for argv in calls if Path(argv[0]).name == "snmpbulkwalk")
     manifest = json.loads(content["manifest.json"])
-    assert manifest["parameters"]["snmp"]["max_walk_records"] == 50_000
+    assert manifest["parameters"]["snmp"]["max_walk_records"] == 100_000
     assert manifest["errors"] == []
 
 

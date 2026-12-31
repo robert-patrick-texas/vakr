@@ -486,11 +486,11 @@ async def _read_both(session: EngineSession) -> list[SetReading]:
     return [await read_set(session, SETS[name]) for name in (ENTITY_SET, STACKWISE_SET)]
 
 
-def test_e46_a_stack_of_three_takes_six_requests() -> None:
-    """E.46 #22: a stack of three takes 6 SNMP requests for both sets; 8 before this change.
+def test_e46_a_stack_of_three_takes_eight_requests() -> None:
+    """E.46 #22: a stack of three takes 8 SNMP requests for both sets, each in one packet (E.74).
 
-    ``entity-physical``: a GETBULK of the class column, then 36 values in two
-    GETs (``snmp.max_varbinds`` 30). ``cisco-stackwise``: a GETBULK of the switch
+    ``entity-physical``: two GETBULKs of the class column, then 36 values in
+    three GETs, since 13 texts fit in one packet. ``cisco-stackwise``: a GETBULK of the switch
     numbers, one of the stack ports, then one GET of 9 values. Before, each of
     the switch table's four columns took its own GETBULK.
 
@@ -507,7 +507,7 @@ def test_e46_a_stack_of_three_takes_six_requests() -> None:
     readings = asyncio.run(_read_both(session))
     assert [r.outcome for r in readings] == [ReadOutcome.COMPLETE] * 2
     kinds = [p.kind.value for p in session.transport.sent]
-    assert kinds == ["getbulk", "get", "get", "getbulk", "getbulk", "get"]
+    assert kinds == ["getbulk", "getbulk", "get", "get", "get", "getbulk", "getbulk", "get"]
 
 
 def test_e46_a_column_of_another_table_is_walked_whole() -> None:

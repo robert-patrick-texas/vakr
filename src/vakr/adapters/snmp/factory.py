@@ -43,6 +43,7 @@ from vakr.adapters.snmp import messages
 from vakr.adapters.snmp.engine import RequestEngine
 from vakr.adapters.snmp.guards import RedactedCommunity, quiet_library_debug
 from vakr.adapters.snmp.session import DeviceLocks, PeerKey, PysnmpSession, Transport
+from vakr.adapters.snmp.sizing import message_limit
 from vakr.adapters.snmp.transport import open_v2c
 from vakr.adapters.snmp.usm_registry import UsmEngines, open_v3
 from vakr.credentials import CredentialError, CredentialReference, CredentialResolver
@@ -147,7 +148,8 @@ class PysnmpSessionFactory:
         lock = self._locks.acquire(peer)
         try:
             async with opened as transport:
-                engine = RequestEngine(transport, settings, lock, self._clock, target.label)
+                engine = RequestEngine(transport, settings, lock, self._clock, target.label,
+                                       peer[0])  # fmt: skip
                 session = PysnmpSession(target, engine, transport)
                 try:
                     yield session
@@ -174,7 +176,8 @@ class PysnmpSessionFactory:
             None
         """
         if isinstance(credential, SnmpV3Credential):
-            return open_v3(self._usm, credential, peer, target)
+            return open_v3(self._usm, credential, peer, target,
+                           message_limit(settings.mtu, peer[0]))  # fmt: skip
         auth = RedactedCommunity(credential.community.reveal(), mpModel=1)
         return open_v2c(auth, peer, target, settings)
 

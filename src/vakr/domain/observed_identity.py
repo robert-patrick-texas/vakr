@@ -42,7 +42,8 @@ from vakr.domain.set_values import MissingReason, StoredSet
 HARDWARE_SETS = (SYSTEM_SET, ENTITY_SET, STACKWISE_SET)
 """The sets ``device_hardware`` derives from: what a reader asks the store for."""
 _ENTERPRISES = "1.3.6.1.4.1."
-_MEMBER_NUMBER = re.compile(r"[A-Za-z-]+?(\d+)/")
+_MEMBER_NUMBER = re.compile(r"StackSub-St(\d+)-\d|[A-Za-z-]+?(\d+)/")
+"""A Cisco port's switch: ``StackSub-St2-1``, a stack port, or ``Te2/1/4`` (E.46 #12, E.74)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,19 +120,22 @@ def identity(found: ObservedHardware, members: Sequence[StackMember],
 
 
 def member_number(if_name: str | None) -> int | None:
-    """Return the member number of a Cisco interface name: its first number, before a slash.
+    """Return the member number that a Cisco interface name gives.
+
+    It is the first number, before a slash, or the number after "St" in the name
+    of a Catalyst 9300's stack port.
 
     Args:
-        if_name: ``ifName``, such as ``GigabitEthernet3/0/12``.
+        if_name: ``ifName``, such as ``GigabitEthernet3/0/12`` or ``StackSub-St3-1``.
 
     Returns:
-        int | None: The number; ``None`` for a name with no slash, such as ``Vlan20``.
+        int | None: The number; ``None`` for another name, such as ``Vlan20``.
 
     Raises:
         None
     """
     found = _MEMBER_NUMBER.match(if_name or "")
-    return int(found.group(1)) if found else None
+    return int(found.group(1) or found.group(2)) if found else None
 
 
 def member_of(if_name: str | None, members: Sequence[StackMember]) -> StackMember | None:

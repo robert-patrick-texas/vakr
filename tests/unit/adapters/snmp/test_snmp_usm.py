@@ -130,7 +130,8 @@ def test_snmp_001_a_send_the_library_refuses_is_a_collector_problem() -> None:
         transport_dispatcher=SimpleNamespace(get_timer_resolution=lambda: 0.1),
         message_dispatcher=SimpleNamespace(send_pdu=refuse),
     )
-    usm = SimpleNamespace(engine=engine, user=b"user", level=3, reports=0)
+    usm = SimpleNamespace(engine=engine, user=b"user", level=3, reports=0,
+                          limit_answers=lambda _: None)  # fmt: skip
     transport = UsmTransport(usm, (1,), ("192.0.2.1", 161), "", "192.0.2.1:161")  # ty: ignore[invalid-argument-type]
     with pytest.raises(PduError) as caught:
         asyncio.run(transport.send(Pdu(PduKind.GET, ((1, 3, 6, 1, 2, 1, 1, 3, 0),)), 0.5))

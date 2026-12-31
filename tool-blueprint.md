@@ -3809,7 +3809,7 @@ The multiplier and the margin are settings: `freshness.stale_multiplier = 2.5` a
 - Maximum baseline gap: `5 × effective_interval` for 64-bit (HC) counters. For 32-bit counters it is the smaller of that and half the wrap time at line rate (E.17 #8). A longer gap invalidates the baseline (RATE-003).
 - Plausibility: a derived rate above `1.10 ×` what the port can carry (the capacity override, else the reported speed) is kept and flagged `RATE_EXCEEDS_CAPACITY` (RATE-009).
 - Packet totals: the sum of the unicast, multicast, and broadcast counters is taken modulo 2^64 for HC counters and 2^32 for 32-bit ones. A total that went down is a wrap at that width when the wrapped change is possible at the line rate, as for a 32-bit counter (E.44 decision 20).
-- Per-device SNMP request sizing: start at 30 varbinds per PDU and halve after a `tooBig` or a timeout that suggests size trouble, down to 5 (SNMP-017).
+- Per-device SNMP request sizing: start at 30 varbinds per PDU and halve after a `tooBig` or a timeout that suggests size trouble, down to 5 (SNMP-017). A request also holds no more than should fit in one packet of `snmp.mtu` (E.74).
 
 ### E.5 Uptime continuity
 
@@ -4202,12 +4202,13 @@ Decisions taken with the M3 ICMP adapter:
 | `snmp.source_ipv4` / `snmp.source_ipv6`, this collector's source address for each family (E.51 #10) | empty: the kernel chooses | one unicast address of the family |
 | `snmp.timeout` / `snmp.retries` | 2 s / 1 (E.9) | 1 – 30 s / 0 – 5 (E.18) |
 | `snmp.max_varbinds`, at the start of each session | 30, halving after `tooBig` down to 5 (E.4) | 5 – 100 |
-| `snmp.max_repetitions` (discovery GETBULK) | 25 (E.9), never above the current varbind limit | 1 – 100 |
+| `snmp.max_repetitions` (discovery GETBULK) | 25 (E.9), never above the current varbind limit, nor what fits in `snmp.mtu` | 1 – 100 |
+| `snmp.mtu`, the largest IP packet of the path (E.74) | 1400 bytes | 1280 – 9000 |
 | `snmp.max_walk_rows`, rows one column walk may return | 10,000 | 100 – 100,000 |
 | `snmp.rediscovery_interval` | 24 h (E.9) | 30 s – 30 d (E.18) |
 | `snmp.capability_reprobe_interval` | 7 d (E.9) | 1 h – 90 d |
 | Consecutive unanswered requests before the rest of one GET, or of Stage 2, is abandoned | 2 | 1 – 10 (not an operator option) |
-| Size halvings after a timeout that suggests size trouble | 1 per GET, and only after the agent has answered in the session | — |
+| Smaller tries after a timeout that suggests size trouble | 1 per GET or walk, and only after the agent has answered in the session | — |
 | Varbinds excluded after error-status answers | 3 per GET | — |
 | DNS lookup of an SNMP target | 5 s | — |
 | Extra wait past `snmp.timeout` before vakr stops waiting for PySNMP | 1 s | — |
@@ -5449,7 +5450,7 @@ vakr keeps what a device reports of its hardware, and reads more SNMP objects fr
 | Tables in a set's `match` | 8 | A set matches on a few cases, not a list of devices |
 | Members on record of one stack | 100 | hirdir takes at most 100 observed members of a stack |
 | Devices in one read of the store | 1,000 (`MAX_DEVICES_PER_READ`) | A page of a device list or an export, in one query |
-| Records of one walk of the field kit | 50,000 (`--max-walk-records`, 100 to 1,000,000) | An estimate, not yet measured: a stack of nine with every port in use has about 20,000 ENTITY-MIB records, and a large switch's `ifTable` about 15,000. The bundle stays a few megabytes a walk |
+| Records of one walk of the field kit | 100,000 (`--max-walk-records`, 100 to 1,000,000) | Measured on 2026-12-30: a stack of three C9300-48S has 17,782 ENTITY-MIB records, 704 of its 1,046 rows sensors, so a stack of nine has about 53,000. It was 50,000, an estimate. The bundle stays a few megabytes a walk |
 | Metadata migration | 0018 | |
 
 **The store** (META-001, DISC-008).
@@ -5471,7 +5472,7 @@ vakr keeps what a device reports of its hardware, and reads more SNMP objects fr
 **What is derived** (ADR-038 decisions 1 and 3).
 
 11. **The observed form.** More than one chassis(3) is `stack`. One chassis is `single`, also under a stack(11) entry: a Catalyst 9300 alone reports one (the Architect, 2026-12-19). No entry is `null`, with the reason. Clusters come later (the Architect, 2026-12-17).
-12. **A stack's identity is its active member's.** The active member is the one master (`cswSwitchRole`). Its chassis row is the switch table's index, which is an `entPhysicalIndex`, and gives its serial number, model and maker name (each member's `vendor`, which the report to hirdir sends, P-336). With no master, or two, the identity is `null` with `not_found`: vakr never guesses among a stack's chassis. A switch number that two rows of the switch table give is a conflict: neither row is a member, so the device page, the API and the report to hirdir never show one number twice. On Cisco, an interface whose first number, before a slash, is a member's switch number is on that member: `TenGigabitEthernet2/1/4` is on member 2. `Vlan20`, `Port-channel1` and the management port `GigabitEthernet0/0` are on none.
+12. **A stack's identity is its active member's.** The active member is the one master (`cswSwitchRole`). Its chassis row is the switch table's index, which is an `entPhysicalIndex`, and gives its serial number, model and maker name (each member's `vendor`, which the report to hirdir sends, P-336). With no master, or two, the identity is `null` with `not_found`: vakr never guesses among a stack's chassis. A switch number that two rows of the switch table give is a conflict: neither row is a member, so the device page, the API and the report to hirdir never show one number twice. On Cisco, an interface whose first number, before a slash, is a member's switch number is on that member: `TenGigabitEthernet2/1/4` is on member 2. A Catalyst 9300's stack port, `StackSub-St2-1`, is on the member after `St` (E.74 #7). `Vlan20`, `Port-channel1` and the management port `GigabitEthernet0/0` are on none.
 
 **Matching** (POLICY-003, POLICY-005).
 
@@ -5532,7 +5533,7 @@ vakr keeps what a device reports of its hardware, and reads more SNMP objects fr
 **The field kit** (FIELD-002, FIELD-005, FIELD-009; the Architect's decision 8 of 2026-12-17).
 
 54. **The `snmp` profile walks ENTITY-MIB's `entPhysicalTable` and CISCO-STACKWISE-MIB's `cswStackInfo`** for every listed device, into `entPhysicalTable.txt` and `cswStackInfo.txt`. They are walks of a device, as the others are, so no new profile is needed. A device without them answers the first request with the end of the subtree. The kit walks the whole tables, not only the rows that vakr keeps, so a fixture holds what the device really has. The operator guide says how to walk a stack, and a Catalyst 9300 alone, whose walk checks #11 on a real switch.
-55. **Each walk is bounded in records and in time:** `--max-walk-records` (50,000, in the table above) and `--walk-timeout` (60 s). At either limit the kit stops the walk program, so the device gets no more requests, and keeps the records before it. A walk stopped at its record limit is noted in the manifest, and is no error; a timeout is a step error, as before. The record limit covers every walk of the profile, IF-MIB's and IP-MIB's too. The kit sends GET and GETBULK requests alone.
+55. **Each walk is bounded in records and in time:** `--max-walk-records` (100,000, in the table above) and `--walk-timeout` (60 s). At either limit the kit stops the walk program, so the device gets no more requests, and keeps the records before it. A walk stopped at its record limit is noted in the manifest, and is no error; a timeout is a step error, as before. The record limit covers every walk of the profile, IF-MIB's and IP-MIB's too. The kit sends GET and GETBULK requests alone.
 56. **What `--pseudonymize` replaces in the two MIBs** (FIELD-005). `entPhysicalSerialNum`, `entPhysicalAlias`, `entPhysicalAssetID`, `entPhysicalUris` and `entPhysicalUUID` have every word replaced, as `ifAlias` has. A serial number gets the replacement that a serial-shaped word gets in any other text of the run, so one unit has one pseudonym. `cswSwitchMacAddress` is a MAC address, mapped as `ifPhysAddress` is. `entPhysicalMfgDate` stays as it is: a date names no one, and text would break its octets. Names such as `Switch 1`, models, descriptions and software versions get the generic scrub: known host names, addresses and serial-shaped words go, and the rest stays. A blank value stays blank.
 57. **A capture becomes simulator data.** `tools/snmpsim/walk2rec.py` reads `cswSwitchMacAddress` as octets by default, as it reads `ifPhysAddress`, for a host whose net-snmp prints it by its DISPLAY-HINT. A test writes the stack of `hardware_dataset` as a walk, pseudonymizes it, and converts it: every OID and tag stays, and only the serial numbers and MAC addresses change.
 58. **The system test with hirdir** (CFG-025). `lab-stk-01` is the Catalyst 9300 stack of three of `hardware_dataset`, `lab-rtr-01` a router with ENTITY-MIB and no stack table, and the other devices have no ENTITY-MIB. A phase after Reporting checks, through hirdir's API (P-336), that hirdir holds the router's observed PID and serial number, each switch of the stack with its position, serial number, PID and role, and no PID or serial number for a router with no ENTITY-MIB. hirdir's record of the stack keeps its two units; the test does not check hirdir's comparison of the two.
@@ -5551,7 +5552,7 @@ vakr keeps what a device reports of its hardware, and reads more SNMP objects fr
 
 63. **The history has a route of its own:** `GET /api/v1/devices/{uuid}/hardware/history` gives a device's changes, newest first, at most 200 (#8), in one query. Each change gives the set, the object, the row index, the old and the new value, the source and the time. It is not a part of `HardwareView`: the device page reads the view at each refresh, and `vakr device hardware` and API clients read it too. Up to 200 changes, each with two values of up to 1,024 characters, would make each of those reads larger. Only a reader that shows the history reads it. An old value of `null` means the value appeared, and a new one of `null` means it went: neither is a missing reading. A blank answer is `""`, as the store keeps it (#5); the CLI and the web UI show it as "— (left blank)".
 64. **Where the history shows.** `vakr device hardware DEVICE --history` prints one line for each change, newest first, in the master time zone (TIME-003), as `entity-physical serial_num.3000: FOC0000A103 -> — (discovery)`: the object and its row index read as an OID instance. `--json` prints the API's answer in UTC. The device page's Hardware part ends with a Changes list: the newest 10 at first (the table above), and a button to show all. A device whose values never changed says "None yet."
-65. **A stack port is named by an interface, for display only.** `cisco-stackwise`'s port table is keyed by `ifIndex`, which is never identity (invariant 6). `HardwareView.stack_ports` gives each port's `if_index` and state, the name of the interface that has that `ifIndex` in vakr's last discovery, and the member that the name gives by #12's rule. A port with no such interface shows as "ifIndex N", and its name and member are `null` with the reason `not_found`. A name that gives no member, such as `StackSub-St1-1`, keeps its name and has no member: vakr does not guess. The ports are listed by member, then `ifIndex`; those with no member come last. The name may be wrong after a restart that numbered the interfaces again, until the next discovery: it labels the port, and never joins it to anything.
+65. **A stack port is named by an interface, for display only.** `cisco-stackwise`'s port table is keyed by `ifIndex`, which is never identity (invariant 6). `HardwareView.stack_ports` gives each port's `if_index` and state, the name of the interface that has that `ifIndex` in vakr's last discovery, and the member that the name gives by #12's rule. A port with no such interface shows as "ifIndex N", and its name and member are `null` with the reason `not_found`. A name that gives no member, such as `StackPort2`, keeps its name and has no member: vakr does not guess. The ports are listed by member, then `ifIndex`; those with no member come last. The name may be wrong after a restart that numbered the interfaces again, until the next discovery: it labels the port, and never joins it to anything.
 66. **One read of the interfaces, and only for a stack.** The names come from one read of the device's interfaces that have a stack port's `ifIndex` (`InterfaceFilter.if_indexes`), made only when the device has stack ports. So a refresh of the page reads a few rows, not every interface of the device. The read stops at E.29's `max_device_interfaces` (2,000), as a device view's does.
 67. **The device list's hardware columns are off at first.** A "Show hardware" box beside "Compact rows" adds Vendor, PID and Serial after the poll address (and Model, E.49 #1), from the rows' `observed_*` readings (#46). The address keeps the choice as `columns=hardware`, as it keeps `density`, so a bookmark keeps it. The list had no columns to choose before; the three are off at first so the list stays as wide as it was. A missing value shows "—", with its reason read out and shown on hover, as the list's other cells do. A long value is cut with "…" on screen and kept whole for a screen reader and on hover.
 68. **Text from a device in the new views follows #51:** the history's values, the ports' names and the list's columns.
@@ -6953,3 +6954,38 @@ The owner, 2026-12-26: "do we clear context and fix small issues and update them
    - **The line above the hits** said "2 site, 0 region". It now says "2 sites", and leaves out a kind without a match.
    - **A kind with more hits than the page shows** says how many are shown, such as "120 interfaces (the first 50 are shown)". It said "some kinds have more hits than shown", also when the search had only not read all of a very large inventory (E.29).
    - **An inventory that the search did not read whole** has a sentence of its own: "vakr holds more records than a search reads, so some may be missing." It stands after every count, and after "Nothing matches". The API's answer has `partial` for it. `truncated` is still true for either reason.
+
+### E.74 SNMP inside the path's MTU, and stack ports under their switch
+
+The owner, 2026-12-30: "show stack ports under their switch and raise the limit, and adjust to work inside an MTU of 1400 that drops larger UDP packets which may be the cause of some timeouts and dropped packets". And: "consider making MTU an admin setting for vakr to work inside to keep SNMP packets smaller". It builds the part of SNMP-017 that was missing, the cap on the estimated size of an answer.
+
+| Setting or bound | Value | Why |
+|---|---|---|
+| `snmp.mtu` | 1400 bytes, 1280 to 9000 | What many IPsec links take. 1280 is the smallest MTU that IPv6 allows, and enterprise links are rarely below it (the owner, 2026-12-30). 9000 is a jumbo frame |
+| Headers taken off | 28 bytes for IPv4, 48 for IPv6 | IP without options, and UDP. The largest message is 1372 or 1352 bytes |
+| Room for the message around the rows (`RESERVE`) | 230 bytes | SNMPv3 with SHA-512, a user name and a context of 32 octets, and a usual engine ID |
+| Assumed row of a number (`NUMBER_ROW`) | 30 bytes | A 64-bit counter at a large `ifIndex`: 38 fit, so the 30 varbinds of a poll stay |
+| Assumed row of a text (`TEXT_ROW`) | 85 bytes | A text of 64 octets: 13 fit |
+| Row of a text after a lost answer (`LONG_ROW`) | 280 bytes | The longest `DisplayString`, 255 octets: 4 fit |
+| Rows a request of the field kit | 10, and 3 in a second walk after a timeout | 3 of the longest texts fit in one packet |
+
+**What was wrong.** An agent sets the size of its SNMPv2c answer, up to 1,500 bytes on IOS XE, and the IP and UDP headers come on top. A larger packet than the path takes travels in fragments. A path that drops them loses the answer, and the agent looks silent. On 2026-12-30 one real switch behaved so: its answers of 1,320 bytes arrived, and those of 1,491 bytes did not. vakr counted varbinds, not bytes. A test with the captures of four real switches, on a path with an MTU of 1400, gave:
+
+| | Before | Now |
+|---|---|---|
+| Answers of a poll | at most 594 bytes | the same |
+| Largest answer of a discovery | 1,481 bytes | 1,168 bytes |
+| Answers lost, on the four switches | 2: the port descriptions of one stack stayed incomplete | none |
+| Requests of a discovery | 52 to 221 | 76 to 286 |
+
+So the MTU does not explain a missed poll of the counters. It explains a discovery that lacks port descriptions.
+
+1. **One setting for the path** (SNMP-017). `snmp.mtu` is the largest IP packet that a request or an answer should need. Each collector has its own, and a change takes effect with a reload. It holds for all devices of the collector: the smallest MTU of its paths is the right value. A setting for each device is not built.
+2. **A request asks for what should fit.** The session starts with the numbers that fit, or `snmp.max_varbinds` if that is less. A GET of texts, such as the system group, takes 13. The caller says that values may be texts, because the adapter knows no MIB.
+3. **A walk measures its rows.** The first request of a column assumes texts of 64 octets. The next ones go by the largest row that arrived. A number counts at its largest, and a text never counts below 64 octets, because the next one may be longer.
+4. **A lost answer costs one smaller try, also for a walk.** Before, only a GET had one. The agent must have answered in the session. The walk then goes on with the 4 rows that fit at 255 octets, and the poll or the discovery has the flag `REQUEST_SIZE_REDUCED`. A column of numbers goes back to full requests after that try, because numbers fit. A column that never answers costs two more attempts than before. A device that goes silent in the middle of a discovery took 6 timeouts in the test before, and takes 14 now, about 28 s.
+5. **SNMPv3 states the limit** (RFC 3412). `msgMaxSize` in each request is the largest message of the path. An agent must not answer with more: it cuts a GETBULK answer there, and answers `tooBig` to a GET. After a `tooBig`, a GET or a walk of texts first goes on with the rows that fit at 255 octets, and the session keeps its size for numbers. The size halves only after that, until the next request is smaller.
+6. **The field kit walks again with 3 rows a request** when a walk times out and the device had answered (FIELD-002). It keeps the walk with more output, and the manifest says so (`walked_again`).
+7. **A Catalyst 9300 names its stack ports `StackSub-St<switch>-<port>`** (changes E.46 #12 and #65). On two real stacks the number after `St` was the switch, and the neighbours that the ports report agreed. vakr now lists such a port under its switch.
+
+**Not covered.** The estimate can be too low for a text above 64 octets, which then costs one timeout for each walk. TCP, such as the link between two positions, finds its own packet size. The limits were tested with captures and a simulated path, not on an IPsec link.

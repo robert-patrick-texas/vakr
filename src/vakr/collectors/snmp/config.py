@@ -44,6 +44,7 @@ from vakr.ports.snmp.settings import (
     DEFAULT_MAX_REPETITIONS,
     DEFAULT_MAX_VARBINDS,
     DEFAULT_MAX_WALK_ROWS,
+    DEFAULT_MTU,
     DEFAULT_RETRIES,
 )
 from vakr.ports.snmp.target import DEFAULT_PORT
@@ -137,6 +138,7 @@ def snmp_config(config: EffectiveConfig, *, guarded: bool = True) -> SnmpConfig:
         max_repetitions=int(config.get("snmp.max_repetitions", DEFAULT_MAX_REPETITIONS)),
         max_walk_rows=int(config.get("snmp.max_walk_rows", DEFAULT_MAX_WALK_ROWS)),
         targets=target_policy(config) if guarded else None,
+        mtu=int(config.get("snmp.mtu", DEFAULT_MTU)),
     )
     rediscovery = parse_duration(config.get("snmp.rediscovery_interval", DEFAULT_REDISCOVERY))
     reprobe = parse_duration(config.get("snmp.capability_reprobe_interval", DEFAULT_REPROBE))

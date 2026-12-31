@@ -10,6 +10,9 @@ outcome is handled so that whatever the agent did answer is kept:
   in this session and with more than the floor: the size halves once and
   the batch is resent, because a large reply lost to fragmentation looks
   exactly like this (E.4). Otherwise its OIDs fail with ``TIMEOUT``.
+- A GET of texts, such as the system group, asks for as many OIDs as fit in
+  one packet with 64 octets each (E.74). When its answer is lost or
+  ``tooBig``, it goes on with the few that fit at 255 octets.
 - After ``abandon_after`` consecutive unanswered batches the rest is not
   sent (``ABANDONED``), so a device that stops answering halfway costs a few
   timeouts rather than one per batch.
@@ -21,6 +24,7 @@ outcome is handled so that whatever the agent did answer is kept:
 
 Dependencies:
     vakr.adapters.snmp.engine: Sends each batch with retries.
+    vakr.adapters.snmp.sizing: How large a row is.
     vakr.ports.snmp: OIDs, varbinds, and results.
 
 Safety:
@@ -38,6 +42,7 @@ from dataclasses import dataclass, field
 from vakr.adapters.snmp import messages
 from vakr.adapters.snmp.engine import RequestEngine
 from vakr.adapters.snmp.pdu import Pdu, PduError, PduKind, Reply
+from vakr.adapters.snmp.sizing import LONG_ROW, NUMBER_ROW, TEXT_ROW
 from vakr.ports.snmp import GetResult, Oid, SnmpError, VarBind, require_oid
 from vakr.ports.snmp.errors import TOO_BIG
 
@@ -56,6 +61,7 @@ class _State:
         misses: Consecutive batches without an answer.
         timeout_reduced: Whether the one size reduction after a timeout was used.
         exclusions: Varbinds excluded after error-status answers.
+        row: Bytes that one varbind of the answer may need.
     """
 
     pending: list[Oid]
@@ -65,6 +71,7 @@ class _State:
     misses: int = 0
     timeout_reduced: bool = False
     exclusions: int = 0
+    row: int = NUMBER_ROW
 
     def fail(self, oids: Sequence[Oid], error: SnmpError) -> None:
         """Give up on ``oids``, remembering the first error.
@@ -86,12 +93,13 @@ class _State:
             self.error = error
 
 
-async def get(engine: RequestEngine, oids: Sequence[Oid]) -> GetResult:
+async def get(engine: RequestEngine, oids: Sequence[Oid], *, text: bool = False) -> GetResult:
     """GET exact OIDs in as few requests as the size limit allows.
 
     Args:
         engine: The session's request engine.
         oids: OIDs to fetch; duplicates are fetched once.
+        text: Whether values may be texts, which need more room than numbers.
 
     Returns:
         GetResult: Every varbind that arrived, in request order, the OIDs
@@ -105,7 +113,7 @@ async def get(engine: RequestEngine, oids: Sequence[Oid]) -> GetResult:
     if not requested:
         raise ValueError("get() needs at least one OID")
     before = engine.stats
-    state = _State(list(requested))
+    state = _State(list(requested), row=TEXT_ROW if text else NUMBER_ROW)
     while state.pending:
         await _step(engine, state)
     varbinds = tuple(state.answers[oid] for oid in requested if oid in state.answers)
@@ -135,7 +143,7 @@ async def _step(engine: RequestEngine, state: _State) -> None:
     if state.misses >= engine.settings.abandon_after:
         state.fail(list(state.pending), messages.abandoned(engine.label))
         return
-    chunk = tuple(state.pending[: engine.max_varbinds])
+    chunk = tuple(state.pending[: min(engine.max_varbinds, engine.fit(state.row))])
     try:
         reply = await engine.exchange(Pdu(PduKind.GET, chunk))
     except PduError as failure:
@@ -153,10 +161,31 @@ async def _step(engine: RequestEngine, state: _State) -> None:
     if reply.status == 0:
         _on_answer(engine, state, chunk, reply)
     elif reply.status == TOO_BIG:
-        if not engine.reduce():
+        if not _fewer_texts(engine, state, chunk) and not engine.reduce(len(chunk)):
             state.fail(chunk, messages.too_big(engine.label, len(chunk)))
     else:
         _on_error(engine, state, chunk, reply)
+
+
+def _fewer_texts(engine: RequestEngine, state: _State, chunk: tuple[Oid, ...]) -> bool:
+    """Go on with the few texts that fit at their longest, for this GET alone (E.74).
+
+    Args:
+        engine: The session's request engine.
+        state: Progress so far; updated in place.
+        chunk: The batch whose answer was too large.
+
+    Returns:
+        bool: False when the values are numbers, or the batch was that small already.
+
+    Raises:
+        None
+    """
+    if state.row != TEXT_ROW or len(chunk) <= engine.fit(LONG_ROW):
+        return False
+    state.row = LONG_ROW
+    engine.note_reduction()
+    return True
 
 
 def _on_timeout(engine: RequestEngine, state: _State, chunk: tuple[Oid, ...]) -> None:
@@ -174,10 +203,13 @@ def _on_timeout(engine: RequestEngine, state: _State, chunk: tuple[Oid, ...]) ->
         None
     """
     state.misses += 1
-    floor = engine.settings.min_varbinds
-    if engine.answered and len(chunk) > floor and not state.timeout_reduced and engine.reduce():
-        state.timeout_reduced = True
-        return
+    if engine.answered and not state.timeout_reduced:
+        state.timeout_reduced = True  # one smaller try for each GET (E.23)
+        if _fewer_texts(engine, state, chunk):
+            return
+        # Halve once, whatever the batch held: a short one was hardly lost for its size.
+        if len(chunk) > engine.settings.min_varbinds and engine.reduce(engine.max_varbinds):
+            return
     settings = engine.settings
     state.fail(chunk, messages.timeout(engine.label, settings.timeout_s, settings.attempts))
 

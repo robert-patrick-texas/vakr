@@ -132,7 +132,8 @@ def _request(args: argparse.Namespace) -> _Request | None:
     try:
         settings = SnmpSettings(timeout, retries, cfg.settings.max_varbinds,
                                 max_repetitions=cfg.settings.max_repetitions,
-                                max_walk_rows=cfg.settings.max_walk_rows)  # fmt: skip
+                                max_walk_rows=cfg.settings.max_walk_rows,
+                                mtu=cfg.settings.mtu)  # fmt: skip
         family = None if args.family is None else AddressFamily(args.family)
         # The one rule of every target (E.51); --port and --source win for this command.
         target = cfg.target(args.target, args.credential, family, lookup=provider.summary,

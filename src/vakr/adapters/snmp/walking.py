@@ -8,9 +8,16 @@ an error status, an answer whose OIDs stop increasing (a looping agent), or
 after ``max_walk_rows`` rows, and then reports why. Rows received before
 the stop are kept, so one bad table never erases good data.
 
+Each request asks for no more rows than should fit in one packet of the path
+(E.74): the first assumes texts of 64 octets, and the next ones go by the
+largest row so far. When an answer is ``tooBig``, or lost from an agent that
+*has* answered in this session, the walk goes on once with the few rows that
+fit at their longest. It stays there only for a column of texts.
+
 Dependencies:
     vakr.adapters.snmp.engine: Sends each request with retries.
     vakr.adapters.snmp.messages: Operator-language errors.
+    vakr.adapters.snmp.sizing: How large a row is.
     vakr.ports.snmp: OIDs, varbinds, and walk results.
 
 Safety:
@@ -25,6 +32,7 @@ Example:
 from vakr.adapters.snmp import messages
 from vakr.adapters.snmp.engine import RequestEngine
 from vakr.adapters.snmp.pdu import Pdu, PduError, PduKind, Reply
+from vakr.adapters.snmp.sizing import LONG_ROW, TEXT_ROW, row_bytes
 from vakr.ports.snmp import (
     EXCEPTION_KINDS,
     Oid,
@@ -59,14 +67,20 @@ async def walk(engine: RequestEngine, root: Oid) -> WalkResult:
     require_oid(root, "root")
     before = engine.stats
     rows: list[VarBind] = []
-    cursor = root
+    cursor, row, largest, tried = root, TEXT_ROW, 0, False
     while True:
-        reps = min(engine.settings.max_repetitions, engine.max_varbinds)
+        reps = min(engine.settings.max_repetitions, engine.max_varbinds, engine.fit(row))
         try:
             reply = await engine.exchange(Pdu(PduKind.GETBULK, (cursor,), reps))
         except PduError as failure:
             return _walked(engine, root, rows, failure.error, before)
-        if reply is not None and reply.status == TOO_BIG and engine.reduce():
+        too_big = reply is not None and reply.status == TOO_BIG
+        lost = reply is None and engine.answered  # to fragmentation, perhaps (E.74)
+        if (too_big or lost) and not tried and reps > engine.fit(LONG_ROW):
+            row, tried = LONG_ROW, True
+            engine.note_reduction()
+            continue
+        if too_big and engine.reduce(reps):
             continue  # RFC 3416 says agents should truncate GETBULK; weak ones send tooBig
         if reply is None or reply.status:
             return _walked(engine, root, rows, _reply_error(engine, reply, reps), before)
@@ -75,6 +89,8 @@ async def walk(engine: RequestEngine, root: Oid) -> WalkResult:
             error = None if end == END else _stop_error(engine, end)
             return _walked(engine, root, rows, error, before)
         cursor = rows[-1].oid
+        largest = max(largest, *map(row_bytes, reply.varbinds))
+        row = max(LONG_ROW, largest) if tried and largest >= TEXT_ROW else largest
 
 
 def _reply_error(engine: RequestEngine, reply: Reply | None, reps: int) -> SnmpError:

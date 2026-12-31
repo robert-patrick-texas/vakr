@@ -613,7 +613,7 @@ max = 100
 default = 25
 since = "0.2.0"
 reload = "live"
-description = "GETBULK max-repetitions for discovery walks (Appendix E.9). It never exceeds snmp.max_varbinds."
+description = "Most rows one GETBULK of a discovery walk asks for (Appendix E.9). It never exceeds snmp.max_varbinds, nor what fits in snmp.mtu."
 
 [[options]]
 key = "snmp.max_walk_rows"
@@ -624,6 +624,16 @@ default = 10000
 since = "0.2.0"
 reload = "live"
 description = "Most rows one discovery walk of a table column may return. A walk that reaches it stops, keeps the rows it has, and marks the table partial (Appendix E.23)."
+
+[[options]]
+key = "snmp.mtu"
+type = "int"
+min = 1280
+max = 9000
+default = 1400
+since = "0.23.0"
+reload = "live"
+description = "Largest IP packet, in bytes, that SNMP may need on the way to a device (SNMP-017, Appendix E.74). vakr asks for no more values than should fit in one packet of this size, because a firewall or an IPsec tunnel may drop the parts of a larger answer. Set it to the smallest MTU between this collector and its devices."
 
 [[options]]
 key = "snmp.rediscovery_interval"

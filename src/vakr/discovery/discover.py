@@ -179,7 +179,7 @@ async def _system(session: SnmpSession) -> tuple[SystemFacts, SubtableResult]:
     Raises:
         None
     """
-    result = await session.get(list(mib.SYS_SCALARS.values()))
+    result = await session.get(list(mib.SYS_SCALARS.values()), text=True)
     got = result.by_oid()
     texts = {n: None if (vb := _answer(got, n)) is None else vb.text() for n in _SYS_TEXT}
     uptime_vb, oid_vb = _answer(got, "sysUpTime"), _answer(got, "sysObjectID")

@@ -6,14 +6,21 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ## Unreleased
 
-The field kit says plainly that a device did not answer.
+SNMP now stays inside one packet of the path, 1400 bytes by default, so a link that drops larger packets no longer loses port descriptions. The field kit says plainly that a device did not answer.
 
 ### New
 
+- **`snmp.mtu`, the largest packet that SNMP may need** (SNMP-017, Appendix E.74). It is 1400 bytes until you change it, which suits most IPsec links. vakr asks a device for no more values than should fit, and tells an SNMPv3 device the limit. A discovery sends about 30 to 50% more requests, each smaller; a poll sends the same as before.
 - **The field-kit guide has the steps for an SSH tunnel** (FIELD-002): how to walk a device that only another host can reach.
+
+### Changed
+
+- **The field kit takes 100,000 records a walk** in place of 50,000 (FIELD-002, Appendix E.74). A real stack of three had 17,782, so a stack of nine did not fit.
 
 ### Fixed
 
+- **A discovery no longer loses port descriptions on a path that drops fragments** (SNMP-017, DISC-008, Appendix E.74). An answer above the path's MTU was lost, and vakr did not ask again for less. The field kit now walks such a table once more, with small answers.
+- **A Catalyst 9300's stack ports are listed under their switch** (META-001, Appendix E.74). They are named `StackSub-St2-1`, and vakr did not read the switch number from it.
 - **The field kit records "Timeout" for a device that does not answer** (FIELD-002, Appendix E.16). On a host without MIB files, `manifest.json` had only net-snmp's warnings about those files. The kit no longer loads MIB files, so a walk also reads the same on every host.
 
 ## 0.23.0 - 2026-12-26

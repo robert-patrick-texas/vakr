@@ -356,12 +356,15 @@ def test_e46_a_switch_number_given_twice_is_no_member() -> None:
 
 @pytest.mark.parametrize(("name", "number"), [
     ("TenGigabitEthernet2/1/4", 2), ("GigabitEthernet1/0/48", 1), ("StackPort3/1", 3),
+    ("StackSub-St2-1", 2), ("StackSub-St10-2", 10), ("StackPort2", None),
     ("GigabitEthernet0/0", 0), ("Vlan20", None), ("Port-channel1", None), (None, None),
 ])  # fmt: skip
 def test_adr038_an_interface_is_on_the_member_of_its_first_number(
     name: str | None, number: int | None
 ) -> None:
     """ADR-038 decision 3: on Cisco, the first number before a slash is the switch number.
+
+    A Catalyst 9300 names its stack ports ``StackSub-St<switch>-<port>`` (E.46 #65).
 
     Args:
         name: ``ifName``.

@@ -58,7 +58,8 @@ class SnmpSession(Protocol):
     def max_varbinds(self) -> int:
         """Return the current varbinds-per-request limit.
 
-        It starts at ``SnmpSettings.max_varbinds`` and halves after tooBig
+        It starts at ``SnmpSettings.max_varbinds``, or at the numbers that fit
+        in ``SnmpSettings.mtu`` if they are fewer, and halves after tooBig
         (SNMP-017). Callers may remember it per device for the next session.
 
         Args:
@@ -87,11 +88,12 @@ class SnmpSession(Protocol):
         """
         ...
 
-    async def get(self, oids: Sequence[Oid]) -> GetResult:
+    async def get(self, oids: Sequence[Oid], *, text: bool = False) -> GetResult:
         """GET exact OIDs, in as few requests as the size limit allows.
 
         Args:
             oids: OIDs to fetch; duplicates are fetched once.
+            text: Whether values may be texts, which need more room than numbers.
 
         Returns:
             GetResult: Every varbind that arrived, the OIDs that did not,

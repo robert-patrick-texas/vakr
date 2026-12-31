@@ -29,11 +29,11 @@
 	},
 	"dependencies": {
 		"@sveltejs/kit": "3.7.0",
-		"@tanstack/svelte-query": "6.4.13",
+		"@tanstack/svelte-query": "6.4.15",
 		"@tanstack/svelte-table": "9.3.8",
 		"echarts": "6.1.0",
 		"openapi-fetch": "0.17.0",
-		"svelte": "5.63.0",
+		"svelte": "5.64.0",
 		"uplot": "1.6.32"
 	},
 	"devDependencies": {
@@ -44,8 +44,8 @@
 		"@sveltejs/vite-plugin-svelte": "7.4.0",
 		"@types/node": "26.6.12",
 		"eslint": "10.17.0",
-		"eslint-plugin-jsdoc": "65.10.3",
-		"eslint-plugin-svelte": "3.24.1",
+		"eslint-plugin-jsdoc": "65.12.0",
+		"eslint-plugin-svelte": "3.25.0",
 		"eslint-plugin-tsdoc": "0.5.4",
 		"globals": "17.15.1",
 		"jsdom": "31.3.0",
@@ -55,7 +55,7 @@
 		"svelte-check": "4.8.2",
 		"svelte-eslint-parser": "1.13.0",
 		"typescript": "6.0.3",
-		"typescript-eslint": "8.77.0",
+		"typescript-eslint": "8.79.0",
 		"vite": "8.4.6",
 		"vitest": "5.1.2"
 	},

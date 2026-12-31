@@ -149,7 +149,7 @@ retirement is hirdir's (META-020).
 	<h1>Devices</h1>
 	{#if query.data}
 		{const counts = $derived(query.data.counts)}
-		<p class="row counts" aria-label="Matching devices by bucket">
+		<p class="row counts" role="group" aria-label="Matching devices by bucket">
 			<span>Attention: <strong>{counts.attention}</strong></span>
 			<span>Active: <strong>{counts.active}</strong></span>
 			<span>Offline/Retired: <strong>{counts.offline}</strong></span>

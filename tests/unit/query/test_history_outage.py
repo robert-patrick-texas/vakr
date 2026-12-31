@@ -11,7 +11,7 @@ Example:
     $ uv run pytest tests/unit/query/test_history_outage.py
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -31,10 +31,13 @@ from vakr.domain.enums import IfAdminStatus, IfOperStatus, SeriesSource
 from vakr.domain.interfaces import Interface
 from vakr.domain.series import SeriesPoint, SeriesResolution, TimeWindow
 from vakr.query import GraphKind, GraphRequest, RangePreset, TimeRange
+from vakr.query.history import HistoryQueries
 from vakr.query.history_parts import partial_steps
+from vakr.query.history_views import SeriesView
 
 H1 = GraphRequest(TimeRange(RangePreset.H1))
 MINUTE = timedelta(minutes=1)
+_NEVER: frozenset[int] = frozenset()
 UP: dict[str, Any] = {"admin_status": IfAdminStatus.UP, "oper_status": IfOperStatus.UP}
 
 
@@ -174,6 +177,78 @@ def test_invariant2_nobody_calls_a_port_down_while_its_device_is_silent(
                                      (None, None, 0, 40), ("up", "up", 20, 20)]  # fmt: skip
 
 
+def _circuits(away: Sequence[frozenset[int]], preset: RangePreset, points: int) -> list[SeriesView]:
+    """Read the traffic of circuits that carry 400 together at every minute of 8 hours.
+
+    Args:
+        away: For each circuit, the minutes before ``NOW`` in which it is down.
+        preset: The window.
+        points: The cap of the points.
+
+    Returns:
+        list[SeriesView]: What each carried inbound, on one time grid.
+
+    Raises:
+        None
+    """
+    fleet, device, first = physical_fleet()
+    ports = [first, *(fleet.interface(device, f"Gi0/0/{n}", if_type=ETHERNET)
+                      for n in range(2, len(away) + 1))]  # fmt: skip
+    for port, own in zip(ports, away, strict=True):
+        minutes(fleet, port, range(480, 0, -1), skip=own,
+                in_bps=lambda m: 400 / sum(m not in one for one in away))  # fmt: skip
+    request = GraphRequest(TimeRange(preset), max_points=points)
+    ids = [p.id for p in ports]
+    found = history(fleet).sets.graphs(ids, GraphKind.TRAFFIC, request, grid=True)
+    return [view.series[0] for view in found.graphs]
+
+
+def _sums(lines: list[SeriesView]) -> list[tuple[float, tuple[int, ...]]]:
+    """Add the circuits up as the browser does (``web/src/lib/charts/sum-steps.ts``).
+
+    Args:
+        lines: What each circuit carried.
+
+    Returns:
+        list: For each step with a value the sum, and which circuits it lacks.
+
+    Raises:
+        None
+    """
+    shares = [{p.t: p.measured for p in line.partial_steps or ()} for line in lines]
+    out = []
+    for steps in zip(*(line.points for line in lines), strict=True):
+        parts = [0.0 if p.value is None else share.get(p.t, 1.0)
+                 for p, share in zip(steps, shares, strict=True)]  # fmt: skip
+        if not any(parts):
+            continue
+        any_of_them = min(1.0, sum(parts))
+        total = sum((p.value or 0.0) * part for p, part in zip(steps, parts, strict=True))
+        lacks = tuple(n for n, part in enumerate(parts) if part < any_of_them)
+        out.append((total / any_of_them, lacks))
+    return out
+
+
+def _line(service: HistoryQueries, iface: Interface, preset: RangePreset) -> SeriesView:
+    """Read the inbound traffic of one port on a time grid.
+
+    Args:
+        service: The service.
+        iface: The port.
+        preset: The window.
+
+    Returns:
+        SeriesView: Its line.
+
+    Raises:
+        None
+    """
+    request = GraphRequest(TimeRange(preset), max_points=300)
+    return (
+        service.sets.graphs([iface.id], GraphKind.TRAFFIC, request, grid=True).graphs[0].series[0]
+    )
+
+
 @pytest.mark.parametrize("preset", [RangePreset.H1, RangePreset.H24, RangePreset.D7])
 @pytest.mark.parametrize("points", [150, 300])
 def test_e78_6_four_circuits_never_carry_more_than_they_did(
@@ -194,32 +269,79 @@ def test_e78_6_four_circuits_never_carry_more_than_they_did(
     Raises:
         None
     """
-    fleet, device, first = physical_fleet()
-    more = [fleet.interface(device, f"Gi0/0/{n}", if_type=ETHERNET) for n in (2, 3, 4)]
     away = frozenset(range(8, 25 if preset is RangePreset.H1 else 58))
-    minutes(fleet, first, range(480, 0, -1), skip=away, in_bps=100.0)
-    for iface in more:
-        minutes(fleet, iface, range(480, 0, -1),
-                in_bps=lambda m: 400 / 3 if m in away else 100.0)  # fmt: skip
-    request = GraphRequest(TimeRange(preset), max_points=points)
-    ids = [first.id, *(i.id for i in more)]
-    found = history(fleet).sets.graphs(ids, GraphKind.TRAFFIC, request, grid=True)
-    lines = [view.series[0] for view in found.graphs]
-    shares = [{p.t: p.measured for p in line.partial_steps or ()} for line in lines]
-    seen = 0
-    for steps in zip(*(line.points for line in lines), strict=True):
-        parts = [0.0 if p.value is None else share.get(p.t, 1.0)
-                 for p, share in zip(steps, shares, strict=True)]  # fmt: skip
-        if not any(parts):
-            continue
-        total = sum((p.value or 0.0) * part / max(parts)
-                    for p, part in zip(steps, parts, strict=True))  # fmt: skip
-        assert total <= 400.5
-        seen += parts[0] < max(parts)
-        if parts[0] == max(parts):
-            assert total == pytest.approx(400)
-    assert seen >= 1
+    lines = _circuits([away, _NEVER, _NEVER, _NEVER], preset, points)
+    sums = _sums(lines)
+    assert [total for total, _ in sums] == [pytest.approx(400, abs=0.5)] * len(sums)
+    assert {names for _, names in sums} == {(), (0,)}
     assert {len(line.partial_steps or ()) for line in lines[1:]} <= {0, 1}  # the first step at most
+
+
+@pytest.mark.parametrize("preset", [RangePreset.H24, RangePreset.D7])
+@pytest.mark.parametrize("points", [150, 300])
+@pytest.mark.parametrize("each", [1, 2])
+def test_e78_10_circuits_reloaded_in_turn_make_no_false_peak(
+    preset: RangePreset, points: int, each: int
+) -> None:
+    """RATE-004, E.78 #10: two routers are away for 10 minutes each, 5 minutes apart.
+
+    Args:
+        preset: The window.
+        points: The cap of the points.
+        each: The circuits of each router.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    away = [frozenset(range(40, 50))] * each + [frozenset(range(25, 35))] * each
+    sums = _sums(_circuits(away, preset, points))
+    assert [total for total, _ in sums] == [pytest.approx(400, abs=0.5)] * len(sums)
+    named = {n for _, names in sums for n in names}
+    assert named == set(range(2 * each))  # each one is named where it was away
+
+
+@pytest.mark.parametrize("preset", [RangePreset.H24, RangePreset.D7])
+def test_e78_10_a_changed_interval_leaves_old_steps_whole(preset: RangePreset) -> None:
+    """E.78 #10: polls each 5 minutes until an hour ago, and each minute since; none was lost.
+
+    Args:
+        preset: The window.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet, _, iface = physical_fleet()
+    minutes(fleet, iface, range(480, 60, -5), in_bps=100.0)
+    minutes(fleet, iface, range(60, 0, -1), in_bps=100.0)
+    line = _line(history(fleet), iface, preset)
+    assert len(line.points) > 7
+    assert len(line.partial_steps or ()) <= 1  # the one with the change
+
+
+def test_e78_10_an_outage_from_before_a_longer_interval_is_seen() -> None:
+    """E.78 #10: polls each minute with an outage of 50 minutes, and each 5 minutes since.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet, _, iface = physical_fleet()
+    minutes(fleet, iface, range(480, 60, -1), skip=frozenset(range(190, 240)), in_bps=100.0)
+    minutes(fleet, iface, range(60, 0, -5), in_bps=100.0)
+    line = _line(history(fleet, default_interval_s=300), iface, RangePreset.D7)
+    assert line.interval_seconds == 300
+    assert [round(p.measured, 1) for p in line.partial_steps or ()] == [0.2]
 
 
 def _steps(polls: list[int]) -> list[float]:
@@ -279,3 +401,6 @@ def test_e78_6_a_late_poll_is_no_missing_one() -> None:
     assert _steps([p for p in polls if p not in (410, 470)]) == [0.6]
     assert _steps([p for p in polls if not 570 <= p < 960]) == [0.8, 0.8]  # one poll beside a gap
     assert _steps(polls[:-1]) == []  # the newest poll is not stored yet
+    later = list(range(20, 1200, 60))
+    assert _steps(later[:-1]) == []  # nor here: the one before it is 100 seconds old
+    assert _steps(later[:-2]) == [0.6]  # two of them: the port may be down

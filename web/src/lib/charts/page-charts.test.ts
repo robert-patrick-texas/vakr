@@ -149,6 +149,13 @@ describe('stacked bands (E.63 #23, E.78)', () => {
 		expect(tops).toEqual([[5, null, 5], [14, null, 5]]); // prettier-ignore
 		expect(total?.markers).toMatchObject([{ kind: 'gap' }]);
 	});
+	it('keeps its bands where each circuit was measured for a part of the step', () => {
+		const partly = (one: typeof a) => ({ ...one, view: { ...one.view,
+			series: one.view.series.map((s) => ({ ...s, partial_steps: [{ t: at(1), measured: 0.5 }] })) } }); // prettier-ignore
+		const { tops, total } = stackOf([partly(a), partly(c)], 'in');
+		expect(tops).toEqual([[10, 10, 30], [17, 13.5, 37]]); // prettier-ignore
+		expect(total?.markers).toEqual([]);
+	});
 });
 
 describe('the circuits of a stack, and its newest sum', () => {

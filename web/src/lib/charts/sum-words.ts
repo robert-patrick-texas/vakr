@@ -43,20 +43,33 @@ export function sumIn(s: Series): Whole | null {
 }
 
 /**
+ * Say how many interfaces of a sum were measured the whole time.
+ *
+ * @param whole - How many.
+ * @param of - How many were asked for.
+ * @returns Such as `3 of 4`; `in part` where each one that was measured lacks a part of the time.
+ */
+function countOf(whole: number, of: number): string {
+	return whole > 0 ? `${whole} of ${of}` : 'in part';
+}
+
+/**
  * Say with a value how much of the sum it is.
  *
  * @param sum - What the series rests on; null for one that is no sum.
  * @param at - The time of the value, in Unix seconds.
  * @param text - The value in words.
- * @returns Such as `at least 3.20 Gbit/s (3 of 4)`; `3.20 Gbit/s (3 of 4)` where the fourth has no
- * reading in the whole window; the words as they are for a whole sum, and for a gap.
+ * @returns Such as `at least 3.20 Gbit/s (3 of 4)`, or `(in part)` where none was measured the whole time;
+ * `3.20 Gbit/s (3 of 4)` where the fourth has no reading in the whole window; the words as they are for a
+ * whole sum, and for a gap.
  */
 export function sumText(sum: Whole | null, at: number, text: string): string {
 	if (!sum) return text;
 	const lack = sum.lacks.find((l) => at >= l.start && at < l.end);
-	const measured = sum.of - sum.never.length - (lack?.ids.length ?? 0);
-	if (measured === sum.of || measured === 0) return text;
-	return `${lack && !sum.share ? 'at least ' : ''}${text} (${measured} of ${sum.of})`;
+	const inIt = sum.of - sum.never.length;
+	if (lack?.gap || inIt === 0 || (!lack && inIt === sum.of)) return text;
+	const some = countOf(inIt - (lack?.ids.length ?? 0), sum.of);
+	return `${lack && !sum.share ? 'at least ' : ''}${text} (${some})`;
 }
 
 /**
@@ -75,9 +88,9 @@ export function hatchedOf(
 		const sum = sumIn(s);
 		const inIt = sum ? sum.of - sum.never.length : 0;
 		return (sum?.lacks ?? [])
-			.filter((l) => l.ids.length < inIt)
+			.filter((l) => !l.gap)
 			.map(({ start, end, ids }): Hatched => {
-				const some = `${inIt - ids.length} of ${sum?.of}`;
+				const some = countOf(inIt - ids.length, sum?.of ?? 0);
 				return { start, end, says: says?.(ids) ?? (sum?.share ? some : `at least (${some})`) };
 			});
 	});

@@ -68,7 +68,7 @@ export function stackOf(circuits: readonly Circuit[], flow: Flow): Stack {
 	const tops = steps.own.map((column) =>
 		column.map((value, i) => {
 			below[i] = (below[i] ?? 0) + (value ?? 0);
-			return series.sum.measured[i] ? below[i] : null;
+			return series.points[i]?.value == null ? null : below[i];
 		})
 	);
 	return {

@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import type { GraphView, Series } from '#lib/api/types.ts';
 import { splitDrops } from './series.ts';
 import type { Part } from './sum-steps.ts';
-import { isAtLeast, sumOf, unitFor } from './sums.ts';
+import { sumOf, unitFor } from './sums.ts';
 
 const START = Date.parse('2026-12-24T10:00:00Z') / 1000;
 const MINUTE = 60;
@@ -100,8 +100,7 @@ describe('a sum of interfaces', () => {
 		expect(new Set(values(parts))).toEqual(new Set([400, 300]));
 		expect(into?.sum.lacks).toEqual([{ start: T(20), end: T(50), ids: ['c'] }]);
 		expect(into?.markers).toEqual([]);
-		const flagged = into?.points.filter((_, i) => isAtLeast(into.sum, i)) ?? [];
-		expect(flagged.map((p) => p.value)).toEqual(new Array(15).fill(300));
+		expect(values(parts).filter((v) => v === 300)).toHaveLength(15);
 		expect(into?.sum.measured.slice(9, 11)).toEqual([4, 3]);
 		expect(out?.sum.lacks).toEqual([]);
 	});
@@ -115,13 +114,12 @@ describe('a sum of interfaces', () => {
 		const [into] = sumOf([a, b])?.series ?? [];
 		expect(into?.sum.lacks).toEqual([
 			{ start: T(10), end: T(20), ids: ['a'] },
-			{ start: T(20), end: T(30), ids: ['a', 'b'] },
+			{ start: T(20), end: T(30), ids: ['a', 'b'], gap: true },
 			{ start: T(30), end: T(40), ids: ['b'] }
 		]);
 		expect(values([a, b]).slice(9, 16)).toEqual([7, null, null, null, null, null, 5]);
 		expect(into?.gaps).toBe(5);
 		expect(into?.markers).toMatchObject([{ kind: 'gap', start: iso(T(20)), end: iso(T(30)) }]);
-		expect([5, 10, 15].map((i) => into && isAtLeast(into.sum, i))).toEqual([true, false, true]);
 	});
 });
 
@@ -136,7 +134,6 @@ describe('interfaces without a reading', () => {
 			lacks: []
 		});
 		expect(sum?.series[0]?.sum.measured[0]).toBe(4);
-		expect(sum?.series[0]?.sum.measured.some((_, i) => sum.series[0] && isAtLeast(sum.series[0].sum, i))).toBe(false); // prettier-ignore
 	});
 	it('are those too that only a second collector measured: two never add up', () => {
 		const west = { ...series('in_bps', 100, NEVER), collector_id: 'w', position: 'west' };
@@ -194,25 +191,21 @@ describe('interfaces that are polled at 1 and at 5 minutes', () => {
 	});
 });
 
+// One that reads `there` in the step at 20 minutes, of which only a share was measured.
+const cut = (id: string, value: number, there: number, measured: number) => {
+	const s = series('in_bps', value, NEVER);
+	const points = s.points.map((p) => (p.t === iso(T(20)) ? { ...p, value: there } : p));
+	return part(id, { ...s, points, partial_steps: [{ t: iso(T(20)), measured }] });
+};
+
 describe('a step that is longer than an outage', () => {
 	const often = part('a', series('in_bps', 10, NEVER));
 
 	it('counts an interface for the part in which it was measured, and says "at least"', () => {
-		const half = series('in_bps', 100, NEVER);
-		half.partial_steps = [{ t: iso(T(20)), measured: 0.4 }];
-		const [into] = sumOf([often, part('b', half)])?.series ?? [];
+		const [into] = sumOf([often, cut('b', 100, 100, 0.4)])?.series ?? [];
 		expect(into?.points.slice(9, 12).map((p) => p.value)).toEqual([110, 50, 110]);
 		expect(into?.sum.lacks).toEqual([{ start: T(20), end: T(22), ids: ['b'] }]);
 		expect(into?.sum.measured.slice(9, 12)).toEqual([2, 1, 2]);
-	});
-	it('is whole where all of them lack the same part: a collector stood still', () => {
-		const parts = ['a', 'b'].map((id) => {
-			const s = series('in_bps', 100, NEVER);
-			s.partial_steps = [{ t: iso(T(20)), measured: 0.4 }];
-			return part(id, s);
-		});
-		expect(new Set(values(parts))).toEqual(new Set([200]));
-		expect(sumOf(parts)?.series[0]?.sum.lacks).toEqual([]);
 	});
 	it('holds for the wider steps of the sum itself, by the empty points and by the gaps', () => {
 		// A slow one makes steps of 6 minutes; the other is away for 2 of them.
@@ -222,8 +215,8 @@ describe('a step that is longer than an outage', () => {
 		expect(into?.points.slice(2, 5).map((p) => p.value)).toEqual([91, 61, 91]);
 		expect(into?.sum.lacks).toEqual([{ start: T(18), end: T(24), ids: ['b'] }]);
 		const gap = { kind: 'gap', start: iso(T(20)), end: iso(T(22)), text: '' } as const;
-		const cut = series('in_bps', 90, [20, 22]);
-		const marked = { ...cut, points: cut.points.filter((p) => p.value !== null), markers: [gap] };
+		const bare = series('in_bps', 90, [20, 22]);
+		const marked = { ...bare, points: bare.points.filter((p) => p.value !== null), markers: [gap] };
 		expect(values([slow, part('b', marked)])[3]).toBe(61);
 	});
 	it('keeps the reason of the API where none has a reading', () => {
@@ -232,6 +225,31 @@ describe('a step that is longer than an outage', () => {
 		none.markers = [{ kind: 'gap', start: iso(START), end: iso(T(60)), text }];
 		const sum = sumOf([part('a', series('in_errors', 1, NEVER), none)]);
 		expect(splitDrops(sum as GraphView).noDrops).toBe(text);
+	});
+});
+
+describe('a step in which every interface was away for a part', () => {
+	const steps = (parts: Part[]) => values(parts).slice(9, 12);
+
+	it('never has a false peak where circuits were away in turn, or one took over from another', () => {
+		// Together they always carry 400. Each was away for 10 minutes of 60, and the others then had it all.
+		const two = ['a', 'b'].map((id) => cut(id, 200, 240, 5 / 6));
+		const four = ['a', 'b', 'c', 'd'].map((id) => cut(id, 100, 120, 5 / 6));
+		const swap = [cut('a', 400, 400, 0.45), cut('b', 0, 400, 0.55)];
+		for (const parts of [two, four, swap]) {
+			expect(steps(parts).map((v) => Math.round(v ?? 0))).toEqual([400, 400, 400]);
+			const { markers, sum } = sumOf(parts)?.series[0] ?? {};
+			expect(sum?.lacks).toEqual([{ start: T(20), end: T(22), ids: parts.map(({ id }) => id) }]);
+			expect(markers).toEqual([]);
+			expect(sum?.measured.slice(9, 12)).toEqual([parts.length, 0, parts.length]);
+		}
+	});
+	it('is "at least" a lower sum where a collector stood still: nobody can tell the two apart', () => {
+		const parts = ['a', 'b', 'c'].map((id) => cut(id, 100, 100, 0.4));
+		expect(steps(parts)).toEqual([300, 120, 300]);
+		expect(sumOf(parts)?.series[0]?.sum.lacks).toMatchObject([{ ids: ['a', 'b', 'c'] }]);
+		// One alone is all of its sum: there is no other that may have had its traffic.
+		expect(steps([cut('a', 100, 100, 0.4)])).toEqual([100, 100, 100]);
 	});
 });
 

@@ -67,6 +67,17 @@ describe('the words of a sum', () => {
 		expect(sumText(sumIn(series as Series), T(2), '10 Mbit/s')).toBe('10 Mbit/s');
 		expect(sumText(sumIn(inOf([part('a', DOWN), part('b', DOWN)])), T(2), '—')).toBe('—');
 	});
+	it('say "in part" where every one was away for a part of the step, and hatch it', () => {
+		const parts = ['a', 'b'].map((id) => part(id, FULL));
+		for (const { view } of parts)
+			for (const s of view?.series ?? []) s.partial_steps = [{ t: at(2), measured: 0.8 }];
+		const s = inOf(parts);
+		expect(sumText(sumIn(s), T(2), '16 Mbit/s')).toBe('at least 16 Mbit/s (in part)');
+		expect(hatchedOf([s])).toEqual([{ start: T(2), end: T(3), says: 'at least (in part)' }]);
+		const use = useOfSum(parts, sumOf(parts))?.series ?? [];
+		expect(use[0]?.points[2]?.value).toBeCloseTo(10);
+		expect(sumText(sumIn(use[0] as Series), T(2), '10 %')).toBe('10 % (in part)');
+	});
 	it('are on the newest value too, which stays the current one', () => {
 		const s = inOf([...three, part('d', [10, 10, 10, null, null, null])]);
 		expect(newestText(s, MBIT, at(6), 'UTC')).toBe('at least 30.0 Mbit/s (3 of 4)');

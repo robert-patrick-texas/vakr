@@ -58,6 +58,7 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 	const hatched = $derived(
 		hatchedOf(total, (ids) => {
 			const missing = stack.circuits.filter((c) => ids.includes(c.id));
+			if (missing.length === stack.circuits.length) return 'at least (in part)';
 			return `at least, without ${missing.map((c) => c.name).join(', ')}`;
 		})
 	);

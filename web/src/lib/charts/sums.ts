@@ -7,7 +7,8 @@
  *
  * - A step has the sum of every interface that was measured in it.
  * - Some of them were not: the sum goes on, and is **at least** what it says. `lacks` has the stretch.
- * - One was measured for a part of the step: it counts for that part, and the sum is "at least" too.
+ * - One was measured for a part of the step: it counts for that part, and the sum is "at least" too, also
+ *   where each of them was measured for a part.
  * - None was measured: a gap. A missing value is never 0 and never guessed (invariant 1).
  * - An interface without any reading in the window is not in the sum. It makes no stretch: the graph
  *   says once that it is left out (`never`).
@@ -66,18 +67,6 @@ const PREFIXES = [[1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'k']] as const; // 
 export function unitFor(base: string, highest: number): Unit {
 	const [divisor, prefix] = PREFIXES.find(([factor]) => highest >= factor) ?? [1, ''];
 	return { base, display: `${prefix}${base}`, divisor };
-}
-
-/**
- * Tell whether the sum of a step is "at least": it has some of its interfaces, and not all.
- *
- * @param sum - What the series rests on.
- * @param i - The number of the point.
- * @returns False for a whole sum, and for a gap.
- */
-export function isAtLeast(sum: Whole, i: number): boolean {
-	const n = sum.measured[i] ?? 0;
-	return n > 0 && n < sum.of - sum.never.length;
 }
 
 /**
@@ -160,7 +149,7 @@ export function totalOf(parts: readonly Part[], metrics: readonly string[]): Tot
 		markers:
 			steps.ids.length === 0
 				? like.markers.filter((m) => m.kind === 'gap')
-				: gapMarkers(lacks.filter((lack) => lack.ids.length === steps.ids.length)),
+				: gapMarkers(lacks.filter((lack) => lack.gap)),
 		truncated: inside.some((s) => s.truncated),
 		newest_at: newestOf(points, inside),
 		interval_seconds: Math.max(0, ...inside.map((s) => s.interval_seconds ?? 0)) || null,

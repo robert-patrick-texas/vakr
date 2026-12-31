@@ -2,7 +2,7 @@ r"""Time every list, ranking and page, and compare the answers with an earlier r
 
 A change for speed must give the same answers. ``--save`` keeps the times and the whole
 answers of a run in a file, and ``--against`` compares a run with such a file: it names each
-answer that differs, and the first places where it does. ``--only`` takes the answers whose
+answer that differs, and each kind of place where it does, once. ``--only`` takes the answers whose
 label has a text, such as "traffic". Two runs compare only over the same directory, or over a
 copy of it. ``--unused 40`` leaves 40% of the ports of a directory without new samples, once.
 Appendix E.64 and later have the times.
@@ -22,6 +22,7 @@ Example:
 
 import json
 import os
+import re
 import resource
 import statistics
 import sys
@@ -53,7 +54,7 @@ _ROUGH = "rough"
 _UNUSED = "unused"
 """A file that says how many of each hundred ports of the network are unused."""
 _PLACES = 5
-"""Differences of one answer that are printed."""
+"""Kinds of differences of one answer that are printed."""
 
 
 class Answer(NamedTuple):
@@ -258,9 +259,14 @@ def compare(before: dict[str, Any], now: dict[str, Any]) -> int:
             print(f"ONLY IN ONE RUN  {label}")
         elif old["text"] != new["text"]:
             print(f"DIFFERS  {label}")
-            found = differences(json.loads(old["text"]), json.loads(new["text"]))
-            for line, _ in zip(found, range(_PLACES), strict=False):
-                print(line)
+            # A field that every row lacks or has anew is one kind, so it hides no other difference.
+            kinds: dict[str, list[str]] = {}
+            for line in differences(json.loads(old["text"]), json.loads(new["text"])):
+                kinds.setdefault(re.sub(r"\[\d+\]", "[]", line.split(": ")[0]), []).append(line)
+            for first, *more in list(kinds.values())[:_PLACES]:
+                print(first + (f"  and {len(more)} more like it" if more else ""))
+            if len(kinds) > _PLACES:
+                print(f"    and {len(kinds) - _PLACES} more kinds")
         else:
             continue
         wrong += 1

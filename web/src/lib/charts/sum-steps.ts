@@ -12,7 +12,8 @@
  *
  * A step may be longer than an outage. The mean of its polls then stands for a part of the step only, and
  * the traffic of that interface may be in the others for the rest. So it counts for that part alone, and
- * the interface is one that the sum lacks there.
+ * the interface is one that the sum lacks there. The API does not say where in the step that part was. So the
+ * parts of several interfaces count as if they came one after the other: the sum is never too high.
  *
  * @packageDocumentation
  */
@@ -31,8 +32,10 @@ export interface Lack {
 	start: number;
 	/** The start of the first step after it, or the end of the window. */
 	end: number;
-	/** The interfaces not measured, or not all the time, in the order of the parts. All of the sum: a gap. */
+	/** The interfaces not measured, or not all the time, in the order of the parts. */
 	ids: string[];
+	/** None was measured at any time of it: a gap, and no sum. */
+	gap?: true;
 }
 
 /** What each interface has at the steps that all of them share. */
@@ -47,7 +50,7 @@ export interface Steps {
 	own: (number | null)[][];
 	/**
 	 * A column for each of `ids`: for how much of the time it was measured, 1 for all of it and 0 for none. The
-	 * time is that in which any of them was: what all of them lack is no reason to doubt the sum.
+	 * time is the longest one in which any of them can have been measured.
 	 */
 	share: number[][];
 }
@@ -211,9 +214,14 @@ export function stepsOf(parts: readonly Part[], metrics: readonly string[]): Ste
 	const first = Math.min(
 		...inside.flatMap(({ values, gaps }) => [...values.keys(), ...gaps.map((g) => epoch(g.start))])
 	);
-	const longest = shared.map((step) => Math.max(...columns.map((c) => c.get(step)?.share ?? 0)));
+	const any = shared.map((step) =>
+		Math.min(
+			1,
+			columns.reduce((n, c) => n + (c.get(step)?.share ?? 0), 0)
+		)
+	);
 	const share = columns.map((column) =>
-		shared.map((step, i) => (column.get(step)?.share ?? 0) / (longest[i] || 1))
+		shared.map((step, i) => (column.get(step)?.share ?? 0) / (any[i] || 1))
 	);
 	return {
 		xs: shared.map((step) => Math.max(first, step)),
@@ -231,23 +239,26 @@ export function stepsOf(parts: readonly Part[], metrics: readonly string[]): Ste
 
 /**
  * Find the stretches in which interfaces were not measured, or not all the time: a new one where others
- * are missing.
+ * are missing, and where a gap begins or ends.
  *
  * @param steps - What each interface has.
  * @param end - The end of the window, in Unix seconds.
  * @returns The stretches, earliest first.
  */
 export function lacksOf(steps: Steps, end: number): Lack[] {
-	const { xs, width, ids, share } = steps;
+	const { xs, width, ids, own, share } = steps;
 	const lacks: Lack[] = [];
 	let before = '';
 	xs.forEach((start, i) => {
 		const missing = ids.filter((_, k) => (share[k]?.[i] ?? 0) < 1);
+		const gap = own.every((column) => column[i] === null);
 		const until = xs[i + 1] ?? Math.min(start + width, end);
 		const last = lacks.at(-1);
-		if (last && missing.length > 0 && missing.join() === before) last.end = until;
-		else if (missing.length > 0) lacks.push({ start, end: until, ids: missing });
-		before = missing.join();
+		const same = `${gap} ${missing.join()}`;
+		if (last && missing.length > 0 && same === before) last.end = until;
+		else if (missing.length > 0)
+			lacks.push({ start, end: until, ids: missing, ...(gap && { gap }) });
+		before = same;
 	});
 	return lacks;
 }

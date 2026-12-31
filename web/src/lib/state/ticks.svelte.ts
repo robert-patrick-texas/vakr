@@ -34,6 +34,9 @@ export class Ticks {
 	/** The names of the rows that were ticked, by UUID: a ticked row can be out of sight. */
 	readonly labels: Record<string, string> = {};
 
+	/** Whether the list was asked for its kept ticks: only the first time counts. */
+	#asked = false;
+
 	/**
 	 * Take the ticks back that this entry of the history had, in a list that was just opened.
 	 *
@@ -49,7 +52,9 @@ export class Ticks {
 				rows: this.selected.map((id) => [id, this.labels[id] ?? id])
 			}),
 			restore: ({ of, rows }: Kept) => {
-				if (this.used || of !== session.info?.name) return;
+				const first = !this.#asked;
+				this.#asked = true;
+				if (!first || this.used || of !== session.info?.name) return;
 				Object.assign(this.labels, Object.fromEntries(rows));
 				this.selected = rows.map(([id]) => id);
 				this.used = rows.length > 0;

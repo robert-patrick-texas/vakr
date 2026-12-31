@@ -53,7 +53,17 @@ Example: `<SumNotes sums={graph.series} interfaces={[{ id: '…', name: 'ACME-70
 		].join(' ')
 	);
 	const collector = $derived(sums[0]?.collector_id ?? null);
-	const asked = $derived(isLong(page().window) ? [] : [...lacking.keys()]);
+	/**
+	 * The ports to ask for, as one text: the answer of another graph changes it only where it names another port.
+	 * A new list of queries drops the requests that still run, and then asks for them again.
+	 */
+	const wanted = $derived(
+		interfaces
+			.filter(({ id }) => !isLong(page().window) && lacking.has(id))
+			.map(({ id }) => id)
+			.join()
+	);
+	const asked = $derived(wanted.split(',').filter(Boolean));
 	const read = createQueries(() => ({
 		queries: asked.map((id) => stateQuery(id, page().window, collector))
 	}));

@@ -112,13 +112,14 @@ function most(values: readonly (number | null | undefined)[]): number {
 }
 
 /**
- * How long a step of a sum is: that of the graphs, or as many of them as the longest interval takes.
+ * How long a step of a sum is: that of the graphs, or as many of them as the longest interval takes. That is the
+ * longest one in the whole window: a device may be polled more often now than it was (E.82 #6).
  *
  * @param series - The series of every interface.
  * @returns Seconds.
  */
 function widthOf(series: readonly Series[]): number {
-	const interval = most(series.map((s) => s.interval_seconds));
+	const interval = most(series.map((s) => s.longest_interval_seconds ?? s.interval_seconds));
 	const step = most(series.flatMap((s) => s.resolutions.map((r) => r.bucket_seconds)));
 	return Math.ceil(interval / step) * step;
 }

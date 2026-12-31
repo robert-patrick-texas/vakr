@@ -36,9 +36,7 @@ Example: `<CombinedTraffic drawing="stacked" {sum} {circuits} subject="Internet"
 	const page = frameOf();
 	const span = $derived<[number, number]>([epoch(page().window.start), epoch(page().window.end)]);
 	const stacks = $derived(
-		drawing === 'stacked'
-			? FLOWS.map((flow) => ({ flow, stack: stackOf(circuits, flow, span) }))
-			: []
+		drawing === 'stacked' ? FLOWS.map((flow) => ({ flow, stack: stackOf(circuits, flow) })) : []
 	);
 	/** Both directions have one scale, so their heights compare. */
 	const top = $derived(Math.max(0, ...stacks.map((s) => s.stack.highest)));

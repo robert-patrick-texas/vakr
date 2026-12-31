@@ -1,6 +1,6 @@
 <!--
 @component
-One graph of stacked bands: one to four circuits on each other (Appendix E.63 #23, E.78; UI-010).
+One graph of stacked bands: circuits on each other (Appendix E.63 #23, E.78, E.80 #1; UI-010).
 
 The key beside the heading names the circuits from the bottom up, each with its own traffic at the
 page's mark, and then the sum. The line on top of the stack is the sum. Where a circuit was not measured, its band and
@@ -17,9 +17,9 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 	import { PLOT_LEFT } from './plot-area.ts';
 	import { plotRoom } from './plot-room.ts';
 	import { formatValue, shadedBands } from './series.ts';
-	import { hatchHook, hatchedOf, sumText } from './sum-words.ts';
+	import { hatchHook, hatchWords, hatchedOf, sumText } from './sum-words.ts';
 	import UPlotCanvas from './UPlotCanvas.svelte';
-	import { readPalette, themeColor, withAlpha } from './palette.ts';
+	import { BAND_COLOURS, readPalette, themeColor, withAlpha } from './palette.ts';
 	import { bandHook, timeAxis, zonedDate, type ChartOptions } from './uplot-options.ts';
 
 	interface Props {
@@ -39,8 +39,8 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 
 	const { stack, name, top, unit, now, span, zone, height = 170 }: Props = $props();
 	const room = plotRoom();
-	/** One colour for each place in the stack (E.63 #23). */
-	const COLOURS = ['--series-3', '--series-4', '--series-6', '--series-5'];
+	/** Opacity of the first four bands, of the next four, and of the last four: a sum has up to twelve. */
+	const FILLS = [0.7, 0.4, 0.15];
 	const scaled = (column: (number | null)[]) =>
 		column.map((v) => (v === null ? null : v / unit.divisor));
 	const own = $derived(stack.own.map(scaled));
@@ -103,6 +103,16 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 	}
 
 	/**
+	 * The fill of a band: one of four colours, lighter for each four more (E.80 #1).
+	 *
+	 * @param k - Its place in the stack.
+	 * @param colour - Its colour.
+	 * @returns The colour of the band.
+	 */
+	const fillOf = (k: number, colour: string) =>
+		withAlpha(colour, FILLS[Math.floor(k / BAND_COLOURS.length)] ?? 0.15);
+
+	/**
 	 * The series of one circuit: its upper edge, with its own traffic in the key.
 	 *
 	 * @param label - Its name.
@@ -115,7 +125,7 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 			label,
 			stroke: colour,
 			width: 1,
-			fill: k === 0 ? withAlpha(colour, 0.7) : undefined,
+			fill: k === 0 ? fillOf(k, colour) : undefined,
 			spanGaps: false,
 			paths: edge(k),
 			points: { show: false },
@@ -138,7 +148,8 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 	const options = $derived.by((): ChartOptions => {
 		const palette = readPalette();
 		const common = pageGraph(span, room());
-		const colours = COLOURS.map(themeColor);
+		const four = BAND_COLOURS.map(themeColor);
+		const colourOf = (k: number) => four[k % four.length] ?? palette.muted;
 		return {
 			height,
 			tzDate: zonedDate(zone),
@@ -148,9 +159,10 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 				// Each circuit's mark has its colour, though only the lowest fills down to 0. The sum is
 				// a line, with the colour of that line.
 				markers: {
-					fill: (_u, i) =>
-						(i > stack.circuits.length ? palette.words : colours[(i - 1) % colours.length]) ??
-						palette.muted
+					fill: (_u, i) => {
+						if (i > stack.circuits.length) return palette.words;
+						return i > four.length ? fillOf(i - 1, colourOf(i - 1)) : colourOf(i - 1);
+					}
 				}
 			},
 			padding: common.padding,
@@ -162,9 +174,7 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 			],
 			series: [
 				{ label: 'At', class: 'u-spare', value: (u) => (atNewest(u) ? old : '') },
-				...stack.circuits.map((c, k) =>
-					band(c.name, k, colours[k % colours.length] ?? palette.muted)
-				),
+				...stack.circuits.map((c, k) => band(c.name, k, colourOf(k))),
 				{
 					label: 'Together',
 					stroke: palette.words,
@@ -175,11 +185,12 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 				}
 			],
 			hooks: {
-				drawClear: [bandHook(shadedBands(total), palette), hatchHook(hatched, palette)]
+				drawClear: [bandHook(shadedBands(total), palette), hatchHook(hatched, palette)],
+				draw: [hatchWords(hatched, palette)]
 			},
 			bands: stack.circuits.slice(1).map((_, k) => ({
 				series: [k + 2, k + 1] as [number, number],
-				fill: withAlpha(colours[(k + 1) % colours.length] ?? palette.muted, 0.7)
+				fill: fillOf(k + 1, colourOf(k + 1))
 			}))
 		};
 	});

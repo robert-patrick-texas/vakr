@@ -39,6 +39,7 @@ interface Graph {
 		metric: string;
 		points: { t: string; value: number | null; low?: number | null; high?: number | null }[];
 		markers: { kind: string; start: string; end: string; text: string }[];
+		partial_steps: unknown;
 	}[];
 }
 
@@ -81,6 +82,8 @@ export async function knownTraffic(page: Page, campus: Server, known: Known): Pr
 				const now = away(p.t) ? null : value;
 				return { ...p, value: now, low: now, high: now };
 			});
+			// The seed has stretches without samples: with these values no step is measured in part.
+			s.partial_steps = null;
 			s.markers =
 				n === known.down
 					? [{ kind: 'gap', start: from, end: graph.window.end, text: 'no data' }]

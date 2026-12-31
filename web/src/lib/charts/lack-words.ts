@@ -10,6 +10,7 @@
  */
 import type { TimelineView } from '#lib/api/types.ts';
 import { clock } from './ping.ts';
+import { portState, PORT_WORDS } from './port-states.ts';
 import { epoch } from './series.ts';
 import type { Lack } from './sum-steps.ts';
 import type { SummedSeries } from './sums.ts';
@@ -62,16 +63,14 @@ export function slackOf(s: SummedSeries): number {
 }
 
 /**
- * Word the state of a port that carries no traffic.
+ * Word the state of a port that carries no traffic, by the rule and in the words of its strip (E.80 #5).
  *
  * @param segment - A segment of its timeline.
  * @returns Such as `down`; null for a port that is up, and where nobody knows its state.
  */
 function stateOf(segment: TimelineView['segments'][0]): string | null {
-	const { admin, oper } = segment;
-	if (admin === 'down') return 'shut by a person';
-	if (oper === null || oper === 'up' || oper === 'unknown') return null;
-	return oper.endsWith('down') ? 'down' : oper.replaceAll('-', ' ');
+	const state = portState(segment);
+	return state === 'up' || state === 'unknown' ? null : PORT_WORDS[state];
 }
 
 /**

@@ -182,8 +182,10 @@ describe('interfaces that are polled at 1 and at 5 minutes', () => {
 		expect(into?.points).toHaveLength(10);
 		expect(into?.resolutions[0]?.bucket_seconds).toBe(360);
 		expect(into?.interval_seconds).toBe(300);
-		expect(into?.sum.averaged).toBe(360);
-		expect(into?.sum.lacks).toEqual([]);
+		expect(into?.sum).toMatchObject({ averaged: 360, lacks: [] });
+		for (const s of parts.flatMap(({ view }) => view?.series ?? []))
+			Object.assign(s, { interval_seconds: 60, longest_interval_seconds: 300 }); // once slower (E.82 #6)
+		expect(values(parts)).toEqual(new Array(10).fill(12));
 	});
 	it('are "at least" once, from the first missing step to the next poll', () => {
 		const [into] = sumOf([often, seldom('b', 0, [18, 42])])?.series ?? [];

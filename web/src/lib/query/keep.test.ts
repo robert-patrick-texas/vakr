@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from 'vitest';
-import { keepAmong, keepEach, keepSame, keepWhole } from './keep.ts';
+import { keepAmong, keepEach, keepSame } from './keep.ts';
 import { dashboardViewQuery } from './reads-dashboards.ts';
 import { interfaceGraphQuery, reachabilityQuery, timelineQuery } from './reads-history.ts';
 import { reviewsQuery } from './reads-catalog.ts';
@@ -57,17 +57,6 @@ describe('the last answer while the next one loads', () => {
 		// The answers are there: what they leave out is gone. Another scope starts anew.
 		expect(show('', ['b', 'a'], [a2], false)).toEqual([a2]);
 		expect(show('west', ['a'], [], true)).toEqual([]);
-	});
-});
-
-describe('the answers that are added up', () => {
-	it('are always of one window: the last whole set, until the next one is whole', () => {
-		const show = keepWhole<string>();
-		expect(show('east', ['a 24h', undefined])).toBeUndefined();
-		expect(show('east', ['a 24h', 'b 24h'])).toEqual(['a 24h', 'b 24h']);
-		expect(show('east', ['a 30d', undefined])).toEqual(['a 24h', 'b 24h']);
-		expect(show('east', ['a 30d', 'b 30d'])).toEqual(['a 30d', 'b 30d']);
-		expect(show('west', ['a 30d', undefined])).toBeUndefined();
 	});
 });
 

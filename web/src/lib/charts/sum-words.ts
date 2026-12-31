@@ -98,7 +98,36 @@ export function hatchedOf(
 }
 
 /**
- * Build the draw hook that hatches the stretches, with their words where they have the room.
+ * Draw in each stretch that is in sight, and nowhere else.
+ *
+ * @param u - The chart.
+ * @param stretches - The stretches.
+ * @param draw - Draws one, from its left to its right end on the canvas.
+ */
+function inEach(
+	u: uPlot,
+	stretches: readonly Hatched[],
+	draw: (x0: number, x1: number, says: string) => void
+): void {
+	const { ctx } = u;
+	const { left, top, width, height } = u.bbox;
+	for (const { start, end, says } of stretches) {
+		const x0 = Math.max(left, u.valToPos(start, 'x', true));
+		const x1 = Math.min(left + width, u.valToPos(end, 'x', true));
+		if (!(x1 > x0)) continue;
+		ctx.save();
+		ctx.beginPath();
+		ctx.rect(x0, top, Math.max(x1 - x0, 1), height);
+		ctx.clip();
+		draw(x0, x1, says);
+		ctx.restore();
+	}
+}
+
+const dots = (px: number) => px * devicePixelRatio;
+
+/**
+ * Build the draw hook that hatches the stretches, behind the lines of the graph.
  *
  * @param stretches - The stretches.
  * @param palette - Colours.
@@ -107,42 +136,46 @@ export function hatchedOf(
 export function hatchHook(stretches: readonly Hatched[], palette: Palette): (u: uPlot) => void {
 	return (u) => {
 		const { ctx } = u;
-		const { left, top, width, height } = u.bbox;
-		const dots = (px: number) => px * devicePixelRatio;
-		for (const { start, end, says } of stretches) {
-			const x0 = Math.max(left, u.valToPos(start, 'x', true));
-			const x1 = Math.min(left + width, u.valToPos(end, 'x', true));
-			if (!(x1 > x0)) continue;
-			ctx.save();
-			ctx.beginPath();
-			ctx.rect(x0, top, Math.max(x1 - x0, 1), height);
-			ctx.clip();
+		const { top, height } = u.bbox;
+		inEach(u, stretches, (x0, x1) => {
 			ctx.strokeStyle = withAlpha(palette.muted, LIGHT);
 			ctx.lineWidth = dots(WIDE);
 			ctx.beginPath();
 			// From a fixed place, so that two stretches that touch have one pattern.
-			for (
-				let x = Math.floor((x0 - height) / dots(APART)) * dots(APART);
-				x < x1;
-				x += dots(APART)
-			) {
+			const from = Math.floor((x0 - height) / dots(APART)) * dots(APART);
+			for (let x = from; x < x1; x += dots(APART)) {
 				ctx.moveTo(x, top + height);
 				ctx.lineTo(x + height, top);
 			}
 			ctx.stroke();
+		});
+	};
+}
+
+/**
+ * Build the draw hook for the words of the stretches that have the room. They come after the lines of the graph
+ * and of its levels, which would run through them.
+ *
+ * @param stretches - The stretches.
+ * @param palette - Colours.
+ * @returns A `draw` hook.
+ */
+export function hatchWords(stretches: readonly Hatched[], palette: Palette): (u: uPlot) => void {
+	return (u) => {
+		const { ctx } = u;
+		const { top } = u.bbox;
+		inEach(u, stretches, (x0, x1, says) => {
 			ctx.font = `${Math.round(dots(WORDS))}px ${getComputedStyle(u.root).fontFamily}`;
 			ctx.textAlign = 'left';
 			ctx.textBaseline = 'alphabetic';
 			const wide = ctx.measureText(says).width;
-			if (wide + dots(8) <= x1 - x0) {
-				ctx.globalAlpha = BEHIND_WORDS;
-				ctx.fillStyle = backgroundOf(u.root);
-				ctx.fillRect(x0 + dots(2), top + dots(1), wide + dots(4), dots(WORDS + 4));
-				ctx.globalAlpha = 1;
-				ctx.fillStyle = palette.words;
-				ctx.fillText(says, x0 + dots(4), top + dots(12));
-			}
-			ctx.restore();
-		}
+			if (wide + dots(8) > x1 - x0) return;
+			ctx.globalAlpha = BEHIND_WORDS;
+			ctx.fillStyle = backgroundOf(u.root);
+			ctx.fillRect(x0 + dots(2), top + dots(1), wide + dots(4), dots(WORDS + 4));
+			ctx.globalAlpha = 1;
+			ctx.fillStyle = palette.words;
+			ctx.fillText(says, x0 + dots(4), top + dots(12));
+		});
 	};
 }

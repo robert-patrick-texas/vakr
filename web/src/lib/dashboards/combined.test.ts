@@ -16,6 +16,8 @@ import { countedTwice, sumNames } from './sum-names.ts';
 import { errorFigures, lackingIn, packetFigures, trafficFigures } from './sum-strip.ts';
 
 const MINUTES = 10;
+// The use of a sum comes from the sum that the page draws too.
+const useOf = (parts: Part[]) => useOfSum(parts, sumOf(parts));
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 24, 10, minute)).toISOString();
 const NOW = at(MINUTES);
 
@@ -91,7 +93,7 @@ describe('the names in a sum (E.80 #6)', () => {
 });
 
 describe('the use of a sum (RATE-008, E.80 #3)', () => {
-	const values = (parts: Part[]) => useOfSum(parts)?.series[0]?.points.map((p) => p.value) ?? [];
+	const values = (parts: Part[]) => useOf(parts)?.series[0]?.points.map((p) => p.value) ?? [];
 	it('is the use of what is left while an interface is down', () => {
 		const use = values([traffic('a', 600, 1), traffic('b', 200, 1, [4, 5], 3000)]);
 		expect(use[0]).toBeCloseTo(20); // 800 of 4000
@@ -104,8 +106,8 @@ describe('the use of a sum (RATE-008, E.80 #3)', () => {
 	it('leaves the traffic of one without a capacity out, and names it', () => {
 		const parts = [traffic('a', 600, 1), traffic('b', 900, 1, [], null)];
 		expect(new Set(values(parts))).toEqual(new Set([60]));
-		expect(useOfSum(parts)?.noCapacity).toEqual(['b']);
-		expect(useOfSum([traffic('b', 9, 1, [], null)])).toMatchObject({
+		expect(useOf(parts)?.noCapacity).toEqual(['b']);
+		expect(useOf([traffic('b', 9, 1, [], null)])).toMatchObject({
 			available: false,
 			series: []
 		});
@@ -117,7 +119,7 @@ describe('the figures of a sum (E.80 #2)', () => {
 	const sum = sumOf(parts) as SummedGraph;
 	it('says "at least" and how many, while the newest step lacks an interface', () => {
 		expect(newestFigure(sum, ['in_bps'], 'UTC').reading.text).toBe('at least 600 bit/s (1 of 2)');
-		const use = useOfSum(parts) as SummedGraph;
+		const use = useOf(parts) as SummedGraph;
 		expect(newestFigure(use, ['in_bps', 'out_bps'], 'UTC').reading.text).toBe('60.0 / 5.00 % (1 of 2)'); // prettier-ignore
 	});
 	it('counts one that was never measured, and does not say "at least" for it', () => {
@@ -128,6 +130,16 @@ describe('the figures of a sum (E.80 #2)', () => {
 		const falling = sumOf([traffic('a', 70e6, 5e6)]) as SummedGraph;
 		falling.unit = { base: 'bit/s', display: 'Gbit/s', divisor: 1e9 };
 		expect(newestFigure(falling, ['in_bps', 'out_bps'], 'UTC').reading.text).toBe('70.0 / 5.00 Mbit/s'); // prettier-ignore
+	});
+	it('says "in part" where every interface lacks a part of the newest step (E.78 #2)', () => {
+		const half = [traffic('a', 300, 50), traffic('b', 100, 50)];
+		const partial = [{ t: at(MINUTES - 1), measured: 0.5 }];
+		for (const s of half.flatMap(({ view }) => view?.series ?? []))
+			if (s.metric === 'in_bps') s.partial_steps = partial;
+		const both = sumOf(half) as SummedGraph;
+		expect(newestFigure(both, ['in_bps'], 'UTC').reading.text).toBe('at least 200 bit/s (in part)');
+		// Two directions have the words of the one that lacks more.
+		expect(newestFigure(both, ['out_bps', 'in_bps'], 'UTC').reading.text).toBe('at least 100 / 200 bit/s (in part)'); // prettier-ignore
 	});
 	it('gives an old value its time, and none where nothing was measured', () => {
 		const old = sumOf([traffic('a', 600, 50, [6, 7, 8, 9])]) as SummedGraph;
@@ -145,7 +157,7 @@ describe('the figures of a sum (E.80 #2)', () => {
 		expect(waiting.map((f) => f.reading.reason)).toEqual(new Array(4).fill('loading'));
 		const ready = pageState({ data: [] as GraphView[], error: null, isPending: false, dataUpdatedAt: 0 }); // prettier-ignore
 		const fullest = fullestOf(parts, 'UTC');
-		const [into, , , most] = trafficFigures({ sum, use: useOfSum(parts), fullest, state: ready }, () => 'ACME-7001', 'UTC'); // prettier-ignore
+		const [into, , , most] = trafficFigures({ sum, use: useOf(parts), fullest, state: ready }, () => 'ACME-7001', 'UTC'); // prettier-ignore
 		expect(into?.reading.text).toBe('at least 600 bit/s (1 of 2)');
 		expect(most).toMatchObject({ reading: { text: '60.0%' }, note: 'ACME-7001, inbound' });
 		expect(packetFigures({ sum: null, state: ready }, 'UTC')[0]?.reading.reason).toBe('nothing is ticked'); // prettier-ignore
@@ -156,7 +168,7 @@ describe('the age of the figures (UI-015, E.80 #2)', () => {
 	it('gives every figure the time of an old value, the fullest one too', () => {
 		const silent = [traffic('a', 600, 50, [6, 7, 8, 9]), traffic('b', 200, 100, [6, 7, 8, 9])];
 		const state = pageState({ data: [] as GraphView[], error: null, isPending: false, dataUpdatedAt: 0 }); // prettier-ignore
-		const all = { sum: sumOf(silent), use: useOfSum(silent), fullest: fullestOf(silent, 'UTC'), state }; // prettier-ignore
+		const all = { sum: sumOf(silent), use: useOf(silent), fullest: fullestOf(silent, 'UTC'), state }; // prettier-ignore
 		expect(trafficFigures(all, String, 'UTC').map((f) => f.note)).toEqual(['at 10:05', 'at 10:05', 'at 10:05', 'a, inbound at 10:05']); // prettier-ignore
 	});
 	it('gives the figures of an old answer its time, once a refresh failed', () => {
@@ -164,7 +176,7 @@ describe('the age of the figures (UI-015, E.80 #2)', () => {
 		const parts = [traffic('a', 600, 50), traffic('b', 200, 100)];
 		const all = {
 			sum: sumOf(parts),
-			use: useOfSum(parts),
+			use: useOf(parts),
 			fullest: fullestOf(parts, 'UTC'),
 			state
 		};

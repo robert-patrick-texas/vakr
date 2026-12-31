@@ -13,7 +13,7 @@ import type { Palette } from './palette.ts';
 import { epoch } from './series.ts';
 import type { Part } from './sum-steps.ts';
 import { useOfSum } from './sum-use.ts';
-import { hatchHook, hatchedOf, sumIn, sumText } from './sum-words.ts';
+import { hatchHook, hatchedOf, hatchWords, sumIn, sumText } from './sum-words.ts';
 import { sumOf } from './sums.ts';
 
 const at = (minute: number) => new Date(Date.parse('2026-12-31T20:00:00Z') + minute * 60_000).toISOString(); // prettier-ignore
@@ -107,16 +107,17 @@ describe('the hatch', () => {
 			lineTo: nothing, stroke: nothing, fillRect: nothing, measureText: () => ({ width: 60 }),
 			rect: (...r: number[]) => rects.push(r), fillText: (text: string) => words.push(text) }; // prettier-ignore
 		const u = { ctx, root: {}, bbox: { left: 50, top: 0, width: 200, height: 90 }, valToPos: (v: number) => v }; // prettier-ignore
-		const draw = hatchHook(
-			[
-				{ start: 20, end: 150, says: 'wide' },
-				{ start: 160, end: 180, says: 'narrow' },
-				{ start: 10, end: 40, says: 'before the plot' }
-			],
-			{ muted: '#808080', words: '#000000' } as Palette
-		);
-		draw(u as unknown as uPlot);
+		const stretches = [
+			{ start: 20, end: 150, says: 'wide' },
+			{ start: 160, end: 180, says: 'narrow' },
+			{ start: 10, end: 40, says: 'before the plot' }
+		];
+		const palette = { muted: '#808080', words: '#000000' } as Palette;
+		hatchHook(stretches, palette)(u as unknown as uPlot);
 		expect(rects).toEqual([[50, 0, 100, 90], [160, 0, 20, 90]]); // prettier-ignore
+		expect(words).toEqual([]);
+		// The words come after the lines of the graph, or a line would run through them.
+		hatchWords(stretches, palette)(u as unknown as uPlot);
 		expect(words).toEqual(['wide']);
 	});
 });
@@ -150,9 +151,9 @@ describe('which one is missing, when, and why', () => {
 		expect(say(0, 120, down, { ...page, newest: T(120) }, 3720)).toBe('ACME-7001 was down 20:21 to 21:09'); // prettier-ignore
 	});
 	it('tells a port that a person shut, and gives no reason that nobody knows', () => {
-		expect(say(20, 70, [segment(20, 70, 'down', 'down')])).toBe('ACME-7001 was shut by a person 20:20 to 21:10'); // prettier-ignore
+		expect(say(20, 70, [segment(20, 70, 'down', 'down')])).toBe('ACME-7001 was admin down 20:20 to 21:10'); // prettier-ignore
 		expect(say(20, 70, [segment(20, 70, 'unknown')])).toBe('ACME-7001 not measured 20:20 to 21:10'); // prettier-ignore
-		expect(say(20, 70, [segment(20, 70, 'not-present')])).toBe('ACME-7001 was not present 20:20 to 21:10'); // prettier-ignore
+		expect(say(20, 70, [segment(20, 70, 'not-present')])).toBe('ACME-7001 was down 20:20 to 21:10'); // prettier-ignore
 	});
 	it('says "not measured" where nothing says why: no state, a port that is up, no answer', () => {
 		for (const segments of [[], [segment(0, 120, 'up')], [segment(20, 70, null)]])

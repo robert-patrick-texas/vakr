@@ -9,9 +9,10 @@
  */
 import type { Reading } from '#lib/api/types.ts';
 import { oldTime } from './newest.ts';
-import { formatValue, unitOf } from './series.ts';
+import { epoch, formatValue, unitOf } from './series.ts';
 import { stepsOf, type Part } from './sum-steps.ts';
-import { isAtLeast, unitFor, type SummedGraph } from './sums.ts';
+import { sumText } from './sum-words.ts';
+import { unitFor, type SummedGraph } from './sums.ts';
 import { capacityOf } from './use-graph.ts';
 
 /** A value, and the line under it. */
@@ -58,13 +59,14 @@ export function newestFigure(
 	const numbers = each.map(({ value }) =>
 		formatValue(value === null ? null : value / unit.divisor, '').trim()
 	);
-	const has = Math.min(...known.map(({ s, at }) => s.sum.measured[at] ?? 0));
-	const least = view.kind !== 'utilization' && known.some(({ s, at }) => isAtLeast(s.sum, at));
-	const words = `${least ? 'at least ' : ''}${numbers.join(' / ')} ${unit.display}`;
+	// Both directions have one set of words: those of the one that lacks more.
+	const whole = ({ s, at }: (typeof known)[0]) => s.sum.measured[at] ?? 0;
+	const { s, at } = known.reduce((a, b) => (whole(b) < whole(a) ? b : a), first);
+	const time = epoch(s.points[at]?.t ?? view.generated_at);
 	const times = known.map(({ s }) => oldTime(s, view.generated_at, zone)).filter(Boolean);
 	return {
 		reading: {
-			text: has < first.s.sum.of ? `${words} (${has} of ${first.s.sum.of})` : words,
+			text: sumText(s.sum, time, `${numbers.join(' / ')} ${unit.display}`),
 			value: first.value,
 			reason: null,
 			stale: false

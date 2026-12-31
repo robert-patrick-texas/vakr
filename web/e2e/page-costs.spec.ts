@@ -131,7 +131,8 @@ test('E.82, UI-004: the graphs of a group ask nothing out of sight, then once ea
 		expect(more, `${kind}: one request for all four circuits`).toEqual([]);
 		for (const id of circuits) expect(one).toContain(id);
 	}
-	expect(new Set(seen.asked).size, 'nothing is asked twice').toBe(seen.asked.length);
+	const again = seen.asked.filter((path, n) => seen.asked.indexOf(path) !== n);
+	expect(again, 'nothing is asked twice').toEqual([]);
 	expect(seen.most, 'at one time').toBeLessThanOrEqual(4);
 
 	// Reading the graphs costs nothing: the pointer and the slider ask for no more.

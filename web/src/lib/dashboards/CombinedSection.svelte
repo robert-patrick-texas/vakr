@@ -24,6 +24,7 @@ Example: `<CombinedSection {view} number={0} />`
 	import BandsVolume from './BandsVolume.svelte';
 	import CollectorSwitch from './CollectorSwitch.svelte';
 	import CombinedTraffic from './CombinedTraffic.svelte';
+	import KeepRoom from './KeepRoom.svelte';
 	import Near from './Near.svelte';
 	import { frameOf } from './page-frame.ts';
 	import { remembered } from './page-memory.ts';
@@ -83,7 +84,7 @@ Example: `<CombinedSection {view} number={0} />`
 		inSum.map((n) => ({ ...n, view: read.views.find((v) => v.subject_id === n.id) }));
 	const circuits = $derived(partsOf(traffic));
 	const rate = $derived(sumOf(circuits));
-	const use = $derived(useOfSum(circuits));
+	const use = $derived(useOfSum(circuits, rate));
 	const packet = $derived(sumOf(partsOf(packets)));
 	const error = $derived(sumOf(partsOf(errors)));
 	const nameOf = (one: string) => names.find((n) => n.id === one)?.name ?? '';
@@ -102,10 +103,6 @@ Example: `<CombinedSection {view} number={0} />`
 	const sums = $derived([rate, packet, error].filter((sum) => sum?.available));
 	const lacking = $derived(lackingIn(sums.flatMap((sum) => sum?.series ?? [])));
 
-	/** How high each graph was when it was last drawn, so that nothing jumps while another range loads. */
-	const heights = $state<Record<string, number>>({});
-	/** The same for the lines above the graphs: what they say of the old range goes, and their room stays. */
-	let linesHeight = $state(0);
 	const waiting = $derived([traffic, packets, errors].some((r) => r.state.kind === 'loading'));
 
 	/**
@@ -168,18 +165,10 @@ Example: `<CombinedSection {view} number={0} />`
 
 <!-- A graph has its room before its answers are there: what stands under it is not in sight by mistake. -->
 {#snippet cell(label: string, read: SumRead, room: number, wide: boolean, graph: Snippet)}
-	{const loading = $derived(read.state.kind === 'loading')}
-	<div
-		class={{ wide }}
-		style:min-height={loading ? `${heights[label] ?? room + 26}px` : null}
-		bind:offsetHeight={
-			null,
-			(now) => {
-				if (read.state.kind === 'ready') heights[label] = now ?? 0;
-			}
-		}
-	>
-		<PageStatus state={read.state} {label}>{@render graph()}</PageStatus>
+	<div class={{ wide }}>
+		<KeepRoom loading={read.state.kind === 'loading'} guess={room + 26}>
+			<PageStatus state={read.state} {label}>{@render graph()}</PageStatus>
+		</KeepRoom>
 	</div>
 {/snippet}
 
@@ -187,34 +176,26 @@ Example: `<CombinedSection {view} number={0} />`
 	<p class="muted">No interface to add up.</p>
 {:else}
 	<div data-testid="combined-{number}">
-		<FigureStrip label="Newest figures of the sum" {figures} testid="sum-figures" />
-		{#each twice as line (line)}
-			<p class="notice t-message t-attention" role="note" data-testid="counted-twice">{line}</p>
-		{/each}
-		{#if inSum.length === 0}
-			<p class="muted">Tick an interface to add it up.</p>
-		{:else}
-			<div
-				class="lines"
-				style:min-height={waiting ? `${linesHeight}px` : null}
-				bind:offsetHeight={
-					null,
-					(now) => {
-						if (!waiting) linesHeight = now ?? 0;
-					}
-				}
-			>
-				{#if sums.length > 0}
-					<SumNotes
-						sums={lacking.told}
-						interfaces={inSum}
-						noCapacity={has('use') ? use?.noCapacity : []}
-					/>
-				{/if}
-				{#each lacking.apart as { words, ids: some } (words)}
-					<p class="line muted">{words}: {some.map(nameOf).join(', ')}.</p>
-				{/each}
-			</div>
+		<!-- The figures have more words while an interface is missing, so their room stays too. -->
+		<KeepRoom loading={waiting}>
+			<FigureStrip label="Newest figures of the sum" {figures} testid="sum-figures" />
+			{#each twice as line (line)}
+				<p class="notice t-message t-attention" role="note" data-testid="counted-twice">{line}</p>
+			{/each}
+			{#if inSum.length === 0}
+				<p class="muted">Tick an interface to add it up.</p>
+			{:else if sums.length > 0}
+				<SumNotes
+					sums={lacking.told}
+					interfaces={inSum}
+					noCapacity={has('use') ? use?.noCapacity : []}
+				/>
+			{/if}
+			{#each lacking.apart as { words, ids: some } (words)}
+				<p class="line muted">{words}: {some.map(nameOf).join(', ')}.</p>
+			{/each}
+		</KeepRoom>
+		{#if inSum.length > 0}
 			<div class="graphs">
 				{#if has('traffic')}{@render cell('Traffic', traffic, height, true, trafficGraph)}{/if}
 				{#if has('use')}{@render cell('Use of capacity', traffic, height, false, useGraph)}{/if}
@@ -247,10 +228,6 @@ Example: `<CombinedSection {view} number={0} />`
 		flex-wrap: wrap;
 		gap: 0.2rem 1rem;
 		align-items: center;
-	}
-	/* The margins of the lines count in its height. */
-	.lines {
-		display: flow-root;
 	}
 	.line {
 		margin: 0 0 0.2rem;

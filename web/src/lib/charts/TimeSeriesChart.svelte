@@ -50,7 +50,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	import { referenceHook } from './reference-lines.ts';
 	import { alignSeries, formatValue, shadedBands, unitOf } from './series.ts';
 	import { sparkText } from './spark.ts';
-	import { hatchHook, hatchedOf, sumIn, sumText } from './sum-words.ts';
+	import { hatchHook, hatchWords, hatchedOf, sumIn, sumText } from './sum-words.ts';
 	import { readPalette } from './palette.ts';
 	import { bandHook, seriesStyle, timeAxis, zonedDate } from './uplot-options.ts';
 
@@ -170,6 +170,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		};
 	}
 
+	const hatched = $derived(hatchedOf(view.series));
 	const options = $derived.by((): Omit<uPlot.Options, 'width'> => {
 		const top = refs.length > 0 ? Math.max(...refs.map((r) => r.value)) * 1.05 : null;
 		const common = onPage ? pageGraph(timeSpan(view.window), room()) : null;
@@ -213,9 +214,9 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 				drawClear: [
 					crowdHook(tops.length),
 					bandHook(shadedBands(view.series), palette, !spark),
-					hatchHook(hatchedOf(view.series), palette)
+					hatchHook(hatched, palette)
 				],
-				draw: refs.length > 0 ? [referenceHook(refs, palette)] : []
+				draw: [referenceHook(refs, palette), hatchWords(hatched, palette)]
 			}
 		};
 	});

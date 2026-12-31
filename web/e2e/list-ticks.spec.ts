@@ -33,6 +33,18 @@ test('E.81 #7: Back inside the list changes no tick', async ({ page }) => {
 	await page.goBack();
 	await expect(all).toBeVisible();
 	await expect(status).toHaveText('0 selected.');
+	// Nor by way of another page: the list that opens anew takes its own ticks once, and no older ones after them.
+	await boxes.first().check();
+	await all.click();
+	await expect(page).toHaveURL('/devices');
+	await page.getByRole('button', { name: 'Clear selection' }).click();
+	await page.getByRole('link', { name: 'core1', exact: true }).first().click();
+	await expect(page).toHaveURL(/\/devices\/[0-9a-f-]{36}/);
+	await page.goBack();
+	await expect(page).toHaveURL('/devices');
+	await page.goBack();
+	await expect(all).toBeVisible();
+	await expect(page.locator('tbody input[type="checkbox"]:checked')).toHaveCount(0);
 });
 
 test('E.81 #7: Back inside the list keeps the panel, with the text typed in it', async ({

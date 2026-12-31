@@ -23,6 +23,7 @@ Example: `<DelayGroupSection {view} number={0} />`
 	import { pageState } from '#lib/state/page-state.ts';
 	import CollectorSwitch from './CollectorSwitch.svelte';
 	import { deviceNotes } from './device-notes.ts';
+	import KeepRoom from './KeepRoom.svelte';
 	import { frameOf } from './page-frame.ts';
 	import { roomOf } from './rooms.ts';
 	import { sameScale } from './same-scale.svelte.ts';
@@ -123,8 +124,7 @@ Example: `<DelayGroupSection {view} number={0} />`
 			{total - devices.length} of {total} devices are not in this graph.
 		</p>
 	{/if}
-	<!-- Its room stays while another range loads, or the page would get shorter and jump to its top. -->
-	<div style:min-height={shown.kind === 'loading' ? `${roomOf(choice.view)}px` : null}>
+	<KeepRoom loading={shown.kind === 'loading'} guess={roomOf(choice.view)}>
 		<PageStatus state={shown} label="Delay" emptyText="Not measured in this window.">
 			{#if answer && group && members.length > 0}
 				{#if group.lines.length > 0}
@@ -147,7 +147,7 @@ Example: `<DelayGroupSection {view} number={0} />`
 				/>
 			{/if}
 		</PageStatus>
-	</div>
+	</KeepRoom>
 {/if}
 <!-- Outside: a group that got smaller has no device in this part, and the way back must stay. -->
 <SectionPager {choice} shown={devices.length} {total} first={MOST} noun="devices" />

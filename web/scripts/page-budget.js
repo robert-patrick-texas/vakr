@@ -18,18 +18,20 @@ import { gzipSync } from 'node:zlib';
 const KIT = '.svelte-kit';
 
 /**
- * What loads later and does not count: ECharts, which weighs more than a page (E.31), and the two
- * sections of a group, which only a page with one of them loads. Each has a chunk of its own.
+ * What loads later and does not count: ECharts, which weighs more than a page (E.31), and the three
+ * sections that draw several subjects in one graph, which only a page with one of them loads. Each has a
+ * chunk of its own.
  */
 const APART = new Set([
 	'src/lib/charts/echarts-timeline.ts',
+	'src/lib/dashboards/BandsSection.svelte',
 	'src/lib/dashboards/CombinedSection.svelte',
 	'src/lib/dashboards/DelayGroupSection.svelte'
 ]);
 
 /**
  * The most that each page may load, gzip bytes of script: its size before combined graphs, and
- * 3 kB. A custom page gets 6 kB, for the sums under stacked bands. Raise one here and in E.82
+ * 3 kB. A custom page gets 6 kB, for what the sections of a group add to its frame. Raise one here and in E.82
  * when a page grows for a good reason.
  */
 export const PAGE_BUDGETS = {

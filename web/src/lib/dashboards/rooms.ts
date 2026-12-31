@@ -39,7 +39,7 @@ export function staysDrawn(kind: string): boolean {
 
 /**
  * Guess the room of a section before it is first drawn, so that the page moves little when it comes. A section
- * that takes its graphs away while another range loads keeps this room too (Appendix E.79 #12).
+ * that takes its graphs away while another range loads keeps the room that they had (`KeepRoom`).
  *
  * @param view - The section.
  * @returns CSS pixels.
@@ -54,8 +54,9 @@ export function roomOf(view: WidgetView): number {
 			return PLOT_HEIGHT[view.height] + WORDS;
 		case 'delay_graph':
 		case 'ping_graph':
-		case 'bands':
 			return GRAPH_HEIGHT[view.height] * Math.max(1, view.collectors.length) + WORDS / 2;
+		case 'bands': // one collector, and one graph or three under each other, then the table
+			return GRAPH_HEIGHT[view.height] * (view.look === 'three' ? 3 : 1) + WORDS + rows * LINE;
 		case 'group_delay': // the graph, and a strip for each device
 			return GRAPH_HEIGHT[view.height] + (view.selection?.devices.length ?? 0) * STRIP + WORDS;
 		case 'combined': // figures, the graphs (use and errors side by side), a table, and a strip for each

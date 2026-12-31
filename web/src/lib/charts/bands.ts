@@ -1,5 +1,6 @@
 /**
- * Stacked bands: what one to four circuits carry together (Appendix E.63 #23, E.78; RATE-004, UI-010).
+ * Stacked bands: what several circuits carry together, one on the other (Appendix E.63 #23, E.78; RATE-004,
+ * UI-010). The section of that name has up to four of them, and a sum has up to twelve.
  *
  * The first circuit is at the bottom. The sum is that of `sums.ts`, with its one rule: at a moment when
  * a circuit was not measured, its band goes, those above it move down, and the sum is "at least". The

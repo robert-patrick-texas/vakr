@@ -7,7 +7,7 @@
 - E.82: a day of the 12 interfaces of a sum and of the 8 devices of a group, each
   answer in under 2 s. The reads are counted too: packets cost what traffic costs, and
   errors with the drops cost twice the series and no more. The 12 ports of one device
-  whose poll interval changed cost three reads more, and not three for each port.
+  whose poll interval changed cost two reads more, and not two for each port.
 
 ``bench_history`` measures the same reads over full days (including the
 24-hour ranking) and is run by hand; its numbers are in

@@ -187,7 +187,17 @@ describe('a step in which every interface was away for a part', () => {
 			expect(sum?.measured.slice(9, 12)).toEqual([parts.length, 0, parts.length]);
 		}
 	});
-	it('has no false dip beside a gap of all: every one of them lacks the same polls there', () => {
+	it('is "at least" a lower sum where a collector stood still inside one long step: nobody can tell the two apart', () => {
+		const parts = ['a', 'b', 'c'].map((id) => cut(id, 100, 100, 0.4));
+		expect(steps(parts)).toEqual([300, 120, 300]);
+		expect(sumOf(parts)?.series[0]?.sum.lacks).toMatchObject([{ ids: ['a', 'b', 'c'] }]);
+		// One alone is all of its sum: there is no other that may have had its traffic.
+		expect(steps([cut('a', 100, 100, 0.4)])).toEqual([100, 100, 100]);
+	});
+});
+
+describe('a step beside a gap of all', () => {
+	it('has no false dip: every one of them lacks the same polls there', () => {
 		// The collector stood still from 22 to 28 minutes, and for 4 of 5 polls of the step before or after it.
 		for (const beside of [20, 28]) {
 			const parts = ['a', 'b', 'c', 'd'].map((id) => {
@@ -205,12 +215,31 @@ describe('a step in which every interface was away for a part', () => {
 		expect(values(late)[14]).toBeCloseTo(125);
 		expect(sumOf(late)?.series[0]?.sum.lacks.at(-1)).toMatchObject({ start: T(28), ids: ['b'] });
 	});
-	it('is "at least" a lower sum where a collector stood still inside one long step: nobody can tell the two apart', () => {
-		const parts = ['a', 'b', 'c'].map((id) => cut(id, 100, 100, 0.4));
-		expect(steps(parts)).toEqual([300, 120, 300]);
-		expect(sumOf(parts)?.series[0]?.sum.lacks).toMatchObject([{ ids: ['a', 'b', 'c'] }]);
-		// One alone is all of its sum: there is no other that may have had its traffic.
-		expect(steps([cut('a', 100, 100, 0.4)])).toEqual([100, 100, 100]);
+	it('has no false dip while the poll of one of them is still to come in the newest step', () => {
+		const back = ['a', 'b'].map((id, k) => {
+			const s = series('in_bps', 100, [50, 56]);
+			const points = s.points.slice(0, 30 - k);
+			return part(id, { ...s, points, partial_steps: [{ t: iso(T(56)), measured: 0.2 }] });
+		});
+		expect(values(back).slice(-2)).toEqual([null, 200]);
+	});
+	it('has no false peak where one circuit takes over from another', () => {
+		// The collector stood still from 22 to 28 minutes. These steps have 400 of each, for a part of them.
+		const having = (id: string, away: [number, number], shares: Record<number, number>) => {
+			const s = series('in_bps', 400, away);
+			const parts = new Map(Object.entries(shares).map(([m, share]) => [iso(T(Number(m))), share]));
+			const points = s.points.map((p) => (parts.has(p.t) ? { ...p, value: 400 } : p));
+			return part(id, { ...s, points, partial_steps: [...parts].map(([t, measured]) => ({ t, measured })) }); // prettier-ignore
+		};
+		const before = [having('a', [20, 60], { 20: 0.4 }), having('b', [0, 28], { 20: 0.6 })];
+		const after = [having('a', [22, 60], { 28: 0.4 }), having('b', [0, 28], { 28: 0.6 })];
+		// The first one is back in the next step, and the second one goes.
+		const back = [
+			having('a', [22, 28], { 28: 0.4, 30: 0.3 }),
+			having('b', [0, 60], { 28: 0.6, 30: 0.7 })
+		];
+		for (const swap of [before, after, back])
+			expect(new Set(values(swap).map((v) => v && Math.round(v)))).toEqual(new Set([400, null]));
 	});
 });
 

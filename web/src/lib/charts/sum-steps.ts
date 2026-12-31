@@ -13,9 +13,11 @@
  * A step may be longer than an outage. The mean of its polls then stands for a part of the step only, and
  * the traffic of that interface may be in the others for the rest. So it counts for that part alone, and
  * the interface is one that the sum lacks there. The API does not say where in the step that part was. So the
- * parts of several interfaces count as if they came one after the other: the sum is never too high. Beside a
+ * parts of several interfaces count as if they came one after the other: the sum is not too high. Beside a
  * step in which none was measured they all touch the same gap. So there they cover the longest of them, and the
- * edge of a stop of the collector makes no false dip.
+ * edge of a stop of the collector makes no false dip. That holds for those that were measured the longest on
+ * the other side of the step. One that was measured less there may have handed over to another, or taken over
+ * from it. So its part is added, as elsewhere.
  *
  * @packageDocumentation
  */
@@ -195,6 +197,35 @@ function inSteps(
 }
 
 /**
+ * How much of a step the interfaces cover together (E.78 #10).
+ *
+ * @param columns - What each interface has in each step.
+ * @param step - The start of the step.
+ * @param width - Seconds of a step.
+ * @returns Their share of it, 1 at most.
+ */
+function coverOf(
+	columns: readonly ReadonlyMap<number, Step | null>[],
+	step: number,
+	width: number
+): number {
+	const none = (at: number) => columns.every((c) => c.get(at) === null);
+	const far = none(step - width) ? step + width : none(step + width) ? step - width : null;
+	const beyond = columns.map((c) => (far === null ? null : c.get(far)));
+	const highest = Math.max(...beyond.map((has) => has?.share ?? 0));
+	let [longest, others] = [0, 0];
+	columns.forEach((column, k) => {
+		const share = column.get(step)?.share ?? 0;
+		const has = beyond[k];
+		// Nothing at all there: no poll of it was due, which tells nothing.
+		const same = has === undefined || (has?.share ?? 0) === highest;
+		if (far !== null && same) longest = Math.max(longest, share);
+		else others += share;
+	});
+	return Math.min(1, longest + others);
+}
+
+/**
  * Line up the interfaces: the steps that all of them share, and what each one has there.
  *
  * @param parts - The interfaces.
@@ -217,15 +248,7 @@ export function stepsOf(parts: readonly Part[], metrics: readonly string[]): Ste
 	const first = Math.min(
 		...inside.flatMap(({ values, gaps }) => [...values.keys(), ...gaps.map((g) => epoch(g.start))])
 	);
-	const none = (step: number) => columns.every((c) => c.get(step) === null);
-	const any = shared.map((step) => {
-		const shares = columns.map((c) => c.get(step)?.share ?? 0);
-		if (none(step - width) || none(step + width)) return Math.max(...shares);
-		return Math.min(
-			1,
-			shares.reduce((n, one) => n + one, 0)
-		);
-	});
+	const any = shared.map((step) => coverOf(columns, step, width));
 	const share = columns.map((column) =>
 		shared.map((step, i) => (column.get(step)?.share ?? 0) / (any[i] || 1))
 	);

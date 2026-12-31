@@ -145,3 +145,43 @@ test('UI-011, E.78 #7: nothing under a stack moves when the words of its key com
 	}
 	expect(changed, 'widths at which the key had a line more or less').toBeGreaterThan(0);
 });
+
+test('UI-010, E.78 #7: a stack has its full height after another width, and with other circuits', async ({
+	page,
+	campus
+}) => {
+	await knownTraffic(page, campus, { down: null });
+	const made = await combinedPage(page, campus, { look: 'traffic' });
+	const plot = page.locator('[data-graph="bands"] .u-over').first();
+	const entries = page.locator('[data-graph="bands"] .u-legend').first().locator('.u-series');
+	const size = async () => (await plot.boundingBox()) ?? { width: NaN, height: NaN };
+	const open = async (width: number) => {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto(`${campus.url}/dashboards/${made.id}?range=1h`);
+		await page.getByRole('button', { name: 'Stacked' }).click();
+		await expect(plot).toBeVisible();
+		await settled(page);
+		return size();
+	};
+	const wide = await open(1920);
+	const narrow = await open(390);
+	const hasFullHeight = async (width: number, height: number, message: string) => {
+		await expect.poll(async () => Math.abs((await size()).width - width)).toBeLessThan(3);
+		await settled(page);
+		await expect
+			.poll(async () => Math.abs((await size()).height - height), { message })
+			.toBeLessThan(2);
+	};
+	await page.setViewportSize({ width: 1920, height: 900 });
+	await hasFullHeight(wide.width, wide.height, 'from narrow to wide');
+	await page.setViewportSize({ width: 390, height: 900 });
+	await hasFullHeight(narrow.width, narrow.height, 'from wide to narrow');
+	const others = (await page.getByRole('checkbox', { name: /in the sum$/ }).all()).slice(1);
+	const all = await entries.count();
+	for (const box of others) await box.uncheck();
+	await expect(entries).toHaveCount(all - others.length);
+	await hasFullHeight(narrow.width, narrow.height, 'one circuit');
+	for (const box of others) await box.check();
+	await expect(entries).toHaveCount(all);
+	await hasFullHeight(narrow.width, narrow.height, 'all of them again');
+});

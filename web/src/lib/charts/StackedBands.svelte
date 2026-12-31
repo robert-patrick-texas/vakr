@@ -46,11 +46,13 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" subject="
 	const room = plotRoom();
 	/** Least height of the drawing, in CSS pixels. */
 	const LEAST = 80;
-	/** What the key takes beyond one line: now, and when it was first drawn. */
+	/** What the key takes beyond one line: now, and when it was first drawn for these circuits at this width. */
 	let extra = $state(0);
-	let atFirst = $state<number | null>(null);
+	let atFirst = $state(0);
+	let host: HTMLDivElement;
+	let drawnFor = '';
 	/** The lines that come and go in the key are those of the drawing, so nothing under it moves (E.72). */
-	const drawn = $derived(Math.max(LEAST, height + (atFirst ?? 0) - extra));
+	const drawn = $derived(Math.max(LEAST, height + atFirst - extra));
 	/** Opacity of the first four bands, of the next four, and of the last four: a sum has up to twelve. */
 	const FILLS = [0.7, 0.4, 0.15];
 	const scaled = (column: (number | null)[]) =>
@@ -61,12 +63,14 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" subject="
 	const data = $derived([stack.xs, ...tops, sum] as uPlot.AlignedData);
 
 	/**
-	 * Hear how high the key is.
+	 * Hear how high the key is. Another width or other circuits make another key, and not a longer one: the
+	 * drawing then has its full height again, as on a new page.
 	 *
 	 * @param px - What it takes beyond one line.
 	 */
 	function onKey(px: number): void {
-		atFirst ??= px;
+		const place = [host.clientWidth, ...stack.circuits.map((c) => c.id)].join();
+		if (place !== drawnFor) [drawnFor, atFirst] = [place, px];
 		extra = px;
 	}
 
@@ -259,7 +263,7 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" subject="
 
 <section class="graph" data-graph="bands">
 	<h3>{name}, {unit.display}</h3>
-	<div {@attach legendLines(onKey)}>
+	<div bind:this={host} {@attach legendLines(onKey)}>
 		<UPlotCanvas
 			{options}
 			{data}

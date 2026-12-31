@@ -25,6 +25,7 @@ from tests.unit.api.api_testkit import ApiKit
 from tests.unit.query.dashboard_testkit import DashboardFleet, dashboard_fleet
 from vakr.api.schemas_dashboards import DashboardOut
 from vakr.dashboards.service import DashboardDraft
+from vakr.domain.dashboards import WIDGET_SCHEMA
 from vakr.domain.paging import PageRequest
 from vakr.domain.users import Role
 
@@ -98,7 +99,7 @@ def test_ui004_an_admin_creates_reads_and_views_a_dashboard() -> None:
         1,
         "api",
         "private",
-        4,
+        WIDGET_SCHEMA,
     )
     assert [w.kind for w in out.widgets] == ["pinned_interfaces", "interface_selection",
                                              "device_selection", "ranking"]  # fmt: skip

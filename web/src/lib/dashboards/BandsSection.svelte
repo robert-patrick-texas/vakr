@@ -11,14 +11,8 @@ Example: `<BandsSection {view} number={0} />`
 <script lang="ts">
 	import { createQueries } from '@tanstack/svelte-query';
 	import type { GraphView, InterfaceListRow, SectionView } from '#lib/api/types.ts';
-	import {
-		FLOW_WORDS,
-		gapWords,
-		isMeasured,
-		rateUnit,
-		stackOf,
-		type Flow
-	} from '#lib/charts/bands.ts';
+	import { FLOW_WORDS, gapWords, rateUnit, stackOf, type Flow } from '#lib/charts/bands.ts';
+	import { isMeasured } from '#lib/charts/sum-steps.ts';
 	import StackedBands from '#lib/charts/StackedBands.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import { noteNames, plotName } from '#lib/plots/plot-names.svelte.ts';

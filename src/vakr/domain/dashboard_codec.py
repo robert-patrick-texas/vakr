@@ -2,9 +2,9 @@
 
 Widgets are stored as a JSON array beside the ``widget_schema`` version
 that wrote them, and the API takes the same shape in request bodies, so
-one decoder checks both. Schema 4 (schema 1 called ``carrier`` ``provider``;
+one decoder checks both. Schema 5 (schema 1 called ``carrier`` ``provider``;
 in schema 2 ``interest`` ``primary`` meant ``high``; schema 3 had no ``look``,
-``width`` or ``height``, which every widget has now):
+``width`` or ``height``, which every widget has now; schema 5 adds two kinds):
 
 - ``{"kind": "pinned_interfaces", "title", "interfaces": [uuid, ...], "graphs"}``
 - ``{"kind": "interface_selection", "title", "criteria": {...}, "limit"}``

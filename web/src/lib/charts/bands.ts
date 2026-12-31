@@ -7,10 +7,11 @@
  *
  * @packageDocumentation
  */
-import type { GraphView } from '#lib/api/types.ts';
 import { oldTime, sharedTime } from './newest.ts';
 import { clock } from './ping.ts';
 import { epoch } from './series.ts';
+import { isMeasured, readings, type Part } from './sum-steps.ts';
+import { unitFor } from './sums.ts';
 
 /** Which traffic a stack counts. */
 export type Flow = 'in' | 'out' | 'both';
@@ -22,11 +23,16 @@ export const FLOW_WORDS: Record<Flow, string> = {
 	both: 'Inbound and outbound'
 };
 
+/** The metrics that each flow adds up. */
+const METRICS: Record<Flow, string[]> = {
+	in: ['in_bps'],
+	out: ['out_bps'],
+	both: ['in_bps', 'out_bps']
+};
+
 /** One circuit of a stack. */
-export interface Circuit {
-	id: string;
+export interface Circuit extends Part {
 	name: string;
-	view: GraphView | undefined;
 }
 
 /** The columns of a stack, in bits per second. */
@@ -54,40 +60,6 @@ export interface Gap {
 }
 
 /**
- * What a circuit carried at each time of its graph.
- *
- * @param view - Its traffic.
- * @param flow - The direction, or both.
- * @returns Unix seconds to bits per second; null where a direction that counts was not measured.
- */
-function carried(view: GraphView | undefined, flow: Flow): Map<number, number | null> {
-	const metrics = flow === 'both' ? ['in_bps', 'out_bps'] : [`${flow}_bps`];
-	const sides = metrics.map((metric) => {
-		const series = view?.series.find((s) => s.metric === metric);
-		return new Map((series?.points ?? []).map((p) => [epoch(p.t), p.value]));
-	});
-	const [first = new Map<number, number | null>(), second] = sides;
-	if (!second) return first;
-	const sum = new Map<number, number | null>();
-	for (const [t, a] of first) {
-		const b = second.get(t);
-		if (b === undefined) continue;
-		sum.set(t, a === null || b === null ? null : a + b);
-	}
-	return sum;
-}
-
-/**
- * Tell whether a circuit has a reading in the window.
- *
- * @param view - Its traffic.
- * @returns False when nothing was measured, in either direction.
- */
-export function isMeasured(view: GraphView | undefined): boolean {
-	return (view?.series ?? []).some((s) => s.points.some((p) => p.value !== null));
-}
-
-/**
  * Put circuits on each other.
  *
  * Only the times at which each circuit has a poll count: two that are polled at different
@@ -104,7 +76,7 @@ export function stackOf(
 	span: readonly [number, number]
 ): Stack {
 	const inside = circuits.filter(({ view }) => isMeasured(view));
-	const values = inside.map(({ view }) => carried(view, flow));
+	const values = inside.map(({ view }) => readings(view, METRICS[flow]));
 	const xs = [...(values[0]?.keys() ?? [])]
 		.filter((t) => values.every((v) => v.has(t)))
 		.sort((a, b) => a - b);
@@ -247,8 +219,5 @@ export interface RateUnit {
  * @returns Such as `{ display: 'Mbit/s', divisor: 1e6 }`.
  */
 export function rateUnit(highest: number): RateUnit {
-	if (highest >= 1e9) return { display: 'Gbit/s', divisor: 1e9 };
-	if (highest >= 1e6) return { display: 'Mbit/s', divisor: 1e6 };
-	if (highest >= 1e3) return { display: 'kbit/s', divisor: 1e3 };
-	return { display: 'bit/s', divisor: 1 };
+	return unitFor('bit/s', highest);
 }

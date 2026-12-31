@@ -1120,6 +1120,79 @@
         "title": "CollectorTrouble",
         "type": "object"
       },
+      "CombinedIn": {
+        "additionalProperties": false,
+        "description": "The sum of 2 to 12 interfaces: traffic, use of capacity, packets, errors and drops.",
+        "properties": {
+          "collector": {
+            "default": "both",
+            "description": "`both`, or the name of a position. Ignored while one collector gives data.",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Collector",
+            "type": "string"
+          },
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "interfaces": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 12,
+            "minItems": 2,
+            "title": "Interfaces",
+            "type": "array"
+          },
+          "kind": {
+            "const": "combined",
+            "title": "Kind",
+            "type": "string"
+          },
+          "look": {
+            "default": "all",
+            "enum": [
+              "all",
+              "traffic",
+              "use",
+              "packets",
+              "errors"
+            ],
+            "title": "Look",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind",
+          "interfaces"
+        ],
+        "title": "CombinedIn",
+        "type": "object"
+      },
       "CountsIn": {
         "additionalProperties": false,
         "description": "The chosen devices, counted by state.",
@@ -1422,6 +1495,7 @@
                   "attention": "#/components/schemas/AttentionIn",
                   "bands": "#/components/schemas/BandsIn",
                   "browse": "#/components/schemas/BrowseIn",
+                  "combined": "#/components/schemas/CombinedIn",
                   "counts": "#/components/schemas/CountsIn",
                   "delay_graph": "#/components/schemas/DelayGraphIn",
                   "device_selection": "#/components/schemas/DeviceSelectionIn",
@@ -1430,6 +1504,7 @@
                   "events": "#/components/schemas/EventsIn",
                   "facts": "#/components/schemas/FactsIn",
                   "graph_numbers": "#/components/schemas/GraphNumbersIn",
+                  "group_delay": "#/components/schemas/GroupDelayIn",
                   "hardware": "#/components/schemas/HardwareIn",
                   "head": "#/components/schemas/HeadIn",
                   "health": "#/components/schemas/HealthIn",
@@ -1530,6 +1605,12 @@
                 },
                 {
                   "$ref": "#/components/schemas/NoteIn"
+                },
+                {
+                  "$ref": "#/components/schemas/CombinedIn"
+                },
+                {
+                  "$ref": "#/components/schemas/GroupDelayIn"
                 }
               ]
             },
@@ -1618,6 +1699,7 @@
                   "attention": "#/components/schemas/AttentionIn",
                   "bands": "#/components/schemas/BandsIn",
                   "browse": "#/components/schemas/BrowseIn",
+                  "combined": "#/components/schemas/CombinedIn",
                   "counts": "#/components/schemas/CountsIn",
                   "delay_graph": "#/components/schemas/DelayGraphIn",
                   "device_selection": "#/components/schemas/DeviceSelectionIn",
@@ -1626,6 +1708,7 @@
                   "events": "#/components/schemas/EventsIn",
                   "facts": "#/components/schemas/FactsIn",
                   "graph_numbers": "#/components/schemas/GraphNumbersIn",
+                  "group_delay": "#/components/schemas/GroupDelayIn",
                   "hardware": "#/components/schemas/HardwareIn",
                   "head": "#/components/schemas/HeadIn",
                   "health": "#/components/schemas/HealthIn",
@@ -1726,6 +1809,12 @@
                 },
                 {
                   "$ref": "#/components/schemas/NoteIn"
+                },
+                {
+                  "$ref": "#/components/schemas/CombinedIn"
+                },
+                {
+                  "$ref": "#/components/schemas/GroupDelayIn"
                 }
               ]
             },
@@ -1846,6 +1935,7 @@
                       "attention": "#/components/schemas/AttentionIn",
                       "bands": "#/components/schemas/BandsIn",
                       "browse": "#/components/schemas/BrowseIn",
+                      "combined": "#/components/schemas/CombinedIn",
                       "counts": "#/components/schemas/CountsIn",
                       "delay_graph": "#/components/schemas/DelayGraphIn",
                       "device_selection": "#/components/schemas/DeviceSelectionIn",
@@ -1854,6 +1944,7 @@
                       "events": "#/components/schemas/EventsIn",
                       "facts": "#/components/schemas/FactsIn",
                       "graph_numbers": "#/components/schemas/GraphNumbersIn",
+                      "group_delay": "#/components/schemas/GroupDelayIn",
                       "hardware": "#/components/schemas/HardwareIn",
                       "head": "#/components/schemas/HeadIn",
                       "health": "#/components/schemas/HealthIn",
@@ -1954,6 +2045,12 @@
                     },
                     {
                       "$ref": "#/components/schemas/NoteIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CombinedIn"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GroupDelayIn"
                     }
                   ]
                 },
@@ -5853,6 +5950,94 @@
           "preset"
         ],
         "title": "GridView",
+        "type": "object"
+      },
+      "GroupDelayIn": {
+        "additionalProperties": false,
+        "description": "The delay of up to 8 devices in one graph, a line for each.",
+        "properties": {
+          "collector": {
+            "default": "both",
+            "description": "`both`, or the name of a position. Ignored while one collector gives data.",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Collector",
+            "type": "string"
+          },
+          "devices": {
+            "description": "An empty list means every device.",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "device": "#/components/schemas/RecordTermIn",
+                  "group": "#/components/schemas/RecordTermIn",
+                  "kind": "#/components/schemas/KindTermIn",
+                  "operator": "#/components/schemas/RecordTermIn",
+                  "pattern": "#/components/schemas/PatternTermIn",
+                  "region": "#/components/schemas/RecordTermIn",
+                  "site": "#/components/schemas/RecordTermIn",
+                  "tag": "#/components/schemas/RecordTermIn"
+                },
+                "propertyName": "by"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/RecordTermIn"
+                },
+                {
+                  "$ref": "#/components/schemas/KindTermIn"
+                },
+                {
+                  "$ref": "#/components/schemas/PatternTermIn"
+                }
+              ]
+            },
+            "maxItems": 40,
+            "title": "Devices",
+            "type": "array"
+          },
+          "height": {
+            "default": "middle",
+            "enum": [
+              "low",
+              "middle",
+              "high"
+            ],
+            "title": "Height",
+            "type": "string"
+          },
+          "kind": {
+            "const": "group_delay",
+            "title": "Kind",
+            "type": "string"
+          },
+          "look": {
+            "const": "standard",
+            "default": "standard",
+            "title": "Look",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "default": "full",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "title": "Width",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind"
+        ],
+        "title": "GroupDelayIn",
         "type": "object"
       },
       "HardwareChangeOut": {
@@ -11553,7 +11738,9 @@
               "health",
               "browse",
               "site_facts",
-              "note"
+              "note",
+              "combined",
+              "group_delay"
             ],
             "title": "Kind",
             "type": "string"
@@ -11693,7 +11880,7 @@
         "type": "object"
       },
       "SelectionView": {
-        "description": "Which devices a section covers now.\n\nAttributes:\n    text: The terms in words, such as ``region Americas, without kind printer``.\n    total: Devices covered.\n    drawn: Devices to draw on a plot: all of them, or one for each site; 0 for a\n        section that is no plot.\n    more: Devices to draw that come after those in ``devices``.\n    devices: The devices to draw, what a person should see first at the start; empty\n        for a table, whose rows name them.\n    latency: How many of the covered devices stand out, for a plot of latency: no\n        answer, a loss, far from usual, or shaky (E.60). They stand first in\n        ``devices`` while all devices are drawn.\n    terms: Each term of the section in words, in its order, so that the editor can\n        name what a person chose (E.63 #9).\n    latency_each: The same counts for all collectors together and for each one alone, where\n        two or more give data: a reader can turn the plot to another one (E.63 #14).\n    board: The devices by site, as ``/site-summaries`` has all of them, for ``attention``\n        drawn as ``names`` and for ``devices`` drawn as ``squares`` (E.63 #31); empty\n        for the others.",
+        "description": "Which devices a section covers now.\n\nAttributes:\n    text: The terms in words, such as ``region Americas, without kind printer``.\n    total: Devices covered.\n    drawn: Devices to draw on a plot or in a graph of a group: all of them, or one for\n        each site; 0 for the other sections.\n    more: Devices to draw that come after those in ``devices``.\n    devices: The devices to draw, what a person should see first at the start; for\n        ``group_delay`` up to 8 in our order, so that a line keeps its place. Empty for a\n        table, whose rows name them.\n    latency: How many of the covered devices stand out, for a plot of latency: no\n        answer, a loss, far from usual, or shaky (E.60). They stand first in\n        ``devices`` while all devices are drawn.\n    terms: Each term of the section in words, in its order, so that the editor can\n        name what a person chose (E.63 #9).\n    latency_each: The same counts for all collectors together and for each one alone, where\n        two or more give data: a reader can turn the plot to another one (E.63 #14).\n    board: The devices by site, as ``/site-summaries`` has all of them, for ``attention``\n        drawn as ``names`` and for ``devices`` drawn as ``squares`` (E.63 #31); empty\n        for the others.",
         "properties": {
           "board": {
             "default": [],
@@ -20083,9 +20270,391 @@
         ]
       }
     },
+    "/api/v1/interfaces/history/errors": {
+      "get": {
+        "description": "Return one graph of each of several interfaces (DASH-001, E.52).",
+        "operationId": "errors_histories_api_v1_interfaces_history_errors_get",
+        "parameters": [
+          {
+            "description": "Interface UUIDs, 1 to 12; repeat the parameter.",
+            "in": "query",
+            "name": "interface",
+            "required": true,
+            "schema": {
+              "description": "Interface UUIDs, 1 to 12; repeat the parameter.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "maxItems": 12,
+              "minItems": 1,
+              "title": "Interface",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Every series on one time grid, at most 300 points each (E.60): the grid of /devices/history/reachability for the same range and max_points.",
+            "in": "query",
+            "name": "grid",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Every series on one time grid, at most 300 points each (E.60): the grid of /devices/history/reachability for the same range and max_points.",
+              "title": "Grid",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Preset; 24h by default.",
+            "in": "query",
+            "name": "range",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RangePreset"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Preset; 24h by default.",
+              "title": "Range"
+            }
+          },
+          {
+            "description": "Custom start, ISO 8601.",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Custom start, ISO 8601.",
+              "title": "Start"
+            }
+          },
+          {
+            "description": "Custom end, ISO 8601.",
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Custom end, ISO 8601.",
+              "title": "End"
+            }
+          },
+          {
+            "description": "auto (10.6), native, or rollup.",
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SourceChoice",
+              "default": "auto",
+              "description": "auto (10.6), native, or rollup."
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_points",
+            "required": false,
+            "schema": {
+              "default": 1200,
+              "maximum": 1200,
+              "minimum": 1,
+              "title": "Max Points",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Show this collector's (position's) values.",
+            "in": "query",
+            "name": "collector",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Show this collector's (position's) values.",
+              "title": "Collector"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraphBatchView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Errors graphs of 1 to 12 interfaces, in one answer",
+        "tags": [
+          "interfaces"
+        ]
+      }
+    },
+    "/api/v1/interfaces/history/packets": {
+      "get": {
+        "description": "Return one graph of each of several interfaces (DASH-001, E.52).",
+        "operationId": "packets_histories_api_v1_interfaces_history_packets_get",
+        "parameters": [
+          {
+            "description": "Interface UUIDs, 1 to 12; repeat the parameter.",
+            "in": "query",
+            "name": "interface",
+            "required": true,
+            "schema": {
+              "description": "Interface UUIDs, 1 to 12; repeat the parameter.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "maxItems": 12,
+              "minItems": 1,
+              "title": "Interface",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Every series on one time grid, at most 300 points each (E.60): the grid of /devices/history/reachability for the same range and max_points.",
+            "in": "query",
+            "name": "grid",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Every series on one time grid, at most 300 points each (E.60): the grid of /devices/history/reachability for the same range and max_points.",
+              "title": "Grid",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Preset; 24h by default.",
+            "in": "query",
+            "name": "range",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RangePreset"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Preset; 24h by default.",
+              "title": "Range"
+            }
+          },
+          {
+            "description": "Custom start, ISO 8601.",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Custom start, ISO 8601.",
+              "title": "Start"
+            }
+          },
+          {
+            "description": "Custom end, ISO 8601.",
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Custom end, ISO 8601.",
+              "title": "End"
+            }
+          },
+          {
+            "description": "auto (10.6), native, or rollup.",
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SourceChoice",
+              "default": "auto",
+              "description": "auto (10.6), native, or rollup."
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_points",
+            "required": false,
+            "schema": {
+              "default": 1200,
+              "maximum": 1200,
+              "minimum": 1,
+              "title": "Max Points",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Show this collector's (position's) values.",
+            "in": "query",
+            "name": "collector",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Show this collector's (position's) values.",
+              "title": "Collector"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraphBatchView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Packets graphs of 1 to 12 interfaces, in one answer",
+        "tags": [
+          "interfaces"
+        ]
+      }
+    },
     "/api/v1/interfaces/history/traffic": {
       "get": {
-        "description": "Return the traffic graphs of several interfaces (DASH-001, E.52).",
+        "description": "Return one graph of each of several interfaces (DASH-001, E.52).",
         "operationId": "traffic_histories_api_v1_interfaces_history_traffic_get",
         "parameters": [
           {

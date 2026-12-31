@@ -289,6 +289,8 @@ def test_mpos008_two_collectors_are_drawn_apart_and_a_silent_one_is_named() -> N
     traffic = make_section(K.INTERFACE_GRAPHS, "g")  # both count the same traffic: one is shown
     assert kit.view(traffic).collectors == (east,)
     assert kit.view(traffic, position="west").collectors == (west,)
+    group = make_section(K.GROUP_DELAY, "g")  # a line for each device, seen by one of them
+    assert kit.view(group, position="west").collectors == (west,)
     kit.fleet.health(position="west", ago=1, state=CollectorState.UNAVAILABLE)
     silent = kit.view(graph["West"])
     assert (silent.collectors, silent.notes) == ((east,), ("Collector West gives no data",))
@@ -646,7 +648,8 @@ def test_c7_an_ignored_circuit_is_left_out_of_a_band_in_words() -> None:
     )  # the last is Ignored
     note = "1 of the 4 chosen interfaces not shown: Ignored, so vakr does not poll them"
     chosen = make_section(K.INTERFACE_GRAPHS, "g", which=Which.CHOSEN, interfaces=ports)
-    for section in (make_section(K.BANDS, "b", interfaces=ports), chosen):
+    for section in (make_section(K.BANDS, "b", interfaces=ports),
+                    make_section(K.COMBINED, "c", interfaces=ports), chosen):  # fmt: skip
         view = kit.view(section)
         assert (len(view.interfaces), view.total, view.notes) == (3, 3, (note,))
 
@@ -675,6 +678,53 @@ def test_c8_the_pages_of_a_section_reach_every_interface_once() -> None:
     ignored = make_section(K.INTERFACE_TABLE, "i", which=Which.IGNORED)
     (row,) = section_view(basis, ignored)[0].interfaces
     assert (row.ref.name, row.current.in_rate.value) == ("Gi0/0/4", None)
+
+
+def test_ui004_a_sum_takes_interfaces_of_any_device_in_the_order_chosen() -> None:
+    """UI-004, E.61 #9: also on a page for any device, a sum is of the interfaces chosen for it.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = page_fleet()
+    names = ["elm-sw-01 Gi1/0/1", "mesa-rtr-01 Gi0/0/0"]
+    section = make_section(K.COMBINED, "c", interfaces=tuple(kit.ports[n].id for n in names))
+    for view in (kit.view(section), kit.view(section, "oak-rtr-01", PageAbout.DEVICE)):
+        assert (kit.names(view), view.total, view.notes) == (names, 2, ())
+
+
+def test_ui004_a_group_names_eight_devices_in_our_order_and_the_next_ones_after_them() -> None:
+    """UI-004, DASH-006, E.60 #22: a device that goes down does not change the place of a line.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = page_fleet()
+    more = [kit.fleet.device(f"mesa-rtr-{n:02}", site_id=kit.sites["Mesa"].id)
+            for n in range(3, 9)]  # fmt: skip
+    ours = ["elm-sw-01", "mesa-core-01", *(f"mesa-rtr-{n:02}" for n in range(1, 9)), "oak-rtr-01"]
+    kit.fleet.poll(more[-1], icmp=IcmpState.UNREACHABLE)
+    basis = PageBasis(kit.overview(), None, kit.collector("east"))
+    section = make_section(K.GROUP_DELAY, "g")
+    parts = [section_view(basis, section, offset)[0].selection for offset in (0, 8)]
+    named = [[d.name for d in p.devices] for p in parts if p is not None]
+    assert named == [ours[:8], ours[8:]]
+    assert [(p.total, p.drawn, p.more) for p in parts if p is not None] == [
+        (11, 11, 3),
+        (11, 11, 0),
+    ]
 
 
 def test_c8_the_head_carries_the_state_of_the_page_s_device() -> None:

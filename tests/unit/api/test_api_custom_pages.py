@@ -226,7 +226,7 @@ def test_e61_19_every_kind_is_on_a_standard_page_or_made_for_custom_pages() -> N
         None
     """
     used = {name.partition("/")[0] for names in STANDARD.values() for name in names}
-    only_custom = {"ping_graph", "site_graphs", "bands", "note"}
+    only_custom = {"ping_graph", "site_graphs", "bands", "note", "combined", "group_delay"}
     assert {k.value for k in SectionKind} - used == only_custom
 
 
@@ -351,6 +351,9 @@ def test_e61_20_a_preview_makes_the_checks_of_a_save_and_stores_nothing() -> Non
         ({"kind": "devices", "devices": [{"by": "device", "id": str(uuid.uuid4())}]},
          "widgets[0].devices[0].id"),
         ({"kind": "bands", "interfaces": [str(uuid.uuid4())]}, "widgets[0].interfaces"),
+        ({"kind": "combined", "interfaces": [str(uuid.uuid4()) for _ in range(2)]},
+         "widgets[0].interfaces"),
+        ({"kind": "combined", "interfaces": [str(uuid.uuid4())]}, "widgets.0"),
         ({"kind": "site_facts", "site_id": str(uuid.uuid4())}, "widgets[0].site_id"),
         ({"kind": "interface_table", "which": "chosen"}, "widgets[0].interfaces"),
         ({"kind": "events", "look": "bars"}, "widgets.0"),

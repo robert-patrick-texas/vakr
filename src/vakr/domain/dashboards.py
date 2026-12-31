@@ -67,7 +67,7 @@ MAX_REFRESH_S = 3600
 """Seconds between refreshes of a dashboard page; the kiosk bounds of E.31."""
 MAX_DASHBOARDS = 200
 """Dashboards one installation keeps, so the list stays one bounded read (E.31)."""
-WIDGET_SCHEMA = 4
+WIDGET_SCHEMA = 5
 """The widget JSON version this release writes (DASH-007)."""
 
 

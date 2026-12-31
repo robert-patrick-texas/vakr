@@ -83,6 +83,8 @@ LEVELS = {
     ("GET", "/api/v1/interfaces/{interface_uuid}/history/errors"): VIEW,
     ("GET", "/api/v1/interfaces/{interface_uuid}/history/utilization"): VIEW,
     ("GET", "/api/v1/interfaces/history/traffic"): VIEW,  # DASH-001, E.52
+    ("GET", "/api/v1/interfaces/history/packets"): VIEW,
+    ("GET", "/api/v1/interfaces/history/errors"): VIEW,
     ("GET", "/api/v1/interfaces/history/volume"): VIEW,  # E.60
     ("GET", "/api/v1/interfaces/{interface_uuid}/identity-history"): VIEW,
     ("POST", "/api/v1/interfaces/{interface_uuid}/identity-resolution"): ADMIN,

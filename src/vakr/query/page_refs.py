@@ -2,7 +2,8 @@
 
 Dependencies:
     vakr.logic.natural: The order of names.
-    vakr.query.catalog_index, section_views: The inventory, and the shapes.
+    vakr.query.catalog_index, device_order, section_views: The inventory, our order, and the
+    shapes.
 
 Safety:
     Pure; display names only.
@@ -14,15 +15,19 @@ Example:
     (None, None)
 """
 
+from collections.abc import Sequence
 from dataclasses import replace
 from typing import Any
 
+from vakr.domain.dashboard_kinds import MAX_GROUP
 from vakr.domain.enums import AdminState
 from vakr.domain.ids import SiteId
 from vakr.domain.inventory import Device
 from vakr.logic.natural import natural_key
 from vakr.query.catalog_index import CatalogIndex
-from vakr.query.section_views import DeviceRef, SiteRef
+from vakr.query.device_order import DeviceSort, ordered
+from vakr.query.page_devices import Selector
+from vakr.query.section_views import DeviceRef, SelectionView, SiteRef
 from vakr.query.views import DeviceRow, StatusView
 
 PLACES = frozenset({"squares", "strips"})
@@ -73,6 +78,29 @@ def drawn_ref(index: CatalogIndex, row: DeviceRow, look: str) -> DeviceRef:
     return replace(ref, status=row.status, status_since=row.status_since, kind=row.kind,
                    site_name=site.name if site else None,
                    region=region.path if region else None)  # fmt: skip
+
+
+def group_of(
+    index: CatalogIndex, selector: Selector, rows: Sequence[DeviceRow], offset: int
+) -> SelectionView:
+    """Name the devices of one graph of a group, in our order: no line moves with a state.
+
+    Args:
+        index: The inventory.
+        selector: The section's devices.
+        rows: The rows of those devices.
+        offset: Devices to pass over, for the next part.
+
+    Returns:
+        SelectionView: The words, the counts, and at most ``MAX_GROUP`` devices.
+
+    Raises:
+        None
+    """
+    part = ordered(rows, DeviceSort.OURS)[offset : offset + MAX_GROUP]
+    named = tuple(device_ref(index, index.devices[row.device_id]) for row in part)
+    more = max(len(rows) - offset - len(named), 0)
+    return SelectionView(selector.text, len(rows), len(rows), more, named, terms=selector.words)
 
 
 def beside(index: CatalogIndex, device: Device | None

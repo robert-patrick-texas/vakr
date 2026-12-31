@@ -210,7 +210,22 @@ class BandsIn(_DrawnIn):
 
     kind: Literal["bands"]
     look: Literal["inbound", "outbound", "together", "three"] = "inbound"
-    interfaces: list[UUID] = Field(min_length=1, max_length=s.MAX_BANDS)
+    interfaces: list[UUID] = Field(min_length=1, max_length=4)
+
+
+class CombinedIn(_DrawnIn):
+    """The sum of 2 to 12 interfaces: traffic, use of capacity, packets, errors and drops."""
+
+    kind: Literal["combined"]
+    look: Literal["all", "traffic", "use", "packets", "errors"] = "all"
+    interfaces: list[UUID] = Field(min_length=2, max_length=12)
+
+
+class GroupDelayIn(_PlainIn, _DrawnIn):
+    """The delay of up to 8 devices in one graph, a line for each."""
+
+    kind: Literal["group_delay"]
+    devices: Terms = Field(default_factory=list)
 
 
 class AttentionIn(_ListedIn):
@@ -274,11 +289,12 @@ class NoteIn(_PlainIn):
 SECTIONS = (HeadIn, KeyFiguresIn, PingStripsIn, DelayGraphIn, PingGraphIn, GraphNumbersIn,
             FactsIn, HardwareIn, DiscoveryIn, InterfaceGraphsIn, InterfaceTableIn, DevicesIn,
             SiteGraphsIn, BandsIn, AttentionIn, CountsIn, WanCircuitsIn, HighPriorityIn,
-            EventsIn, HealthIn, BrowseIn, SiteFactsIn, NoteIn)  # fmt: skip
+            EventsIn, HealthIn, BrowseIn, SiteFactsIn, NoteIn, CombinedIn,
+            GroupDelayIn)  # fmt: skip
 """Every model, for the test that holds them to the table of kinds."""
 SectionIn = (
     HeadIn | KeyFiguresIn | PingStripsIn | DelayGraphIn | PingGraphIn | GraphNumbersIn
     | FactsIn | HardwareIn | DiscoveryIn | InterfaceGraphsIn | InterfaceTableIn | DevicesIn
     | SiteGraphsIn | BandsIn | AttentionIn | CountsIn | WanCircuitsIn | HighPriorityIn
-    | EventsIn | HealthIn | BrowseIn | SiteFactsIn | NoteIn
+    | EventsIn | HealthIn | BrowseIn | SiteFactsIn | NoteIn | CombinedIn | GroupDelayIn
 )  # fmt: skip

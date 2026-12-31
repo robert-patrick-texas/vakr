@@ -21,8 +21,11 @@ from typing import Any
 import pytest
 
 from tests.contract import contract_samples as samples
+from tests.contract.contract_dashboards import dashboard, every_section
 from tests.unit.adapters.sqlite.sqlite_testkit import raw_rows, raw_write
 from tests.unit.replication.repl_testkit import FakePrimary, open_store, puller, seed
+from vakr.domain import dashboards
+from vakr.domain.dashboards import UnreadableDashboard
 from vakr.domain.enums import InterfaceLifecycle
 from vakr.domain.errors import ValidationError
 from vakr.domain.timestamps import to_epoch_us
@@ -140,6 +143,43 @@ def test_mpos003_a_peer_copies_the_primary_exactly(pair) -> None:
     assert puller(fake, qf, record).pull_once() == "unchanged"
     assert fake.calls == ["metadata/state"]  # no pages when nothing changed
     assert _record(record).pulls == {"applied": 1, "unchanged": 1, "failed": 0}
+
+
+def test_dash007_a_peer_of_an_older_release_goes_on_copying(
+    pair, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """MPOS-003, DASH-007, E.61 #21: a page with new kinds is copied whole, and stops no pull.
+
+    Args:
+        pair: The stores.
+        monkeypatch: Makes the peer a release of widget schema 4.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    pf, qf, _, record = pair
+    page = dashboard("Internet", widgets=every_section()[12:])  # the new kinds among them
+    with pf() as uow:
+        uow.dashboards.add(page)
+        uow.commit()
+    fake = FakePrimary(pf)
+    with monkeypatch.context() as older:
+        older.setattr(dashboards, "WIDGET_SCHEMA", 4)
+        assert puller(fake, qf, record).pull_once() == "applied"
+        with qf() as peer:
+            named = next(d for d in peer.dashboards.list_all(limit=5) if d.name == "Internet")
+        assert isinstance(named, UnreadableDashboard)
+        assert "update vakr" in named.reason
+        with pf() as uow:
+            uow.tags.add(samples.tag("later"))
+            uow.commit()
+        assert puller(fake, qf, record).pull_once() == "applied"  # the copy goes on
+    assert _digest(qf) == _digest(pf)
+    with qf() as peer:
+        assert peer.dashboards.get(page.id) == page  # as it was, once the peer is updated
 
 
 def test_mpos003_the_dead_contracted_rate_travels_with_its_row(pair, tmp_path: Path) -> None:

@@ -13,6 +13,8 @@ Example: `<SectionBody {view} number={0} cards={[]} />`
 	import type { InterfaceListRow, SectionView, WidgetView } from '#lib/api/types.ts';
 	import { setHalfWidth } from '#lib/state/half-width.ts';
 	import BandsSection from './BandsSection.svelte';
+	import CombinedSection from './CombinedSection.svelte';
+	import DelayGroupSection from './DelayGroupSection.svelte';
 	import DeviceSection from './DeviceSection.svelte';
 	import InterfaceGraphs from './InterfaceGraphs.svelte';
 	import { kindName } from './kinds.ts';
@@ -57,6 +59,10 @@ Example: `<SectionBody {view} number={0} cards={[]} />`
 		<SiteGraphs view={w} {number} />
 	{:else if w.kind === 'bands'}
 		<BandsSection view={w} {number} />
+	{:else if w.kind === 'combined'}
+		<CombinedSection view={w} {number} />
+	{:else if w.kind === 'group_delay'}
+		<DelayGroupSection view={w} {number} />
 	{:else if w.kind === 'interface_graphs'}
 		<InterfaceGraphs view={w} {number} />
 	{:else if ['interface_table', 'attention', 'wan_circuits', 'high_priority'].includes(w.kind)}

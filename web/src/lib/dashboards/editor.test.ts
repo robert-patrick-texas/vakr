@@ -151,7 +151,7 @@ describe('moveTo (E.49 #17: the pinned list ordered by number)', () => {
 describe('kinds of section (E.61 #4, E.63 #9)', () => {
 	const every = Object.keys(KINDS) as Kind[];
 	it('gives each kind a new section with a title, a drawing, a width and a height', () => {
-		expect(every).toHaveLength(27);
+		expect(every).toHaveLength(29);
 		for (const kind of every) {
 			const looks = KINDS[kind].looks?.map(([look]) => look) ?? ['standard'];
 			const made = emptySection(kind);
@@ -168,6 +168,7 @@ describe('kinds of section (E.61 #4, E.63 #9)', () => {
 		const lacking = every.filter((kind) => sectionProblem(emptySection(kind)) !== null);
 		expect(lacking).toEqual([
 			'bands',
+			'combined',
 			'pinned_interfaces',
 			'interface_selection',
 			'device_selection',

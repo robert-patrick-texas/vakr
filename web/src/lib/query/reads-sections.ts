@@ -100,6 +100,64 @@ export function pingsOfDevice(id: string, window: GraphWindow, points: number) {
 	};
 }
 
+/** The graphs that the routes for several interfaces have. */
+type GraphOf = 'traffic' | 'packets' | 'errors';
+
+/**
+ * The graphs of some interfaces over a window: one request for all of them, on one time grid.
+ *
+ * @param kind - Which graph.
+ * @param ids - Interface UUIDs: at most `perRequest(window)`.
+ * @param window - The window.
+ * @param points - Points of each series.
+ * @param collector - The one collector to read; null for every one.
+ * @param shown - The interface of the answer that is drawn: its old graph stays until the new one comes.
+ * @returns Query options; the data is one graph for each interface that exists.
+ */
+function graphsQuery(
+	kind: GraphOf,
+	ids: readonly string[],
+	window: GraphWindow,
+	points: number,
+	collector: string | null,
+	shown: string | null
+) {
+	const query = { ...window, max_points: points, collector };
+	const read = async (signal: AbortSignal): Promise<GraphView[]> => {
+		const [first = ''] = ids;
+		if (isLong(window)) return [await readOne(kind, first, query, signal)];
+		const params = { query: { ...query, interface: [...ids], grid: true } };
+		const many = api.GET(`/api/v1/interfaces/history/${kind}`, { params, signal });
+		return (await unwrap(many)).graphs;
+	};
+	const queryKey = [`${kind} of several`, ids, collector, query] as const;
+	return {
+		queryKey,
+		queryFn: ({ signal }: Asked) => graphGate.run(() => read(signal), signal),
+		...CLOSED,
+		placeholderData: keepAmong(queryKey, 1, shown)
+	};
+}
+
+/**
+ * Read one graph of one interface.
+ *
+ * @param kind - Which graph.
+ * @param id - Interface UUID.
+ * @param query - The window, the points and the collector.
+ * @param signal - Ends the request.
+ * @returns The graph.
+ */
+function readOne(
+	kind: GraphOf,
+	id: string,
+	query: GraphWindow & { max_points: number; collector: string | null },
+	signal: AbortSignal
+): Promise<GraphView> {
+	const params = { path: { interface_uuid: id }, query };
+	return unwrap(api.GET(`/api/v1/interfaces/{interface_uuid}/history/${kind}`, { params, signal }));
+}
+
 /**
  * The traffic of some interfaces over a window.
  *
@@ -117,25 +175,27 @@ export function trafficsQuery(
 	collector: string | null,
 	shown: string | null = null
 ) {
-	const query = { ...window, max_points: points, collector };
-	const read = async (signal: AbortSignal): Promise<GraphView[]> => {
-		const [first = ''] = ids;
-		if (!isLong(window)) {
-			const params = { query: { ...query, interface: [...ids], grid: true } };
-			const many = api.GET('/api/v1/interfaces/history/traffic', { params, signal });
-			return (await unwrap(many)).graphs;
-		}
-		const params = { path: { interface_uuid: first }, query };
-		const one = api.GET('/api/v1/interfaces/{interface_uuid}/history/traffic', { params, signal });
-		return [await unwrap(one)];
-	};
-	const queryKey = ['traffics', ids, collector, query] as const;
-	return {
-		queryKey,
-		queryFn: ({ signal }: Asked) => graphGate.run(() => read(signal), signal),
-		...CLOSED,
-		placeholderData: keepAmong(queryKey, 1, shown)
-	};
+	return graphsQuery('traffic', ids, window, points, collector, shown);
+}
+
+/**
+ * The packets of some interfaces over a window, or their errors with the dropped packets.
+ *
+ * @param kind - Which graph.
+ * @param ids - Interface UUIDs: at most `perRequest(window)`.
+ * @param window - The window.
+ * @param points - Points of each series.
+ * @param collector - The one collector to read; null for every one.
+ * @returns Query options; the data is one graph for each interface that exists.
+ */
+export function portsQuery(
+	kind: 'packets' | 'errors',
+	ids: readonly string[],
+	window: GraphWindow,
+	points: number,
+	collector: string | null
+) {
+	return graphsQuery(kind, ids, window, points, collector, null);
 }
 
 /**
@@ -156,16 +216,11 @@ export function portQuery(
 	collector: string | null
 ) {
 	const query = { ...window, max_points: points, collector };
-	const params = { path: { interface_uuid: id }, query };
 	const queryKey = [kind, id, collector, query] as const;
-	const read = (signal: AbortSignal) =>
-		kind === 'packets'
-			? api.GET('/api/v1/interfaces/{interface_uuid}/history/packets', { params, signal })
-			: api.GET('/api/v1/interfaces/{interface_uuid}/history/errors', { params, signal });
 	return {
 		queryKey,
 		queryFn: ({ signal }: Asked): Promise<GraphView> =>
-			graphGate.run(() => unwrap(read(signal)), signal),
+			graphGate.run(() => readOne(kind, id, query, signal), signal),
 		...CLOSED,
 		placeholderData: keepSame(queryKey, 3)
 	};

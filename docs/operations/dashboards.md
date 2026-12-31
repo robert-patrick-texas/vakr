@@ -213,7 +213,7 @@ A pinned interface that is retired keeps its row with its names and "Retired: no
 
 ## The widget format
 
-The API takes and returns widgets as JSON (widget schema 4); unknown fields are refused, so a typo never drops a filter silently:
+The API takes and returns widgets as JSON (widget schema 5); unknown fields are refused, so a typo never drops a filter silently:
 
 ```json
 {
@@ -242,7 +242,7 @@ Interface criteria are `site_id`, `region_id`, `tag_id`, `group_id`, `carrier`, 
 
 `POST /api/v1/dashboards/preview` takes the same body, makes the same checks, and answers what the page would show. It stores nothing.
 
-Stored pages keep the schema version that wrote them. A later release that changes the format upgrades older pages when it reads them, and the next save stores the new format. A dashboard of schema 1, 2 or 3 opens as it was. **Going back to an older release** needs the metadata backup from before the update ([database](database.md)): the older release refuses the newer database. The pages saved since the update are then lost.
+Stored pages keep the schema version that wrote them. A later release that changes the format upgrades older pages when it reads them, and the next save stores the new format. A page of an older schema opens as it was. A page that this release saved does not open on a release of an older schema: the list there names it and says to update vakr. **Going back to an older release** needs the metadata backup from before the update ([database](database.md)): the older release refuses the newer database. The pages saved since the update are then lost.
 
 **A page that cannot be read** stays in the list with the reason, for example when a newer release saved it. The other pages open as usual.
 

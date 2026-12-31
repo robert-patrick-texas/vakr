@@ -14,6 +14,8 @@ import { KINDS, type Kind } from './kinds.ts';
 
 /** Circuits of one stack (E.61). */
 export const MOST_CIRCUITS = 4;
+/** Interfaces of one sum: the API takes no fewer and no more. */
+export const SUMMED = { least: 2, most: 12 } as const;
 
 /**
  * Empty interface criteria.
@@ -32,6 +34,7 @@ const OWN: Partial<Record<Kind, () => object>> = {
 	ranking: () => ({ ranking: 'utilization', criteria: noInterfaceFilter(), window: '15m' }),
 	devices: () => ({ per_site: 'all' }),
 	bands: () => ({ interfaces: [] }),
+	combined: () => ({ interfaces: [] }),
 	site_facts: () => ({ site_id: '' }),
 	note: () => ({ text: '' })
 };
@@ -143,6 +146,8 @@ export function sectionProblem(w: WidgetIn): string | null {
 			return filters(w.criteria) ? null : 'choose at least one filter.';
 		case 'bands':
 			return w.interfaces.length === 0 ? 'choose at least one circuit.' : null;
+		case 'combined':
+			return w.interfaces.length < SUMMED.least ? 'choose at least two interfaces.' : null;
 		case 'interface_graphs':
 		case 'interface_table':
 			return w.which === 'chosen' && (w.interfaces ?? []).length === 0

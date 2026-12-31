@@ -98,6 +98,8 @@ def every_section() -> tuple[Section, ...]:
         k.DEVICES: {"look": "map", "devices": terms, "per_site": PerSite.TWO},
         k.SITE_GRAPHS: {"look": "ping_wan", "devices": terms, "height": Height.HIGH},
         k.BANDS: {"look": "three", "interfaces": ports, "width": Width.HALF},
+        k.COMBINED: {"look": "errors", "interfaces": ports, "collector": "west"},
+        k.GROUP_DELAY: {"devices": terms, "width": Width.HALF},
         k.ATTENTION: {"look": "list", "devices": terms, "limit": 10},
         k.SITE_FACTS: {"site_id": site},
         k.NOTE: {"text": "Call the carrier first.\nThen the site."},
@@ -122,13 +124,16 @@ class DashboardsContract:
         Raises:
             None
         """
-        page = dashboard(widgets=every_section(), about=PageAbout.DEVICE)
+        every = every_section()  # more kinds than one page holds
+        pages = tuple(dashboard(name, widgets=part, about=PageAbout.DEVICE)
+                      for name, part in (("A", every[:12]), ("B", every[12:])))  # fmt: skip
         with metadata_uow_factory() as uow:
-            uow.dashboards.add(page)
+            for page in pages:
+                uow.dashboards.add(page)
             uow.commit()
         with metadata_uow_factory() as uow:
-            assert uow.dashboards.get(page.id) == page
-            assert uow.dashboards.list_all(limit=5) == (page,)
+            assert tuple(uow.dashboards.get(page.id) for page in pages) == pages
+            assert uow.dashboards.list_all(limit=5) == pages
 
     def test_ui004_dashboards_round_trip_every_widget_kind(
         self, metadata_uow_factory: MetadataUnitOfWorkFactory

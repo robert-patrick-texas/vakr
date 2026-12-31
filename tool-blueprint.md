@@ -4601,7 +4601,7 @@ The web UI is the static SvelteKit app of ADR-035 in `web/`, served by `vakr-api
 | Dashboard `refresh_s` | 60 s | 15 s to 1 h; a kiosk `refresh` overrides it |
 | Graph cards on a dashboard page | at most 12, first live pinned interfaces in order | the UI-016 bound above, page-wide; 24-hour cards, lazy |
 | Requests per dashboard refresh | 1 (`GET /api/v1/dashboards/{uuid}/view`) | plus the lazy graph cards (each at the 60 s graph interval); DASH-T06 |
-| Widget schema | 4 (E.61 #3; schema 1 called the `carrier` filter `provider`, E.41) | stored beside the widgets; older JSON is upgraded on read, newer JSON refused (DASH-007, decision 17) |
+| Widget schema | 5 (schema 5 adds the kinds `combined` and `group_delay`, ADR-041; schema 4: E.61 #3; schema 1 called the `carrier` filter `provider`, E.41) | stored beside the widgets; older JSON is upgraded on read, newer JSON refused (DASH-007, decision 17) |
 
 Decisions taken with the M4 web UI:
 

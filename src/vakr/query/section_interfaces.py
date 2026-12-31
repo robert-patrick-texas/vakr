@@ -20,7 +20,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from vakr.domain.dashboard_frame import PageAbout
-from vakr.domain.dashboard_kinds import SectionKind, Which
+from vakr.domain.dashboard_kinds import Which
 from vakr.domain.dashboard_sections import Section
 from vakr.domain.enums import InterestClass
 from vakr.domain.ids import CollectorId
@@ -78,7 +78,7 @@ def interfaces_of(
     basis: PageBasis, section: Section, selector: Selector, collector: CollectorId | None,
     offset: int = 0,
 ) -> tuple[Fields, Reading]:  # fmt: skip
-    """Work out the interfaces of a table, of graphs, or of stacked bands.
+    """Work out the interfaces of a table, of graphs, of stacked bands, or of a sum.
 
     Args:
         basis: What the answer reads.
@@ -93,7 +93,7 @@ def interfaces_of(
     Raises:
         StorageError: If the metadata store cannot be read.
     """
-    own = basis.about is PageAbout.DEVICE and section.kind is not SectionKind.BANDS
+    own = basis.about is PageAbout.DEVICE and section.which is not None
     if own and basis.device is None:  # the page is open for no device yet
         return {}, OK
     if section.interfaces:
@@ -132,7 +132,7 @@ def _chosen(
         StorageError: If the metadata store cannot be read.
     """
     known = {i.id: i for i in basis.index.interfaces}
-    own = basis.device.id if basis.device and section.kind is not SectionKind.BANDS else None
+    own = basis.device.id if basis.device and section.which is not None else None
     away = [i for i in section.interfaces
             if own is not None and i in known and known[i].device_id != own]  # fmt: skip
     ignored = [i for i in section.interfaces if i not in away and i in known

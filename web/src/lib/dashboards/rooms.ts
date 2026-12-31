@@ -14,7 +14,9 @@ const DRAWN = new Set([
 	'delay_graph',
 	'ping_graph',
 	'graph_numbers',
-	'bands'
+	'bands',
+	'combined',
+	'group_delay'
 ]);
 /** Room of a line of a table, and of a section with a few lines of words, in CSS pixels. */
 const LINE = 30;
@@ -50,7 +52,10 @@ export function roomOf(view: WidgetView): number {
 		case 'delay_graph':
 		case 'ping_graph':
 		case 'bands':
+		case 'group_delay':
 			return GRAPH_HEIGHT[view.height] * Math.max(1, view.collectors.length) + WORDS / 2;
+		case 'combined': // every graph: traffic, use, packets, and errors with their drops
+			return GRAPH_HEIGHT[view.height] * (view.look === 'all' ? 4 : 1) + WORDS;
 		case 'interface_graphs':
 			return rows * (GRAPH_HEIGHT[view.height] + LINE * 2);
 		case 'site_graphs':

@@ -34,7 +34,7 @@ Example: `<PageBody view={answer} stored {range} onRange={set}>{@render …}</Pa
 
 	const { view, stored = false, range, onRange, children }: Props = $props();
 	/** Kinds with a graph over time. */
-	const TIMED = new Set<string>(['head', 'ping_strips', 'delay_graph', 'ping_graph', 'graph_numbers', 'interface_graphs', 'site_graphs', 'bands', 'pinned_interfaces']); // prettier-ignore
+	const TIMED = new Set<string>(['head', 'ping_strips', 'delay_graph', 'ping_graph', 'graph_numbers', 'interface_graphs', 'site_graphs', 'bands', 'combined', 'group_delay', 'pinned_interfaces']); // prettier-ignore
 	/** Kinds with the loss axis at the right of the plot, for which every graph leaves room. */
 	const WITH_LOSS = new Set<string>(['delay_graph', 'ping_strips']);
 	const kiosk = inKiosk();

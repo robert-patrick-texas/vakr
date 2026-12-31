@@ -8,7 +8,7 @@ import type uPlot from 'uplot';
 import { describe, expect, it } from 'vitest';
 import type { GraphView, PositionLatency, Series } from '#lib/api/types.ts';
 import { byteSize, unmeasured } from '#lib/format/volume.ts';
-import { gapWords, isMeasured, rateUnit, stackOf, stackTime } from './bands.ts';
+import { gapWords, rateUnit, stackOf, stackTime } from './bands.ts';
 import {
 	delayRange,
 	delayWords,
@@ -19,6 +19,7 @@ import {
 } from './ping-graph.ts';
 import { epoch } from './series.ts';
 import type { Palette } from './palette.ts';
+import { isMeasured } from './sum-steps.ts';
 import { useGraph } from './use-graph.ts';
 
 const MS = { base: 'us', display: 'ms', divisor: 1000 };

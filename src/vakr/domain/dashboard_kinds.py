@@ -24,10 +24,12 @@ from vakr.domain.dashboard_frame import STANDARD
 
 MAX_SITE_CIRCUITS = 4
 """WAN circuits that one graph for each site names (Appendix E.61)."""
+MAX_GROUP = 8
+"""Devices in one graph of a group's delay; the next ones are the section's next part."""
 
 
 class SectionKind(StrEnum):
-    """The kinds of section that widget schema 4 adds."""
+    """The kinds of section that widget schemas 4 and 5 add."""
 
     HEAD = "head"
     KEY_FIGURES = "key_figures"
@@ -43,6 +45,8 @@ class SectionKind(StrEnum):
     DEVICES = "devices"
     SITE_GRAPHS = "site_graphs"
     BANDS = "bands"
+    COMBINED = "combined"
+    GROUP_DELAY = "group_delay"
     ATTENTION = "attention"
     COUNTS = "counts"
     WAN_CIRCUITS = "wan_circuits"
@@ -84,6 +88,8 @@ class SectionSpec:
         one_device: Only a page for any device can hold it.
         graphs: Graphs that it draws for each unit of ``limit``, or in all without one.
         rows: Whether ``limit`` counts table rows that the page's answer carries.
+        chosen: The fewest and the most interfaces of a kind that takes only those chosen one
+            by one, without a rule; 0 for the others.
     """
 
     looks: tuple[str, ...] = (STANDARD,)
@@ -92,6 +98,7 @@ class SectionSpec:
     one_device: bool = False
     graphs: int = 0
     rows: bool = False
+    chosen: tuple[int, int] = (0, 0)
 
 
 _PLOTS = ("radar", "usual", "delay_loss", "map", "bars", "columns", "dots", "squares", "strips")
@@ -115,7 +122,10 @@ SPECS: dict[SectionKind, SectionSpec] = {
     SectionKind.DEVICES: SectionSpec(_PLOTS, _WHO | {"devices", "per_site"}, graphs=1),
     SectionKind.SITE_GRAPHS: SectionSpec(("ping", "ping_wan"), _WHO | _ROWS, (24, 100), graphs=1),
     SectionKind.BANDS: SectionSpec(("inbound", "outbound", "together", "three"),
-                                   _WHO | {"interfaces"}, graphs=1),
+                                   _WHO | {"interfaces"}, graphs=1, chosen=(1, 4)),
+    SectionKind.COMBINED: SectionSpec(("all", "traffic", "use", "packets", "errors"),
+                                      _WHO | {"interfaces"}, graphs=1, chosen=(2, 12)),
+    SectionKind.GROUP_DELAY: SectionSpec(has=_WHO | {"devices"}, graphs=1),
     SectionKind.ATTENTION: SectionSpec(("names", "list"), _ROWS, (25, 100), rows=True),
     SectionKind.COUNTS: SectionSpec(has=frozenset({"devices"})),
     SectionKind.WAN_CIRCUITS: SectionSpec(has=_ROWS, limit=(25, 100), rows=True),
@@ -126,4 +136,4 @@ SPECS: dict[SectionKind, SectionSpec] = {
     SectionKind.SITE_FACTS: SectionSpec(has=frozenset({"site_id"})),
     SectionKind.NOTE: SectionSpec(has=frozenset({"text"})),
 }  # fmt: skip
-"""Every kind that schema 4 adds; ``vakr.domain.dashboard_widgets`` holds the four before it."""
+"""Every kind since schema 4; ``vakr.domain.dashboard_widgets`` holds the four before it."""

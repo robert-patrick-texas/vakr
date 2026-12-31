@@ -98,9 +98,13 @@ def _frame(widgets: list[Any]) -> list[Any]:
 
 
 UPGRADES: dict[int, Callable[[list[Any]], list[Any]]] = {
-    1: _carrier, 2: _high_priority, 3: _frame,
+    1: _carrier, 2: _high_priority, 3: _frame, 4: list,
 }  # fmt: skip
-"""Upgrade steps, by the schema they upgrade from."""
+"""Upgrade steps, by the schema they upgrade from.
+
+Schema 5 adds the kinds ``combined`` and ``group_delay`` and changes nothing that schema 4 wrote.
+It has a number of its own so that an older release says "update vakr", and not that the page is
+damaged."""
 
 
 def upgrade(schema: int, widgets: list[Any]) -> list[Any]:

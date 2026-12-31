@@ -37,9 +37,9 @@ from functools import lru_cache
 
 from vakr.domain.quality import Quality
 from vakr.domain.series import SeriesPoint, TimeWindow
-from vakr.query.history_limits import GAP_FACTOR
 from vakr.query.history_views import MarkerKind, MarkerView, PointView
 from vakr.query.labels import QUALITY_WORDS
+from vakr.query.poll_intervals import PollIntervals
 from vakr.query.text import age_text
 
 _FLAGS = tuple((f, (f.name or "").lower()) for f in Quality if f.value)
@@ -90,12 +90,14 @@ def flag_names(quality: int) -> tuple[str, ...]:
     return tuple(name for flag, name in _FLAGS if quality & flag)
 
 
-def insert_gaps(points: Sequence[SeriesPoint], interval_s: float) -> tuple[list[SeriesPoint], int]:
+def insert_gaps(
+    points: Sequence[SeriesPoint], every: PollIntervals
+) -> tuple[list[SeriesPoint], int]:
     """Insert a ``None`` point inside every step longer than the gap threshold (E.19).
 
     Args:
         points: Native points, one per observation, in time order.
-        interval_s: Effective poll interval in seconds.
+        every: Effective poll intervals.
 
     Returns:
         tuple: The points with gap points added, and how many were added.
@@ -103,12 +105,12 @@ def insert_gaps(points: Sequence[SeriesPoint], interval_s: float) -> tuple[list[
     Raises:
         None
     """
-    limit, step = timedelta(seconds=GAP_FACTOR * interval_s), timedelta(seconds=interval_s)
     out: list[SeriesPoint] = []
     added = 0
     for prev, cur in itertools.pairwise(points):
         out.append(prev)
-        if cur.timestamp - prev.timestamp > limit:
+        if every.missing(prev.timestamp, cur.timestamp):
+            step = every.between(prev.timestamp, cur.timestamp)
             out.append(SeriesPoint(prev.timestamp + step, None))
             added += 1
     out.extend(points[-1:])
@@ -144,7 +146,7 @@ def markers(
     points: Sequence[SeriesPoint],
     window: TimeWindow,
     step: timedelta,
-    limit: timedelta,
+    limits: tuple[timedelta, timedelta],
     gap_text: str = GAP_TEXT,
 ) -> tuple[MarkerView, ...]:
     """Build merged markers for a series, edge gaps included.
@@ -153,7 +155,7 @@ def markers(
         points: The series points, in time order.
         window: The series window.
         step: How long the last point stands for: the poll interval, or its bucket.
-        limit: A stretch at either end that is longer than this is a gap.
+        limits: A stretch at the start, and at the end, that is longer than this is a gap.
         gap_text: Words of a plain gap; ``DROP_GAP_TEXT`` for dropped packets.
 
     Returns:
@@ -164,7 +166,7 @@ def markers(
     """
     found: list[MarkerView] = []
     first = points[0].timestamp if points else window.end
-    if first - window.start > limit:
+    if first - window.start > limits[0]:
         found.append(MarkerView(MarkerKind.GAP, window.start, first, gap_text))
     # The last point stands for one interval (or bucket), not for the rest of the window.
     tail = min(points[-1].timestamp + step, window.end) if points else window.end
@@ -184,7 +186,7 @@ def markers(
                 started.text if started else text,
             )
     found.extend(open_.values())
-    if points and window.end - points[-1].timestamp > limit:
+    if points and window.end - points[-1].timestamp > limits[1]:
         found.append(MarkerView(MarkerKind.GAP, tail, window.end, _quiet(window.end - tail)))
     return _merged(sorted(found, key=lambda m: (m.start, m.kind.value)))
 

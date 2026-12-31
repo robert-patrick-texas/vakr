@@ -34,9 +34,10 @@ from vakr.domain.downsampling import LADDER_S, ladder_width
 from vakr.domain.errors import ValidationError
 from vakr.domain.rollups import ROLLUP_BUCKET_SECONDS, bucket_start
 from vakr.domain.series import TimeWindow
-from vakr.query.history_limits import BATCH_MAX_SPAN, GAP_FACTOR, GRID_LEAST_STEP_S, GRID_POINTS
+from vakr.query.history_limits import BATCH_MAX_SPAN, GRID_LEAST_STEP_S, GRID_POINTS
 from vakr.query.history_requests import GraphRequest, SourceChoice, TimeRange
 from vakr.query.history_views import GridView
+from vakr.query.poll_intervals import PollIntervals
 
 
 def _cap(window: TimeWindow, step: int) -> int:
@@ -124,7 +125,7 @@ class Taken(Protocol):
 
 
 def without_false_gaps[T: Taken](
-    points: Sequence[T], window: TimeWindow, interval_s: float
+    points: Sequence[T], window: TimeWindow, every: PollIntervals
 ) -> list[T]:
     """Leave out the empty steps in which no poll was due.
 
@@ -136,7 +137,7 @@ def without_false_gaps[T: Taken](
     Args:
         points: One point for each step, empty ones included.
         window: The window.
-        interval_s: The poll interval in force.
+        every: The poll intervals in force.
 
     Returns:
         list[T]: The points; an empty one is left only where a poll is missing.
@@ -144,7 +145,6 @@ def without_false_gaps[T: Taken](
     Raises:
         None
     """
-    near = timedelta(seconds=GAP_FACTOR * interval_s)
     out: list[T] = []
     empty: list[T] = []
     before = window.start
@@ -152,7 +152,7 @@ def without_false_gaps[T: Taken](
         if point.first is None or point.last is None:
             empty.append(point)
             continue
-        out.extend(empty if point.first - before > near else ())
+        out.extend(empty if empty and every.missing(before, point.first) else ())
         out.append(point)
         empty, before = [], point.last
-    return [*out, *(empty if window.end - before > near else ())]
+    return [*out, *(empty if every.missing(before, window.end) else ())]

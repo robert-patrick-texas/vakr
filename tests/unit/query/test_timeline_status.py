@@ -173,7 +173,7 @@ def test_e82_a_maintenance_is_no_pause_in_the_answers() -> None:
 
 
 @pytest.mark.parametrize("oper", [IfOperStatus.UP, IfOperStatus.DOWN])
-def test_e82_the_longest_interval_of_the_window_judges_its_gaps(oper: IfOperStatus) -> None:
+def test_e82_the_older_polls_of_a_slower_past_are_no_pause(oper: IfOperStatus) -> None:
     """E.82 #5, E.56: a device polled every 5 minutes, and every minute for the last hour.
 
     Args:

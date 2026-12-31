@@ -23,14 +23,15 @@ from datetime import timedelta
 from vakr.domain.enums import SeriesSource
 from vakr.domain.series import Series, SeriesPoint
 from vakr.query.history_limits import GAP_FACTOR, ROLLUP_CUT
+from vakr.query.poll_intervals import PollIntervals
 
 
-def quiet_ends(series: Series, interval: timedelta) -> tuple[timedelta, timedelta]:
+def quiet_ends(series: Series, every: PollIntervals) -> tuple[timedelta, timedelta]:
     """Tell how long each end of a window may be empty before a sample is missing (E.19).
 
     Args:
         series: The series as it was read.
-        interval: The effective poll interval.
+        every: The effective poll intervals.
 
     Returns:
         tuple[timedelta, timedelta]: For the start and for the end.
@@ -39,12 +40,13 @@ def quiet_ends(series: Series, interval: timedelta) -> tuple[timedelta, timedelt
         None
     """
     first, last = series.resolutions[0].source, series.resolutions[-1].source
-    head, tail = (ROLLUP_CUT if source is SeriesSource.ROLLUP else GAP_FACTOR * interval
-                  for source in (first, last))  # fmt: skip
+    ends = ((first, series.window.start), (last, series.window.end))
+    head, tail = (ROLLUP_CUT if source is SeriesSource.ROLLUP
+                  else GAP_FACTOR * every.between(at, at) for source, at in ends)  # fmt: skip
     return head, tail
 
 
-def without_edges(series: Series, interval: timedelta) -> list[SeriesPoint]:
+def without_edges(series: Series, every: PollIntervals) -> list[SeriesPoint]:
     """Leave out the empty buckets at the window's ends that no sample is missing from (E.19).
 
     A bucket begins at a round time and a poll does not. So the newest bucket is empty until the
@@ -53,7 +55,7 @@ def without_edges(series: Series, interval: timedelta) -> list[SeriesPoint]:
 
     Args:
         series: A bucketed series.
-        interval: The effective poll interval.
+        every: The effective poll intervals.
 
     Returns:
         list[SeriesPoint]: The points; an outage at either end keeps its ``None`` points.
@@ -63,7 +65,7 @@ def without_edges(series: Series, interval: timedelta) -> list[SeriesPoint]:
     """
     points, window = list(series.points), series.window
     first, last = series.first_sample_at, series.last_sample_at
-    head, tail = quiet_ends(series, interval)
+    head, tail = quiet_ends(series, every)
     if first is None or last is None:
         return points
     if window.end - last <= tail:

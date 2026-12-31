@@ -46,7 +46,7 @@ from vakr.query.health_perf import HealthQueries
 from vakr.query.history_context import (
     Subject,
     choose_collectors,
-    interval_in,
+    interval_of,
     read_subject,
     window_view,
 )
@@ -255,7 +255,7 @@ class HistoryQueries:
             return base
         try:
             backend = self._backend()
-            interval = interval_in(backend, subject.device, chosen[0], window, self._settings, now)
+            interval = interval_of(backend, subject.device, chosen[0], self._settings, now)
             return read_timeline(backend, base, subject, chosen[0], window, interval)
         except StorageError as exc:
             return replace(

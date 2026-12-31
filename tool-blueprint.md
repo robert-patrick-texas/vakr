@@ -7038,6 +7038,8 @@ The other seven devices have no such port, and their polls do not change.
 7. **One row on the Health page,** in the recent problems: "discovery incomplete (ifXTable)". Each incomplete discovery renews it, and it goes 24 hours after the last one. `vakr check health` does not warn, because a device's own trouble never makes the collector unhealthy (E.44). A device in maintenance gets no row, as for a dropped sample. A discovery that the collector's own socket or credential stopped gets none either (invariant 2); its polls report that.
 8. **The exit status of `vakr snmp discover`** is 1 only when a table was incomplete. It was 1 on ten of the eleven healthy devices. The note "Some data did not arrive" follows the same rule. The line that names interfaces with missing fields stays. `vakr snmp poll` keeps its own rule for counters, so it still ends with 1 on a switch that has ports without counters.
 
+**On two real devices** (2026-12-31, read-only, SNMPv2c): a C9300X-24HX, whose path drops fragments, and a C8300-1N1S-4T2X, whose address table E.74 alone lost on the simulated path. `vakr snmp discover` read every table whole on both, in 66 and 43 requests with no timeout, and ended with 0. Whether the path to the C8300 drops fragments is not known, so the simulated path stays the proof for 1400 bytes.
+
 **Not covered.** The captures hold pseudonyms, and a pseudonym can be shorter or longer than the real text, so the sizes are near and not exact. A port that lacks its counters for two polls and more, and stays up, is not asked again until the re-probe, a changed discovery or a restart.
 
 ### E.76 One name for one maker, and the software version

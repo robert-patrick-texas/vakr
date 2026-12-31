@@ -6,15 +6,23 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ## Unreleased
 
-SNMP now stays inside one packet of the path, 1400 bytes by default, so a link that drops larger packets no longer loses port descriptions. The field kit says plainly that a device did not answer.
+SNMP now stays inside one packet of the path, 1400 bytes by default, so a link that drops larger packets no longer loses port descriptions or addresses. Every page names a device's maker the same way, and a discovery that was cut short says so. A poll of a Catalyst 9300 sends far fewer requests.
 
 ### New
 
 - **`snmp.mtu`, the largest packet that SNMP may need** (SNMP-017, Appendix E.74). It is 1400 bytes until you change it, which suits most IPsec links. vakr asks a device for no more values than should fit, and tells an SNMPv3 device the limit. A discovery sends about 30 to 50% more requests, each smaller; a poll sends the same as before.
+- **One name for one maker** (META-001, META-010, Appendix E.76). The device list, the CSV export, the device page, the API and `vakr device hardware` name the maker by the number in the device's SNMP ID, and the chassis' own code confirms it. A Catalyst 9300, which leaves its maker blank, now shows "Cisco". The device page and the command line say where the name comes from, and give the device's own words where they differ. If the two numbers disagree, vakr shows both and no name.
+- **The software version** (Appendix E.76). The device page and `vakr device hardware` show it, from the device's description or its chassis.
+- **An object set can read a value that is an OID** (DISC-002, Appendix E.76), with `syntax = "oid"`.
 - **The field-kit guide has the steps for an SSH tunnel** (FIELD-002): how to walk a device that only another host can reach.
 
 ### Changed
 
+- **A poll no longer asks for counters that a port does not have** (SNMP-010, Appendix E.75). The `VLAN-*` and `StackSub-St*` ports of a Catalyst 9300 are up and have no counters. After two polls vakr stops asking for them, and checks again after 7 days. A poll of a stack of three takes 29 requests in place of 88. The pages show the same as before.
+- **A discovery that was cut short says so** (DISC-008, OBS-002, Appendix E.75). The daily discovery kept the old values and wrote nothing, so new ports and new descriptions could be missed. The log now has `discovery.incomplete` once, and `discovery.complete_again` when it ends. The Health page lists the device under the recent problems. `vakr check health` does not warn.
+- **`vakr snmp discover` ends with status 1 only when a table was cut short** (DISC-008, Appendix E.75). It also did so when a device gave an address without its prefix, as most healthy devices do. A script that reads the status sees 0 where it saw 1. `vakr snmp poll` still ends with 1 when a port has no counters.
+- **`observed_vendor` is the maker's one name** (Appendix E.76), such as "Cisco", in the device list and the CSV export. It was the device's own words, such as "Cisco Systems Inc". The API still gives those, as `identity.vendor`, and the report to hirdir does not change.
+- **The API's hardware answer has new fields** (META-023, Appendix E.76): `maker`, `identity.software`, `identity.chassis_number`, and `vendor_type` for each entry. A missing maker can have the new reason `conflict`.
 - **The field kit takes 100,000 records a walk** in place of 50,000 (FIELD-002, Appendix E.74). A real stack of three had 17,782, so a stack of nine did not fit.
 - **The field kit gives each walk 180 seconds** in place of 60 (FIELD-009, Appendix E.16). The hardware table of a Nexus 7718 took 71 seconds on a fast path. Once `--time-budget` is used up, the kit also stops between two walks of a device, and `manifest.json` names what it did not walk.
 - **Updates** (TOOLS-002): FastAPI 0.170.8 (0.168.5), anyio 4.17.0 (4.16.0) and annotated-types 0.9.0 (0.8.0), and in the web UI Svelte 5.64.0 (5.63.0) and TanStack Svelte Query 6.4.15 (6.4.13). For the tests and the lint: httpx2 and httpcore2 2.18.4 (2.18.2), coverage 7.18.1 (7.18.0), typescript-eslint 8.79.0 (8.77.0), eslint-plugin-jsdoc 65.12.0 (65.10.3), eslint-plugin-svelte 3.25.0 (3.24.1), js-yaml 4.3.3 (4.3.2) and @redocly/openapi-core 1.34.25.
@@ -22,8 +30,15 @@ SNMP now stays inside one packet of the path, 1400 bytes by default, so a link t
 ### Fixed
 
 - **A discovery no longer loses port descriptions on a path that drops fragments** (SNMP-017, DISC-008, Appendix E.74). An answer above the path's MTU was lost, and vakr did not ask again for less. The field kit now walks such a table once more, with small answers.
+- **A discovery no longer loses IP addresses on such a path** (SNMP-017, DISC-006, Appendix E.75). In the table of addresses the short IPv4 rows come first, and vakr then asked for too many of the longer IPv6 rows at once.
+- **A lost answer is no longer called a counter reset** (RATE-003, Appendix E.75). When all counters of a poll were lost, the page said "interface counters were reset".
+- **`vakr snmp discover` and the quality flag give the true cause of a smaller request** (SNMP-017, Appendix E.75). They said "after tooBig" also when an answer was lost.
 - **A Catalyst 9300's stack ports are listed under their switch** (META-001, Appendix E.74). They are named `StackSub-St2-1`, and vakr did not read the switch number from it.
 - **The field kit records "Timeout" for a device that does not answer** (FIELD-002, Appendix E.16). On a host without MIB files, `manifest.json` had only net-snmp's warnings about those files. The kit no longer loads MIB files, so a walk also reads the same on every host.
+
+### Additional Notes
+
+- **After the update, each device gets a new line or two under "Hardware changes"** (Appendix E.76), at its first discovery: one for each chassis, and one for a stack's own entry. The maker's code appears there for the first time; the hardware did not change.
 
 ## 0.23.0 - 2026-12-26
 

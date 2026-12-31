@@ -31,7 +31,7 @@ empties the list (E.55 #16).
 		keepInterfaceView,
 		type InterfaceView
 	} from '#lib/state/interface-view.ts';
-	import { completenessNotes, pageState } from '#lib/state/page-state.ts';
+	import { completenessNotes, pageState, valuesNotes } from '#lib/state/page-state.ts';
 	import { Ticks } from '#lib/state/ticks.svelte.ts';
 	import { leavesTrail, type TrailRow } from '#lib/state/trail.ts';
 	import AddressNotice from '#lib/components/AddressNotice.svelte';
@@ -67,12 +67,7 @@ empties the list (E.55 #16).
 	const shown = $derived(
 		pageState(query, {
 			isEmpty,
-			partial: (d) => [
-				...(d.telemetry.value === 'ok'
-					? []
-					: [`Current values unavailable: ${d.telemetry.reason ?? d.telemetry.text}.`]),
-				...completenessNotes(d, 'interface list')
-			]
+			partial: (d) => [...valuesNotes(d.telemetry), ...completenessNotes(d, 'interface list')]
 		})
 	);
 

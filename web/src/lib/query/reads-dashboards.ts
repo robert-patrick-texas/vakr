@@ -103,8 +103,11 @@ export function togetherQuery(kind: Together, ids: readonly string[]) {
 	const body = { ...draftWith(kind, ids), name: 'together' };
 	return {
 		queryKey: ['together', kind, ids] as const,
-		queryFn: ({ signal }: { signal: AbortSignal }) =>
-			unwrap(api.POST('/api/v1/dashboards/preview', { body, signal })),
+		// Each preview has a new ID. The section must stay the same one at a refresh (E.63 #8), so its page keeps one.
+		queryFn: async ({ signal }: { signal: AbortSignal }) => ({
+			...(await unwrap(api.POST('/api/v1/dashboards/preview', { body, signal }))),
+			dashboard_id: 'together'
+		}),
 		refetchInterval: (query: { state: { data: DashboardView | undefined } }) =>
 			viewInterval(query.state.data, null)
 	};

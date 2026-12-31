@@ -12,7 +12,7 @@ Example: `<KioskHighPriority settings={{ refreshMs: null, window: '15m' }} />`
 	import { createQuery } from '@tanstack/svelte-query';
 	import { highPriorityRead, type BoardSettings } from './boards.ts';
 	import { BOARD_TITLES, type RotationPosition } from '#lib/state/kiosk.ts';
-	import { pageState } from '#lib/state/page-state.ts';
+	import { pageState, valuesNotes } from '#lib/state/page-state.ts';
 	import InterfaceTable from '#lib/components/InterfaceTable.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import KioskHeader from './KioskHeader.svelte';
@@ -31,11 +31,7 @@ Example: `<KioskHighPriority settings={{ refreshMs: null, window: '15m' }} />`
 	const shown = $derived(
 		pageState(query, {
 			isEmpty: (d) => d.rows.length === 0,
-			partial: (d) => [
-				...(d.telemetry.value === 'ok'
-					? []
-					: [`Current values unavailable: ${d.telemetry.reason ?? d.telemetry.text}.`])
-			]
+			partial: (d) => valuesNotes(d.telemetry)
 		})
 	);
 </script>

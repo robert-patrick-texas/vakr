@@ -4,8 +4,8 @@ A new custom page: empty, or a copy (UI-004, SEC-006; operators and admins; Appe
 
 The address says what it starts from: `?about=set` or `?about=device` for an empty one,
 `?copy=overview`, `?copy=device` or `?copy=site&site=<uuid>` for a standard page, `?from=<uuid>`
-for another custom page, and `?with=combined&id=<uuid>&id=…` for what was graphed together (E.81). Nothing is stored before the first Save. A viewer is told who can make
-pages; the API refuses them anyway.
+for another custom page, and `?with=combined&id=<uuid>&id=…` for what was graphed together (E.81).
+Nothing is stored before the first Save. A viewer is told who can make pages; the API refuses them anyway.
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
@@ -16,6 +16,7 @@ pages; the API refuses them anyway.
 	import PageEditor from '#lib/dashboards/PageEditor.svelte';
 	import { draftWith, newDraft, type Draft } from '#lib/dashboards/editor.ts';
 	import { startsWith } from '#lib/dashboards/together.ts';
+	import { query as qs } from '#lib/links.ts';
 	import { startOf, startQuery } from '#lib/query/reads-dashboards.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 	import { readRange } from '#lib/state/range.ts';
@@ -35,12 +36,8 @@ pages; the API refuses them anyway.
 	 * @returns The path with its query.
 	 */
 	function address(change: Record<string, string | null | undefined>): string {
-		const next = new URLSearchParams(page.url.search);
-		for (const [name, value] of Object.entries(change)) {
-			if (value) next.set(name, value);
-			else next.delete(name);
-		}
-		return `/dashboards/new?${next}`;
+		const now = page.url.searchParams;
+		return `/dashboards/new${qs({ ...Object.fromEntries(now), id: now.getAll('id'), ...change })}`;
 	}
 </script>
 

@@ -91,8 +91,19 @@ test('E.81: the ticks last across pages of the list, and those out of sight are 
 	page
 }) => {
 	await signInAs(page, { role: 'viewer' });
-	await page.goto('/interfaces?search=core1');
+	await page.goto('/interfaces?limit=25');
 	await settled(page);
+	const boxes = page.locator('tbody').getByRole('checkbox', { name: /^Select/ });
+	const first = ((await boxes.first().getAttribute('aria-label')) ?? '').replace('Select ', '');
+	await boxes.first().check();
+	await page.getByRole('button', { name: 'Next', exact: true }).click();
+	await expect(page.getByTestId('selected-away')).toContainText(first);
+	await boxes.first().check();
+	await expect(page.getByTestId('together-status')).toHaveText('2 selected.');
+	await page.getByRole('button', { name: 'Clear selection' }).click();
+	// Another search keeps them too.
+	await page.getByLabel('Search', { exact: true }).fill('core1');
+	await page.getByRole('button', { name: 'Apply', exact: true }).click();
 	await tick(page, 'core1 Gi0/0/1').check();
 	await expect(button(page, 'button')).toBeDisabled(); // a sum takes two
 	await expect(button(page, 'button')).toHaveAccessibleDescription(
@@ -111,6 +122,27 @@ test('E.81: the ticks last across pages of the list, and those out of sight are 
 	]);
 	await expect(page.locator('h1')).toHaveText('Interfaces together');
 	await expect(sectionOf(page, 'Combined interfaces')).toBeVisible();
+});
+
+test('E.81, E.63 #8: a refresh keeps the section, with what the reader chose in it', async ({
+	page
+}) => {
+	await page.clock.install();
+	await signIn(page, OPERATOR);
+	const preview = () =>
+		page.waitForResponse((r) => r.url().endsWith('/api/v1/dashboards/preview') && r.ok());
+	const answer = preview();
+	await page.goto(`/devices/together?id=${fixtures().devices['core1']}`);
+	await answer;
+	const section = sectionOf(page, 'Delay of a group');
+	await section.evaluate((e) => e.setAttribute('data-mark', 'kept'));
+	const foot = page.getByText(/^Data as of/);
+	const before = (await foot.textContent()) ?? '';
+	const next = preview();
+	await page.clock.runFor('01:01');
+	await next;
+	await expect(foot).not.toHaveText(before); // the new answer is on the page
+	await expect(section).toHaveAttribute('data-mark', 'kept');
 });
 
 test('E.81, SEC-006: a wall display has no ticks', async ({ page }) => {
@@ -174,11 +206,17 @@ test('E.81: an address with too few, too many or unknown records says what is wr
 	await signIn(page, OPERATOR);
 	const one = fixtures().interfaces['core1/Gi0/0/1'];
 	const bounds = page.getByTestId('together-bounds');
+	const asked: string[] = [];
+	page.on('request', (r) => {
+		if (r.url().endsWith('/dashboards/preview')) asked.push(r.url());
+	});
 	await page.goto(`/interfaces/together?id=${one}&id=${one}`);
 	await expect(bounds).toContainText('A graph takes 2 to 12 interfaces, and this address names 1.');
 	await expect(page.getByRole('link', { name: 'Save as page' })).toHaveCount(0);
 	await page.goto('/devices/together');
 	await expect(bounds).toContainText('A graph takes 1 to 8 devices, and this address names 0.');
+	await page.waitForLoadState('networkidle');
+	expect(asked).toEqual([]);
 	await bounds.getByRole('link', { name: 'Tick them in the list' }).click();
 	await expect(page).toHaveURL('/devices');
 	await page.goto(`/interfaces/together?id=${one}&id=0190a3c4-0000-7000-8000-00000000aaaa`);

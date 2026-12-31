@@ -15,7 +15,7 @@ has no circuit or no polled device says so. Everybody who is signed in sees it.
 	import { wanQuery } from '#lib/query/reads.ts';
 	import { RecentGraphs } from '#lib/query/recent-graphs.svelte.ts';
 	import { WAN_SORT } from '#lib/state/filters.ts';
-	import { completenessNotes, healthNotes, pageState } from '#lib/state/page-state.ts';
+	import { completenessNotes, healthNotes, pageState, valuesNotes } from '#lib/state/page-state.ts';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import Places from '#lib/components/Places.svelte';
 	import RecentGraph from '#lib/components/RecentGraph.svelte';
@@ -39,10 +39,7 @@ has no circuit or no polled device says so. Everybody who is signed in sees it.
 	const circuits = $derived(
 		pageState(wan, {
 			isEmpty: (d) => d.rows.length === 0,
-			partial: (d) =>
-				d.telemetry.value === 'ok'
-					? []
-					: [`Current values unavailable: ${d.telemetry.reason ?? d.telemetry.text}.`]
+			partial: (d) => valuesNotes(d.telemetry)
 		})
 	);
 </script>

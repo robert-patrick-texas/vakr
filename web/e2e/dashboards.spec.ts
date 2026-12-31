@@ -185,3 +185,16 @@ test('UI-013, E.63 #26: a page for any device on the wall takes its device from 
 		'not the ID of a device'
 	);
 });
+
+test('UI-014: a custom page on the wall says when the inventory is larger than one read covers', async ({
+	page,
+	request
+}) => {
+	const made = await newDashboard(request);
+	const { token } = await newToken(request);
+	await rewrite(page, /\/view$/, (json: { truncated: boolean }) => (json.truncated = true));
+	await setUp(page, token);
+	await page.goto(`/kiosk/dashboard/${made.id}`);
+	await shown(page);
+	await expect(page.locator('[data-state="partial"]')).toContainText('The inventory is larger');
+});

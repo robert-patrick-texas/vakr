@@ -21,7 +21,7 @@
  */
 import { ApiFailure, describeFailure } from '#lib/api/errors.ts';
 import { masterZone } from '#lib/api/session.svelte.ts';
-import type { DashboardView, HealthView } from '#lib/api/types.ts';
+import type { DashboardView, HealthView, Reading } from '#lib/api/types.ts';
 import { formatZoned } from '#lib/format/time.ts';
 
 export type Blocking = 'loading' | 'signed-out' | 'denied' | 'not-found' | 'unavailable' | 'failed';
@@ -142,15 +142,25 @@ export function healthNotes(health: HealthView | null | undefined): string[] {
 }
 
 /**
+ * Notes for an answer whose current values may be missing (UI-014).
+ *
+ * @param telemetry - `telemetry` of the answer: `ok`, or why the values are not there.
+ * @returns One sentence; empty when the values are there.
+ */
+export function valuesNotes(telemetry: Reading): string[] {
+	const { value, reason, text } = telemetry;
+	return value === 'ok' ? [] : [`Current values unavailable: ${reason ?? text}.`];
+}
+
+/**
  * Notes for a custom page whose answer lacks current values, or a part of the inventory (UI-014).
  *
  * @param view - The page's answer.
  * @returns Notes; empty when the answer is whole.
  */
 export function viewNotes(view: Pick<DashboardView, 'telemetry' | 'truncated'>): string[] {
-	const { value, reason, text } = view.telemetry;
 	return [
-		...(value === 'ok' ? [] : [`Current values unavailable: ${reason ?? text}.`]),
+		...valuesNotes(view.telemetry),
 		...(view.truncated ? ['The inventory is larger than one read covers (E.29).'] : [])
 	];
 }

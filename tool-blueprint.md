@@ -7108,7 +7108,7 @@ The owner, 2026-12-31: "allow the user to click in the graph and move left or ri
 
 ### E.81 Graph together from a list, and saving it as a page
 
-The owner, 2026-12-31: "allowing selecting multiple interfaces to display on one 'interface' style page", and "yes viewers can use Graph together and saving is left to operators and admins". It adds no configuration key, no migration and no route.
+The owner, 2026-12-31: "allowing selecting multiple interfaces to display on one 'interface' style page", and "yes viewers can use Graph together and saving is left to operators and admins". It adds no configuration key, no migration and no API route.
 
 | Setting or bound | Value | Why |
 |---|---|---|
@@ -7120,7 +7120,7 @@ The owner, 2026-12-31: "allowing selecting multiple interfaces to display on one
 2. **The address holds the choice.** The pages are `/devices/together` and `/interfaces/together`, with `id=<uuid>` once for each record, and the range as on every page. Nothing is saved, so a link or a bookmark opens the same graph. An address with too few or too many says how many a graph takes, and asks the server nothing.
 3. **Everyone who signs in has the ticks.** Before, the ticks of the devices were for those who may set a state, and those of the interfaces for admins. The panels that change the ticked rows keep exactly those rights (E.37, ADR-040, META-013). Whoever has no panel gets the count, **Clear selection** and the names of the ticked rows out of sight beside the button. A kiosk display has no ticks: nobody works on it.
 4. **The button is off outside the bounds,** and the words beside it say how many a graph takes. It cuts no choice short by itself: a person decides which ones to leave out.
-5. **The server works the section out by the preview** (`POST /dashboards/preview`, E.61 #20), which now takes a viewer. It makes the checks of a save, stores nothing, and answers no more than the lists and the pages that a viewer reads already. A route of its own would repeat it. Making, changing and deleting a page still needs an operator (E.61 #17).
+5. **The server works the section out by the preview** (`POST /dashboards/preview`, E.61 #20), which now takes a viewer. It makes the checks of a save, stores nothing, and answers no more than the lists and the pages that a viewer reads already. A route of its own would repeat it. Making, changing and deleting a page still needs an operator (E.61 #17). Each answer has a new ID, for no page is stored; the browser gives them all one ID, so a refresh keeps the section and what the reader chose in it (E.63 #8).
 6. **Save as page** opens the editor of a new page with the section filled in, at `/dashboards/new?with=<kind>&id=<uuid>`, and takes the range along. Nothing is stored before the first Save. A viewer does not see the button, and the editor refuses a viewer.
-7. **Back finds the ticks.** They stay with their entry in the browser's history, so a person who forgot one device goes back and adds it. They are in the browser's tab alone, as the list that a person came from is (E.62 #21).
+7. **Back finds the ticks.** They stay with their entry in the browser's history, so a person who forgot one device goes back and adds it. They are in the browser's tab alone, as the list that a person came from is (E.62 #21). Back inside the list changes no tick: the list stays on the screen, and what was ticked or cleared last holds. The ticks belong to the person who made them, so the next one who signs in in that tab does not get them.
 8. **The lists stay light.** They load the bounds and the address of the pages, and no code of a custom page or of a graph. They send no request more than before.

@@ -15,6 +15,15 @@
  */
 import { snapshot } from '$app/navigation';
 import { holdInPlace } from '#lib/a11y/hold.ts';
+import { session } from '#lib/api/session.svelte.ts';
+
+/** The ticks as an entry of the history keeps them. */
+interface Kept {
+	/** The name of the person who made them. */
+	of: string | undefined;
+	/** The UUID and the name of each ticked row. */
+	rows: [id: string, name: string][];
+}
 
 /** The ticks of one list. */
 export class Ticks {
@@ -25,15 +34,25 @@ export class Ticks {
 	/** The names of the rows that were ticked, by UUID: a ticked row can be out of sight. */
 	readonly labels: Record<string, string> = {};
 
-	/** Take the ticks back that this entry of the history had. */
+	/**
+	 * Take the ticks back that this entry of the history had, in a list that was just opened.
+	 *
+	 * Back between two addresses of one list, such as from all devices to those of a site, leaves the list on the
+	 * screen. There the ticks and the open panel stay as they are: an older choice must not take their place. The
+	 * ticks of another person are not taken either.
+	 */
 	constructor() {
 		snapshot({
 			id: 'ticks',
-			capture: () => this.selected.map((id) => [id, this.labels[id] ?? id]),
-			restore: (kept: string[][]) => {
-				Object.assign(this.labels, Object.fromEntries(kept));
-				this.selected = kept.map(([id = '']) => id);
-				this.used = kept.length > 0;
+			capture: (): Kept => ({
+				of: session.info?.name,
+				rows: this.selected.map((id) => [id, this.labels[id] ?? id])
+			}),
+			restore: ({ of, rows }: Kept) => {
+				if (this.used || of !== session.info?.name) return;
+				Object.assign(this.labels, Object.fromEntries(rows));
+				this.selected = rows.map(([id]) => id);
+				this.used = rows.length > 0;
 			}
 		});
 	}

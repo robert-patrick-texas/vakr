@@ -4,23 +4,8 @@
  *
  * @packageDocumentation
  */
-import type { Page } from '@playwright/test';
-import { makePage, section, sectionOf, watchGraphs } from './pages-support.ts';
+import { hold, makePage, section, sectionOf, watchGraphs } from './pages-support.ts';
 import { expect, settled, test } from './support.ts';
-
-/**
- * Hold some answers of the API for a while.
- *
- * @param page - The page.
- * @param path - Which ones.
- * @param ms - How long.
- */
-async function hold(page: Page, path: string, ms: number): Promise<void> {
-	await page.route(path, async (route) => {
-		await new Promise((done) => setTimeout(done, ms));
-		await route.continue().catch(() => undefined);
-	});
-}
 
 test('UI-015, E.63 #8: the ping of the device before never stands under the new name', async ({
 	page,

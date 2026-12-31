@@ -24,6 +24,7 @@ Example: `<DelayGroupSection {view} number={0} />`
 	import CollectorSwitch from './CollectorSwitch.svelte';
 	import { deviceNotes } from './device-notes.ts';
 	import { frameOf } from './page-frame.ts';
+	import { roomOf } from './rooms.ts';
 	import { sameScale } from './same-scale.svelte.ts';
 	import { SectionChoice } from './section-choice.svelte.ts';
 	import SectionPager from './SectionPager.svelte';
@@ -122,28 +123,31 @@ Example: `<DelayGroupSection {view} number={0} />`
 			{total - devices.length} of {total} devices are not in this graph.
 		</p>
 	{/if}
-	<PageStatus state={shown} label="Delay" emptyText="Not measured in this window.">
-		{#if answer && group && members.length > 0}
-			{#if group.lines.length > 0}
-				<GroupDelayGraph
+	<!-- Its room stays while another range loads, or the page would get shorter and jump to its top. -->
+	<div style:min-height={shown.kind === 'loading' ? `${roomOf(choice.view)}px` : null}>
+		<PageStatus state={shown} label="Delay" emptyText="Not measured in this window.">
+			{#if answer && group && members.length > 0}
+				{#if group.lines.length > 0}
+					<GroupDelayGraph
+						{group}
+						rtt={answer.rtt_unit}
+						window={answer.window}
+						now={answer.generated_at}
+						name={view.title}
+						top={scale?.top ?? null}
+						height={GRAPH_HEIGHT[view.height]}
+					/>
+				{/if}
+				<GroupStrips
 					{group}
-					rtt={answer.rtt_unit}
+					{silent}
+					unread={members.length < devices.length}
 					window={answer.window}
-					now={answer.generated_at}
-					name={view.title}
-					top={scale?.top ?? null}
-					height={GRAPH_HEIGHT[view.height]}
+					zone={page().zone}
 				/>
 			{/if}
-			<GroupStrips
-				{group}
-				{silent}
-				unread={members.length < devices.length}
-				window={answer.window}
-				zone={page().zone}
-			/>
-		{/if}
-	</PageStatus>
+		</PageStatus>
+	</div>
 {/if}
 <!-- Outside: a group that got smaller has no device in this part, and the way back must stay. -->
 <SectionPager {choice} shown={devices.length} {total} first={MOST} noun="devices" />

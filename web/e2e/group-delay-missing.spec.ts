@@ -1,12 +1,12 @@
 /**
  * What the section "Delay of a group" does where something is missing: a device that cannot be read, a request
- * that fails, an outage of a device that is polled less often, and a part without a device (UI-004, UI-011,
- * UI-014, UI-015, ICMP-009, invariants 1 and 2; Appendix E.79).
+ * that fails, answers that are on their way, an outage of a device that is polled less often, and a part
+ * without a device (UI-004, UI-011, UI-013, UI-014, UI-015, ICMP-009, invariants 1 and 2; Appendix E.79).
  *
  * @packageDocumentation
  */
 import { inkOf, keyOf, named, REACHABILITY, type Pings } from './group-support.ts';
-import { makePage, section, sectionOf } from './pages-support.ts';
+import { hold, makePage, section, sectionOf } from './pages-support.ts';
 import { expect, rewrite, settled, test } from './support.ts';
 
 test('UI-014, invariant 2: telemetry that cannot be read is never a device without an answer', async ({
@@ -79,6 +79,42 @@ test('UI-014, UI-015: a request that fails hides no other device, and leaves no 
 	await expect(note).toContainText('hou-acc-07, hou-acc-08: could not be read.');
 	await expect(keyOf(page, 'Access')).toHaveCount(6);
 	await expect(one.getByTestId('ping-words')).not.toContainText('hou-acc-07');
+});
+
+test('UI-013, E.79 #12: another range leaves a reader at their place far down a page of several groups', async ({
+	page,
+	campus
+}) => {
+	const groups = ['hou-acc-0*', 'hou-acc-1*', 'hou-acc-2*', 'hou-rtr-*'];
+	const made = await makePage(
+		page,
+		campus.url,
+		groups.map((names, i) => section('group_delay', `Group ${i + 1}`, named(names)))
+	);
+	await page.setViewportSize({ width: 1400, height: 900 });
+	await page.goto(`${campus.url}/dashboards/${made.id}?range=1h`);
+	for (const [i] of groups.entries()) {
+		const one = sectionOf(page, `Group ${i + 1}`);
+		await one.scrollIntoViewIfNeeded();
+		await expect(one.locator('canvas')).toBeVisible();
+	}
+	await settled(page);
+	await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+	const last = page.getByRole('heading', { name: 'Group 4', exact: true });
+	const place = () => last.evaluate((e) => e.getBoundingClientRect().top);
+	const scrolled = () => page.evaluate(() => scrollY);
+	const before = await place();
+	expect(await scrolled()).toBeGreaterThan(300);
+	await hold(page, '**/devices/history/reachability*', 1_000);
+	// A real click would first scroll the page: Playwright brings the bar that sticks to the top into view.
+	await page.getByRole('button', { name: '6h', exact: true }).first().dispatchEvent('click');
+	await expect(sectionOf(page, 'Group 4').locator('[data-state="loading"]')).toBeVisible();
+	expect(await scrolled()).toBeGreaterThan(0);
+	expect(Math.abs((await place()) - before)).toBeLessThan(100);
+	await settled(page);
+	await expect(sectionOf(page, 'Group 4').locator('canvas')).toBeVisible();
+	expect(await scrolled()).toBeGreaterThan(0);
+	expect(Math.abs((await place()) - before)).toBeLessThan(100);
 });
 
 test('E.79, invariant 1: the line of a device that is polled less often stops through its outage', async ({

@@ -38,7 +38,8 @@ export function staysDrawn(kind: string): boolean {
 }
 
 /**
- * Guess the room of a section before it is first drawn, so that the page moves little when it comes.
+ * Guess the room of a section before it is first drawn, so that the page moves little when it comes. A section
+ * that takes its graphs away while another range loads keeps this room too (Appendix E.79 #12).
  *
  * @param view - The section.
  * @returns CSS pixels.

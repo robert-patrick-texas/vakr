@@ -1,12 +1,13 @@
 /**
- * The build's CSP manifest, the announcer workaround, and the licence checks
- * (ADR-035 #13, #17; E.31; WEB-T10; SEC-017; UI-012).
+ * The build's CSP manifest, the sizes of the pages, the announcer workaround, and the licence checks
+ * (ADR-035 #13, #17; E.31; E.82; WEB-T10; SEC-017; UI-012).
  *
  * @packageDocumentation
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { initialFiles, inspectHtml, scriptHash } from './csp-manifest.js';
+import { filesOf, pageProblems } from './page-budget.js';
 import { stripAnnouncerStyle } from './vite-csp-announcer.ts';
 import { packageOf } from './vite-bundled-packages.ts';
 import {
@@ -43,6 +44,38 @@ describe('csp-manifest', () => {
 			'_app/immutable/b.css',
 			'_app/immutable/c.js',
 			'themes/theme.js'
+		]);
+	});
+});
+
+describe('page-budget', () => {
+	const chunk = (file, imports = [], dynamicImports = []) => ({ file, imports, dynamicImports });
+	const manifest = {
+		page: chunk('page.js', ['shared'], ['chart', 'src/lib/charts/echarts-timeline.ts']),
+		shared: chunk('shared.js', ['page']), // a circle, as modules may have
+		chart: chunk('chart.js', ['engine', 'shared']),
+		engine: chunk('engine.js'),
+		style: chunk('style.css'),
+		'src/lib/charts/echarts-timeline.ts': chunk('echarts.js', ['engine'])
+	};
+
+	it('E.82: counts each file once, with what a page may load later, and not ECharts', () => {
+		expect(filesOf(manifest, 'page').sort()).toEqual([
+			'chart.js',
+			'engine.js',
+			'page.js',
+			'shared.js'
+		]);
+		expect(filesOf(manifest, 'page', false).sort()).toEqual(['page.js', 'shared.js']);
+		expect(filesOf(manifest, 'style')).toEqual([]);
+		expect(() => filesOf(manifest, 'gone')).toThrow('no chunk gone');
+	});
+
+	it('E.82: names a page that is over, and one that the build does not have', () => {
+		const budgets = { '/': 100, '/devices/': 100, '/gone/': 100 };
+		expect(pageProblems({ '/': 100, '/devices/': 101 }, budgets)).toEqual([
+			'the page /devices/ loads 101 B of script > 100',
+			'the page /gone/ was not found'
 		]);
 	});
 });

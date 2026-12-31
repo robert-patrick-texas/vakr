@@ -4,7 +4,7 @@ The scenario ``campus`` is built as ``tests.e2e.serve`` builds it and read throu
 real application, as ``test_e2e_seed.py`` does for the fleet.
 
 Dependencies:
-    tests.e2e.seed, campus; vakr.app.api.build; tests.unit.api.api_testkit.peer_client.
+    tests.e2e.e2e_testkit, seed, campus.
 
 Example:
     $ uv run pytest tests/e2e/test_e2e_campus.py
@@ -16,13 +16,8 @@ from typing import Any
 
 import pytest
 
-from tests.e2e.seed import ADMIN_USER, OPERATOR_USER, Install, build_install
-from tests.unit.api.api_testkit import peer_client
-from tests.unit.auth.auth_testkit import cheap_hasher, new_password
-from vakr.api.app import create_app
-from vakr.app.api.build import build_parts
-from vakr.auth import Passwords
-from vakr.domain.users import Role
+from tests.e2e.e2e_testkit import serving
+from tests.e2e.seed import Install
 
 
 @pytest.fixture(scope="module")
@@ -38,16 +33,8 @@ def campus(tmp_path_factory: pytest.TempPathFactory) -> Iterator[tuple[Install, 
     Raises:
         None
     """
-    passwords = {ADMIN_USER: new_password(), OPERATOR_USER: new_password()}
-    hashing = Passwords(cheap_hasher())
-    install = build_install(tmp_path_factory.mktemp("e2e"), 18997, "campus", passwords, hashing)
-    parts = build_parts(install.paths, passwords=hashing)
-    try:
-        yield install, peer_client(create_app(parts.context), Role.OPERATOR)
-    finally:
-        parts.close()
-        if install.collector is not None:
-            install.collector.close()
+    with serving(tmp_path_factory.mktemp("e2e"), "campus") as found:
+        yield found
 
 
 def test_e60_the_campus_has_47_devices_of_four_kinds(campus: tuple[Install, Any]) -> None:

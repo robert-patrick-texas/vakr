@@ -61,7 +61,7 @@ from vakr.query.settings import QuerySettings
 from vakr.query.timeline import read_timeline
 from vakr.query.units import MICROSECONDS, PERCENT, fixed
 
-TIMELINE_NOTE = "Status comes from native samples only; rollups keep no interface status."
+TIMELINE_NOTE = "Status comes from native samples and status records; rollups keep neither."
 
 
 class HistoryQueries:
@@ -256,7 +256,7 @@ class HistoryQueries:
         try:
             backend = self._backend()
             interval = interval_of(backend, subject.device, chosen[0], self._settings, now)
-            return read_timeline(backend, base, chosen[0], window, interval)
+            return read_timeline(backend, base, subject, chosen[0], window, interval)
         except StorageError as exc:
             return replace(
                 base, collector_id=chosen[0].id, position=chosen[0].position, reason=_trouble(exc)

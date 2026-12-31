@@ -225,7 +225,7 @@ Graphs follow blueprint 12.6:
 - **The slider.** **Read values point by point**, under the range, holds a moment in every graph. A screen reader hears the time and the values of all graphs. **Now** lets the moment go. The bar with the range and the slider stays in sight down to the last graph.
 - **Exact values.** One table for the page gives the last value, the minimum, the mean, and the maximum of each series, and how many points were missing. The minimum and the maximum are single polls, and the maximum has its time. An interface's table has the 95th percentile too. It is in **About these graphs** on a device's page and in **Numbers of these graphs** on an interface's page.
 - **Downloads.** **CSV** and **JSON** download the same window from the API (at most 20,000 rows and 4 MiB).
-- **State timeline.** The interface page shows admin and oper state over the last 7 days of the range, with a table of every segment.
+- **State timeline.** The interface page shows admin and oper state over the last 7 days of the range, with a table of every segment. A port that was down has no samples, and the timeline says "down" there. "No data" means that vakr does not know: the device was silent, or nothing was stored.
 - **Pictures.** Right-click a graph and choose your browser's **Save image as** or **Copy image**. The picture holds the drawing alone, not the interface's name, the time range, or the legend. Edge's **Visual Search** sends the picture to Microsoft.
 
 ### Small interface graphs

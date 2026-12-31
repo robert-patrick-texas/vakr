@@ -6,7 +6,7 @@ real application as a socket operator, without starting a process. Each
 check names the browser test that depends on it.
 
 Dependencies:
-    tests.e2e.seed; vakr.app.api.build; tests.unit.api.api_testkit.peer_client.
+    tests.e2e.e2e_testkit, seed.
 
 Example:
     $ uv run pytest tests/e2e
@@ -18,15 +18,11 @@ from typing import Any
 
 import pytest
 
+from tests.e2e.e2e_testkit import serving
 from tests.e2e.fleet import DOWN_SINCE, EXPECTED_ORDER, MAINTENANCE_MINUTES
 from tests.e2e.joined import ADDRESS
-from tests.e2e.seed import ADMIN_USER, DISPLAY_ZONE, OPERATOR_USER, Install, build_install
+from tests.e2e.seed import DISPLAY_ZONE, Install
 from tests.e2e.telemetry import GAP_MINUTES, LOSS_OFFSETS, OPER_DOWN_MINUTES
-from tests.unit.api.api_testkit import peer_client
-from tests.unit.auth.auth_testkit import cheap_hasher, new_password
-from vakr.api.app import create_app
-from vakr.app.api.build import build_parts
-from vakr.auth import Passwords
 from vakr.domain.users import Role
 
 
@@ -43,16 +39,8 @@ def served(tmp_path_factory: pytest.TempPathFactory) -> Iterator[tuple[Install, 
     Raises:
         None
     """
-    passwords = {ADMIN_USER: new_password(), OPERATOR_USER: new_password()}
-    hashing = Passwords(cheap_hasher())
-    install = build_install(tmp_path_factory.mktemp("e2e"), 18999, "normal", passwords, hashing)
-    parts = build_parts(install.paths, passwords=hashing)
-    try:
-        yield install, peer_client(create_app(parts.context), Role.OPERATOR)
-    finally:
-        parts.close()
-        if install.collector is not None:
-            install.collector.close()
+    with serving(tmp_path_factory.mktemp("e2e"), "normal") as found:
+        yield found
 
 
 def test_web_t01_device_list_order_and_hidden_retired(served: tuple[Install, Any]) -> None:
@@ -278,18 +266,10 @@ def test_meta020_the_hirdir_scenario_is_read_from_the_configuration(
     Raises:
         None
     """
-    passwords = {ADMIN_USER: new_password(), OPERATOR_USER: new_password()}
-    hashing = Passwords(cheap_hasher())
-    install = build_install(tmp_path_factory.mktemp("e2e"), 18998, "hirdir", passwords, hashing)
-    parts = build_parts(install.paths, passwords=hashing)
-    try:
-        client = peer_client(create_app(parts.context), Role.ADMIN)
+    root = tmp_path_factory.mktemp("e2e")
+    with serving(root, "hirdir", Role.ADMIN) as (_, client):
         source = client.get("/api/v1/auth/session").json()["inventory_source"]
         assert source["pages"]["circuit"] == f"{ADDRESS}/circuits/"
         rows = client.get("/api/v1/devices").json()["rows"]
         assert {r["name"] for r in rows if r["source"]} == {"core1", "access2"}
         assert client.post("/api/v1/sites", json={"name": "x"}).status_code == 409
-    finally:
-        parts.close()
-        if install.collector is not None:
-            install.collector.close()

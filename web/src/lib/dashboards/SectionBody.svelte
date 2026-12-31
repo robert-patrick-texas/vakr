@@ -4,7 +4,8 @@ What a section of a custom page shows, by its kind (ADR-041; Appendix E.61 #4, E
 
 Each kind is drawn by the component of the standard page that has it. The notes of the answer always
 stand on top: they say why a section is empty, or what it leaves out. A kind that this release does not know
-says so. What is about one device is made anew for another one, so no open box and no typed text goes along
+says so. The two sections of a group load with the first of them, so that no other page weighs more for them
+(E.82). What is about one device is made anew for another one, so no open box and no typed text goes along
 (#8).
 
 Example: `<SectionBody {view} number={0} cards={[]} />`
@@ -13,8 +14,6 @@ Example: `<SectionBody {view} number={0} cards={[]} />`
 	import type { InterfaceListRow, SectionView, WidgetView } from '#lib/api/types.ts';
 	import { setHalfWidth } from '#lib/state/half-width.ts';
 	import BandsSection from './BandsSection.svelte';
-	import CombinedSection from './CombinedSection.svelte';
-	import DelayGroupSection from './DelayGroupSection.svelte';
 	import DeviceSection from './DeviceSection.svelte';
 	import InterfaceGraphs from './InterfaceGraphs.svelte';
 	import { kindName } from './kinds.ts';
@@ -47,6 +46,12 @@ Example: `<SectionBody {view} number={0} cards={[]} />`
 
 {#snippet noDevice()}<p class="muted">Choose a device at the top of the page.</p>{/snippet}
 
+{#snippet loading()}<p class="muted" data-state="loading">Loading…</p>{/snippet}
+
+{#snippet failed()}
+	<p data-state="failed">Load failed: this section. Load the page again.</p>
+{/snippet}
+
 {#snippet section(w: SectionView)}
 	{#each w.notes as note (note)}
 		<p class="notice t-message t-attention" role="note" data-testid="section-note">{note}.</p>
@@ -60,9 +65,21 @@ Example: `<SectionBody {view} number={0} cards={[]} />`
 	{:else if w.kind === 'bands'}
 		<BandsSection view={w} {number} />
 	{:else if w.kind === 'combined'}
-		<CombinedSection view={w} {number} />
+		{#await import('./CombinedSection.svelte')}
+			{@render loading()}
+		{:then { default: Combined }}
+			<Combined view={w} {number} />
+		{:catch}
+			{@render failed()}
+		{/await}
 	{:else if w.kind === 'group_delay'}
-		<DelayGroupSection view={w} {number} />
+		{#await import('./DelayGroupSection.svelte')}
+			{@render loading()}
+		{:then { default: Group }}
+			<Group view={w} {number} />
+		{:catch}
+			{@render failed()}
+		{/await}
 	{:else if w.kind === 'interface_graphs'}
 		<InterfaceGraphs view={w} {number} />
 	{:else if ['interface_table', 'attention', 'wan_circuits', 'high_priority'].includes(w.kind)}

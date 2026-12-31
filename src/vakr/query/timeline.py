@@ -1,4 +1,4 @@
-"""Interface state timelines from native samples (12.5 "state timeline", E.19 gaps).
+"""Interface state timelines (12.5 "state timeline", E.19 gaps).
 
 Every interface sample carries ``ifAdminStatus`` and ``ifOperStatus`` as
 read in that poll. ``segments`` merges consecutive samples with the same
@@ -6,13 +6,16 @@ pair into one segment that lasts until the next different sample. A step
 longer than ``GAP_FACTOR`` (1.5) times the effective poll interval ends
 the segment one interval after its last sample and opens a segment without
 samples (``admin``/``oper`` ``None``, ``samples`` 0), so an outage is
-never drawn as "up". Rollups keep no status, so the timeline covers only
-native data, and at most the last 7 days of a request (E.28).
+never drawn as "up". Where the port was not up, which is why it has no samples,
+the status records of Stage 1 give its state (``timeline_status``, E.82). Rollups
+keep no status, so the timeline covers only native data, and at most the last 7
+days of a request (E.28).
 
 Dependencies:
     vakr.domain: Interface observations and windows.
     vakr.ports.telemetry: Raw reads.
     vakr.query.history_limits, latency_views, snapshot: Bounds, views, paging.
+    vakr.query.timeline_status: The state where there is no sample.
 
 Safety:
     ``segments`` is pure; unknown status stays ``None``. Reads are bounded.
@@ -29,28 +32,15 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 
 from vakr.domain.catalog import Collector
-from vakr.domain.enums import IfAdminStatus, IfOperStatus, ObservationType
+from vakr.domain.enums import InterestClass, ObservationType
 from vakr.domain.observations import InterfaceObservation
 from vakr.domain.series import TimeWindow
 from vakr.ports.telemetry import TelemetryBackend
+from vakr.query.history_context import Subject
 from vakr.query.history_limits import GAP_FACTOR, TIMELINE_MAX_OBSERVATIONS
 from vakr.query.latency_views import StateSegment, TimelineView
 from vakr.query.snapshot import pages
-
-
-def status_word(value: IfAdminStatus | IfOperStatus | None) -> str | None:
-    """Return the IF-MIB status as a word, such as ``lower-layer-down``.
-
-    Args:
-        value: The status, if read.
-
-    Returns:
-        str | None: The word, or ``None`` when not read.
-
-    Raises:
-        None
-    """
-    return None if value is None else value.name.lower().replace("_", "-")
+from vakr.query.timeline_status import status_word, with_records
 
 
 def _blank(start: datetime, end: datetime) -> list[StateSegment]:
@@ -112,6 +102,7 @@ def segments(
 def read_timeline(
     backend: TelemetryBackend,
     base: TimelineView,
+    subject: Subject,
     collector: Collector,
     window: TimeWindow,
     interval_s: float,
@@ -121,6 +112,7 @@ def read_timeline(
     Args:
         backend: The telemetry view.
         base: The view to fill in (its ``interface_id`` names the interface).
+        subject: The port with its device; vakr reads no state of an Ignored port.
         collector: The position.
         window: The window, at most 7 days.
         interval_s: The position's effective poll interval.
@@ -138,11 +130,16 @@ def read_timeline(
         TIMELINE_MAX_OBSERVATIONS,
     )
     samples = [o for o in found if isinstance(o, InterfaceObservation)]
+    parts = segments(samples, window, interval_s)
+    port = subject.interface
+    if port is not None and port.interest is not InterestClass.IGNORED:
+        parts = with_records(backend, parts, port.id, subject.device.id, collector.id, window,
+                             interval_s)  # fmt: skip
     return replace(
         base,
         collector_id=collector.id,
         position=collector.position,
-        segments=segments(samples, window, interval_s),
+        segments=parts,
         truncated=more,
         available=True,
         reason=None,

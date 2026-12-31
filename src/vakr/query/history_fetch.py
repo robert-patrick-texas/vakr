@@ -182,6 +182,8 @@ def _own_flags(point: SeriesPoint, metric: Metric) -> SeriesPoint:
     Raises:
         None
     """
+    if not point.quality:  # most points have no flag
+        return point
     foreign = DISCARD_FLAGS & ~DROP_METRICS.get(metric, Quality.NONE)
     if not point.quality & foreign:
         return point

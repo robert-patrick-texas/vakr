@@ -13433,7 +13433,7 @@
         "type": "string"
       },
       "StateSegment": {
-        "description": "A stretch with one ``admin/oper`` status, or without samples.\n\nAttributes:\n    start: Segment start (UTC).\n    end: Segment end (UTC).\n    admin: ``ifAdminStatus`` name; ``None`` when unknown or not reported.\n    oper: ``ifOperStatus`` name; ``None`` when unknown or not reported.\n    samples: Samples in the segment; 0 for a stretch without samples.",
+        "description": "A stretch with one ``admin/oper`` status, or without samples.\n\nAttributes:\n    start: Segment start (UTC).\n    end: Segment end (UTC).\n    admin: ``ifAdminStatus`` name; ``None`` when unknown or not reported.\n    oper: ``ifOperStatus`` name; ``None`` when unknown or not reported.\n    samples: Samples in the segment; 0 for a stretch without samples. Such a stretch has a\n        status where a status record says that the port was not up (E.82).",
         "properties": {
           "admin": {
             "anyOf": [

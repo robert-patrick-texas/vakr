@@ -100,7 +100,7 @@ All times in views are UTC, and `to_jsonable` writes them as ISO 8601 with `Z` (
 - **Counted polls.** `polls` says how many polls of the window were measured, lost a probe, or got no answer (RET-008, E.56). It counts polls and never graph steps, in both modes. Beyond the native horizon there is nothing to count one by one, so `counted_from` gives the start of what was counted.
 - **Loss in buckets.** Rollups compute loss from summed probe counts (RET-008). Native buckets average the per-poll loss percentages, which equals the counted loss when every poll sent the same number of probes (5 by default).
 
-`TimelineView.segments` shows an interface's `admin`/`oper` status as segments from one position's native samples. A step longer than the gap threshold opens a segment without samples, with `admin` and `oper` set to `null`. Rollups keep no status, so a timeline covers at most the last 7 days of the request and at most 10,080 samples.
+`TimelineView.segments` shows an interface's `admin`/`oper` status as segments from one position's native samples and status records. A step longer than the gap threshold opens a segment without samples. vakr samples only ports that are up, so a port that went down has no samples: its segment has the state of its newest status record while the device answered SNMP ([Appendix E.82](../../tool-blueprint.md#e82-the-speed-of-combined-graphs-and-their-examples) decision 5, `query/timeline_status.py`). `admin` and `oper` are `null` where the device was silent, or where samples of a port that was up are missing. Rollups keep no status, so a timeline covers at most the last 7 days of the request and at most 10,080 samples.
 
 ## Rankings (E.17 #13, #15)
 
@@ -174,7 +174,7 @@ Measured with `uv run python -m tests.performance.sqlite_telemetry.bench_history
 | Interface list, by traffic (reads every device's current state) | 494 | 456 |
 | Search | 9 | 9 |
 
-The default suite runs a smaller check: `tests/performance/sqlite_telemetry/test_history_budget.py` asserts that the 400-day graph and the default 15-minute rankings over 1,600 interfaces each answer in under 2 s.
+The default suite runs a smaller check: `tests/performance/sqlite_telemetry/test_history_budget.py` asserts that the 400-day graph and the default 15-minute rankings over 1,600 interfaces each answer in under 2 s. It does the same for a day of a sum of 12 interfaces (traffic, packets, errors) and of the pings of 8 devices, and counts their reads (E.82).
 
 ### Rankings and the 2 s budget
 

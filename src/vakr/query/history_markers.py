@@ -129,7 +129,7 @@ def _kinds_of(point: SeriesPoint, gap_text: str) -> list[tuple[MarkerKind, str]]
         None
     """
     found = []
-    for kind, mask in _KINDS:
+    for kind, mask in _KINDS if point.quality else ():  # most points have no flag
         hit = point.quality & mask
         if hit:
             first = next(f for f, _ in _FLAGS if hit & f)

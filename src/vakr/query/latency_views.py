@@ -168,7 +168,8 @@ class StateSegment:
         end: Segment end (UTC).
         admin: ``ifAdminStatus`` name; ``None`` when unknown or not reported.
         oper: ``ifOperStatus`` name; ``None`` when unknown or not reported.
-        samples: Samples in the segment; 0 for a stretch without samples.
+        samples: Samples in the segment; 0 for a stretch without samples. Such a stretch has a
+            status where a status record says that the port was not up (E.82).
     """
 
     start: datetime

@@ -4424,7 +4424,7 @@ These are the bounds and choices of the M4 read services in `vakr.query`: `Histo
 | `rankings` health check | WARNING when more than 1 h of complete native data of the last 25 h is not projected; never CRITICAL | constant |
 | High-priority and WAN rows on the overview | 25 | constant |
 | Event rows per overview feed | 50; loss incidents from the last 24 h; at most 5,000 open identity reviews read | constant |
-| State timeline | The last 7 days of the request, at most 10,080 samples | constant |
+| State timeline | The last 7 days of the request, at most 10,080 samples; the status records where there is none (E.82 #5) | constant |
 | Per-probe "smoke" | Windows of at most 1,200 polls (the point cap) | follows `max_points` |
 | Synchronous export | 20,000 rows and 4 MiB | constant; larger is refused (API-012) |
 | Search | Plain case-insensitive substring, 256 characters (E.29), 50 hits per kind; a UUID is compared whole (E.54 #6) | 1 to 500 hits per kind |
@@ -7105,3 +7105,30 @@ The owner, 2026-12-31: "allow the user to click in the graph and move left or ri
 9. **A finger picks nothing.** Its drag scrolls the page and its tap moves the cursor. **Custom…** stays the way for touch, the keyboard and a screen reader, which hears the new range when it is set.
 10. **The box can be seen in every theme.** Its edges have the colour of a pressed button, which is measured against each theme's page at 3 to 1 (E.53). In forced colours the box has the system's `Highlight`. It is an element over the drawing, so a saved picture does not have it.
 11. **A refresh does not move or close the box.** Its edges are times. A window that ends now moves on under it. An edge that the window has left behind keeps its time.
+
+### E.82 The speed of combined graphs, and their examples
+
+The owner, 2026-12-31: "Performance for data collection and current page rendering should not be slowed by these new features." So combined graphs change nothing in the collectors, the scheduler or the write paths, and add no migration. What the browser and the read side may cost has limits, and tests hold them.
+
+| Limit | Value | Where it is held |
+|---|---|---|
+| Script of a page in all, gzip: overview | 129,777 bytes | `web/scripts/page-budget.js`; the build fails above it (#1) |
+| The same: list of devices | 110,398 bytes | as above |
+| The same: list of interfaces | 114,768 bytes | as above |
+| The same: page of a device | 191,670 bytes | as above |
+| The same: page of an interface | 155,457 bytes | as above |
+| The same: custom page without a section of a group | 243,940 bytes | as above |
+| Requests of the overview, the two lists, and the pages of a device and an interface | Each path once, as before | `web/e2e/page-costs.spec.ts` (#2) |
+| Requests of the graphs of a group | None out of sight; at most 4 at one time; none when the pointer moves | `web/e2e/page-costs.spec.ts` |
+| A day of 12 interfaces or 8 devices, one answer | 2 s (12.9), and 1.5 MB | `test_history_budget.py` (#3) |
+| Reads of the store for one interface: traffic, packets, errors with drops | 4, 4 and 6 | `test_history_budget.py` (#3) |
+
+1. **Each standard page has a budget of its own.** E.31 bounds only what loads before the app runs. The budget of a page is its size before combined graphs and 3,000 bytes. The custom page has 6,000 bytes more, because stacked bands use the sums. What a page may load later counts too, but for ECharts. The two sections of a group are chunks of their own (`import()` in `SectionBody.svelte`), so no other custom page loads them. A budget is raised in the script and in this table, when a page grows for a good reason.
+2. **The requests of these pages are written down path by path.** A number alone would not say which request is new. They were measured on the code before combined graphs, and are the same after it.
+3. **The two new routes cost what the traffic costs.** For a day of 12 interfaces, packets take the 49 reads of the traffic, and errors with the drops take 73, because they are four series and not two. The slow part was no read. It was the check of each point's quality flags, and most points have none. Such a point now skips the check, on every graph. The errors of 12 interfaces then take 0.8 million function calls and not 1.8 million. The answers are the same.
+4. **The browser tests have the owner's own examples** (the scenario `groups`): four east and four west routers, each with a delay of its own, one of them down; and four internet circuits, one of which was down for 50 minutes while the other three carried a third more.
+5. **The state timeline says "down" for a port that was down** (amends 12.5 and E.28). vakr samples only ports that are up (SNMP-006), and the timeline read the samples alone. So it said "no data" for every port that was down, and a sum could not have given its reason. The status records of Stage 1 (E.35) now fill the stretches without samples:
+   - A record holds until the next one, and only while the device answered SNMP (E.56 #4). Where the device was silent, the stretch stays without a state (invariant 2).
+   - A port that was up and has no samples stays without a state too: that is lost data.
+   - The segment has 0 samples. An Ignored port gets no state from its records, because vakr reads none for it.
+   - The answers of the device are read only for a port that a record says was not up. A port that was up all the time costs no read more.

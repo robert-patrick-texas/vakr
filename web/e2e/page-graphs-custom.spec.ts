@@ -106,22 +106,28 @@ test('UI-008, E.63 #1: counts of some devices do not lead to the list of all of 
 	await expect(sectionOf(page, 'Houston').getByRole('link')).toHaveCount(0);
 });
 
+/**
+ * A section of each sort that reads for itself.
+ *
+ * @param first - An interface.
+ * @param second - Another one.
+ * @returns The sections.
+ */
+const reading = (first?: string, second?: string) => [
+	section('devices', 'Radar', { look: 'radar', height: 'low' }),
+	section('devices', 'Strips', { look: 'strips' }),
+	section('bands', 'Bands', { interfaces: [first] }),
+	section('combined', 'Combined', { look: 'traffic', interfaces: [first, second] })
+];
+
 test('UI-013, E.63 #8: a refresh keeps the marks, the strips and the bands until the new ones are there', async ({
 	page,
 	campus
 }) => {
 	test.slow();
 	const { interfaces } = campus.fixtures;
-	const made = await makePage(
-		page,
-		campus.url,
-		[
-			section('devices', 'Radar', { look: 'radar', height: 'low' }),
-			section('devices', 'Strips', { look: 'strips' }),
-			section('bands', 'Bands', { interfaces: [interfaces['core1/Gi0/0/1']] })
-		],
-		{ refresh_s: 15 }
-	);
+	const circuits = reading(interfaces['core1/Gi0/0/1'], interfaces['core1/Gi0/0/2']);
+	const made = await makePage(page, campus.url, circuits, { refresh_s: 15 });
 	let held = false;
 	let views = 0;
 	await page.route(/\/view/, async (route) => {
@@ -138,12 +144,13 @@ test('UI-013, E.63 #8: a refresh keeps the marks, the strips and the bands until
 		await route.continue().catch(() => undefined);
 	});
 	await page.clock.install();
-	await page.setViewportSize({ width: 1400, height: 2600 });
+	await page.setViewportSize({ width: 1400, height: 3200 });
 	await page.goto(`${campus.url}/dashboards/${made.id}`);
 	const shown = {
 		Radar: sectionOf(page, 'Radar').locator('[data-mark="hou-rtr-02"]').first(),
 		Strips: sectionOf(page, 'Strips').locator('svg[role="img"]').first(),
-		Bands: sectionOf(page, 'Bands').locator('canvas').first()
+		Bands: sectionOf(page, 'Bands').locator('canvas').first(),
+		Combined: sectionOf(page, 'Combined').locator('canvas').first()
 	};
 	for (const one of Object.values(shown)) await expect(one).toBeVisible();
 	await settled(page);

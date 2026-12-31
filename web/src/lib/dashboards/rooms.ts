@@ -54,8 +54,10 @@ export function roomOf(view: WidgetView): number {
 		case 'bands':
 		case 'group_delay':
 			return GRAPH_HEIGHT[view.height] * Math.max(1, view.collectors.length) + WORDS / 2;
-		case 'combined': // every graph: traffic, use, packets, and errors with their drops
-			return GRAPH_HEIGHT[view.height] * (view.look === 'all' ? 4 : 1) + WORDS;
+		case 'combined': // figures, the graphs (use and errors side by side), a table, and a strip for each
+			return (
+				GRAPH_HEIGHT[view.height] * (view.look === 'all' ? 3 : 1) + WORDS * 2 + rows * LINE * 2
+			);
 		case 'interface_graphs':
 			return rows * (GRAPH_HEIGHT[view.height] + LINE * 2);
 		case 'site_graphs':

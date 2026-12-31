@@ -14,6 +14,26 @@ const PERCENT = { base: '%', display: '%', divisor: 1 } as const;
 const percentText = (value: number | null) => (value === null ? null : `${threeDigits(value)}%`);
 
 /**
+ * The capacity of one direction, as a traffic answer names it.
+ *
+ * @param view - The traffic answer.
+ * @param metric - Such as `in_bps`.
+ * @returns Bits per second; null where none is known.
+ */
+export function capacityOf(view: GraphView | undefined, metric: string): number | null {
+	const own = metric.startsWith('in_') ? 'capacity_in' : 'capacity_out';
+	const line = view?.references.find((r) => r.kind === 'capacity' || r.kind === own);
+	return line && line.value > 0 ? line.value : null;
+}
+
+/** What makes a graph of the use: its kind, its unit, and the line at 100 percent. */
+export const USE_FRAME = {
+	kind: 'utilization',
+	unit: PERCENT,
+	references: [{ kind: 'capacity', value: 100, label: '100%' }]
+};
+
+/**
  * Turn a traffic graph into a graph of the use.
  *
  * @param view - The traffic answer.
@@ -22,15 +42,12 @@ const percentText = (value: number | null) => (value === null ? null : `${threeD
  */
 export function useGraph(view: GraphView): GraphView {
 	if (!view.available) return { ...view, kind: 'utilization' };
-	const capacity = (s: Series) => {
-		const own = s.metric.startsWith('in_') ? 'capacity_in' : 'capacity_out';
-		return view.references.find((r) => r.kind === 'capacity' || r.kind === own)?.value ?? null;
-	};
-	const known = view.series.filter((s) => (capacity(s) ?? 0) > 0);
-	const base = { ...view, kind: 'utilization', unit: { ...PERCENT } };
+	const capacity = (s: Series) => capacityOf(view, s.metric);
+	const known = view.series.filter((s) => capacity(s) !== null);
 	if (known.length === 0) {
 		return {
-			...base,
+			...view,
+			...USE_FRAME,
 			available: false,
 			reason: 'no capacity is known for this interface, so its use is not known',
 			series: [],
@@ -38,7 +55,8 @@ export function useGraph(view: GraphView): GraphView {
 		};
 	}
 	return {
-		...base,
+		...view,
+		...USE_FRAME,
 		series: known.map((s) => {
 			const share = 100 / (capacity(s) ?? 1);
 			const part = (v: number | null | undefined) => (v == null ? null : v * share);
@@ -54,7 +72,6 @@ export function useGraph(view: GraphView): GraphView {
 					high: part(p.high)
 				}))
 			};
-		}),
-		references: [{ kind: 'capacity', value: 100, label: '100%' }]
+		})
 	};
 }

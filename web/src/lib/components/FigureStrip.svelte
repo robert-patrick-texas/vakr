@@ -5,7 +5,7 @@ The figures that a person reads first, in one strip (Appendix E.58 #2, #10).
 Each figure has its name, its value, and a line under it: where it comes from, or why there is
 none. A missing value is "—" with its reason, never 0 (invariant 1). The line is never cut off: a
 long reason takes a second line, so that nobody needs a pointer to read it. A figure with more to
-say gets more of the strip. A mark, such as "Over capacity", stands under the figure it is about.
+say gets more of the strip. In a section of half the width they take as many lines as they need. A mark, such as "Over capacity", stands under the figure it is about.
 
 Example: `<FigureStrip label="Now" figures={[{ name: 'Loss', reading: row.loss, note: 'from east' }]} />`
 -->
@@ -24,6 +24,7 @@ Example: `<FigureStrip label="Now" figures={[{ name: 'Loss', reading: row.loss, 
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { parted } from '#lib/format/readings.ts';
+	import { inHalfWidth } from '#lib/state/half-width.ts';
 
 	interface Props {
 		/** Names the strip for a screen reader. */
@@ -35,10 +36,11 @@ Example: `<FigureStrip label="Now" figures={[{ name: 'Loss', reading: row.loss, 
 	}
 
 	const { label, figures, testid = 'figures', mark }: Props = $props();
+	const half = inHalfWidth();
 	const missing = (f: Figure) => f.reading.value === null;
 </script>
 
-<dl class="strip t-panel" aria-label={label} data-testid={testid}>
+<dl class={['strip t-panel', { half }]} aria-label={label} data-testid={testid}>
 	{#each figures as f (f.name)}
 		<div data-figure={f.name}>
 			<dt>{f.name}</dt>
@@ -107,10 +109,10 @@ Example: `<FigureStrip label="Now" figures={[{ name: 'Loss', reading: row.loss, 
 	}
 	/* All beside each other where the screen has the room, each as wide as its words ask for. */
 	@media (min-width: 60rem) {
-		.strip {
+		.strip:not(.half) {
 			flex-wrap: nowrap;
 		}
-		.strip > div {
+		.strip:not(.half) > div {
 			flex-basis: auto;
 			min-width: 6.5rem;
 		}

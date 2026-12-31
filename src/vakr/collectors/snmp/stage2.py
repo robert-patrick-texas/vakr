@@ -12,7 +12,10 @@ records ``hc_octets = False`` and fetches its 32-bit counters in the same
 cycle, so the interface still gets a sample (SNMP-007, SNMP-T05). An absent
 ``ifCounterDiscontinuityTime``, set of HC packet components, or counter of
 drops is recorded the same way and not requested again until a re-probe. A
-sample says which counter of drops the agent does not have (E.57 #3).
+sample says which counter of drops the agent does not have (E.57 #3). An
+interface with no counter at all, once learned, costs no request. It still gets
+the sample that a request would give: no counters, and each field named (E.75).
+Only its ``ifCounterDiscontinuityTime`` is not read, which no counter needs.
 
 After ``abandon_after`` consecutive batches with no answer at all, the
 remaining interfaces get explicit unanswered samples instead of requests,
@@ -186,6 +189,22 @@ class _Stage2:
         for entry in batch:
             self._sample(entry, at, {}, list(COUNTERS), _UNANSWERED)
 
+    def without_counters(self, entries: Sequence[InterfacePlan]) -> None:
+        """Record the sample of interfaces that have no counters, without a request (E.75).
+
+        Args:
+            entries: The interfaces.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        at, nothing = (self._clock.now_utc(), self._clock.monotonic()), dict.fromkeys(COUNTERS)
+        for entry in entries:
+            self._sample(entry, at, nothing, *_lacking(entry, (), nothing))
+
     async def batch(self, batch: Sequence[InterfacePlan]) -> list[InterfacePlan]:
         """Sample one batch.
 
@@ -243,7 +262,8 @@ async def run_stage2(
     """
     before = session.stats
     run = _Stage2(session, statuses, clock)
-    pending = list(entries)
+    run.without_counters([entry for entry in entries if not entry.counters])
+    pending = [entry for entry in entries if entry.counters]
     while pending:
         batch = first_batch(pending, session.max_varbinds)
         del pending[: len(batch)]

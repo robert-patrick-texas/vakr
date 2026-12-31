@@ -193,9 +193,8 @@ async def _system(session: SnmpSession) -> tuple[SystemFacts, SubtableResult]:
         texts["sysContact"], texts["sysName"], texts["sysLocation"], missing,
     )  # fmt: skip
     present = len(mib.SYS_SCALARS) - len(missing)
+    # A value that the agent said it does not have is missing; the read is whole (E.75).
     status = table_status(present, not result.complete)
-    if status is SubtableStatus.COMPLETE and missing:
-        status = SubtableStatus.PARTIAL
     return facts, SubtableResult("system", status, present, (), result.error)
 
 

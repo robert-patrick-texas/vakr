@@ -131,6 +131,7 @@ class CollectorService:
                                    self.timings.poll_interval_override_s)  # fmt: skip
         self.replanner.defaults = parts.scheduler.defaults
         self.discovery.on_plan = self.replanner.refresh_capacity
+        self.discovery.device_fault = self.tally.device_fault
         self.operations = OperationWatcher(self.discovery, parts.uow_factory,
                                            parts.collector.id, clock)  # fmt: skip
         job = rollups if rollups is not None else hourly_jobs(parts, clock, self.ingester)

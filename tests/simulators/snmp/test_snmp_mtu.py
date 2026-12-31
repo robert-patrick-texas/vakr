@@ -12,11 +12,12 @@ Example:
 """
 
 import asyncio
+import ipaddress
 from dataclasses import replace
 
 import pytest
 
-from tests.simulators.snmp.iosxe_dataset import switch
+from tests.simulators.snmp.iosxe_dataset import IP_ADDRESS_ENTRY, router, switch
 from tests.simulators.snmp.simlab import FAST, lab, samples
 from tests.simulators.snmp.snmprec import Record
 from vakr.collectors.snmp import poll_device
@@ -76,6 +77,63 @@ def test_snmp_017_long_port_descriptions_cross_a_path_that_drops_fragments(
         aliases = [i.if_alias or "" for i in sorted(found.interfaces, key=lambda i: i.if_index)]
         assert [len(a) for a in aliases] == [0] * 20 + [octets] * (len(ports) - 20)
         assert (spent.timeouts, spent.size_reductions) == ((2, 1) if lost else (0, 0))
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(("mtu", "path"), [(1400, 1372), (1280, 1252)])
+@pytest.mark.parametrize("ipv4", [25, 0], ids=["ipv4-first", "ipv6-only"])
+def test_snmp_017_the_address_table_crosses_a_path_that_drops_fragments(
+    ipv4: int, mtu: int, path: int
+) -> None:
+    """SNMP-017, DISC-006, DISC-008, E.75: IPv6 rows are longer than the IPv4 rows before them.
+
+    A router with 25 IPv4 and 20 IPv6 addresses lost the end of ``ipAddressPrefix``:
+    the walk went by its short rows, and asked for 25 of the long ones.
+
+    Args:
+        ipv4: IPv4 addresses before the 20 IPv6 addresses.
+        mtu: ``snmp.mtu``.
+        path: The largest answer that arrives.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    v4 = [ipaddress.ip_interface(f"198.51.100.{n}/24") for n in range(1, ipv4 + 1)]
+    v6 = [ipaddress.ip_interface(f"2001:db8:cafe:{n:x}:a8bb:ccff:fe00:{n:x}/64")
+          for n in range(240, 260)]  # fmt: skip
+
+    async def scenario() -> None:
+        """Discover the router.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        async with lab([router(1)]) as sim:
+            ((name, device),) = sim.devices.items()
+            device.remove(IP_ADDRESS_ENTRY)
+            for one in (*v4, *v6):
+                packed, net = tuple(one.ip.packed), tuple(one.network.network_address.packed)
+                kind = (1 if one.version == 4 else 2, len(packed))
+                pointer = (1, 3, 6, 1, 2, 1, 4, 32, 1, 5, 1, *kind, *net, one.network.prefixlen)
+                for column, tag, value in ((3, "2", "1"), (4, "2", "1"),
+                                           (5, "6", ".".join(map(str, pointer)))):  # fmt: skip
+                    device.set(Record((*IP_ADDRESS_ENTRY, column, *kind, *packed), tag, value))
+            device.faults.path_limit = path
+            async with sim.factory.open(sim.target(name), replace(FAST, mtu=mtu)) as session:
+                found = await discover(session, SystemClock())
+        assert found.incomplete_tables == ()
+        assert (found.stats.timeouts, found.stats.size_reductions) == (0, 0)
+        assert set(found.interfaces[0].addresses) >= {str(a) for a in (*v4, *v6)}
 
     asyncio.run(scenario())
 

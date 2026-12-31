@@ -151,11 +151,14 @@ def status(found: DiscoveryResult, table: str) -> SubtableStatus:
 
 
 @contextmanager
-def threaded_agent(devices: Mapping[str, Sequence[Record]]) -> Generator[int]:
+def threaded_agent(
+    devices: Mapping[str, Sequence[Record]], path_limit: int | None = None
+) -> Generator[int]:
     """Run an in-process agent on its own thread, for code that calls ``asyncio.run``.
 
     Args:
         devices: Records by community.
+        path_limit: Lose answers of more bytes than this (E.74), or ``None``.
 
     Returns:
         Generator[int]: Yields the agent's UDP port on 127.0.0.1.
@@ -166,7 +169,7 @@ def threaded_agent(devices: Mapping[str, Sequence[Record]]) -> Generator[int]:
     loop = asyncio.new_event_loop()
     agent = SimAgent()
     for community, records in devices.items():
-        agent.add(community, records)
+        agent.add(community, records).faults.path_limit = path_limit
     thread = threading.Thread(target=loop.run_forever, daemon=True)
     thread.start()
     try:

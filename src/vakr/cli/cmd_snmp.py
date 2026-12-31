@@ -10,9 +10,10 @@ The device is named by address and a *credential name* from the protected
 credentials file; a community is never accepted on the command line
 (``vakr.cli.snmp_args``).
 
-Exit status: 0 everything answered; 1 the device answered but some data is
-missing; 2 usage or invalid target; 4 no usable answer from the device;
-5 a collector-side problem (credential, DNS, socket), never a device problem.
+Exit status: 0 every table was read whole; 1 the device answered but a table was
+cut short, or a poll lacked a counter; 2 usage or invalid target; 4 no usable
+answer from the device; 5 a collector-side problem (credential, DNS, socket),
+never a device problem. An address with no known prefix is no reason for 1 (E.75).
 
 Dependencies:
     vakr.adapters.snmp: Imported on first use; PySNMP takes time to load.
@@ -271,4 +272,4 @@ def _report(
     lines = poll_report(discovery, polls, credential) if polls else []
     print("\n".join(lines or discovery_report(discovery, credential, version)))
     incomplete = any(p.quality & (Quality.PARTIAL_RESPONSE | Quality.MISSING_FIELDS) for p in polls)
-    return EXIT_PARTIAL if incomplete or not discovery.complete else EXIT_OK
+    return EXIT_PARTIAL if incomplete or discovery.incomplete_tables else EXIT_OK

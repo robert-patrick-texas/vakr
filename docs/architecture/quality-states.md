@@ -207,7 +207,7 @@ Flags are combinable and stored as one integer per observation. Bit positions ar
 | 18 | `UPTIME_AHEAD` | Uptime further ahead than the wall clock allows. |
 | 19 | `CLOCK_UNSYNCED` | Collector clock trouble, such as time going backwards. |
 | 20 | `MAINTENANCE` | Collected while the device was in maintenance. The poll's record, its ping result and its status records carry it, and so do the 15-minute rollups of the ping results (E.56). |
-| 21 | `REQUEST_SIZE_REDUCED` | SNMP requests were made smaller after a tooBig error (SNMP-017). |
+| 21 | `REQUEST_SIZE_REDUCED` | SNMP requests made smaller: an answer was too large, or lost (SNMP-017). |
 | 22 | `RETRIED` | More than one SNMP attempt was needed (SNMP-018). |
 | 23 | `BASELINE_ELAPSED_INVALID` | No rate: identical or reversed timestamps. |
 | 24 | `PING` | Polled while the device was in the Ping state: ICMP only, SNMP missing by intent (E.44). |

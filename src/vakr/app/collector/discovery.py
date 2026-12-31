@@ -26,12 +26,12 @@ Example:
 
 import asyncio
 import contextlib
-import logging
 from collections.abc import Awaitable, Callable, Iterable
 
 from vakr.app.collector import discovery_due as due_rules
 from vakr.app.collector.discovery_attempt import FAILED, GONE, OK, Attempt, attempt
 from vakr.app.collector.discovery_due import Outcome, PolledAs, discoverable
+from vakr.app.collector.discovery_events import DeviceFault, announce
 from vakr.app.collector.inventory import InventorySource
 from vakr.app.collector.plans import PlanBook
 from vakr.app.collector.timings import ServiceTimings
@@ -42,8 +42,6 @@ from vakr.ports.clock import Clock
 from vakr.ports.snmp import SnmpSessionFactory
 from vakr.scheduler.targets import PollTarget
 
-_LOG = logging.getLogger(__name__)
-
 
 class DiscoveryRunner:
     """Runs due discoveries, a bounded few at a time.
@@ -52,6 +50,7 @@ class DiscoveryRunner:
         config: Current ``[snmp]`` settings; replaced on reload.
         credentials: Describes a credential without its secrets (E.51).
         on_plan: Awaited with a device ID after its plan changed.
+        device_fault: Told of each incomplete discovery, for the recent problems (E.75).
         completed: Discoveries recorded since start.
         failed: Discoveries that got no answer or could not run.
         read_as: Each device's stored address and key, held until it is planned (E.48 #7).
@@ -82,6 +81,7 @@ class DiscoveryRunner:
         self.config: SnmpConfig | None = None
         self.credentials: SummaryLookup | None = None
         self.on_plan: Callable[[DeviceId], Awaitable[None]] | None = None
+        self.device_fault: DeviceFault | None = None
         self.completed = self.failed = 0
         self._targets: dict[DeviceId, PollTarget] = {}
         self._known: dict[DeviceId, Device] = {}
@@ -238,17 +238,16 @@ class DiscoveryRunner:
             done = Attempt(FAILED, f"an error inside the collector ({type(exc).__name__})")
         finally:
             self._running.pop(target.device_id, None)
-            self._settle(target, done.status, done.why)
+            self._settle(target, done)
             self._wake.set()
         return done
 
-    def _settle(self, target: PollTarget, status: str, why: str) -> None:
+    def _settle(self, target: PollTarget, done: Attempt) -> None:
         """Record an outcome, log a change of state once, and schedule the next attempt.
 
         Args:
             target: The device.
-            status: ``ok``, ``failed``, or ``gone``.
-            why: Operator-language reason for a failure; never a secret.
+            done: How the discovery ended.
 
         Returns:
             None
@@ -256,25 +255,19 @@ class DiscoveryRunner:
         Raises:
             None
         """
-        device_id, name = target.device_id, target.device.name
-        if status == GONE:  # removed meanwhile: never retried, and the re-plan agrees
+        device_id = target.device_id
+        if done.status == GONE:  # removed meanwhile: never retried, and the re-plan agrees
             self._due.pop(device_id, None)
             self._targets.pop(device_id, None)
             return
         outcome = self._outcomes.setdefault(device_id, Outcome())
-        if status == OK:
-            if outcome.failures:
-                _LOG.info("discovery of %s works again", name,
-                          extra={"event_id": "discovery.recovered"})  # fmt: skip
+        announce(outcome, target, done, self._timings.discovery_retry_max_s, self.device_fault)
+        if done.status == OK:
             outcome.failures, outcome.succeeded = 0, True
             self.completed += 1
-        elif status == FAILED:
+        elif done.status == FAILED:
             outcome.failures += 1
             self.failed += 1
-            if outcome.failures == 1:
-                _LOG.warning("discovery of %s got no result: %s; retrying with backoff up to "
-                             "%g s", name, why, self._timings.discovery_retry_max_s,
-                             extra={"event_id": "discovery.no_result"})  # fmt: skip
         if (current := self._targets.get(device_id)) is not None:  # a re-plan may have changed it
             self._due[device_id] = self._schedule(current, target.device.polled_as)
 

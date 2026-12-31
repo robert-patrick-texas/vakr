@@ -23,7 +23,7 @@ from tests.simulators.snmp.iosxe_dataset import router
 from tests.simulators.snmp.simlab import FAST, lab
 from tests.unit.app.collector.col_fakes import make_device, make_target
 from vakr.app.collector.discovery import DiscoveryRunner
-from vakr.app.collector.discovery_attempt import FAILED, OK
+from vakr.app.collector.discovery_attempt import FAILED, OK, Attempt
 from vakr.app.collector.discovery_due import (
     clamp_discovery_interval,
     discoverable,
@@ -400,7 +400,7 @@ def test_disc002_a_reload_moves_each_device_to_its_new_interval(walked: bool) ->
     runner.config = every("30d")
     runner.replan(targets)
     if walked:
-        runner._settle(targets[0], OK, "")
+        runner._settle(targets[0], Attempt(OK))
     far, kept = runner.due_in(device.id), runner.due_in(own.id)
     assert far is not None
     assert far > 7200
@@ -429,7 +429,7 @@ def test_disc002_a_reload_keeps_the_next_try_of_a_failing_device() -> None:
     runner, device = _planned_runner()
     target = make_target(device)
     for _ in range(9):
-        runner._settle(target, FAILED, "no answer")
+        runner._settle(target, Attempt(FAILED, "no answer"))
     clock = cast("ManualClock", runner._clock)
     clock.advance(timedelta(seconds=3000))  # most of the hour between two tries is over
     left = runner.due_in(device.id)
@@ -486,9 +486,11 @@ def test_e46_a_walk_of_the_old_address_that_ends_late_keeps_the_new_one_soon() -
     runner, device = _planned_runner()
     new = replace(device, hid=UUID(int=7))
     runner.replan([make_target(new)])
-    runner._settle(make_target(device), OK, "")  # the walk of the old one ends after the re-plan
+    runner._settle(
+        make_target(device), Attempt(OK)
+    )  # the walk of the old one ends after the re-plan
     left = runner.due_in(device.id)
     assert left is not None
     assert 0 <= left < spread
-    runner._settle(make_target(new), OK, "")  # the walk of the new one
+    runner._settle(make_target(new), Attempt(OK))  # the walk of the new one
     assert runner.due_in(device.id) == DAY

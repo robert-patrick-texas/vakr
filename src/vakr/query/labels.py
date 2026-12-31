@@ -98,7 +98,7 @@ QUALITY_WORDS: dict[Quality, str] = {
     Quality.UPTIME_AHEAD: "sysUpTime ran ahead of the clock",
     Quality.CLOCK_UNSYNCED: "collector clock not synchronised",
     Quality.MAINTENANCE: "collected during maintenance",
-    Quality.REQUEST_SIZE_REDUCED: "SNMP requests were made smaller after tooBig",
+    Quality.REQUEST_SIZE_REDUCED: "SNMP requests made smaller: an answer was too large, or lost",
     Quality.RETRIED: "SNMP needed retries",
     Quality.BASELINE_ELAPSED_INVALID: "sample time did not advance",
     Quality.PING: "Ping state: ICMP only; SNMP not polled",

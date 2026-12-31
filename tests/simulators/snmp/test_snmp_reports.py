@@ -20,15 +20,18 @@ from pathlib import Path
 
 import pytest
 
+from tests.simulators.snmp.iosxe_dataset import IP_ADDRESS_ENTRY, device_records, router
 from tests.simulators.snmp.simkit import fake_community
 from tests.simulators.snmp.simlab import threaded_agent
+from tests.simulators.snmp.snmprec import Record
 from tests.unit.credentials.credentials_testkit import Install, v2c_table
 from vakr.cli.main import main
 from vakr.cli.snmp_poll_report import poll_report, rate_text
-from vakr.cli.snmp_report import discovery_report, speed_text, uptime_text
+from vakr.cli.snmp_report import discovery_report, effort_text, speed_text, uptime_text
 from vakr.collectors.snmp import CapabilityChange, InterfaceSample, SnmpPollResult
 from vakr.collectors.snmp.stage1 import InterfaceStatus, Stage1Result
 from vakr.collectors.snmp.stage2 import Stage2Result
+from vakr.discovery.mib import IFX_COLUMNS
 from vakr.discovery.model import (
     DiscoveredInterface,
     DiscoveryResult,
@@ -120,6 +123,67 @@ def test_discovery_report_explains_gaps() -> None:
     assert "1 request, 1 answered, 0 timed out, 0 retries" in text
     clean = "\n".join(discovery_report(discovery(complete=True), "net", SnmpVersion.V2C))
     assert "did not arrive" not in clean
+
+
+def test_a_smaller_request_is_put_down_to_its_real_causes() -> None:
+    """18.3, E.75: a lost answer reduces a request too, so "after tooBig" was not always true.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    text = effort_text(SnmpStats(5, 3, 2, 1, 1, 0.5))
+    assert text.endswith("request size reduced 1 time, after an answer was too large or lost")
+    assert "reduced" not in effort_text(SnmpStats(5, 5))
+
+
+@pytest.mark.parametrize(("fault", "code"), [("prefix", 0), ("contact", 0), ("path", 1)])
+def test_disc_008_discover_exits_1_only_when_a_table_was_cut_short(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+    fault: str, code: int,
+) -> None:  # fmt: skip
+    """DISC-008, E.75: an address without a known prefix is normal, and ended with 1 before.
+
+    Args:
+        tmp_path: The relocated install.
+        monkeypatch: Sets ``VAKR_ROOT``.
+        capsys: Output capture.
+        fault: ``prefix``: an address has no known prefix; ``contact``: the agent has no
+            ``sysContact``; ``path``: the path loses the answers of the port descriptions.
+        code: The exit status expected.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    records = {r.oid: r for r in device_records(router(1))}
+    if fault == "contact":
+        del records[1, 3, 6, 1, 2, 1, 1, 4, 0]
+    for oid in list(records):
+        if fault == "prefix" and oid[: len(IP_ADDRESS_ENTRY) + 1] == (*IP_ADDRESS_ENTRY, 5):
+            records[oid] = Record(oid, "6", "0.0")  # zeroDotZero: the agent knows no prefix
+        if fault == "path" and oid[:-1] == IFX_COLUMNS["ifAlias"]:
+            records[oid] = Record(oid, "4", "x" * 255)
+    community = fake_community()
+    monkeypatch.setenv("VAKR_ROOT", str(tmp_path))
+    Install.under(tmp_path).write(v2c_table("one", community))
+    with threaded_agent({community: list(records.values())}, 700) as port:
+        status = main(["snmp", "discover", "127.0.0.1", "--port", str(port), "--credential", "one",
+                       "--timeout", "1", "--retries", "0", "--dev"])  # fmt: skip
+    out = capsys.readouterr().out
+    assert status == code, out
+    assert ("Some data did not arrive" in out) is (code == 1)
+    assert ("Interfaces with missing fields" in out) is (fault != "contact")
+    if fault == "prefix":  # shown as a host address, as snmp.md says, and the port is named
+        assert re.search(r"198\.51\.100\.101/32\b", out)
+        assert re.search(r"missing fields: .*\b2 \(address_prefix\)", out)
 
 
 @pytest.mark.parametrize(

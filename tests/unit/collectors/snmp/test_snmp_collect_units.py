@@ -70,14 +70,17 @@ def test_plan_entries_validate_and_learn_capabilities() -> None:
             CapabilityChange(1, "hc_octets", False),
             CapabilityChange(2, "hc_packets", False),
             CapabilityChange(2, "discontinuity", False),
+            CapabilityChange(2, "counters", False),
             CapabilityChange(9, "hc_octets", False),
         ]
     )
     one, two = learned.interfaces
     assert one.family is CounterFamily.LEGACY32
-    assert (two.hc_packets, two.discontinuity) == (False, False)
+    assert (two.hc_packets, two.discontinuity, two.counters) == (False, False, False)
+    assert one.counters
     reset = learned.reprobe().interfaces
     assert all(e.family is CounterFamily.HC64 and e.hc_packets and e.discontinuity for e in reset)
+    assert all(e.counters for e in reset)
     assert reprobe_due(AT, AT + timedelta(days=7), timedelta(days=7))
     assert not reprobe_due(AT, AT + timedelta(days=6), timedelta(days=7))
 

@@ -83,10 +83,13 @@ class Outcome:
     Attributes:
         failures: Consecutive failed discoveries; 0 after a success.
         succeeded: True once a discovery of the device succeeded.
+        incomplete: The tables and columns that the last answered discovery did not
+            read to their end, as the log named them; empty when it read all (E.75).
     """
 
     failures: int = 0
     succeeded: bool = False
+    incomplete: str = ""
 
 
 def discoverable(target: PollTarget) -> bool:

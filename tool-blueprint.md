@@ -6982,10 +6982,60 @@ So the MTU does not explain a missed poll of the counters. It explains a discove
 
 1. **One setting for the path** (SNMP-017). `snmp.mtu` is the largest IP packet that a request or an answer should need. Each collector has its own, and a change takes effect with a reload. It holds for all devices of the collector: the smallest MTU of its paths is the right value. A setting for each device is not built.
 2. **A request asks for what should fit.** The session starts with the numbers that fit, or `snmp.max_varbinds` if that is less. A GET of texts, such as the system group, takes 13. The caller says that values may be texts, because the adapter knows no MIB.
-3. **A walk measures its rows.** The first request of a column assumes texts of 64 octets. The next ones go by the largest row that arrived. A number counts at its largest, and a text never counts below 64 octets, because the next one may be longer.
-4. **A lost answer costs one smaller try, also for a walk.** Before, only a GET had one. The agent must have answered in the session. The walk then goes on with the 4 rows that fit at 255 octets, and the poll or the discovery has the flag `REQUEST_SIZE_REDUCED`. A column of numbers goes back to full requests after that try, because numbers fit. A column that never answers costs two more attempts than before. A device that goes silent in the middle of a discovery took 6 timeouts in the test before, and takes 14 now, about 28 s.
+3. **A walk measures its rows.** The first request of a column assumes texts of 64 octets. The next ones go by the largest row that arrived. A number counts at its largest, and a text never counts below 64 octets, because the next one may be longer. In a table of addresses each row counts as one of the longest IPv6 address (E.75 #1).
+4. **A lost answer costs one smaller try, also for a walk.** Before, only a GET had one. The agent must have answered in the session. The walk then goes on with the 4 rows that fit at 255 octets, and the poll or the discovery has the flag `REQUEST_SIZE_REDUCED`. A column of numbers goes back to full requests after that try, because numbers fit. A column of texts or of OIDs stays at the 4 rows (E.75 #1). A column that never answers costs two more attempts than before. A device that goes silent in the middle of a discovery took 6 timeouts in the test before, and takes 14 now, about 28 s.
 5. **SNMPv3 states the limit** (RFC 3412). `msgMaxSize` in each request is the largest message of the path. An agent must not answer with more: it cuts a GETBULK answer there, and answers `tooBig` to a GET. After a `tooBig`, a GET or a walk of texts first goes on with the rows that fit at 255 octets, and the session keeps its size for numbers. The size halves only after that, until the next request is smaller.
 6. **The field kit walks again with 3 rows a request** when a walk times out and the device had answered (FIELD-002). It keeps the walk with more output, and the manifest says so (`walked_again`).
 7. **A Catalyst 9300 names its stack ports `StackSub-St<switch>-<port>`** (changes E.46 #12 and #65). On two real stacks the number after `St` was the switch, and the neighbours that the ports report agreed. vakr now lists such a port under its switch.
 
 **Not covered.** The estimate can be too low for a text above 64 octets, which then costs one timeout for each walk. TCP, such as the link between two positions, finds its own packet size. The limits were tested with captures and a simulated path, not on an IPsec link.
+
+### E.75 Address tables on a small MTU, ports without counters, and incomplete discoveries
+
+The owner, 2026-12-30 and 31: "yes to all three" on where an incomplete discovery shows, and "yes, add the status fix to the plan" on the exit status of `vakr snmp discover`. The numbers are from captures of eleven real devices: four Catalyst 9300 switches, six IOS XE routers and a Nexus 7718. Nothing here adds a configuration key or a migration.
+
+| Setting or bound | Value | Why |
+|---|---|---|
+| Index of an address row (`ADDRESS_INDEX`) | 42 bytes | The type, the length, and 20 octets of an IPv6 address with a zone, at 2 bytes an octet |
+| OID as the value of such a row (`ADDRESS_POINTER`) | 58 bytes | A row of `ipAddressPrefixTable`: its column, a large `ifIndex`, and an index as long |
+| Rows of `ipAddressTable` a request, at 1400 bytes | 16 numbers, or 9 prefixes | What fits by the two sizes above; it was up to 25 |
+| Polls that must find no counter at all before vakr stops asking | 2 in a row | One such poll can be a port that was made again between the two stages (#4) |
+| Time until vakr asks such a port again | `snmp.capability_reprobe_interval`, 7 days | As for every learned capability (E.9) |
+
+**Item 1: the address table.** E.74 went by the rows that had arrived. In `ipAddressTable` the IPv4 rows come first and are short, so the walk asked for 25 rows, and the IPv6 rows behind them did not fit.
+
+| On a path of 1400 bytes, the eleven captures | Before E.74 | E.74 alone | Now |
+|---|---|---|---|
+| Devices whose discovery is incomplete | 6 | 1 (C8300-1N1S-4T2X) | none |
+| Timeouts of a discovery, over all eleven | not counted | 8 | 2 (the Nexus, long port descriptions) |
+
+On a path of 1280 bytes, with `snmp.mtu` at 1280, all eleven are complete too, with no timeout. A discovery of a router takes up to 6 more requests, and none of a switch more.
+
+1. **A row of an address table counts as the longest address** (SNMP-017, DISC-006; corrects E.74 #3 and #4). A row whose index has more than one arc counts with 16 octets and a zone from the first row on, and an OID that is its value counts as long. After a lost answer, a column of OIDs stays at 4 rows a request, as a column of texts does. Before, it went back to 25 rows, and lost the next answer for good.
+   - The first request of a column still asks for 13 rows, because vakr has seen none. Thirteen IPv6 rows of usual addresses fit. If they do not, the smaller try of E.74 #4 reads them.
+2. **`vakr snmp discover` gives the true cause of a smaller request** (18.3). It said "after tooBig" also when an answer was lost. It now says "after an answer was too large or lost", and so does the text of the flag `REQUEST_SIZE_REDUCED`.
+
+**Item 2: ports without counters** (SNMP-010, DISC-009). The `VLAN-*` (ifType 135) and `StackSub-St*` (ifType 53) ports of a Catalyst 9300 are up and answer no counter, in 64 or in 32 bits. vakr knew each missing capability but not "none at all", so it asked for the 32-bit counters at every poll.
+
+| Switch | Up ports | Of them with no counters | Requests a poll, before | Now |
+|---|---|---|---|---|
+| Stack of 2, C9300-48UXM | 101 | 26 | 63 | 50 |
+| Stack of 3, C9300-48S | 132 | 119 | 88 | 29 |
+| C9300-48U | 91 | 87 | 57 | 13 |
+| C9300X-24HX | 29 | 16 | 20 | 12 |
+
+The other seven devices have no such port, and their polls do not change.
+
+3. **A new capability `counters`.** vakr learns that it is missing when every 32-bit counter it asked for was answered "no such object" or "no such instance". `ifCounterDiscontinuityTime` is not one of them: it counts nothing, and the switches do give it for these ports. A lost or partial answer teaches nothing, and a port with one counter is still asked. Stage 1 reads the port's status as before.
+   - **The sample stays the same.** Stage 2 records it without a request: no values, the same missing fields and the same flags. So the pages still say "counter not reported", and the reports of coverage keep their causes. Only the discontinuity time is no longer in the stored sample. It says whether two counters can be compared, and there are none. So a sample without any counter is never called a reset (`pair_flags`). This also holds for a poll whose counter answers were all lost: it had the flag `BASELINE_DISCONTINUITY`, and the page said "interface counters were reset" for a lost answer.
+   - A device whose ports all lack counters needs no request in Stage 2. Its poll ends well, and is not called unanswered.
+4. **Two polls in a row must agree.** A port that is deleted and made again between Stage 1 and Stage 2 has no counters for one poll. If one poll were enough, a real port would then have no data for 7 days. The collector keeps this in memory: after a start, the first two polls ask for everything.
+
+**Item 3: an incomplete discovery** (DISC-008, OBS-002). Only a discovery that a person started said "partial". The daily one kept the old values and wrote nothing, so new ports and new descriptions were missed in silence.
+
+5. **Incomplete has one meaning:** a table was not read to its end, so its state is `partial` or `failed` (`DiscoveryResult.incomplete_tables`). The daily discovery, the result of a manual one, and the exit status of `vakr snmp discover` all go by it. `absent` and `skipped` are normal. So is a value that the device says it does not have, such as `sysContact` or the prefix of an address: `DiscoveryResult.complete` is false on ten of the eleven healthy devices for that reason. The system group was `partial` when a value was missing; it is now `complete`, and the value is listed as missing.
+6. **Two log lines:** `discovery.incomplete` (a warning, with the device, the tables and columns, and the reason) when it starts or when other columns are cut, and `discovery.complete_again` when it ends. A discovery with no result in between changes neither. After a restart of the collector the first line can come again.
+7. **One row on the Health page,** in the recent problems: "discovery incomplete (ifXTable)". Each incomplete discovery renews it, and it goes 24 hours after the last one. `vakr check health` does not warn, because a device's own trouble never makes the collector unhealthy (E.44). A device in maintenance gets no row, as for a dropped sample. A discovery that the collector's own socket or credential stopped gets none either (invariant 2); its polls report that.
+8. **The exit status of `vakr snmp discover`** is 1 only when a table was incomplete. It was 1 on ten of the eleven healthy devices. The note "Some data did not arrive" follows the same rule. The line that names interfaces with missing fields stays. `vakr snmp poll` keeps its own rule for counters, so it still ends with 1 on a switch that has ports without counters.
+
+**Not covered.** The captures hold pseudonyms, and a pseudonym can be shorter or longer than the real text, so the sizes are near and not exact. A port that lacks its counters for two polls and more, and stays up, is not asked again until the re-probe, a changed discovery or a restart.

@@ -172,13 +172,14 @@ def stage2_status(found: Stage2Result) -> StepStatus:
         found: The Stage 2 result.
 
     Returns:
-        StepStatus: ``NO_RESPONSE`` without any answer, ``PARTIAL`` with
-        unanswered requests, else ``OK``.
+        StepStatus: ``NO_RESPONSE`` when nothing it asked for was answered,
+        ``PARTIAL`` with unanswered requests, else ``OK``: also when no
+        interface has a counter to ask for (E.75).
 
     Raises:
         None
     """
-    if found.stats.responses == 0:
+    if found.stats.requests and not found.stats.responses:
         return StepStatus.NO_RESPONSE
     if found.quality & Quality.PARTIAL_RESPONSE:
         return StepStatus.PARTIAL

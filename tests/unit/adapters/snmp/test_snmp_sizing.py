@@ -36,6 +36,11 @@ ALIAS = (1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 18, 2**31 - 1)
 HC_IN = (1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 6, 2**31 - 1)
 IPV6_ROW = (1, 3, 6, 1, 2, 1, 4, 34, 1, 5, 2, 16, *([254] * 16))
 PREFIX = (1, 3, 6, 1, 2, 1, 4, 32, 1, 5, 9, 2, 16, *([254] * 16), 64)
+ADDRESS = (1, 3, 6, 1, 2, 1, 4, 34, 1, 5)
+IPV4_ROW = (*ADDRESS, 1, 4, 192, 0, 2, 1)
+IPV4_PREFIX = (1, 3, 6, 1, 2, 1, 4, 32, 1, 5, 9, 1, 4, 192, 0, 2, 0, 24)
+ZONED_ROW = (*ADDRESS, 4, 20, *([254] * 20))  # an IPv6 address with a zone
+ZONED_PREFIX = (1, 3, 6, 1, 2, 1, 4, 32, 1, 5, 2**31 - 1, 4, 20, *([254] * 20), 128)
 
 
 def encoded(oid: Oid, value: Any) -> int:
@@ -59,11 +64,28 @@ def encoded(oid: Oid, value: Any) -> int:
     return len(encoder.encode(pdu)) - nine
 
 
+def column_of(oid: Oid) -> Oid:
+    """Return the column of a row used here: an address table has its own index.
+
+    Args:
+        oid: The row's OID.
+
+    Returns:
+        Oid: The column.
+
+    Raises:
+        None
+    """
+    return ADDRESS if oid[: len(ADDRESS)] == ADDRESS else oid[:-1]
+
+
 @pytest.mark.parametrize(("oid", "kind", "value", "wire"), [
     (HC_IN, ValueKind.COUNTER64, 2**64 - 1, rfc1902.Counter64(2**64 - 1)),
     (HC_IN, ValueKind.COUNTER64, 0, rfc1902.Counter64(0)),
     (IPV6_ROW, ValueKind.INTEGER, 1, rfc1902.Integer32(1)),
     (IPV6_ROW, ValueKind.OBJECT_ID, PREFIX, rfc1902.ObjectIdentifier(PREFIX)),
+    (ZONED_ROW, ValueKind.INTEGER, 1, rfc1902.Integer32(1)),
+    (ZONED_ROW, ValueKind.OBJECT_ID, ZONED_PREFIX, rfc1902.ObjectIdentifier(ZONED_PREFIX)),
     (ALIAS, ValueKind.OCTET_STRING, b"x" * 64, rfc1902.OctetString("x" * 64)),
     (ALIAS, ValueKind.OCTET_STRING, b"x" * 255, rfc1902.OctetString("x" * 255)),
     (ALIAS, ValueKind.OCTET_STRING, b"x" * 1024, rfc1902.OctetString("x" * 1024)),
@@ -85,10 +107,31 @@ def test_snmp_017_the_estimate_is_never_below_the_encoding(
     Raises:
         None
     """
-    real, estimate = encoded(oid, wire), row_bytes(VarBind(oid, kind, value))
+    real, estimate = encoded(oid, wire), row_bytes(VarBind(oid, kind, value), column_of(oid))
     assert real <= estimate
-    if value != 0:  # a small counter is counted at its largest
+    if value != 0 and oid is not IPV6_ROW:  # a number, or an address, counts at its largest
         assert estimate - real <= 12
+
+
+def test_snmp_017_an_ipv4_row_counts_as_the_longest_address_of_its_table() -> None:
+    """SNMP-017, E.75: IPv4 rows come first and are short; the IPv6 rows behind them must fit.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    number = row_bytes(VarBind(IPV4_ROW, ValueKind.INTEGER, 1), ADDRESS)
+    pointer = row_bytes(VarBind(IPV4_ROW, ValueKind.OBJECT_ID, IPV4_PREFIX), ADDRESS)
+    assert number >= encoded(ZONED_ROW, rfc1902.Integer32(2**31 - 1))
+    assert pointer >= encoded(ZONED_ROW, rfc1902.ObjectIdentifier(ZONED_PREFIX))
+    assert (fit(1372, number), fit(1372, pointer)) == (16, 9)
+    alone = row_bytes(VarBind(HC_IN, ValueKind.COUNTER64, 1), HC_IN[:-1])
+    assert alone < NUMBER_ROW + 5  # a table with one arc of index is no table of addresses
 
 
 def test_snmp_017_the_assumed_rows_hold_what_they_say() -> None:
@@ -278,11 +321,18 @@ def test_snmp_017_too_big_ends_at_the_rows_that_fit_and_loses_nothing(
     assert engine.max_varbinds == start
 
 
-def test_snmp_017_one_chance_loss_does_not_slow_a_column_of_numbers() -> None:
-    """E.74: after the smaller try, a column of numbers goes on with full requests.
+@pytest.mark.parametrize(("kind", "value", "after"), [
+    (ValueKind.COUNTER64, 7, [25, 25, 25]), (ValueKind.OBJECT_ID, (1, 3, 6, 1), [4] * 19),
+])  # fmt: skip
+def test_snmp_017_after_a_lost_answer_only_numbers_go_back_to_full_requests(
+    kind: ValueKind, value: Any, after: list[int]
+) -> None:
+    """E.74, E.75: numbers go on in full after the smaller try, and OIDs stay at 4 rows.
 
     Args:
-        None
+        kind: The column's kind.
+        value: Each row's value.
+        after: The rows asked for after the smaller try.
 
     Returns:
         None
@@ -308,7 +358,7 @@ def test_snmp_017_one_chance_loss_does_not_slow_a_column_of_numbers() -> None:
         if len(sent) in (2, 3):
             return None
         first = pdu.oids[0][len(COLUMN)] + 1 if len(pdu.oids[0]) > len(COLUMN) else 1
-        rows = tuple(VarBind((*COLUMN, i), ValueKind.COUNTER64, i) if i <= 90
+        rows = tuple(VarBind((*COLUMN, i), kind, value) if i <= 90
                      else VarBind((*COLUMN, i), ValueKind.END_OF_MIB_VIEW)
                      for i in range(first, first + pdu.max_repetitions))  # fmt: skip
         return Reply(0, 0, rows)
@@ -317,7 +367,7 @@ def test_snmp_017_one_chance_loss_does_not_slow_a_column_of_numbers() -> None:
                            "agent")  # fmt: skip
     walked = asyncio.run(walking.walk(engine, COLUMN))
     assert (walked.complete, len(walked.varbinds)) == (True, 90)
-    assert sent == [13, 25, 25, 4, 25, 25, 25]
+    assert sent[3:] == [4, *after]
 
 
 @pytest.mark.parametrize(("lost", "after"), [(None, 15), (Reply(1, 0, ()), 5)])

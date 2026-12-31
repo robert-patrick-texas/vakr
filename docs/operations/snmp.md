@@ -52,6 +52,7 @@ Things worth knowing on IOS XE:
 - **10 Gb/s and faster ports report `ifSpeed` 4294967295**, the 32-bit maximum. vakr uses `ifHighSpeed` (in Mb/s) for those, and `ifSpeed` only below 20 Mb/s, where it is more precise.
 - **Catalyst SVIs (`VlanN`) all report the chassis MAC.** A MAC address is evidence about an interface, not proof of which one it is.
 - **`ifCounterDiscontinuityTime`** is missing on many interfaces and releases. vakr notices, stops asking for it, and checks again after `snmp.capability_reprobe_interval` (7 days). The same applies to interfaces without 64-bit (HC) counters, which then fall back to 32-bit counters.
+- **Some ports have a status and no counters at all,** such as the `VLAN-*` and `StackSub-St*` ports of a Catalyst 9300. After two polls that found none, vakr stops asking for their counters, and checks again after the same 7 days. Their values stay "not reported". A restart of the collector, or a discovery that changes the device's ports, starts this again.
 - **Addresses** come from `ipAddressTable` (IPv4 and IPv6). If a device lists no IPv4 addresses there, vakr falls back to the older IPv4-only `ipAddrTable`.
 - **Control-plane policing** can rate-limit SNMP the way it rate-limits ICMP. vakr's one-request-at-a-time, 30-value limit keeps a poll of a 48-port switch to about 18 small requests.
 - **An `snmp-server view`** that excludes IF-MIB or IP-MIB makes those tables look absent. `vakr snmp discover` shows each table's status, so you can see which one.
@@ -96,8 +97,8 @@ IFINDEX  NAME                  TYPE  ADMIN  OPER  SPEED   COUNTERS   DESCRIPTION
 
 | Exit status | Meaning |
 |---|---|
-| 0 | The device answered everything |
-| 1 | The device answered, but some data did not arrive (shown as `?`) |
+| 0 | The device answered, and every table was read whole. A value that the device does not have is shown as `?`. An address whose prefix the device does not give is shown with /32 or /128, and the line "Interfaces with missing fields" names the first five such interfaces |
+| 1 | The device answered, but a table was cut short; or a poll lacked counters, as it does for a port that has none |
 | 2 | Usage error or invalid target (for example a multicast address) |
 | 4 | No usable SNMP answer from the device |
 | 5 | A collector problem: the credential, DNS, or the collector's own socket |
@@ -139,6 +140,7 @@ An IPsec tunnel leaves less room in a packet, and many tunnels and firewalls dro
 - **A change needs no restart:** run `vakr config edit`, or edit the file and reload vakr.
 - **With SNMPv3,** vakr also tells the device its limit, and the device must keep to it.
 - **With SNMPv2c,** the device decides, so vakr estimates. A port description of more than 64 characters can still be lost once. vakr then asks for 4 rows at a time.
+- **A discovery that stays incomplete** has a line in the collector's log (`discovery.incomplete`) and a row on the Health page. `vakr snmp discover` shows which table was cut, and ends with status 1.
 
 ## What vakr reads (OID catalog)
 

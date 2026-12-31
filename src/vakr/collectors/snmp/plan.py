@@ -3,8 +3,9 @@
 A ``PollPlan`` lists the known interfaces by their current ``ifIndex``
 (SNMP-004: no minute-level walks), whether each needs a current status
 check (SNMP-005), whether policy wants its counters, and the capabilities
-learned so far: which counter family to read and whether
-``ifCounterDiscontinuityTime`` exists (SNMP-010). Stage 2 reports newly
+learned so far: which counter family to read, whether
+``ifCounterDiscontinuityTime`` exists, and whether the interface has any
+counter at all (SNMP-010, E.75). Stage 2 reports newly
 learned capabilities as ``CapabilityChange`` values; ``with_changes`` folds
 them in, so an unsupported OID is not requested again every cycle, and
 ``reprobe`` forgets them on the configured interval (DISC-009, E.9).
@@ -33,7 +34,8 @@ from vakr.domain.enums import CounterFamily
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import InterfaceId
 
-CAPABILITIES = ("hc_octets", "hc_packets", "discontinuity", "in_discards", "out_discards")
+CAPABILITIES = ("hc_octets", "hc_packets", "discontinuity", "in_discards", "out_discards",
+                "counters")  # fmt: skip
 """Capability names a ``CapabilityChange`` may carry."""
 
 
@@ -66,6 +68,8 @@ class InterfacePlan:
         discontinuity: Request ``ifCounterDiscontinuityTime`` (SNMP-009).
         in_discards: Request ``ifInDiscards`` (E.57).
         out_discards: Request ``ifOutDiscards``.
+        counters: Request any counter: False for an interface that has none, such as a
+            VLAN subinterface of a Catalyst 9300 (E.75).
     """
 
     if_index: int
@@ -77,6 +81,7 @@ class InterfacePlan:
     discontinuity: bool = True
     in_discards: bool = True
     out_discards: bool = True
+    counters: bool = True
 
     def __post_init__(self) -> None:
         """Validate the plan entry.
@@ -119,6 +124,8 @@ class InterfacePlan:
             return replace(self, in_discards=change.supported)
         if change.capability == "out_discards":
             return replace(self, out_discards=change.supported)
+        if change.capability == "counters":
+            return replace(self, counters=change.supported)
         return replace(self, discontinuity=change.supported)
 
 
@@ -173,7 +180,7 @@ class PollPlan:
             None
 
         Returns:
-            PollPlan: Every interface back to HC, HC packets, discontinuity, and drops.
+            PollPlan: Every interface back to HC, with every counter asked for.
 
         Raises:
             None
@@ -187,6 +194,7 @@ class PollPlan:
                     discontinuity=True,
                     in_discards=True,
                     out_discards=True,
+                    counters=True,
                 )
                 for e in self.interfaces
             )

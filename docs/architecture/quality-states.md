@@ -114,7 +114,7 @@ A rate is the difference between two cumulative counters divided by the actual t
 | `BASELINE_ELAPSED_INVALID` | gap | Two samples with the same or reversed timestamps. |
 | `BASELINE_GAP` | gap | More time than the maximum gap passed between samples (see below). |
 | `BASELINE_UPTIME_RESET` | gap | The management agent restarted, or uptime continuity was inconsistent or unknown. |
-| `BASELINE_DISCONTINUITY` | gap | `ifCounterDiscontinuityTime` changed, appeared, or disappeared: the agent says its counters jumped. |
+| `BASELINE_DISCONTINUITY` | gap | `ifCounterDiscontinuityTime` changed, appeared, or disappeared: the agent says its counters jumped. A sample without any counter never has this flag. |
 | `BASELINE_WIDTH_CHANGE` | gap | The counters switched between 64-bit (HC) and 32-bit. Rates resume on the next interval. |
 | `BASELINE_DECREASE` | gap | A counter went down with no reset evidence and no plausible wrap. |
 | `BASELINE_IDENTITY_UNRESOLVED` | gap | The interface's persistent identity is ambiguous or awaiting review, so the two samples may not be the same port. |
@@ -207,7 +207,7 @@ Flags are combinable and stored as one integer per observation. Bit positions ar
 | 18 | `UPTIME_AHEAD` | Uptime further ahead than the wall clock allows. |
 | 19 | `CLOCK_UNSYNCED` | Collector clock trouble, such as time going backwards. |
 | 20 | `MAINTENANCE` | Collected while the device was in maintenance. The poll's record, its ping result and its status records carry it, and so do the 15-minute rollups of the ping results (E.56). |
-| 21 | `REQUEST_SIZE_REDUCED` | SNMP requests were made smaller after a tooBig error (SNMP-017). |
+| 21 | `REQUEST_SIZE_REDUCED` | SNMP requests made smaller: an answer was too large, or lost (SNMP-017). |
 | 22 | `RETRIED` | More than one SNMP attempt was needed (SNMP-018). |
 | 23 | `BASELINE_ELAPSED_INVALID` | No rate: identical or reversed timestamps. |
 | 24 | `PING` | Polled while the device was in the Ping state: ICMP only, SNMP missing by intent (E.44). |

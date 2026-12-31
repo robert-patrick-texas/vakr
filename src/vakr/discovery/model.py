@@ -220,9 +220,28 @@ class DiscoveryResult:
         Raises:
             None
         """
-        return all(s.status.usable for s in self.subtables) and not self.quality & (
+        return not self.incomplete_tables and not self.quality & (
             Quality.PARTIAL_RESPONSE | Quality.MISSING_FIELDS
         )
+
+    @property
+    def incomplete_tables(self) -> tuple[SubtableResult, ...]:
+        """The tables that were not read to their end (DISC-008, E.75).
+
+        This, and not ``complete``, says whether a discovery was cut short: an
+        address without a known prefix makes ``complete`` false on most healthy
+        devices. ``quality`` has ``PARTIAL_RESPONSE`` exactly when there is one.
+
+        Args:
+            None
+
+        Returns:
+            tuple[SubtableResult, ...]: The partial and the failed ones, in order.
+
+        Raises:
+            None
+        """
+        return tuple(s for s in self.subtables if not s.status.usable)
 
     @property
     def addresses_complete(self) -> bool:

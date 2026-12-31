@@ -5,7 +5,10 @@ device so a poll never waits for the metadata database. The copy also
 carries what polling learns between discoveries: a capability the agent
 turned out not to have (``CapabilityChange``) is folded in, so an
 unsupported OID is not asked for every minute, and is forgotten again after
-``snmp.capability_reprobe_interval`` (E.9: 7 days).
+``snmp.capability_reprobe_interval`` (E.9: 7 days). That an interface has no
+counter at all counts only after two polls in a row said so (E.75): a port that
+is made again between Stage 1 and Stage 2 looks the same once, and must not go
+without data for a week.
 
 A device without a plan is polled with an empty plan, which still reads
 ``sysUpTime.0`` (SNMP reachability and uptime continuity), until discovery
@@ -46,12 +49,14 @@ class DevicePlan:
         current: ``base`` plus capabilities learned since ``learned_at``.
         learned_at: When the learned capabilities started accumulating (UTC).
         capacity: Capacity inputs by interface, for RATE-008/009.
+        bare: ifIndexes that had no counter at all in the last poll.
     """
 
     base: PollPlan
     current: PollPlan
     learned_at: datetime
     capacity: Mapping[InterfaceId, CapacityInputs] = field(default_factory=dict)
+    bare: frozenset[int] = frozenset()
 
 
 class PlanBook:
@@ -170,7 +175,7 @@ class PlanBook:
             self._plans[device_id] = replace(entry, capacity=dict(capacity))
 
     def learn(self, device_id: DeviceId, changes: Iterable[CapabilityChange]) -> None:
-        """Fold capabilities learned by a poll into the working plan (SNMP-010).
+        """Fold capabilities learned by a poll into the working plan (SNMP-010, E.75).
 
         Args:
             device_id: The device.
@@ -183,8 +188,13 @@ class PlanBook:
             None
         """
         entry, found = self._plans.get(device_id), tuple(changes)
-        if entry is not None and found:
-            self._plans[device_id] = replace(entry, current=entry.current.with_changes(found))
+        if entry is None:
+            return
+        bare = frozenset(c.if_index for c in found if c.capability == "counters")
+        sure = [c for c in found if c.capability != "counters" or c.if_index in entry.bare]
+        if sure or bare != entry.bare:
+            current = entry.current.with_changes(sure)
+            self._plans[device_id] = replace(entry, current=current, bare=bare)
 
     def reprobe_expired(self, now: datetime, interval: timedelta) -> int:
         """Forget learned limitations older than the re-probe interval (DISC-009).

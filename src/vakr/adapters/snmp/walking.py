@@ -12,7 +12,7 @@ Each request asks for no more rows than should fit in one packet of the path
 (E.74): the first assumes texts of 64 octets, and the next ones go by the
 largest row so far. When an answer is ``tooBig``, or lost from an agent that
 *has* answered in this session, the walk goes on once with the few rows that
-fit at their longest. It stays there only for a column of texts.
+fit at their longest. It stays there only for a column of texts or of OIDs (E.75).
 
 Dependencies:
     vakr.adapters.snmp.engine: Sends each request with retries.
@@ -32,7 +32,7 @@ Example:
 from vakr.adapters.snmp import messages
 from vakr.adapters.snmp.engine import RequestEngine
 from vakr.adapters.snmp.pdu import Pdu, PduError, PduKind, Reply
-from vakr.adapters.snmp.sizing import LONG_ROW, TEXT_ROW, row_bytes
+from vakr.adapters.snmp.sizing import LENGTHY, LONG_ROW, TEXT_ROW, row_bytes
 from vakr.ports.snmp import (
     EXCEPTION_KINDS,
     Oid,
@@ -89,8 +89,9 @@ async def walk(engine: RequestEngine, root: Oid) -> WalkResult:
             error = None if end == END else _stop_error(engine, end)
             return _walked(engine, root, rows, error, before)
         cursor = rows[-1].oid
-        largest = max(largest, *map(row_bytes, reply.varbinds))
-        row = max(LONG_ROW, largest) if tried and largest >= TEXT_ROW else largest
+        largest = max(largest, *(row_bytes(vb, root) for vb in reply.varbinds))
+        lengthy = any(vb.kind in LENGTHY for vb in reply.varbinds)
+        row = max(LONG_ROW, largest) if tried and lengthy else largest
 
 
 def _reply_error(engine: RequestEngine, reply: Reply | None, reps: int) -> SnmpError:

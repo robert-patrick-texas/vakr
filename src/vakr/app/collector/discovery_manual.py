@@ -145,13 +145,12 @@ class ManualDiscoveryRunner(DiscoveryRunner):
                 hook = self._manual.pop(device_id)
                 self._spawn(hook(Attempt(GONE, "the device is no longer discovered here")))
 
-    def _settle(self, target: PollTarget, status: str, why: str) -> None:
+    def _settle(self, target: PollTarget, done: Attempt) -> None:
         """Schedule as usual, except that a manual rediscovery waiting for this one goes next.
 
         Args:
             target: The device.
-            status: ``ok``, ``failed``, or ``gone``.
-            why: Operator words for a failure.
+            done: How the discovery ended.
 
         Returns:
             None
@@ -159,7 +158,7 @@ class ManualDiscoveryRunner(DiscoveryRunner):
         Raises:
             None
         """
-        super()._settle(target, status, why)
+        super()._settle(target, done)
         device_id = target.device_id
         if device_id not in self._manual:
             return

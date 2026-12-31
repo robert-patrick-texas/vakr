@@ -3,7 +3,8 @@
 Interfaces are packed whole into batches under the session's varbind limit,
 so each interface's counters share one request and one timestamp. After a
 batch answers, ``learn`` spots counters the agent says do not exist, so the
-poll plan stops requesting them until the next re-probe.
+poll plan stops requesting them until the next re-probe. An interface with no
+counter at all shows itself when its 32-bit request gets none (E.75).
 
 Dependencies:
     vakr.collectors.snmp: Plans and counter OIDs.
@@ -123,4 +124,7 @@ def learn(
         oid = getattr(oids, name)
         if oid and _absent(got, (oid,)):
             changes.append(CapabilityChange(entry.if_index, name, False))
+    # The discontinuity time counts nothing, and a Catalyst 9300 gives it for such a port (E.75).
+    if not hc and _absent(got, [oid for oid in oids.all() if oid != oids.discontinuity]):
+        changes.append(CapabilityChange(entry.if_index, "counters", False))
     return changes

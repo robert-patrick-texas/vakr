@@ -129,6 +129,7 @@ $ journalctl -u vakr-collector | grep 'collector.preflight_failed'
 | `collector.policy_audit_unsaved` | The collector took up a changed `policies.toml`, but could not write its [audit record](users.md#audit-records). It tries again at the next start or reload. |
 | `collector.inventory_unavailable` | The metadata database could not be read. Polling continues with the last plan. |
 | `discovery.no_result`, `discovery.recovered` | A device's discovery got no answer (logged once until it works again), and when it does. |
+| `discovery.incomplete`, `discovery.complete_again` | A device answered its discovery, but some tables were not read to their end. The line names the device, the tables and their columns, and why. vakr keeps the values it had, so it may miss new ports and new descriptions. Logged once, and again only when other tables or columns are cut; the second event says when all were read again. The Health page lists the device under the recent problems after each such discovery. The collector stays healthy. If answers were lost, see [links with a small MTU](snmp.md#links-with-a-small-mtu). |
 | `collector.spool_refused` | The spool refused observations. A telemetry-loss incident records exactly what (see [the spool guide](spool.md)). |
 | `ingest.write_failed` | The telemetry database refused a write. Observations stay in the spool and are retried. |
 | `telemetry.move_failed`, `telemetry.projection_failed`, `telemetry.retention_failed` | A maintenance pass failed. It runs again later, and no data is lost. |

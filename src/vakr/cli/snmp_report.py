@@ -93,7 +93,8 @@ def effort_text(stats: SnmpStats) -> str:
         f"{stats.elapsed_s:.2f} s waiting"
     )
     if stats.size_reductions:
-        text += f"; request size reduced {counted(stats.size_reductions, 'time')} after tooBig"
+        times = counted(stats.size_reductions, "time")
+        text += f"; request size reduced {times}, after an answer was too large or lost"
     return text
 
 
@@ -223,7 +224,7 @@ def discovery_notes(result: DiscoveryResult) -> list[str]:
         None
     """
     notes = []
-    if not result.complete:
+    if result.incomplete_tables:
         notes.append("Some data did not arrive. Values shown as ? are missing, not zero.")
     if not result.addresses_complete:
         notes.append("Interface addresses are incomplete because no IP-MIB table answered fully.")

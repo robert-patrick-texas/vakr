@@ -25,6 +25,7 @@ Example:
 
 from dataclasses import dataclass
 from datetime import datetime
+from typing import cast
 
 from vakr.domain.catalog import Collector
 from vakr.domain.ids import CollectorId, DeviceId, InterfaceId
@@ -35,6 +36,7 @@ from vakr.domain.series import TimeWindow
 from vakr.logic.natural import natural_key
 from vakr.ports.metadata import MetadataUnitOfWork
 from vakr.ports.telemetry import TelemetryBackend
+from vakr.ports.telemetry.changes import ChangeBackend
 from vakr.query.history_limits import RangePreset
 from vakr.query.history_views import WindowView
 from vakr.query.interface_rows import display_name
@@ -165,6 +167,37 @@ def interval_of(
     if state is not None and state.poll is not None:
         return state.poll.effective_interval_s
     return device.poll_interval_s or settings.default_interval_s
+
+
+def interval_in(
+    backend: TelemetryBackend,
+    device: Device,
+    collector: Collector,
+    window: TimeWindow,
+    settings: QuerySettings,
+    now: datetime,
+) -> int:
+    """Return the longest effective poll interval of a device in a window (E.82 #5).
+
+    With the newest one, a device that was polled less often until an hour ago would seem
+    silent between each two of its older polls. Reachability takes the longest too (E.56).
+
+    Args:
+        backend: The telemetry view.
+        device: The device.
+        collector: The position.
+        window: The window.
+        settings: Defaults.
+        now: Reference time (UTC).
+
+    Returns:
+        int: Seconds, at least 1; that of ``interval_of`` for a window without a poll.
+
+    Raises:
+        StorageError: If the store cannot be read.
+    """
+    found = cast(ChangeBackend, backend).changes.intervals(collector.id, [device.id], window)
+    return found.get(device.id) or interval_of(backend, device, collector, settings, now)
 
 
 def window_view(

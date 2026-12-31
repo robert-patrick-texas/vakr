@@ -4,9 +4,9 @@ What a section of a custom page shows, by its kind (ADR-041; Appendix E.61 #4, E
 
 Each kind is drawn by the component of the standard page that has it. The notes of the answer always
 stand on top: they say why a section is empty, or what it leaves out. A kind that this release does not know
-says so. The two sections of a group load with the first of them, so that no other page weighs more for them
-(E.82). What is about one device is made anew for another one, so no open box and no typed text goes along
-(#8).
+says so. The code of each of the two sections of a group loads when a section of its kind is drawn, so no
+other page weighs more for them (E.82). What is about one device is made anew for another one, so no open
+box and no typed text goes along (#8).
 
 Example: `<SectionBody {view} number={0} cards={[]} />`
 -->

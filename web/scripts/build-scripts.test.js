@@ -51,22 +51,32 @@ describe('csp-manifest', () => {
 describe('page-budget', () => {
 	const chunk = (file, imports = [], dynamicImports = []) => ({ file, imports, dynamicImports });
 	const manifest = {
-		page: chunk('page.js', ['shared'], ['chart', 'src/lib/charts/echarts-timeline.ts']),
+		page: chunk(
+			'page.js',
+			['shared'],
+			[
+				'chart',
+				'src/lib/charts/echarts-timeline.ts',
+				'src/lib/dashboards/CombinedSection.svelte',
+				'src/lib/dashboards/DelayGroupSection.svelte'
+			]
+		),
 		shared: chunk('shared.js', ['page']), // a circle, as modules may have
 		chart: chunk('chart.js', ['engine', 'shared']),
 		engine: chunk('engine.js'),
 		style: chunk('style.css'),
-		'src/lib/charts/echarts-timeline.ts': chunk('echarts.js', ['engine'])
+		'src/lib/charts/echarts-timeline.ts': chunk('echarts.js', ['engine']),
+		'src/lib/dashboards/CombinedSection.svelte': chunk('combined.js', ['engine']),
+		'src/lib/dashboards/DelayGroupSection.svelte': chunk('delay.js', ['engine'])
 	};
 
-	it('E.82: counts each file once, with what a page may load later, and not ECharts', () => {
+	it('E.82: counts each file once, with what a page may load later, but for ECharts and the sections of a group', () => {
 		expect(filesOf(manifest, 'page').sort()).toEqual([
 			'chart.js',
 			'engine.js',
 			'page.js',
 			'shared.js'
 		]);
-		expect(filesOf(manifest, 'page', false).sort()).toEqual(['page.js', 'shared.js']);
 		expect(filesOf(manifest, 'style')).toEqual([]);
 		expect(() => filesOf(manifest, 'gone')).toThrow('no chunk gone');
 	});

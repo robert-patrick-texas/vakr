@@ -6,9 +6,8 @@
  * build in which a page is over.
  *
  * A page's script is the initial files, its own module, and everything that these import, gzip. What a
- * page may load later (`import()`) counts too, but for ECharts, which weighs more than a page and
- * has a chunk of its own (E.31), and but for the sections of a group on a custom page. SvelteKit
- * numbers the pages anew with each new route, so a page is found by its file.
+ * page may load later (`import()`) counts too, but for what is `APART`. SvelteKit numbers the pages
+ * anew with each new route, so a page is found by its file.
  *
  * @packageDocumentation
  */
@@ -17,7 +16,16 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 const KIT = '.svelte-kit';
-const ECHARTS = 'src/lib/charts/echarts-timeline.ts';
+
+/**
+ * What loads later and does not count: ECharts, which weighs more than a page (E.31), and the two
+ * sections of a group, which only a page with one of them loads. Each has a chunk of its own.
+ */
+const APART = new Set([
+	'src/lib/charts/echarts-timeline.ts',
+	'src/lib/dashboards/CombinedSection.svelte',
+	'src/lib/dashboards/DelayGroupSection.svelte'
+]);
 
 /**
  * The most that each page may load, gzip bytes of script: its size before combined graphs, and
@@ -33,27 +41,23 @@ export const PAGE_BUDGETS = {
 	'/dashboards/[id]/': 243_940
 };
 
-/** The page whose sections of a group load on their own: what it may load later does not count. */
-const CUSTOM = '/dashboards/[id]/';
-
 /**
  * List the script files of the chunks that a chunk loads, itself included.
  *
  * @param manifest - Vite's manifest: chunks by key, with their `imports` and `dynamicImports`.
  * @param key - The chunk to start from.
- * @param later - Whether what the page loads only when it needs it counts too.
  * @returns Paths relative to the build root.
  */
-export function filesOf(manifest, key, later = true) {
+export function filesOf(manifest, key) {
 	const seen = new Set();
 	const next = [key];
 	while (next.length > 0) {
 		const at = next.pop();
-		if (seen.has(at) || at === ECHARTS) continue;
+		if (seen.has(at) || APART.has(at)) continue;
 		seen.add(at);
 		const chunk = manifest[at];
 		if (!chunk) throw new Error(`no chunk ${at} in the manifest`);
-		next.push(...(chunk.imports ?? []), ...(later ? (chunk.dynamicImports ?? []) : []));
+		next.push(...(chunk.imports ?? []), ...(chunk.dynamicImports ?? []));
 	}
 	return [...seen].map((k) => manifest[k].file).filter((file) => file.endsWith('.js'));
 }
@@ -97,7 +101,7 @@ export function pageSizes(root, initial) {
 		const node = sources.find(([, text]) => text.includes(`/src/routes${page}+page.svelte"`));
 		if (!node) continue;
 		const key = `${KIT}/generated/build/client-optimized/nodes/${node[0]}`;
-		const own = filesOf(manifest, key, page !== CUSTOM);
+		const own = filesOf(manifest, key);
 		const files = new Set([...initial.filter((f) => f.endsWith('.js')), ...own]);
 		sizes[page] = [...files].reduce((sum, file) => sum + weigh(file), 0);
 	}

@@ -3,7 +3,7 @@
 Every interface sample carries ``ifAdminStatus`` and ``ifOperStatus`` as
 read in that poll. ``segments`` merges consecutive samples with the same
 pair into one segment that lasts until the next different sample. A step
-longer than ``GAP_FACTOR`` (1.5) times the effective poll interval ends
+longer than ``GAP_FACTOR`` (1.5) times the longest poll interval of the window ends
 the segment one interval after its last sample and opens a segment without
 samples (``admin``/``oper`` ``None``, ``samples`` 0), so an outage is
 never drawn as "up". Where the port was not up, which is why it has no samples,
@@ -15,6 +15,7 @@ Dependencies:
     vakr.domain: Interface observations and windows.
     vakr.ports.telemetry: Raw reads.
     vakr.query.history_limits, latency_views, snapshot: Bounds, views, paging.
+    vakr.query.interface_page: Which ports vakr does not read.
     vakr.query.timeline_status: The state where there is no sample.
 
 Safety:
@@ -32,12 +33,13 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 
 from vakr.domain.catalog import Collector
-from vakr.domain.enums import InterestClass, ObservationType
+from vakr.domain.enums import ObservationType
 from vakr.domain.observations import InterfaceObservation
 from vakr.domain.series import TimeWindow
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.history_context import Subject
 from vakr.query.history_limits import GAP_FACTOR, TIMELINE_MAX_OBSERVATIONS
+from vakr.query.interface_page import blocked
 from vakr.query.latency_views import StateSegment, TimelineView
 from vakr.query.snapshot import pages
 from vakr.query.timeline_status import status_word, with_records
@@ -112,10 +114,11 @@ def read_timeline(
     Args:
         backend: The telemetry view.
         base: The view to fill in (its ``interface_id`` names the interface).
-        subject: The port with its device; vakr reads no state of an Ignored port.
+        subject: The port with its device. The records of a port that vakr does not read now
+            (Ignored, retired, or not found at the last discovery) say nothing (E.56 #4).
         collector: The position.
         window: The window, at most 7 days.
-        interval_s: The position's effective poll interval.
+        interval_s: The longest effective poll interval of the window.
 
     Returns:
         TimelineView: The filled, available view.
@@ -132,7 +135,7 @@ def read_timeline(
     samples = [o for o in found if isinstance(o, InterfaceObservation)]
     parts = segments(samples, window, interval_s)
     port = subject.interface
-    if port is not None and port.interest is not InterestClass.IGNORED:
+    if port and port.if_index is not None and blocked(port, None, None) is None:
         parts = with_records(backend, parts, port.id, subject.device.id, collector.id, window,
                              interval_s)  # fmt: skip
     return replace(

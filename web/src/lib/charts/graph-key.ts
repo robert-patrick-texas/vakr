@@ -86,7 +86,8 @@ export function keyButtons(
 		const entry = row.querySelector<HTMLElement>('th');
 		if (i === 0 || plain || !entry || FIXED.some((c) => row.classList.contains(c))) return;
 		entry.setAttribute('role', 'button');
-		entry.setAttribute('aria-label', String(u.series[i]?.label ?? ''));
+		// Where a label is cut, the title of its row has the whole name.
+		entry.setAttribute('aria-label', row.title || String(u.series[i]?.label ?? ''));
 		entry.dataset['stop'] = '';
 	});
 	sayShown(u);

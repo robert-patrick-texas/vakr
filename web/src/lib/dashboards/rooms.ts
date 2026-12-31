@@ -21,6 +21,8 @@ const DRAWN = new Set([
 /** Room of a line of a table, and of a section with a few lines of words, in CSS pixels. */
 const LINE = 30;
 const WORDS = 120;
+/** Room of a ping strip. */
+const STRIP = 16;
 
 /**
  * Tell whether a section stays on the page once it was near the window.
@@ -52,8 +54,9 @@ export function roomOf(view: WidgetView): number {
 		case 'delay_graph':
 		case 'ping_graph':
 		case 'bands':
-		case 'group_delay':
 			return GRAPH_HEIGHT[view.height] * Math.max(1, view.collectors.length) + WORDS / 2;
+		case 'group_delay': // the graph, and a strip for each device
+			return GRAPH_HEIGHT[view.height] + (view.selection?.devices.length ?? 0) * STRIP + WORDS;
 		case 'combined': // every graph: traffic, use, packets, and errors with their drops
 			return GRAPH_HEIGHT[view.height] * (view.look === 'all' ? 4 : 1) + WORDS;
 		case 'interface_graphs':

@@ -491,6 +491,32 @@ def test_c8_a_section_is_read_page_by_page() -> None:
     assert (moved.status_code, moved.json()["code"]) == (409, "conflict")
 
 
+def test_e79_a_group_of_more_than_eight_devices_has_a_next_part() -> None:
+    """E.79, UI-004: the delay group has no number of rows, and its other devices can be read.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit, _ = setup()
+    olivia, vera = signed_in(kit, "olivia"), signed_in(kit, "vera")
+    body = {"name": "Delay", "widgets": [{"kind": "group_delay", "title": "All"}]}
+    page = olivia.post(PAGES, json=body).json()
+    shown = vera.get(f"{PAGES}/{page['id']}/view").json()["widgets"][0]["selection"]
+    answer = vera.get(f"{PAGES}/{page['id']}/sections/0", params={"version": 1, "offset": 1})
+    assert answer.status_code == 200, answer.text
+    part = answer.json()
+    assert part["offset"] == 1
+    assert part["selection"]["total"] == shown["total"]
+    names = [d["name"] for d in shown["devices"]]
+    assert [d["name"] for d in part["selection"]["devices"]][: len(names) - 1] == names[1:]
+
+
 def test_c4_the_list_names_a_page_that_this_release_cannot_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

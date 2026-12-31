@@ -33,6 +33,7 @@ Example:
 from dataclasses import dataclass, replace
 
 from vakr.domain.dashboard_frame import PageAbout
+from vakr.domain.dashboard_kinds import SectionKind
 from vakr.domain.dashboard_sections import Section
 from vakr.domain.dashboard_widgets import Widget
 from vakr.domain.dashboards import Dashboard
@@ -178,7 +179,10 @@ class DashboardQueries:
         if at.number >= len(board.widgets):
             raise NotFoundError("section", at.number)
         widget = board.widgets[at.number]
-        if not isinstance(widget, Section) or not (widget.limit or widget.per_site):
+        parts = isinstance(widget, Section) and (
+            widget.limit or widget.per_site or widget.kind is SectionKind.GROUP_DELAY
+        )
+        if not isinstance(widget, Section) or not parts:
             raise ValidationError("this section has no next page", field="number")
         basis, _ = self._basis(board, collector_id, device_id)
         return section_view(basis, widget, at.offset)[0]

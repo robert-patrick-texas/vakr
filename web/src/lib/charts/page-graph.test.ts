@@ -36,6 +36,15 @@ describe('E.58 #13: one cursor for a page', () => {
 		expect(cursor.words(5)).toBe('Traffic: 5 in');
 	});
 
+	it('says two graphs of one name, and keeps the one when the other goes (E.79)', () => {
+		const cursor = new PageCursor();
+		const gone = cursor.tell('Inbound', () => '1');
+		cursor.tell('Inbound', () => '2');
+		expect(cursor.words(null)).toBe('Inbound: 1. Inbound: 2');
+		gone();
+		expect(cursor.words(null)).toBe('Inbound: 2');
+	});
+
 	it('finds the nearest point', () => {
 		const times = [10, 20, 30];
 		expect([0, 14, 16, 25, 99].map((at) => nearest(times, at))).toEqual([0, 0, 1, 1, 2]);

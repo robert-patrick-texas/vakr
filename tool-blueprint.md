@@ -7105,3 +7105,28 @@ The owner, 2026-12-31: "allow the user to click in the graph and move left or ri
 9. **A finger picks nothing.** Its drag scrolls the page and its tap moves the cursor. **Custom…** stays the way for touch, the keyboard and a screen reader, which hears the new range when it is set.
 10. **The box can be seen in every theme.** Its edges have the colour of a pressed button, which is measured against each theme's page at 3 to 1 (E.53). In forced colours the box has the system's `Highlight`. It is an element over the drawing, so a saved picture does not have it.
 11. **A refresh does not move or close the box.** Its edges are times. A window that ends now moves on under it. An edge that the window has left behind keeps its time.
+
+### E.79 The delay of a group of devices
+
+The owner, 2026-12-31: "How best to show a selected group of devices ping/delay lines on one graph?", and "such as four east routers on graph one, and four west routers on graph two, two graphs on one page showing 4 lines per graph". The section "Delay of a group" (`group_delay`) of a custom page draws it. It adds no configuration key, no migration and no route: the pings come from `GET /api/v1/devices/history/reachability` (E.60 #10).
+
+| Setting or bound | Value | Why |
+|---|---|---|
+| Devices in one graph | 8 | The owner, 2026-12-31. More lines cannot be told apart |
+| Colours of the lines | The four of stacked bands (E.63 #23), solid for the first four and dashed for the next | No new colour in any theme. In each of the nine themes the two nearest are at least 16 apart in OKLab (100 is black to white), and 11 for a person who does not see green |
+| Pointing at a name | Its line twice as thick, the others at 25% | A line under others is found at once |
+| Devices of one request | 6, and 1 over more than 7 days | As for every section (E.63 #3) |
+
+1. **One line for each device: its median delay.** Nothing is a mean of devices or of collectors (MPOS-008). One collector is drawn at a time. The answer has all of them, so the switch to another one sends no request.
+2. **A line stops where there is no delay,** and never falls to 0 (invariant 1). The key and the slider say which of the two it was: "no answer" or "not measured" (invariant 2). A device whose readings end has no value after that, also at the times at which only the others have one.
+3. **A strip for each device stands under the graph,** on its time axis: the ping strip of the page of a device (E.58 #4), which now comes from one component for both (`StripBoard`). The words above the strips name only the devices with something to say, with the newest or the worst stretch, and lead to their pages.
+4. **The newest words of a device that gives no answer are "no answer since 13:20",** in the key and on the slider. By E.58 #19 the key would show its last delay with the time. In a key of eight names that would read as a device that answers.
+5. **A line keeps its colour.** It belongs to the place of the device in the group, in our order (E.60 #22). A state, or a device without a reading, moves no other line to another colour.
+6. **The names in the key stand in columns.** A value that gets longer under the pointer moves no other name, and the graph stays where it is (E.77 #7). A column is as wide as the longest name with its value needs. A name of more than about 28 letters is cut by the rule of the plots (E.63 #16), and its title has all of it. The slider says whole names.
+7. **The names beside the strips leave out what all of them share,** the domain and the words at the start and at the end. That place has the room of about eight letters. `hou-acc-28` and `hou-acc-29` read "…28" and "…29" there. The whole name is in the key, in the title and for a screen reader.
+8. **Pointing at a name shows its line.** The entry that has the keyboard does the same, so nobody needs a pointer or the colours for it (WEB-T09, UI-011).
+9. **More than 8 devices:** the graph has the first 8 in our order. A line says how many are not in it, and the section has a next part. The API refused that part, because this kind has no number of rows to choose; it now gives it.
+10. **Each group has a scale of its own.** With two groups or more, the bar with the range has the button **Same scale**. It is off at first. It puts all delay groups of the page on the scale of the highest delay among them, and stays while the page is open, as each choice of a reader does (E.63 #14). It is not saved. A group that was never near the window has asked for nothing, so it counts when it comes. One that went out of sight still counts. A wall display has no button.
+11. **Two graphs of one name on a page are both said.** The slider kept the words of a graph under its name, so of two sections with stacked bands it said "Inbound" of one alone. It now keeps them for each graph.
+
+**Not covered.** The spread and the jitter of the probes: the page of a device has them. Forced colours have no test for the thick line.

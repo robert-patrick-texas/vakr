@@ -30,7 +30,7 @@ Example: `<TimeBar {range} {zone} {times} onChange={setRange} />`
 		times: number[];
 		/** A graph under it has the loss axis at its right. */
 		lossAxis?: boolean;
-		children?: Snippet;
+		children?: Snippet | undefined;
 	}
 
 	const { range, zone: named, onChange, times, lossAxis = false, children }: Props = $props();

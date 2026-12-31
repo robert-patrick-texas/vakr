@@ -4,7 +4,8 @@ The shared parts of a custom page around its sections: the range with the one sl
 reads (Appendix E.63 #6 to #8, #14; UI-010, MPOS-008).
 
 The window ends at the time of the page's answer. A page without a graph over time has no slider. A wall
-display has none either: nobody moves it.
+display has none either: nobody moves it. With two delay groups or more, the bar has the switch **Same scale**
+(E.79).
 
 Example: `<PageBody view={answer} stored {range} onRange={set}>{@render …}</PageBody>`
 -->
@@ -20,6 +21,7 @@ Example: `<PageBody view={answer} stored {range} onRange={set}>{@render …}</Pa
 	import { setPageCursor } from '#lib/state/page-cursor.svelte.ts';
 	import type { GraphRange } from '#lib/state/range.ts';
 	import { setFrame } from './page-frame.ts';
+	import { setSameScale } from './same-scale.svelte.ts';
 	import { pageWindow, sliderStops } from './window.ts';
 
 	interface Props {
@@ -46,6 +48,10 @@ Example: `<PageBody view={answer} stored {range} onRange={set}>{@render …}</Pa
 			view.widgets.some((w) => w.kind === 'devices' && w.look === 'strips')
 	);
 	const loss = $derived(kinds.some((k) => WITH_LOSS.has(k)));
+	const scale = setSameScale(
+		() => view.widgets.flatMap((w, n) => (w.kind === 'group_delay' ? [n] : [])),
+		() => range.preset ?? `${window.start} ${window.end}`
+	);
 	setPageCursor();
 	setPlotRoom(() => (loss ? LOSS_AXIS : PLOT_RIGHT));
 	setFrame(() => ({
@@ -62,9 +68,28 @@ Example: `<PageBody view={answer} stored {range} onRange={set}>{@render …}</Pa
 	}));
 </script>
 
+{#snippet together()}
+	<button
+		type="button"
+		class="scale"
+		title="Put all delay groups of this page on one scale"
+		aria-pressed={scale.on}
+		onclick={scale.turn}
+	>
+		Same scale
+	</button>
+{/snippet}
+
 {#if timed && !kiosk && onRange}
 	<div class="time">
-		<TimeBar {range} {zone} times={sliderStops(window)} lossAxis={loss} onChange={onRange} />
+		<TimeBar
+			{range}
+			{zone}
+			times={sliderStops(window)}
+			lossAxis={loss}
+			onChange={onRange}
+			children={scale.offered ? together : undefined}
+		/>
 	</div>
 {/if}
 {@render children()}
@@ -77,5 +102,9 @@ Example: `<PageBody view={answer} stored {range} onRange={set}>{@render …}</Pa
 	.time :global(.time-bar) {
 		padding-inline: calc(0.8rem + 1px);
 		margin-bottom: 0.4rem;
+	}
+	.scale {
+		padding: 0.15rem 0.55rem;
+		font-size: 0.87rem;
 	}
 </style>

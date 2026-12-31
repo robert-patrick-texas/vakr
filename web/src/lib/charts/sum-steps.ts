@@ -54,6 +54,20 @@ export function isMeasured(view: GraphView | undefined): boolean {
 }
 
 /**
+ * Keep the series of one collector, the first that has a graph: two of them never add up (MPOS-008).
+ *
+ * @param parts - The interfaces.
+ * @returns The same ones; one that only another collector measured has no series.
+ */
+export function oneCollector<P extends Part>(parts: readonly P[]): P[] {
+	const who = parts.flatMap(({ view }) => view?.series ?? [])[0]?.collector_id;
+	return parts.map((part) => {
+		const own = part.view?.series.filter((s) => s.collector_id === who) ?? [];
+		return { ...part, view: part.view && { ...part.view, series: own } };
+	});
+}
+
+/**
  * What an interface has at each time of its graph.
  *
  * @param view - Its graph.

@@ -141,7 +141,7 @@ test('UI-008, E.62 #4, E.63 #31: the same devices are at the same number of site
 	await expect(map.getByRole('group', { name: /5 devices at 4 sites/ }).first()).toBeVisible();
 });
 
-test('UI-010, E.63 #23: the grey of stacked bands names the circuit that has no data', async ({
+test('UI-010, E.63 #23, E.78: stacked bands name the circuit that has no data, and go on without it', async ({
 	page,
 	campus
 }) => {
@@ -150,11 +150,18 @@ test('UI-010, E.63 #23: the grey of stacked bands names the circuit that has no 
 	const ports = [interfaces['core1/Gi0/0/1'], interfaces['hou-rtr-01/Gi0/0/0']];
 	const made = await makePage(page, campus.url, [
 		section('bands', 'Bands', { look: 'three', interfaces: ports }),
-		section('bands', 'Whole', { look: 'inbound', interfaces: ports.slice(1) })
+		section('bands', 'Alone', { look: 'inbound', interfaces: ports.slice(1) })
 	]);
 	await page.goto(`${campus.url}/dashboards/${made.id}`);
-	const whose = sectionOf(page, 'Bands').getByTestId('whose-gaps');
-	await expect(whose).toHaveText(
-		/^Grey: no sum, because a circuit was not measured\. ACME ACME-7001 (\d\d-\d\d )?\d\d:\d\d to (\d\d-\d\d )?\d\d:\d\d\.$/
+	const time = String.raw`(\d\d-\d\d )?\d\d:\d\d`;
+	const when = `ACME ACME-7001 not measured ${time} to ${time}\\.$`;
+	const whose = (title: string) => sectionOf(page, title).getByTestId('whose-gaps');
+	// The other circuit has a gap of half an hour in that time: none was measured then.
+	await expect(whose('Bands')).toHaveText(
+		new RegExp(
+			`^Hatched: not all were measured, so the sum is at least this much\\. Grey: none was measured\\. ACME ACME-1001 not measured .*; ${when}`
+		)
 	);
+	await sectionOf(page, 'Alone').scrollIntoViewIfNeeded();
+	await expect(whose('Alone')).toHaveText(new RegExp(`^Grey: none was measured\\. ${when}`));
 });

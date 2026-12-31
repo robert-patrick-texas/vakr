@@ -24,7 +24,7 @@
  */
 import type { GraphView, Marker, Point, Series, Unit } from '#lib/api/types.ts';
 import { epoch } from './series.ts';
-import { lacksOf, stepsOf, type Lack, type Part } from './sum-steps.ts';
+import { lacksOf, oneCollector, stepsOf, type Lack, type Part, type Steps } from './sum-steps.ts';
 
 /** What a series of a sum rests on. */
 export interface Whole {
@@ -36,6 +36,10 @@ export interface Whole {
 	measured: number[];
 	/** Where the sum lacks an interface that it has elsewhere, earliest first; one set for each. */
 	lacks: Lack[];
+	/** Seconds of a step that holds more than one poll of an interface; null where each is one poll. */
+	averaged: number | null;
+	/** The value is the use of what was measured, and so never "at least" (`sum-use.ts`). */
+	share?: true;
 }
 
 /** One series of a sum. Its points have no peak: the peak of a sum is not the sum of the peaks. */
@@ -89,40 +93,68 @@ function newestOf(points: readonly Point[], series: readonly Series[]): string |
 	return inIt[0] ?? last.t;
 }
 
+/** Some interfaces added up. */
+export interface Total {
+	/** What each one has. */
+	steps: Steps;
+	series: SummedSeries;
+}
+
 /**
- * Add up one metric.
+ * Seconds of a step that is the average of several polls.
  *
- * @param parts - The interfaces.
- * @param metric - Such as `in_bps`.
- * @param end - The end of the window, in Unix seconds.
- * @returns The series; null when no interface has the metric.
+ * @param width - Seconds of a step.
+ * @param series - The series of the interfaces.
+ * @returns The width; null where no interface has more than one poll in a step.
  */
-function summed(parts: readonly Part[], metric: string, end: number): SummedSeries | null {
+function averagedOver(width: number, series: readonly Series[]): number | null {
+	const intervals = series.flatMap((s) => s.interval_seconds ?? []);
+	return intervals.length > 0 && width > Math.min(...intervals) ? width : null;
+}
+
+/**
+ * The stretches in which nothing was measured, as the markers of a graph.
+ *
+ * @param gaps - The stretches.
+ * @returns Markers of the kind `gap`.
+ */
+function gapMarkers(gaps: readonly Lack[]): Marker[] {
+	return gaps.map((gap) => ({
+		kind: 'gap',
+		start: new Date(gap.start * 1000).toISOString(),
+		end: new Date(gap.end * 1000).toISOString(),
+		text: 'no data: none of the interfaces was measured'
+	}));
+}
+
+/**
+ * Add up some metrics of interfaces that one collector measured.
+ *
+ * @param parts - The interfaces, of one collector (`oneCollector`).
+ * @param metrics - Such as `in_bps`, or both directions for one sum of them.
+ * @returns The sum, with what each interface has; null when none has such a metric.
+ */
+export function totalOf(parts: readonly Part[], metrics: readonly string[]): Total | null {
 	const found = parts.flatMap(({ id, view }) =>
-		(view?.series ?? []).filter((s) => s.metric === metric).map((series) => ({ id, series }))
+		(view?.series ?? []).filter((s) => metrics.includes(s.metric)).map((series) => ({ id, series }))
 	);
-	const steps = stepsOf(parts, [metric]);
+	const steps = stepsOf(parts, metrics);
 	const inside = found.filter(({ id }) => steps.ids.includes(id)).map(({ series }) => series);
 	const like = inside[0] ?? found[0]?.series;
-	if (!like) return null;
+	const end = parts.flatMap(({ view }) => view?.window.end ?? [])[0];
+	if (!like || end === undefined) return null;
 	const points = steps.xs.map((x, i): Point => {
 		const values = steps.own.flatMap((column) => column[i] ?? []);
 		const value = values.length === 0 ? null : values.reduce((a, b) => a + b, 0);
 		return { t: new Date(x * 1000).toISOString(), value, flags: [] };
 	});
-	const lacks = lacksOf(steps, end);
-	const gaps = lacks.filter((lack) => lack.ids.length === steps.ids.length);
-	return {
+	const lacks = lacksOf(steps, epoch(end));
+	const series: SummedSeries = {
 		...like,
 		points,
 		gaps: points.filter((p) => p.value === null).length,
 		resolutions: like.resolutions.map((r) => ({ ...r, bucket_seconds: steps.width })),
-		markers: gaps.map((gap): Marker => ({
-			kind: 'gap',
-			start: new Date(gap.start * 1000).toISOString(),
-			end: new Date(gap.end * 1000).toISOString(),
-			text: 'no data: none of the interfaces was measured'
-		})),
+		markers: gapMarkers(lacks.filter((lack) => lack.ids.length === steps.ids.length)),
 		truncated: inside.some((s) => s.truncated),
 		newest_at: newestOf(points, inside),
 		interval_seconds: Math.max(0, ...inside.map((s) => s.interval_seconds ?? 0)) || null,
@@ -131,9 +163,11 @@ function summed(parts: readonly Part[], metric: string, end: number): SummedSeri
 			of: parts.length,
 			never: parts.map(({ id }) => id).filter((id) => !steps.ids.includes(id)),
 			measured: steps.xs.map((_, i) => steps.own.filter((c) => c[i] !== null).length),
-			lacks
+			lacks,
+			averaged: averagedOver(steps.width, inside)
 		}
 	};
+	return { steps, series };
 }
 
 /**
@@ -150,14 +184,9 @@ export function sumOf(parts: readonly Part[]): SummedGraph | null {
 	const views = parts.flatMap(({ view }) => view ?? []);
 	const like = views.find((v) => v.available) ?? views[0];
 	if (!like) return null;
-	const [first] = views.flatMap((v) => v.series);
-	const same = parts.map(({ id, view }): Part => {
-		const own = view?.series.filter((s) => s.collector_id === first?.collector_id) ?? [];
-		return { id, view: view && { ...view, series: own } };
-	});
+	const same = oneCollector(parts);
 	const metrics = new Set(same.flatMap(({ view }) => view?.series.map((s) => s.metric) ?? []));
-	const end = epoch(like.window.end);
-	const series = [...metrics].flatMap((metric) => summed(same, metric, end) ?? []);
+	const series = [...metrics].flatMap((metric) => totalOf(same, [metric])?.series ?? []);
 	// A series with a unit of its own, such as the drops, never sets the unit of the others.
 	const values = series.flatMap((s) => (s.unit ? [] : s.points.map((p) => p.value ?? 0)));
 	return {

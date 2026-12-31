@@ -16,6 +16,7 @@
 import type { Series, Unit } from '#lib/api/types.ts';
 import { clock } from './ping.ts';
 import { epoch, formatValue } from './series.ts';
+import { sumIn, sumText } from './sum-words.ts';
 
 /**
  * The time of a series' newest value, when that value is not the current one.
@@ -71,10 +72,12 @@ export function sharedTime(series: readonly Series[], now: string, zone: string)
  * @param unit - Its unit.
  * @param now - When the answer was made (UTC ISO 8601).
  * @param zone - The display zone.
- * @returns Such as `255 Mbit/s`, or `255 Mbit/s at 17:14`; null when nothing was measured.
+ * @returns Such as `255 Mbit/s`, or `255 Mbit/s at 17:14`; "at least" of a sum that lacks an interface;
+ * null when nothing was measured.
  */
 export function newestText(s: Series, unit: Unit, now: string, zone: string): string | null {
 	const point = s.points.findLast((p) => p.value !== null);
 	if (point?.value == null) return null;
-	return `${formatValue(point.value / unit.divisor, unit.display)}${oldText(s, now, zone)}`;
+	const value = formatValue(point.value / unit.divisor, unit.display);
+	return `${sumText(sumIn(s), epoch(point.t), value)}${oldText(s, now, zone)}`;
 }

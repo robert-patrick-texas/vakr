@@ -1,21 +1,23 @@
 <!--
 @component
-One graph of stacked bands: one to four circuits on each other (Appendix E.63 #23; UI-010).
+One graph of stacked bands: one to four circuits on each other (Appendix E.63 #23, E.78; UI-010).
 
 The key beside the heading names the circuits from the bottom up, each with its own traffic at the
-page's mark, and then the sum. The line on top of the stack is the sum. A gap is a time at which one of them was
-not measured, and the grey says which one where it has the room.
+page's mark, and then the sum. The line on top of the stack is the sum. Where a circuit was not measured, its band and
+its line stop, and those above it move down. That stretch is hatched, with the circuit's name where it has the
+room, and the sum is "at least". Grey is a time at which none was measured.
 
 Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={highest} … />`
 -->
 <script lang="ts">
-	import type uPlot from 'uplot';
+	import uPlot from 'uplot';
 	import { formatInstant } from '#lib/format/time.ts';
 	import { newestSum, stackTime, type RateUnit, type Stack } from './bands.ts';
 	import { atNewest, pageGraph } from './page-graph.ts';
 	import { PLOT_LEFT } from './plot-area.ts';
 	import { plotRoom } from './plot-room.ts';
-	import { formatValue } from './series.ts';
+	import { formatValue, shadedBands } from './series.ts';
+	import { hatchHook, hatchedOf, sumText } from './sum-words.ts';
 	import UPlotCanvas from './UPlotCanvas.svelte';
 	import { readPalette, themeColor, withAlpha } from './palette.ts';
 	import { bandHook, timeAxis, zonedDate, type ChartOptions } from './uplot-options.ts';
@@ -52,12 +54,52 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 		const last = newestSum(stack);
 		return last < 0 ? 'not measured' : `${readout(last)}${old && ` at ${old}`}`;
 	});
-	const shaded = $derived(
-		stack.gaps.map(({ start, end, names }) => ({
-			...{ start, end, kind: 'gap' as const, text: '', series: '' },
-			says: names.length > 0 ? `${names.join(', ')} not measured` : ''
-		}))
+	const total = $derived(stack.total ? [stack.total] : []);
+	const hatched = $derived(
+		hatchedOf(total, (ids) => {
+			const missing = stack.circuits.filter((c) => ids.includes(c.id));
+			return `at least, without ${missing.map((c) => c.name).join(', ')}`;
+		})
 	);
+
+	/**
+	 * Say the sum at one time, and whether it lacks a circuit.
+	 *
+	 * @param i - Index on the time axis.
+	 * @returns Such as `at least 80.0 Mbit/s (3 of 4)`.
+	 */
+	function together(i: number): string {
+		const said = formatValue(sum[i], unit.display);
+		return sumText(stack.total?.sum ?? null, stack.xs[i] ?? 0, said);
+	}
+
+	const linear = uPlot.paths.linear?.();
+	/**
+	 * Draw the band of a circuit, and its upper edge only where the circuit was measured. Where it was not,
+	 * the band has no height, and its edge would lie on that of the circuit below.
+	 *
+	 * @param k - Its place in the stack.
+	 * @returns uPlot's builder of the paths.
+	 */
+	function edge(k: number): uPlot.Series.PathBuilder {
+		return (u, series, from, to) => {
+			const paths = linear?.(u, series, from, to) ?? null;
+			if (!paths) return null;
+			const stroke = new Path2D();
+			let drawn = false;
+			for (let i = from; i <= to; i += 1) {
+				const [x, y] = [stack.xs[i], tops[k]?.[i]];
+				const measured = own[k]?.[i] != null && x !== undefined && y != null;
+				if (measured) {
+					const [px, py] = [u.valToPos(x, 'x', true), u.valToPos(y, 'y', true)];
+					if (drawn) stroke.lineTo(px, py);
+					else stroke.moveTo(px, py);
+				}
+				drawn = measured;
+			}
+			return { ...paths, stroke };
+		};
+	}
 
 	/**
 	 * The series of one circuit: its upper edge, with its own traffic in the key.
@@ -74,9 +116,22 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 			width: 1,
 			fill: k === 0 ? withAlpha(colour, 0.7) : undefined,
 			spanGaps: false,
+			paths: edge(k),
 			points: { show: false },
 			value: (_u, _v, _s, i) => formatValue(i === null ? null : own[k]?.[i], unit.display)
 		};
+	}
+
+	/**
+	 * The size of the dot on a line at the page's mark: none on a circuit that was not measured there.
+	 *
+	 * @param u - The chart.
+	 * @param series - The series: a circuit, or the sum behind them.
+	 * @returns CSS pixels.
+	 */
+	function dotOf(u: uPlot, series: number): number {
+		const i = u.cursor.idxs?.[series];
+		return i != null && own[series - 1]?.[i] === null ? 0 : 7;
 	}
 
 	const options = $derived.by((): ChartOptions => {
@@ -98,7 +153,7 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 				}
 			},
 			padding: common.padding,
-			cursor: common.cursor,
+			cursor: { ...common.cursor, points: { ...common.cursor?.points, size: dotOf } },
 			scales: { x: common.x, y: { range: () => [0, (top / unit.divisor) * 1.05 || 1] } },
 			axes: [
 				timeAxis(palette, zone),
@@ -115,10 +170,12 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 					width: 1.5,
 					spanGaps: false,
 					points: { show: false },
-					value: (_u, v) => formatValue(v, unit.display)
+					value: (_u, _v, _s, i) => (i === null ? '—' : together(i))
 				}
 			],
-			hooks: { drawClear: [bandHook(shaded, palette)] },
+			hooks: {
+				drawClear: [bandHook(shadedBands(total), palette), hatchHook(hatched, palette)]
+			},
 			bands: stack.circuits.slice(1).map((_, k) => ({
 				series: [k + 2, k + 1] as [number, number],
 				fill: withAlpha(colours[(k + 1) % colours.length] ?? palette.muted, 0.7)
@@ -130,13 +187,13 @@ Example: `<StackedBands stack={stackOf(circuits, 'in')} name="Inbound" top={high
 	 * Say what each circuit carries at one time, and all of them.
 	 *
 	 * @param i - Index on the time axis.
-	 * @returns Such as `east line 120 Mbit/s, west line 80 Mbit/s, together 200 Mbit/s`.
+	 * @returns Such as `east line 120 Mbit/s, west line —, together at least 120 Mbit/s (1 of 2)`.
 	 */
 	function readout(i: number): string {
 		const said = stack.circuits.map(
 			(c, k) => `${c.name} ${formatValue(own[k]?.[i], unit.display)}`
 		);
-		return [...said, `together ${formatValue(sum[i], unit.display)}`].join(', ');
+		return [...said, `together ${together(i)}`].join(', ');
 	}
 
 	/**

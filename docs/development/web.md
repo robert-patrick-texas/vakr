@@ -200,6 +200,7 @@ CI runs the suite on the runner itself (`VAKR_E2E_CONTAINER=0`): nothing else st
 | `page-editor-safely.spec.ts` | The editor loses nothing without a word (E.63 #9, #12): Back, an early Enter, more than four circuits, a changed rule or drawing, a page that someone deleted |
 | `page-devices.spec.ts` | A page for any device never shows one device's data, box or text under another's name (E.63 #8); every section waits for the window (#2) |
 | `page-graphs-custom.spec.ts` | Packets and states on the time axis of the traffic (E.63 #29), the sum of a stack and its volume, the counts of a choice, and a refresh that blanks nothing |
+| `sums.spec.ts` | A sum that lacks a circuit which is down (E.78): the line with the reason, "at least" in the key and on the slider, and one request for the states |
 | `page-wall.spec.ts` | A wall display with every kind of section has no link and no control (E.63 #26), and pinned cards follow the slider of a page |
 | `page-scale.spec.ts` | A page with the graphs of 86 sites: the first graph, the requests at one time and in all, the canvases and the memory. The limits are in E.63 |
 | `pages-a11y.spec.ts` | Axe on the pages, the editor and the plots, in every theme |

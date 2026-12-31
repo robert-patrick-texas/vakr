@@ -167,6 +167,11 @@ describe('interfaces that are polled at 1 and at 5 minutes', () => {
 	const seldom = (id: string, from: number, away = NEVER) =>
 		part(id, series('in_bps', 1, away, { interval: 300, from }));
 
+	it('say when a step holds more than one poll', () => {
+		expect(sumOf(four(1))?.series[0]?.sum.averaged).toBe(120);
+		const each = part('a', series('in_bps', 1, NEVER, { step: 60 }));
+		expect(sumOf([each])?.series[0]?.sum.averaged).toBeNull();
+	});
 	it('do not flicker: a step without a poll that was due is no missing one', () => {
 		const parts = [often, seldom('b', 0)];
 		expect(new Set(values(parts))).toEqual(new Set([11]));
@@ -180,6 +185,7 @@ describe('interfaces that are polled at 1 and at 5 minutes', () => {
 		expect(into?.points).toHaveLength(10);
 		expect(into?.resolutions[0]?.bucket_seconds).toBe(360);
 		expect(into?.interval_seconds).toBe(300);
+		expect(into?.sum.averaged).toBe(360);
 		expect(into?.sum.lacks).toEqual([]);
 	});
 	it('are "at least" once, from the first missing step to the next poll', () => {

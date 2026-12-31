@@ -24,26 +24,26 @@ Example:
     'MemoryHistoryQuery'
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import cast
 from uuid import UUID
 
 from vakr.domain.catalog import Collector
-from vakr.domain.enums import ObservationType, SeriesSource
+from vakr.domain.enums import ObservationType
 from vakr.domain.errors import StorageError
 from vakr.domain.ids import DeviceId, InterfaceId
 from vakr.domain.quality import DISCARD_FLAGS, Quality
 from vakr.domain.series import Metric, Series, SeriesPoint, TimeWindow
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.ports.telemetry.history import HistoryQuery
-from vakr.query.history_ends import quiet_ends, without_edges
-from vakr.query.history_grid import without_false_gaps
+from vakr.query.history_ends import quiet_ends
+from vakr.query.history_gaps import with_gaps
 from vakr.query.history_markers import (
     DROP_GAP_TEXT,
     GAP_TEXT,
     NO_DROP_COUNTER_TEXT,
-    insert_gaps,
     markers,
     point_view,
 )
@@ -51,6 +51,7 @@ from vakr.query.history_parts import partial_steps
 from vakr.query.history_percentile import PercentileAsk, percentile
 from vakr.query.history_requests import Plan
 from vakr.query.history_views import ResolutionView, SeriesView
+from vakr.query.poll_intervals import PollIntervals
 from vakr.query.units import DROPS
 
 DROP_METRICS = {
@@ -87,7 +88,8 @@ class SeriesAsk:
         collector: The one collector whose evidence to read.
         metric: The metric.
         label: Legend text without the position.
-        interval_s: Effective poll interval, for E.19 gaps.
+        interval_s: Newest effective poll interval, for E.19 gaps.
+        intervals: Reads the intervals of the window; asked only where a sample seems missing.
         scale: Factor applied to values, such as ``100 / capacity``.
         p95: Also work out the 95th percentile of the window (E.72); ``None`` leaves it out.
     """
@@ -97,6 +99,7 @@ class SeriesAsk:
     metric: Metric
     label: str
     interval_s: float
+    intervals: Callable[[], PollIntervals]
     scale: float = 1.0
     p95: PercentileAsk | None = None
 
@@ -146,30 +149,6 @@ def _bucketed(
     )  # fmt: skip
 
 
-def _with_gaps(series: Series, interval_s: float) -> list[SeriesPoint]:
-    """Insert E.19 gap points between points of the native spans only.
-
-    Rollup spans already hold a point for every bucket, gaps included.
-
-    Args:
-        series: A raw series.
-        interval_s: Effective poll interval.
-
-    Returns:
-        list[SeriesPoint]: Points with gap points added, in time order.
-
-    Raises:
-        None
-    """
-    out: list[SeriesPoint] = []
-    for span in series.resolutions:
-        inside = [p for p in series.points if span.start <= p.timestamp < span.end]
-        if span.source is SeriesSource.NATIVE and span.bucket_seconds is None:
-            inside, _ = insert_gaps(inside, interval_s)
-        out.extend(inside)
-    return out
-
-
 def _own_flags(point: SeriesPoint, metric: Metric) -> SeriesPoint:
     """Take the flags about dropped packets off a point that they do not speak of (E.57 #4).
 
@@ -183,6 +162,8 @@ def _own_flags(point: SeriesPoint, metric: Metric) -> SeriesPoint:
     Raises:
         None
     """
+    if not point.quality:  # most points have no flag
+        return point
     foreign = DISCARD_FLAGS & ~DROP_METRICS.get(metric, Quality.NONE)
     if not point.quality & foreign:
         return point
@@ -245,25 +226,21 @@ def read_series(
         StorageError: If the store cannot be read.
         ValidationError: If the store refuses the request (bad cap, no rollups).
     """
-    interval = timedelta(seconds=ask.interval_s)
-    if how.raw:
-        series = _raw(backend, ask, window, cap)
-        quarters = _bucketed(backend, ask, window, how, cap).quarters if ask.p95 else None
-        points = _with_gaps(series, ask.interval_s)
-        truncated = series.truncated or len(points) > cap
-        points = points[:cap]
-    else:
-        series = _bucketed(backend, ask, window, how, cap)
-        quarters = series.quarters
-        points, truncated = without_edges(series, interval), series.truncated
-        if how.step_s is not None:
-            points = without_false_gaps(points, window, ask.interval_s)
+    raw, series = how.raw, _raw(backend, ask, window, cap) if how.raw else None
+    if series is None or series.truncated:
+        # A raw series is cut when polls came more often than now, and it loses the newest ones.
+        raw, series = False, _bucketed(backend, ask, window, how, cap)
+    whole = _bucketed(backend, ask, window, how, cap) if raw and ask.p95 else series
+    points, every = with_gaps(series, ask.interval_s, ask.intervals, raw=raw)
+    truncated = series.truncated or (raw and len(points) > cap)
+    points = points[:cap] if raw else points
     drops = ask.metric in DROP_METRICS
     points = [_own_flags(p, ask.metric) for p in points]
     spans = tuple(
         ResolutionView(s.source.value, s.start, s.end, s.bucket_seconds) for s in series.resolutions
     )
     bucket = timedelta(seconds=max(s.bucket_seconds or 0 for s in series.resolutions))
+    head, tail = quiet_ends(series, every)
     return SeriesView(
         metric=ask.metric.value,
         label=f"{ask.label} ({ask.collector.position})",
@@ -276,15 +253,16 @@ def read_series(
         markers=markers(
             points,
             window,
-            max(interval, bucket),
-            max(quiet_ends(series, interval)) + bucket,
+            max(timedelta(seconds=ask.interval_s), bucket),
+            (head + bucket, tail + bucket),
             _drop_gap(points) if drops else GAP_TEXT,
         ),
         unit=DROPS if drops else None,
         newest_at=_newest(series, points),
         interval_seconds=round(ask.interval_s),
-        p95=percentile(quarters, window, ask.p95, ask.interval_s, ask.scale)
-        if ask.p95 is not None and quarters is not None
+        longest_interval_seconds=round(every.longest),
+        p95=percentile(whole.quarters, window, ask.p95, ask.interval_s, ask.scale)
+        if ask.p95 is not None and whole.quarters is not None
         else None,
         partial_steps=partial_steps(points, window, series.resolutions, ask.interval_s)
         if ask.metric.observation_type is ObservationType.INTERFACE

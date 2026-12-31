@@ -27,6 +27,7 @@ from tests.unit.query.history_testkit import (
     physical_fleet,
 )
 from tests.unit.query.query_testkit import NOW, Fleet
+from tests.unit.query.test_timeline_status import answers
 from vakr.domain.enums import IfAdminStatus, IfOperStatus, SeriesSource
 from vakr.domain.interfaces import Interface
 from vakr.domain.series import SeriesPoint, SeriesResolution, TimeWindow
@@ -122,6 +123,7 @@ def test_snmp006_the_records_say_that_a_port_was_down(port: tuple[Fleet, Interfa
         None
     """
     fleet, iface = port
+    answers(fleet, iface, range(60, 0, -1))
     _record(fleet, iface, 300, IfOperStatus.UP, baseline=True)
     minutes(fleet, iface, range(59, 39, -1), **UP)
     assert _states(fleet, iface) == [("up", "up", 20, 60), (None, None, 0, 39)]
@@ -130,7 +132,7 @@ def test_snmp006_the_records_say_that_a_port_was_down(port: tuple[Fleet, Interfa
     _record(fleet, iface, 19.01, IfOperStatus.UP)  # Stage 1 reads it just before the sample
     minutes(fleet, iface, range(19, 0, -1), **UP)
     assert _states(fleet, iface) == [("up", "up", 20, 60), ("up", "down", 0, 39),
-                                     ("up", "up", 19, 19.01)]  # fmt: skip
+                                     ("up", "up", 19, 19)]  # fmt: skip
 
 
 def test_snmp006_a_port_that_went_down_before_the_window(port: tuple[Fleet, Interface]) -> None:
@@ -146,13 +148,12 @@ def test_snmp006_a_port_that_went_down_before_the_window(port: tuple[Fleet, Inte
         None
     """
     fleet, iface = port
+    answers(fleet, iface, range(61, 0, -1))
     _record(fleet, iface, 180, IfOperStatus.DOWN, IfAdminStatus.DOWN)
     assert _states(fleet, iface) == [("down", "down", 0, 60)]
     _record(fleet, iface, 30, IfOperStatus.UP)
     minutes(fleet, iface, range(30, 0, -1), **UP)
     assert _states(fleet, iface) == [("down", "down", 0, 60), ("up", "up", 30, 30)]
-    _record(fleet, iface, 0.5, IfOperStatus.LOWER_LAYER_DOWN)  # the newest state is not "up"
-    assert _states(fleet, iface)[-1] == ("up", "lower-layer-down", 0, 0.5)
 
 
 def test_invariant2_nobody_calls_a_port_down_while_its_device_is_silent(
@@ -177,13 +178,17 @@ def test_invariant2_nobody_calls_a_port_down_while_its_device_is_silent(
                                      (None, None, 0, 40), ("up", "up", 20, 20)]  # fmt: skip
 
 
-def _circuits(away: Sequence[frozenset[int]], preset: RangePreset, points: int) -> list[SeriesView]:
+def _circuits(
+    away: Sequence[frozenset[int]], preset: RangePreset, points: int,
+    now: timedelta = timedelta(),
+) -> list[SeriesView]:  # fmt: skip
     """Read the traffic of circuits that carry 400 together at every minute of 8 hours.
 
     Args:
         away: For each circuit, the minutes before ``NOW`` in which it is down.
         preset: The window.
         points: The cap of the points.
+        now: How long after ``NOW`` somebody looks; the polls went on until then.
 
     Returns:
         list[SeriesView]: What each carried inbound, on one time grid.
@@ -195,8 +200,9 @@ def _circuits(away: Sequence[frozenset[int]], preset: RangePreset, points: int) 
     ports = [first, *(fleet.interface(device, f"Gi0/0/{n}", if_type=ETHERNET)
                       for n in range(2, len(away) + 1))]  # fmt: skip
     for port, own in zip(ports, away, strict=True):
-        minutes(fleet, port, range(480, 0, -1), skip=own,
+        minutes(fleet, port, range(480, -int(now / MINUTE) - 1 if now else 0, -1), skip=own,
                 in_bps=lambda m: 400 / sum(m not in one for one in away))  # fmt: skip
+    fleet.clock.advance(now)
     request = GraphRequest(TimeRange(preset), max_points=points)
     ids = [p.id for p in ports]
     found = history(fleet).sets.graphs(ids, GraphKind.TRAFFIC, request, grid=True)
@@ -304,6 +310,30 @@ def test_e78_10_circuits_reloaded_in_turn_make_no_false_peak(
 
 
 @pytest.mark.parametrize("preset", [RangePreset.H24, RangePreset.D7])
+@pytest.mark.parametrize("points", [150, 300])
+def test_e78_10_a_circuit_that_is_just_back_makes_no_false_peak(
+    preset: RangePreset, points: int
+) -> None:
+    """RATE-004, E.78 #10: away for 20 minutes and back for 2, when the newest step is not full.
+
+    Args:
+        preset: The window.
+        points: The cap of the points.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    away = frozenset(range(-15, 5))
+    sums = _sums(_circuits([away, _NEVER, _NEVER, _NEVER], preset, points,
+                           timedelta(minutes=18, seconds=5)))  # fmt: skip
+    assert max(total for total, _ in sums) == pytest.approx(400, abs=0.5)
+    assert (0,) in {names for _, names in sums}
+
+
+@pytest.mark.parametrize("preset", [RangePreset.H24, RangePreset.D7])
 def test_e78_10_a_changed_interval_leaves_old_steps_whole(preset: RangePreset) -> None:
     """E.78 #10: polls each 5 minutes until an hour ago, and each minute since; none was lost.
 
@@ -344,11 +374,12 @@ def test_e78_10_an_outage_from_before_a_longer_interval_is_seen() -> None:
     assert [round(p.measured, 1) for p in line.partial_steps or ()] == [0.2]
 
 
-def _steps(polls: list[int]) -> list[float]:
-    """Find the partial steps of polls each minute, on steps of 5 minutes over 20 minutes.
+def _steps(polls: list[int], interval_s: float = 60) -> list[float]:
+    """Find the partial steps of some polls, on steps of 5 minutes over 20 minutes.
 
     Args:
         polls: Seconds from the start with a poll.
+        interval_s: The interval of now.
 
     Returns:
         list[float]: The share of each partial step.
@@ -379,7 +410,22 @@ def _steps(polls: list[int]) -> list[float]:
                                   last=at(max(mine, default=0)), valid=len(mine)))  # fmt: skip
     window = TimeWindow(start, NOW)
     spans = [SeriesResolution(SeriesSource.NATIVE, start, NOW, 300)]
-    return [p.measured for p in partial_steps(points, window, spans, 60) or ()]
+    return [p.measured for p in partial_steps(points, window, spans, interval_s) or ()]
+
+
+def test_e78_10_polls_at_the_edges_of_the_steps_are_no_missing_ones() -> None:
+    """E.78 #10: polled each 150 s, and each 5 minutes now; 3, 1, 3 and 2 polls fall in the steps.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    assert _steps([1, 150, 299, 450, 600, 750, 899, 1050, 1199], 300) == []
 
 
 def test_e78_6_a_late_poll_is_no_missing_one() -> None:

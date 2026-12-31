@@ -93,7 +93,6 @@ class PositionLatency:
         position: Its position label.
         smoke_mode: What the distribution is (see the module docstring).
         probes: Per-poll probes in ``probes`` mode, else empty.
-        probes_truncated: True when more polls existed than were returned.
         median: Median RTT series (``us``), with the envelope when bucketed.
         loss: Loss percentage series.
         jitter: Jitter series (``us``).
@@ -104,7 +103,6 @@ class PositionLatency:
     position: str
     smoke_mode: SmokeMode
     probes: tuple[SmokePoint, ...]
-    probes_truncated: bool
     median: SeriesView
     loss: SeriesView
     jitter: SeriesView
@@ -168,8 +166,8 @@ class StateSegment:
         end: Segment end (UTC).
         admin: ``ifAdminStatus`` name; ``None`` when unknown or not reported.
         oper: ``ifOperStatus`` name; ``None`` when unknown or not reported.
-        samples: Samples in the segment; 0 for a stretch without samples, and for a port that
-            is not up, whose state comes from its status record.
+        samples: Samples in the segment; 0 for a stretch without samples. Such a stretch has a
+            status where a status record says that the port was not up (E.82).
     """
 
     start: datetime

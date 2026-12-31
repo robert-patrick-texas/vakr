@@ -64,7 +64,7 @@ function traffic(
 
 /** One collector with a poll that is missing. */
 const position = { collector_id: 'e', position: 'east', smoke_mode: 'median_envelope', probes: [],
-	probes_truncated: false, median: series('rtt', [2000, null, 4000], 500), loss: series('loss_pct', [0, null, 40]),
+	median: series('rtt', [2000, null, 4000], 500), loss: series('loss_pct', [0, null, 40]),
 	jitter: series('jitter', [100, null, 300]),
 	polls: { measured: 2, with_loss: 1, unanswered: 0, counted_from: null, reason: null } } as PositionLatency; // prettier-ignore
 

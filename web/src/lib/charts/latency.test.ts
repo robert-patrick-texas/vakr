@@ -35,7 +35,6 @@ const position: PositionLatency = {
 	collector_id: 'c',
 	position: 'east',
 	smoke_mode: 'probes',
-	probes_truncated: false,
 	probes: [
 		{ t: T(0), rtts_us: [900, 1000, 1100, 1000, 1000], median_us: 1000, loss_pct: 0, flags: [] },
 		{ t: T(1), rtts_us: [900, null, 1100, null, 1000], median_us: 1000, loss_pct: 40, flags: [] },

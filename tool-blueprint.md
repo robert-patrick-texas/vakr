@@ -4110,7 +4110,7 @@ Decisions taken with the M2 domain model:
 - **Envelope checksum.** The checksum is SHA-256 over the canonical bytes of the whole envelope minus its `checksum` key, written `sha256:<hex>`. Covering the header too catches header corruption in the spool.
 - **Repository split.** Tags and groups get separate repositories, so the unit of work exposes both `tags` and `groups`. `DuplicateError` (a natural-key collision) is separate from `ConflictError` (a stale version only).
 - **Error precedence.** Ownership is checked before version: editing a file-managed record with a stale version reports ownership, because retrying can't help.
-- **Gaps in native series.** A native series has one point per stored observation. The M4 query layer shall insert an explicit `None` point wherever consecutive points are more than 1.5 × the effective poll interval apart, so graphs break the line instead of drawing across an outage (STORE-012, UI-010). Rollup series already emit every bucket.
+- **Gaps in native series.** A native series has one point per stored observation. The M4 query layer shall insert an explicit `None` point wherever consecutive points are more than 1.5 × the effective poll interval apart (the one in force at that time: E.82 #6), so graphs break the line instead of drawing across an outage (STORE-012, UI-010). Rollup series already emit every bucket.
 - **Gaps at the ends of a window** (STORE-012, UI-010, invariant 2). The stretch before the first sample and the one after the last are gaps when they are longer than 1.5 × the effective poll interval. This holds for every graph, and not only for a native series. A bucket begins at a round time and a poll does not, so the newest bucket is empty until the next poll is stored. That is no gap: such a bucket has no point and no marker, and neither has the first one when the window begins right after a poll. A bucketed read therefore says when its first and its last sample were taken. A poll that got no answer is a sample, so it stays. A graph of rollups goes on with native samples after the newest one (E.72), so this rule holds at its end too. Where the samples have expired, only rollups that lie whole in the window count. There an end of at most 15 minutes, which is a part of one quarter-hour, is no gap.
 - **Claiming interfaces from files.** Discovered interfaces start API-managed. A file-managed annotation for an existing interface needs an explicit, audited ownership-transfer operation (META-008). This lands with the M3 inventory loader.
 
@@ -4409,7 +4409,7 @@ These are the bounds and choices of the M4 read services in `vakr.query`: `Histo
 | Custom graph range | 1 min to 400 days, ending at most 5 min in the future | constant; outside it the request is refused |
 | Points per series | 1,200 (E.19) | 1 to 1,200 per request |
 | `auto` source | Rollups for windows longer than 30 days, as far as they reach, then native samples in the same steps (E.72); otherwise one point per observation when the window holds at most `max_points` polls, else native downsampled on the ladder | `native` or `rollup` override |
-| Native gap threshold | 1.5 × the effective poll interval (E.19) | constant |
+| Native gap threshold | 1.5 × the effective poll interval in force at that time (E.19, E.82 #6) | constant |
 | Ranking windows | 15 min (DASH-003 default), 1 h, 6 h, 24 h | at most 1 day |
 | Ranking window end | UTC, aligned down to 1 min (15 min, 1 h) or 5 min (6 h, 24 h) | constant |
 | Ranking scans kept per service | 8 | constant |
@@ -4424,7 +4424,7 @@ These are the bounds and choices of the M4 read services in `vakr.query`: `Histo
 | `rankings` health check | WARNING when more than 1 h of complete native data of the last 25 h is not projected; never CRITICAL | constant |
 | High-priority and WAN rows on the overview | 25 | constant |
 | Event rows per overview feed | 50; loss incidents from the last 24 h; at most 5,000 open identity reviews read | constant |
-| State timeline | The last 7 days of the request, at most 10,080 samples | constant |
+| State timeline | The last 7 days of the request, at most 10,080 samples; the status records where there is none (E.82 #5) | constant |
 | Per-probe "smoke" | Windows of at most 1,200 polls (the point cap) | follows `max_points` |
 | Synchronous export | 20,000 rows and 4 MiB | constant; larger is refused (API-012) |
 | Search | Plain case-insensitive substring, 256 characters (E.29), 50 hits per kind; a UUID is compared whole (E.54 #6) | 1 to 500 hits per kind |
@@ -7207,3 +7207,39 @@ The owner, 2026-12-31: "allowing selecting multiple interfaces to display on one
 6. **Save as page** opens the editor of a new page with the section filled in, at `/dashboards/new?with=<kind>&id=<uuid>`, and takes the range along. Nothing is stored before the first Save. A viewer does not see the button, and the editor refuses a viewer.
 7. **Back finds the ticks.** They stay with their entry in the browser's history, so a person who forgot one device goes back and adds it. They are in the browser's tab alone, as the list that a person came from is (E.62 #21). Back inside the list changes no tick: the list stays on the screen, and what was ticked or cleared last holds. The ticks belong to the person who made them, so the next one who signs in in that tab does not get them.
 8. **The lists stay light.** They load the bounds and the address of the pages, and no code of a custom page or of a graph. They send no request more than before.
+
+### E.82 The speed of combined graphs, and their examples
+
+The owner, 2026-12-31: "Performance for data collection and current page rendering should not be slowed by these new features." So combined graphs change nothing in the collectors, the scheduler or the write paths, and add no migration. What the browser and the read side may cost has limits, and tests hold them.
+
+| Limit | Value | Where it is held |
+|---|---|---|
+| Script of a page in all, gzip: overview | 129,777 bytes | `web/scripts/page-budget.js`; the build fails above it (#1) |
+| The same: list of devices | 110,398 bytes | as above |
+| The same: list of interfaces | 114,768 bytes | as above |
+| The same: page of a device | 191,670 bytes | as above |
+| The same: page of an interface | 155,457 bytes | as above |
+| The same: custom page without a section of a group | 243,940 bytes | as above |
+| Requests of the overview, the two lists, and the pages of a device and an interface | Each path once, as before | `web/e2e/page-costs.spec.ts` (#2) |
+| Requests of the graphs of a group | None out of sight; at most 4 at one time; none when the pointer moves | `web/e2e/page-costs.spec.ts` |
+| A day of 12 interfaces or 8 devices, one answer | 2 s (12.9), and 1.5 MB | `test_history_budget.py` (#3) |
+| Reads of the store for one interface: traffic, packets, errors with drops | 4, 4 and 6; one more where a poll seems missing (#6) | `test_history_budget.py` (#3) |
+
+1. **Each standard page has a budget of its own.** E.31 bounds only what loads before the app runs. The budget of a page is its size before combined graphs and 3,000 bytes. The custom page gets 6,000 bytes in place of 3,000, because stacked bands use the sums. What a page may load later counts too, but for ECharts and the two sections of a group. These two are chunks of their own (`import()` in `SectionBody.svelte`), so no other custom page loads them. A budget is raised in the script and in this table, when a page grows for a good reason.
+2. **The requests of these pages are written down path by path.** A number alone would not say which request is new. They were measured on the code before combined graphs, and are the same after it.
+3. **The two new routes cost what the traffic costs.** For a day of 12 interfaces, packets take the 49 reads of the traffic, and errors with the drops take 73, because they are four series and not two. The slow part was no read. It was the check of each point's quality flags, and most points have none. Such a point now skips the check, on every graph. The errors of 12 interfaces then take 0.8 million function calls and not 1.8 million. The answers are the same.
+4. **The browser tests have the owner's own examples** (the scenario `groups`): four east and four west routers, each with a delay of its own, one of them down; and four internet circuits, one of which was down for 50 minutes while the other three carried a third more.
+5. **The state timeline says "down" for a port that was down** (amends 12.5 and E.28). vakr samples only ports that are up (SNMP-006), and the timeline read the samples alone. So it said "no data" for every port that was down, and a sum could not have given its reason. The status records of Stage 1 (E.35) now fill the stretches without samples:
+   - A record holds until the next one, and only while the device answered SNMP (E.56 #4). Where the device was silent, the stretch stays without a state (invariant 2). The start or the end of a maintenance is no pause in the answers.
+   - A port that was up and has no samples stays without a state too: that is lost data.
+   - The segment has 0 samples.
+   - An Ignored or retired port, and one that the last discovery did not find, gets no state from its records, because vakr does not read it (E.56 #4).
+   - The time in which a port was Ignored cannot be told from its records. After **Stop ignoring**, the state before it holds until the next record. The store cannot tell this from a quick restart of the collector: both leave the same kind of record.
+   - Each part of the window is judged by the poll interval in force in it (#6). A device that was polled every 5 minutes until an hour ago shows no pause between its older polls, and a port that was down for 6 of the last 60 minutes shows "down".
+   - A port with no stretch without samples costs no read more. One with such a stretch costs two reads: of the longest interval in the window, and of its status records. When the device answered is read only for a port that a record says was not up. The records and the answers are gone through once, so a port that flaps for a week costs little more than a quiet one.
+6. **A gap is judged by the poll interval in force at that time** (amends E.19). An admin may change the interval of a device. One interval for the whole window is then wrong in one part of it. The newest one saw a gap between each two polls of a slower past, so a graph had a gap at each older poll, and a sum would have said "at least" there. The longest one would hide a short outage of a faster present, and the state timeline would say "up" for a port that was down. That is worse than a false gap.
+   - The interval of each poll stands in its record. An interval ends with the first poll of the next one, or one interval after its own last poll if that is earlier. Between two samples on both sides of a change, the longer interval counts.
+   - The newest interval comes first. Only where it sees a gap is the longest interval of the window read: one read more. Only when that is longer are the poll records read. So a graph without a gap costs what it did.
+   - This holds for the graphs of an interface and of a device, on a shared grid too, and for the state timeline.
+   - A limit stays, as before: a change from a short interval to a longer one is not seen. The longer one then judges the older part too, so a pause shorter than 1.5 times that one does not show there, and a port that was down so briefly reads "up".
+   - After such a change a window can hold more polls than the newest interval says. A graph of single samples then stopped at the point cap and said "no samples in the last 3 h 56 min" of a device that answered. It now shows buckets, which hold the whole window.

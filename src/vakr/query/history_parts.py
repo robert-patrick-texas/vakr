@@ -78,14 +78,18 @@ def _due(paces: Sequence[float], i: int, valid: int, length: float, now: float) 
 
     Returns:
         float: The polls. More than by the interval of now only where they clearly came more
-        often: the edges of a step alone can add one.
+        often: the edges of a step alone can add one, which is then taken off again.
 
     Raises:
         None
     """
-    sides = paces[max(i - _BESIDE, 0) : i], paces[i + 1 : i + 1 + _BESIDE] or [now]
+    after = paces[i + 1 : i + 1 + _BESIDE]
+    if len(after) < _BESIDE:  # the newest steps are not full yet, so they say too little
+        after = [*after, now]
+    sides = paces[max(i - _BESIDE, 0) : i], after
     held = max(valid, length * max(paces[i], min(max(side) for side in sides if side)))
-    return held if held >= GAP_FACTOR * length * now + 1 else min(length * now, held)
+    more = held >= GAP_FACTOR * length * now + 1
+    return max(held - 1, valid) if more else min(length * now, held)
 
 
 def partial_steps(
@@ -124,6 +128,11 @@ def partial_steps(
         length = min(begun // width * width + width, after.timestamp()) - begun
         due = _due(paces, i, valid, length, now)
         near = timedelta(seconds=GAP_FACTOR * length / due)
-        if due - valid >= (1 if first - before > near or after - last > near else GAP_FACTOR):
+        begins = first - before > near
+        if (
+            begins
+        ):  # a poll is due in each interval before the first one, also in a step not full yet
+            due = max(due, valid + int((first - t).total_seconds() * due / length))
+        if due - valid >= (1 if begins or after - last > near else GAP_FACTOR):
             out.append(PartialStepView(t, round(valid / due, 3)))
     return tuple(out) or None

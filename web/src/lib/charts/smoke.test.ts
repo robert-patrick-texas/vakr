@@ -53,7 +53,7 @@ const POLLS: (number | null)[][] = [
 	[null, null, null, null, null]
 ];
 const position: PositionLatency = {
-	collector_id: 'c', position: 'east', smoke_mode: 'probes', probes_truncated: false,
+	collector_id: 'c', position: 'east', smoke_mode: 'probes',
 	probes: POLLS.map((rtts_us, m) => ({ t: at(m), rtts_us, median_us: null, loss_pct: 0, flags: [] })),
 	median: series('rtt_median_us', [1100, 1200, 1200, 1200, null, null]),
 	loss: series('loss_pct', [0, 20, 60, 80, 100, null]),

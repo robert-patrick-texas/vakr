@@ -15,6 +15,9 @@ minute, and polls are one per 60 s (the E.9 default):
   of polls, except ``branch9``, whose last poll is ``- 15 min`` (stale).
 - ``branch3`` answered until ``DOWN_SINCE``; ``dist1`` gave no answer in its
   maintenance, and two of its ports have a status record since when they are not up.
+- In the scenario ``groups``, a circuit has no sample in its ``outage`` and three status
+  records, and the others carry a third more traffic meanwhile (``busier``). None of them
+  has a sample with oper status down.
 - In the scenario ``campus``, a ``fell`` device is down since ``DOWN_SINCE`` too, and a
   ``slow`` one is slow from ``- 179 min`` on, each with 24 h of polls.
 - Collector ``east`` reports healthy; ``west`` last reported 60 min ago,
@@ -49,6 +52,7 @@ from tests.e2e.fleet import (
     POLLED,
     SLOW,
     STALE,
+    DeviceSpec,
     IfaceSpec,
 )
 from tests.e2e.metadata import Seeded
@@ -79,12 +83,11 @@ SLOW_AGE = 3 * 60
 BATCH = 20_000
 
 
-def _history_minutes(spec_name: str, behavior: str) -> range:
+def _history_minutes(spec: DeviceSpec) -> range:
     """Return the poll offsets (minutes before the anchor) to seed for a device.
 
     Args:
-        spec_name: Device name.
-        behavior: Its planned behaviour.
+        spec: The device's plan.
 
     Returns:
         range: Offsets, oldest first is not required.
@@ -92,11 +95,11 @@ def _history_minutes(spec_name: str, behavior: str) -> range:
     Raises:
         None
     """
-    if spec_name == "core1" or behavior in (FELL, SLOW):
+    if spec.behavior in (FELL, SLOW):
         return range(0, 24 * 60)
-    if behavior == STALE:
+    if spec.behavior == STALE:
         return range(STALE_AGE, STALE_AGE + 60)
-    return range(0, 60) if behavior in POLLED else range(0)
+    return range(0, spec.history_h * 60) if spec.behavior in POLLED else range(0)
 
 
 def _rtts_for(name: str, behavior: str, offset: int, minute: int) -> tuple[int | None, ...]:
@@ -177,13 +180,19 @@ def _samples(
         if not key.startswith(f"{name}/") or not first <= offset < spec.history_h * 60:
             continue
         long = spec.history_h >= 24
-        if long and offset in GAP_MINUTES:
+        if offset in spec.outage or (long and offset in GAP_MINUTES):
             continue
         errors = 3 if long and offset in ERROR_MINUTES else spec.errors
-        yield sample_row(iface, east, at, pid, speed_mbps=spec.speed_mbps, salt=salt,
-                         invalid=INVALID_AT.get(offset) if long else None, errors=errors,
+        invalid = INVALID_AT.get(offset) if long else None
+        if spec.outage and offset == spec.outage.start - 1:
+            invalid = Quality.BASELINE_GAP  # the first reading after an outage gives no rate
+        speed = spec.speed_mbps * (4 / 3 if offset in spec.busier else 1)
+        # A sum shows its true lack alone: a sample of a port that is down is of older releases.
+        fell = long and offset in OPER_DOWN_MINUTES and not (spec.outage or spec.busier)
+        yield sample_row(iface, east, at, pid, speed_mbps=speed, salt=salt,
+                         invalid=invalid, errors=errors,
                          drops=_drops_at(spec, offset, errors),
-                         oper_down=long and offset in OPER_DOWN_MINUTES)  # fmt: skip
+                         oper_down=fell)  # fmt: skip
 
 
 def _poll(
@@ -204,7 +213,9 @@ def _poll(
     Raises:
         None
     """
-    rtts = _rtts_for(name, seeded.specs[name].behavior, offset, int(at.timestamp() // 60))
+    spec = seeded.specs[name]
+    probes = _rtts_for(name, spec.behavior, offset, int(at.timestamp() // 60))
+    rtts = tuple(None if r is None else r + spec.delay_us for r in probes)
     planned = name == "dist1" and offset in MAINTENANCE_MINUTES
     marks = Quality.MAINTENANCE if planned else Quality.NONE
     for position in seeded.healthy:
@@ -230,14 +241,15 @@ def history(seeded: Seeded, anchor: datetime) -> Iterator[Observation]:
     """
     boot = anchor - timedelta(seconds=BOOT_UPTIME_S)
     for name, spec in seeded.specs.items():
-        for offset in _history_minutes(name, spec.behavior):
+        for offset in _history_minutes(spec):
             yield from _poll(seeded, name, anchor - offset * MINUTE, offset, boot)
     for key, spec in seeded.iface_specs.items():
-        if spec.down_min:
+        if spec.down_min or spec.outage:
             began = anchor - timedelta(hours=spec.history_h)
-            stopped = anchor - spec.down_min * MINUTE
+            stopped = anchor - (spec.down_min or spec.outage[-1]) * MINUTE
+            back = anchor - (spec.outage.start - 1) * MINUTE if spec.outage else None
             yield from status_rows(seeded.interfaces[key], seeded.collectors["east"], began,
-                                   stopped, shut=spec.shut)  # fmt: skip
+                                   stopped, shut=spec.shut, back=back)  # fmt: skip
     for position, collector in seeded.collectors.items():
         fresh = position in seeded.healthy
         yield samples.health(collector.id, anchor if fresh else anchor - 60 * MINUTE,

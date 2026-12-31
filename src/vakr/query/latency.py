@@ -21,6 +21,7 @@ Example:
 """
 
 from datetime import datetime
+from functools import cache, partial
 from typing import cast
 
 from vakr.domain.catalog import Collector
@@ -35,6 +36,7 @@ from vakr.query.history_fetch import SeriesAsk, read_series
 from vakr.query.history_markers import flag_names
 from vakr.query.history_requests import GraphRequest, Plan, plan_of
 from vakr.query.latency_views import PollCounts, PositionLatency, SmokeMode, SmokePoint
+from vakr.query.poll_intervals import read_intervals
 from vakr.query.settings import QuerySettings
 from vakr.query.snapshot import pages
 
@@ -131,7 +133,7 @@ def position_latency(
         window: The window.
         how: The graph's plan.
         cap: Point cap per series, and the probe cap in ``probes`` mode.
-        interval_s: The position's effective poll interval.
+        interval_s: The position's newest effective poll interval.
 
     Returns:
         PositionLatency: Smoke, median, loss, and jitter for this position.
@@ -139,6 +141,7 @@ def position_latency(
     Raises:
         StorageError: If the store cannot be read.
     """
+    every = cache(partial(read_intervals, backend, device, collector.id, window, interval_s))
 
     def ask(metric: Metric, label: str) -> SeriesAsk:
         """Describe one ICMP series of this position.
@@ -153,18 +156,19 @@ def position_latency(
         Raises:
             None
         """
-        return SeriesAsk(device, collector, metric, label, interval_s)
+        return SeriesAsk(device, collector, metric, label, interval_s, every)
 
+    probes, more = (
+        read_probes(backend, device, collector.id, window, cap) if how.raw else ((), False)
+    )
+    if more:  # it was polled more often than now: buckets show all of it (E.82 #6)
+        probes, how = (), how._replace(raw=False)
     median = read_series(backend, ask(Metric.RTT_MEDIAN_US, "Median RTT"), window, how, cap)
     loss = read_series(backend, ask(Metric.LOSS_PCT, "Loss"), window, how, cap)
     jitter = read_series(backend, ask(Metric.JITTER_US, "Jitter"), window, how, cap)
-    if how.raw:
-        probes, more = read_probes(backend, device, collector.id, window, cap)
-        mode = SmokeMode.PROBES
-    else:
-        probes, more, mode = (), False, SmokeMode.MEDIAN_ENVELOPE
+    mode = SmokeMode.PROBES if how.raw else SmokeMode.MEDIAN_ENVELOPE
     return PositionLatency(
-        collector.id, collector.position, mode, probes, more, median, loss, jitter,
+        collector.id, collector.position, mode, probes, median, loss, jitter,
         count_polls(backend, device, collector.id, window),
     )  # fmt: skip
 
@@ -222,14 +226,13 @@ def latency_positions(
     """
     chosen = choose_collectors(subject.collectors, request.collector_id, "", every=True)
     horizon, rollups = backend.retention.native_horizon(), backend.capabilities.rollups
-    found, raw = [], True
+    found = []
     for c in chosen:
         interval = interval_of(backend, subject.device, c, settings, now)
         how = plan_of(request, window, interval, horizon=horizon, rollups=rollups)
-        raw = raw and how.raw
         found.append(
             position_latency(
                 backend, subject.device.id, c, window, how, request.max_points, interval
             )
         )
-    return found, raw
+    return found, all(p.smoke_mode is SmokeMode.PROBES for p in found)

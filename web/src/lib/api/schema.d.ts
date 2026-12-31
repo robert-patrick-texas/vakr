@@ -6560,7 +6560,6 @@ export interface components {
          *         position: Its position label.
          *         smoke_mode: What the distribution is (see the module docstring).
          *         probes: Per-poll probes in ``probes`` mode, else empty.
-         *         probes_truncated: True when more polls existed than were returned.
          *         median: Median RTT series (``us``), with the envelope when bucketed.
          *         loss: Loss percentage series.
          *         jitter: Jitter series (``us``).
@@ -6580,8 +6579,6 @@ export interface components {
             position: string;
             /** Probes */
             probes: components["schemas"]["SmokePoint"][];
-            /** Probes Truncated */
-            probes_truncated: boolean;
             smoke_mode: components["schemas"]["SmokeMode"];
         };
         /**
@@ -7598,6 +7595,8 @@ export interface components {
          *             one, so show it with its time (UI-010, invariant 2).
          *         p95: The 95th percentile of the window, for traffic and utilization; ``None`` in an
          *             answer that does not work it out, such as one for several interfaces (E.72).
+         *         longest_interval_seconds: The longest poll interval in force in the window. A step of a
+         *             sum is at least this long (E.82 #6).
          *         partial_steps: Steps with a value in which polls are missing, for a sum (E.78 #6);
          *             ``None`` without any.
          */
@@ -7613,6 +7612,8 @@ export interface components {
             interval_seconds?: number | null;
             /** Label */
             label: string;
+            /** Longest Interval Seconds */
+            longest_interval_seconds?: number | null;
             /** Markers */
             markers: components["schemas"]["MarkerView"][];
             /** Metric */
@@ -8294,8 +8295,8 @@ export interface components {
          *         end: Segment end (UTC).
          *         admin: ``ifAdminStatus`` name; ``None`` when unknown or not reported.
          *         oper: ``ifOperStatus`` name; ``None`` when unknown or not reported.
-         *         samples: Samples in the segment; 0 for a stretch without samples, and for a port that
-         *             is not up, whose state comes from its status record.
+         *         samples: Samples in the segment; 0 for a stretch without samples. Such a stretch has a
+         *             status where a status record says that the port was not up (E.82).
          */
         StateSegment: {
             /** Admin */

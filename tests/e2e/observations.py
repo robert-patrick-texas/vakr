@@ -157,7 +157,7 @@ def device_rows(
     return pid, rows
 
 
-def rates(minute: int, speed_mbps: int, salt: int) -> dict[str, float]:
+def rates(minute: int, speed_mbps: float, salt: int) -> dict[str, float]:
     """Return deterministic diurnal rates for one sample.
 
     Args:
@@ -248,9 +248,10 @@ def sample_row(
 
 
 def status_rows(
-    iface: Interface, collector: Collector, began: datetime, stopped: datetime, *, shut: bool
-) -> list[Observation]:
-    """Build the two status records of a port that was up and is not up since.
+    iface: Interface, collector: Collector, began: datetime, stopped: datetime, *, shut: bool,
+    back: datetime | None = None,
+) -> list[Observation]:  # fmt: skip
+    """Build the status records of a port that was up and went down.
 
     Args:
         iface: The interface.
@@ -258,9 +259,10 @@ def status_rows(
         began: Time of the collector's first record, which found the port up (UTC).
         stopped: When the port lost its link or was shut (UTC).
         shut: A person shut it (admin down).
+        back: When it came up again (UTC); ``None`` for one that is still down.
 
     Returns:
-        list[Observation]: The two records, oldest first.
+        list[Observation]: The two or three records, oldest first.
 
     Raises:
         None
@@ -268,7 +270,9 @@ def status_rows(
     ids = (iface.device_id, iface.id, collector.id)
     index = iface.if_index or 1
     admin = IfAdminStatus.DOWN if shut else IfAdminStatus.UP
+    up = {"if_index": index, "oper_status": IfOperStatus.UP}
     return [
-        samples.status(*ids, began, if_index=index, oper_status=IfOperStatus.UP),
+        samples.status(*ids, began, **up),
         samples.status(*ids, stopped, if_index=index, admin_status=admin, baseline=False),
+        *([samples.status(*ids, back, **up, baseline=False)] if back else []),
     ]

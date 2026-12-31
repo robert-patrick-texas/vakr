@@ -28,6 +28,7 @@ Example:
 
 from dataclasses import replace
 from datetime import datetime
+from functools import cache, partial
 
 from vakr.domain.series import Metric, TimeWindow
 from vakr.logic.circuit_capacity import DirectionalCapacity
@@ -38,6 +39,7 @@ from vakr.query.history_percentile import PercentileAsk, percentile_lines
 from vakr.query.history_requests import GraphKind, GraphRequest, plan_of
 from vakr.query.history_views import GraphView, ReferenceView, SeriesView, UnitView, WindowView
 from vakr.query.interface_capacity import capacity_of, no_capacity_reason
+from vakr.query.poll_intervals import read_intervals
 from vakr.query.settings import QuerySettings
 from vakr.query.units import BITS, ERRORS, PACKETS, PERCENT, fixed, scaled, si_text
 
@@ -213,8 +215,10 @@ def interface_graph_view(
     for c in chosen:
         interval = interval_of(backend, subject.device, c, settings, now)
         how = plan_of(request, window, interval, horizon=horizon, rollups=rollups)
+        every = cache(partial(read_intervals, backend, subject.device.id, c.id, window, interval))
         for metric, label in METRICS[kind]:
-            ask = SeriesAsk(iface.id, c, metric, label, interval, scales.get(metric, 1.0), p95)
+            ask = SeriesAsk(iface.id, c, metric, label, interval, every, scales.get(metric, 1.0),
+                            p95)  # fmt: skip
             series.append(read_series(backend, ask, window, how, request.max_points))
     lines = _references(cap)
     notes = {GraphKind.UTILIZATION: (*(f"{r.label}." for r in lines), CAPACITY_NOTE),

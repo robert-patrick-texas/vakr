@@ -163,6 +163,8 @@ class SeriesView:
             one, so show it with its time (UI-010, invariant 2).
         p95: The 95th percentile of the window, for traffic and utilization; ``None`` in an
             answer that does not work it out, such as one for several interfaces (E.72).
+        longest_interval_seconds: The longest poll interval in force in the window. A step of a
+            sum is at least this long (E.82 #6).
         partial_steps: Steps with a value in which polls are missing, for a sum (E.78 #6);
             ``None`` without any.
     """
@@ -179,6 +181,7 @@ class SeriesView:
     unit: str | None = None
     newest_at: datetime | None = None
     interval_seconds: int | None = None
+    longest_interval_seconds: int | None = None
     p95: PercentileView | None = None
     partial_steps: tuple[PartialStepView, ...] | None = None
 

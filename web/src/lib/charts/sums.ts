@@ -1,11 +1,13 @@
 /**
- * The sum of several interfaces as one graph, step by step (Appendix E.60 #11; RATE-004, UI-010).
+ * The sum of several interfaces as one graph, step by step (Appendix E.78, on the time grid of E.60 #11;
+ * RATE-004, UI-010).
  *
  * The API gives a graph for each interface, and the browser adds them up. So one interface can be left
  * out with no request, and stacked bands and sums follow one rule:
  *
  * - A step has the sum of every interface that was measured in it.
  * - Some of them were not: the sum goes on, and is **at least** what it says. `lacks` has the stretch.
+ * - One was measured for a part of the step: it counts for that part, and the sum is "at least" too.
  * - None was measured: a gap. A missing value is never 0 and never guessed (invariant 1).
  * - An interface without any reading in the window is not in the sum. It makes no stretch: the graph
  *   says once that it is left out (`never`).
@@ -32,7 +34,7 @@ export interface Whole {
 	of: number;
 	/** Those without any reading in the window: they are not in the sum. */
 	never: string[];
-	/** How many interfaces each point has, in the order of the points. */
+	/** How many interfaces each point has for the whole of its step, in the order of the points. */
 	measured: number[];
 	/** Where the sum lacks an interface that it has elsewhere, earliest first; one set for each. */
 	lacks: Lack[];
@@ -154,7 +156,11 @@ export function totalOf(parts: readonly Part[], metrics: readonly string[]): Tot
 		points,
 		gaps: points.filter((p) => p.value === null).length,
 		resolutions: like.resolutions.map((r) => ({ ...r, bucket_seconds: steps.width })),
-		markers: gapMarkers(lacks.filter((lack) => lack.ids.length === steps.ids.length)),
+		// Without any reading there is no step: the reason is what the API says of the interface.
+		markers:
+			steps.ids.length === 0
+				? like.markers.filter((m) => m.kind === 'gap')
+				: gapMarkers(lacks.filter((lack) => lack.ids.length === steps.ids.length)),
 		truncated: inside.some((s) => s.truncated),
 		newest_at: newestOf(points, inside),
 		interval_seconds: Math.max(0, ...inside.map((s) => s.interval_seconds ?? 0)) || null,
@@ -162,7 +168,7 @@ export function totalOf(parts: readonly Part[], metrics: readonly string[]): Tot
 		sum: {
 			of: parts.length,
 			never: parts.map(({ id }) => id).filter((id) => !steps.ids.includes(id)),
-			measured: steps.xs.map((_, i) => steps.own.filter((c) => c[i] !== null).length),
+			measured: steps.xs.map((_, i) => steps.share.filter((c) => c[i] === 1).length),
 			lacks,
 			averaged: averagedOver(steps.width, inside)
 		}

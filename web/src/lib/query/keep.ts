@@ -52,6 +52,27 @@ export function keepAmong(key: Key, about: number, subject: string | null) {
 }
 
 /**
+ * Keep the last whole set of answers while some of the next set are on their way, or failed.
+ *
+ * What is added up must be of one window. An old answer of one subject beside new ones of the others would
+ * make a wrong sum.
+ *
+ * @returns A function of what tells sets apart, and the answers of the reads, with nothing for one that has none.
+ * It gives the answers to show; nothing while no set was whole.
+ */
+export function keepWhole<T>() {
+	let last: T[] | undefined;
+	let set = '';
+	return (scope: string, now: readonly (T | undefined)[]): T[] | undefined => {
+		const there = now.filter((one) => one !== undefined);
+		if (there.length === now.length) last = there;
+		else if (scope !== set) last = undefined;
+		set = scope;
+		return last;
+	};
+}
+
+/**
  * Keep the last answer about each of several subjects, where one component makes many reads.
  *
  * `createQueries` starts each new key without the answer of the one before. This holds what was last read

@@ -19,14 +19,8 @@ from pathlib import Path
 import pytest
 
 from tests.contract import contract_samples as s
-from tests.unit.query.history_testkit import history, minutes, physical_fleet
+from tests.unit.query.history_testkit import history, minutes, on_sqlite, physical_fleet
 from tests.unit.query.query_testkit import NOW, Fleet
-from vakr.adapters.sqlite.telemetry import (
-    TELEMETRY_FILE,
-    SqliteTelemetryStore,
-    sqlite_telemetry_factory,
-    telemetry_migrations,
-)
 from vakr.domain.enums import BaselineState
 from vakr.domain.ids import BatchId, InterfaceId, new_id
 from vakr.domain.quality import Quality
@@ -62,11 +56,8 @@ def stored(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[tuple[Fle
     if request.param == "memory":
         yield built, iface.id
         return
-    telemetry_migrations(tmp_path / TELEMETRY_FILE).migrate()
-    store = SqliteTelemetryStore(tmp_path / TELEMETRY_FILE)
-    built.telemetry = sqlite_telemetry_factory(store)
-    yield built, iface.id
-    store.close()
+    with on_sqlite(built, tmp_path):
+        yield built, iface.id
 
 
 def _graph(fleet: Fleet, iface: InterfaceId, start: datetime, end: datetime,

@@ -253,5 +253,5 @@ def bucket_points(
         first, last = (None if us is None else from_epoch_us(us)
                        for us in (cell.first, cell.last))  # fmt: skip
         out.append(SeriesPoint(at, cell.mean, Quality(cell.quality), cell.low, cell.high,
-                               first, last))  # fmt: skip
+                               first, last, cell.valid))  # fmt: skip
     return out

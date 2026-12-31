@@ -5,10 +5,8 @@ collector, in this window". Three rules make it honest:
 
 - every query has a bounded ``TimeWindow`` and a ``max_points`` cap
   (API-006); ``truncated`` says when the cap cut the answer short;
-- a gap is a point whose value is ``None``, never a missing point and never zero: every sample
-  without a value and every empty bucket of the window has its point (STORE-012);
-- ``resolutions`` discloses which tier produced each part of the window and at what bucket
-  width, so a graph over the native/rollup boundary says so (STATE-005, DB-006).
+- a gap is a point whose value is ``None``, never a missing point and never zero (STORE-012);
+- ``resolutions`` says which tier produced each part of the window, and how finely (STATE-005).
 
 Dependencies:
     vakr.domain.observations: Metric values come from observation fields.
@@ -194,6 +192,7 @@ class SeriesPoint:
         maximum: Bucket maximum for bucketed points, else ``None``.
         first: When a bucket's first sample was taken, with or without a value; a rollup's start.
         last: When its last sample was taken; a rollup counts to its end.
+        valid: How many of a bucket's samples have a value.
     """
 
     timestamp: datetime
@@ -203,6 +202,7 @@ class SeriesPoint:
     maximum: float | None = None
     first: datetime | None = None
     last: datetime | None = None
+    valid: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -194,6 +194,47 @@ describe('interfaces that are polled at 1 and at 5 minutes', () => {
 	});
 });
 
+describe('a step that is longer than an outage', () => {
+	const often = part('a', series('in_bps', 10, NEVER));
+
+	it('counts an interface for the part in which it was measured, and says "at least"', () => {
+		const half = series('in_bps', 100, NEVER);
+		half.partial_steps = [{ t: iso(T(20)), measured: 0.4 }];
+		const [into] = sumOf([often, part('b', half)])?.series ?? [];
+		expect(into?.points.slice(9, 12).map((p) => p.value)).toEqual([110, 50, 110]);
+		expect(into?.sum.lacks).toEqual([{ start: T(20), end: T(22), ids: ['b'] }]);
+		expect(into?.sum.measured.slice(9, 12)).toEqual([2, 1, 2]);
+	});
+	it('is whole where all of them lack the same part: a collector stood still', () => {
+		const parts = ['a', 'b'].map((id) => {
+			const s = series('in_bps', 100, NEVER);
+			s.partial_steps = [{ t: iso(T(20)), measured: 0.4 }];
+			return part(id, s);
+		});
+		expect(new Set(values(parts))).toEqual(new Set([200]));
+		expect(sumOf(parts)?.series[0]?.sum.lacks).toEqual([]);
+	});
+	it('holds for the wider steps of the sum itself, by the empty points and by the gaps', () => {
+		// A slow one makes steps of 6 minutes; the other is away for 2 of them.
+		const slow = part('s', series('in_bps', 1, NEVER, { interval: 300 }));
+		const away = part('b', series('in_bps', 90, [20, 22]));
+		const [into] = sumOf([slow, away])?.series ?? [];
+		expect(into?.points.slice(2, 5).map((p) => p.value)).toEqual([91, 61, 91]);
+		expect(into?.sum.lacks).toEqual([{ start: T(18), end: T(24), ids: ['b'] }]);
+		const gap = { kind: 'gap', start: iso(T(20)), end: iso(T(22)), text: '' } as const;
+		const cut = series('in_bps', 90, [20, 22]);
+		const marked = { ...cut, points: cut.points.filter((p) => p.value !== null), markers: [gap] };
+		expect(values([slow, part('b', marked)])[3]).toBe(61);
+	});
+	it('keeps the reason of the API where none has a reading', () => {
+		const text = 'the device does not report dropped packets';
+		const none = series('in_discards', 1, [0, 60]);
+		none.markers = [{ kind: 'gap', start: iso(START), end: iso(T(60)), text }];
+		const sum = sumOf([part('a', series('in_errors', 1, NEVER), none)]);
+		expect(splitDrops(sum as GraphView).noDrops).toBe(text);
+	});
+});
+
 describe('a slow interface over 8 days, which the API gives as single samples', () => {
 	const HOURS = 8 * 24;
 	const at = (hours: number) => T(hours * 60);

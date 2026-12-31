@@ -23,6 +23,8 @@ export interface Reason {
 	end: number;
 	/** Such as `down`; null where the timeline has no reason. */
 	state: string | null;
+	/** Nothing says that it ended before the stretch did. */
+	open: boolean;
 }
 
 /** Stretches of one interface that the words name: the longest ones. */
@@ -62,16 +64,21 @@ export function slackOf(s: SummedSeries): number {
 /**
  * Word the state of a port that carries no traffic.
  *
- * @param oper - As the API has it, such as `lower-layer-down`.
- * @returns Such as `down`; null for a port that is up, and where nothing was read.
+ * @param segment - A segment of its timeline.
+ * @returns Such as `down`; null for a port that is up, and where nobody knows its state.
  */
-function stateOf(oper: string | null): string | null {
-	if (oper === null || oper === 'up') return null;
+function stateOf(segment: TimelineView['segments'][0]): string | null {
+	const { admin, oper } = segment;
+	if (admin === 'down') return 'shut by a person';
+	if (oper === null || oper === 'up' || oper === 'unknown') return null;
 	return oper.endsWith('down') ? 'down' : oper.replaceAll('-', ' ');
 }
 
 /**
  * Find why an interface was not measured in a stretch.
+ *
+ * A stretch begins and ends with a step of the graph, which may be hours long. The timeline knows the minute, so
+ * an edge of the state counts in place of one of the stretch where the two are one event.
  *
  * @param stretch - The stretch.
  * @param segments - The timeline of its state; empty when nobody could read it.
@@ -84,23 +91,23 @@ export function reasonsOf(
 	slack: number
 ): Reason[] {
 	const parts: Reason[] = [];
-	let [at] = stretch;
-	const [, to] = stretch;
+	const [from, to] = stretch;
+	let at = from;
 	for (const segment of segments) {
-		const state = stateOf(segment.oper);
-		const end = Math.min(to, epoch(segment.end));
-		let start = Math.max(at, epoch(segment.start));
-		if (state === null || end <= start) continue;
-		if (start - at > slack) parts.push({ start: at, end: start, state: null });
-		else start = at;
+		const state = stateOf(segment);
+		const [begun, ended] = [epoch(segment.start), epoch(segment.end)];
+		if (state === null || ended <= from || begun >= to) continue;
+		const open = ended >= to || segment === segments.at(-1);
+		const start = at - begun > slack ? at : begun;
+		const end = ended - to > slack || (open && ended < to) ? to : ended;
+		if (start - at > slack) parts.push({ start: at, end: start, state: null, open: false });
 		const last = parts.at(-1);
-		if (last?.state === state && last.end === start) last.end = end;
-		else parts.push({ start, end, state });
+		if (last?.state === state && last.end === start) [last.end, last.open] = [end, open];
+		else parts.push({ start, end, state, open });
 		at = end;
 	}
-	const last = parts.at(-1);
-	if (last && to - at <= slack) last.end = to;
-	else parts.push({ start: at, end: to, state: null });
+	if (parts.length === 0 || to - at > slack)
+		parts.push({ start: at, end: to, state: null, open: true });
 	return parts;
 }
 
@@ -109,9 +116,10 @@ export interface Clock {
 	zone: string;
 	/** The end of the window, in Unix seconds. */
 	end: number;
-	/** The window ends now, so what reaches its end still lasts. */
+	/** The window ends now, so what covers its newest step still lasts. */
 	live: boolean;
-	slack: number;
+	/** The start of the newest step of the sums, in Unix seconds. */
+	newest: number;
 }
 
 /**
@@ -130,7 +138,7 @@ export function lackWords(name: string, reasons: readonly Reason[], page: Clock)
 	const said = reasons
 		.filter((r) => longest.includes(r))
 		.map((r) => {
-			const lasts = page.live && page.end - r.end <= page.slack;
+			const lasts = page.live && r.open && r.end > page.newest;
 			const when = lasts ? `since ${time(r.start)}` : `${time(r.start)} to ${time(r.end)}`;
 			const what = r.state ? `${lasts ? '' : 'was '}${r.state} ` : 'not measured ';
 			const again = what === before;

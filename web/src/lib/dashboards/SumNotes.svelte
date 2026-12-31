@@ -12,8 +12,13 @@ Example: `<SumNotes sums={graph.series} interfaces={[{ id: '…', name: 'ACME-70
 -->
 <script lang="ts">
 	import { createQueries } from '@tanstack/svelte-query';
+	import type { TimelineView } from '#lib/api/types.ts';
 	import { lackWords, lackingOf, reasonsOf, slackOf } from '#lib/charts/lack-words.ts';
+	import { stepText } from '#lib/charts/ping.ts';
+	import { epoch } from '#lib/charts/series.ts';
+	import { hatchedOf } from '#lib/charts/sum-words.ts';
 	import type { SummedSeries } from '#lib/charts/sums.ts';
+	import { keepEach } from '#lib/query/keep.ts';
 	import { stateQuery } from '#lib/query/reads-sections.ts';
 	import { frameOf } from './page-frame.ts';
 	import { isLong } from './window.ts';
@@ -39,32 +44,41 @@ Example: `<SumNotes sums={graph.series} interfaces={[{ id: '…', name: 'ACME-70
 	);
 	const lacking = $derived(lackingOf(sums.flatMap((s) => s.sum.lacks)));
 	/** What the hatch means, and the grey: only where a graph has it. */
-	const looks = $derived.by(() => {
-		const all = (s: SummedSeries) => s.sum.of - s.sum.never.length;
-		const some = sums.some((s) => s.sum.lacks.some((l) => l.ids.length < all(s)));
-		const none = sums.some((s) => s.sum.lacks.some((l) => l.ids.length === all(s)));
-		return [
-			...(some ? ['Hatched: not all were measured, so the sum is at least this much.'] : []),
-			...(none ? ['Grey: none was measured.'] : [])
-		].join(' ');
-	});
+	const looks = $derived(
+		[
+			...(hatchedOf(sums).length > 0
+				? ['Hatched: not all were measured, so the sum is at least this much.']
+				: []),
+			...(sums.some((s) => s.markers.length > 0) ? ['Grey: none was measured.'] : [])
+		].join(' ')
+	);
 	const collector = $derived(sums[0]?.collector_id ?? null);
 	const asked = $derived(isLong(page().window) ? [] : [...lacking.keys()]);
-	const states = createQueries(() => ({
+	const read = createQueries(() => ({
 		queries: asked.map((id) => stateQuery(id, page().window, collector))
 	}));
+	const keep = keepEach<TimelineView>((t) => t.interface_id);
+	/** A port keeps its last timeline until the new one is there: the reason stays in a refresh. */
+	const states = $derived(
+		keep(
+			collector ?? '',
+			asked,
+			read.flatMap((q) => q.data ?? []),
+			read.some((q) => q.isPending || q.isError)
+		)
+	);
 	const whose = $derived.by(() => {
 		const slack = Math.max(0, ...sums.map(slackOf));
 		const { zone, preset, window } = page();
-		const clock = { zone, slack, end: Date.parse(window.end) / 1000, live: preset !== null };
+		const newest = Math.max(0, ...sums.map((s) => epoch(s.points.at(-1)?.t ?? window.start)));
+		const clock = { zone, newest, end: epoch(window.end), live: preset !== null };
 		return interfaces.flatMap(({ id, name }) => {
-			const segments = states[asked.indexOf(id)]?.data?.segments ?? [];
+			const segments = states.find((t) => t.interface_id === id)?.segments ?? [];
 			const reasons = lacking.get(id)?.flatMap((s) => reasonsOf(s, segments, slack));
 			return reasons ? [lackWords(name, reasons, clock)] : [];
 		});
 	});
-	const step = $derived(Math.max(0, ...sums.map((s) => s.sum.averaged ?? 0)));
-	const long = $derived(step >= 3600 ? `${step / 3600} h` : `${step / 60} min`);
+	const averaged = $derived(sums.find((s) => s.sum.averaged !== null));
 </script>
 
 {#if never.length > 0}
@@ -78,8 +92,8 @@ Example: `<SumNotes sums={graph.series} interfaces={[{ id: '…', name: 'ACME-70
 {#if whose.length > 0}
 	<p class="muted" data-testid="whose-gaps">{looks} {whose.join('; ')}.</p>
 {/if}
-{#if step > 0}
-	<p class="muted" data-testid="averaged">Each point is the average of a step of {long}.</p>
+{#if averaged}
+	<p class="muted">Each point is the average of a step of {stepText(averaged)}.</p>
 {/if}
 
 <style>

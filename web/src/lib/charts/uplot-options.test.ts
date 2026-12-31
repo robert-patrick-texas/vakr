@@ -100,16 +100,4 @@ describe('UI-011, UI-018: words on a canvas', () => {
 		expect(written).toHaveLength(2);
 		expect(filled).toEqual([10, 10]);
 	});
-
-	it('names the circuit in the shade where it has the room (E.63 #23)', () => {
-		vi.stubGlobal('devicePixelRatio', 1);
-		vi.stubGlobal('getComputedStyle', () => ({ fontFamily: 'sans-serif' }));
-		const written: string[] = [];
-		const ctx = { save() {}, restore() {}, fillRect() {}, measureText: (t: string) => ({ width: t.length }), fillText: (t: string) => written.push(t) }; // prettier-ignore
-		const chart = { ctx, bbox: { left: 0, top: 0, width: 100, height: 100 }, valToPos: (v: number) => v } as unknown as uPlot; // prettier-ignore
-		const shade = { kind: 'gap' as const, text: '', series: '', says: 'late not measured' };
-		const palette = {} as Palette;
-		bandHook([{ ...shade, start: 10, end: 90 }, { ...shade, start: 10, end: 30 }], palette)(chart); // prettier-ignore
-		expect(written).toEqual(['G', 'late not measured', 'G']);
-	});
 });

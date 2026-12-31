@@ -16,7 +16,7 @@ Example: `<BandsSection {view} number={0} />`
 	import StackedBands from '#lib/charts/StackedBands.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import { noteNames, plotName } from '#lib/plots/plot-names.svelte.ts';
-	import { keepEach } from '#lib/query/keep.ts';
+	import { keepWhole } from '#lib/query/keep.ts';
 	import { perRequest, trafficsQuery } from '#lib/query/reads-sections.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 	import { groupsOf } from '#lib/query/recent-graphs.svelte.ts';
@@ -54,23 +54,21 @@ Example: `<BandsSection {view} number={0} />`
 			trafficsQuery(g, page().window, POINTS[view.width], collector)
 		)
 	}));
-	const one = $derived(read[0]);
-	const keep = keepEach<GraphView>((view) => view.subject_id);
-	/** A circuit keeps its own last graph of this collector until the new one is there. */
-	const views = $derived(
+	const keep = keepWhole<GraphView[]>();
+	/** The graphs of one window: the last whole set stays until every request of the new one has its answer. */
+	const whole = $derived(
 		keep(
-			collector ?? '',
-			ids,
-			read.flatMap((q) => q.data ?? []),
-			read.some((q) => q.isPending || q.isError)
-		)
+			JSON.stringify([collector, ids]),
+			read.map((q) => (q.isError ? undefined : q.data))
+		)?.flat()
 	);
+	const views = $derived(whole ?? []);
 	const shown = $derived(
 		pageState({
-			data: read.every((q) => q.data) || views.length === ids.length ? views : undefined,
+			data: whole,
 			error: read.find((q) => q.error)?.error ?? null,
 			isPending: read.some((q) => q.isPending),
-			dataUpdatedAt: one?.dataUpdatedAt ?? 0
+			dataUpdatedAt: Date.parse(views[0]?.generated_at ?? page().moment)
 		})
 	);
 

@@ -14,7 +14,7 @@ Safety:
     ``repr`` never shows the digest (inherited ``field(repr=False)``).
 
 Example:
-    >>> sorted(SCOPES)
+    >>> sorted(str(scope) for scope in SCOPES)
     ['metadata_read', 'replication_read']
 """
 

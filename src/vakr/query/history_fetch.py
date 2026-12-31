@@ -47,6 +47,7 @@ from vakr.query.history_markers import (
     markers,
     point_view,
 )
+from vakr.query.history_parts import partial_steps
 from vakr.query.history_percentile import PercentileAsk, percentile
 from vakr.query.history_requests import Plan
 from vakr.query.history_views import ResolutionView, SeriesView
@@ -284,5 +285,8 @@ def read_series(
         interval_seconds=round(ask.interval_s),
         p95=percentile(quarters, window, ask.p95, ask.interval_s, ask.scale)
         if ask.p95 is not None and quarters is not None
+        else None,
+        partial_steps=partial_steps(points, window, series.resolutions, ask.interval_s)
+        if ask.metric.observation_type is ObservationType.INTERFACE
         else None,
     )

@@ -61,7 +61,7 @@ from vakr.query.settings import QuerySettings
 from vakr.query.timeline import read_timeline
 from vakr.query.units import MICROSECONDS, PERCENT, fixed
 
-TIMELINE_NOTE = "Status comes from native samples only; rollups keep no interface status."
+TIMELINE_NOTE = "Status comes from samples and status records; rollups keep no interface status."
 
 
 class HistoryQueries:

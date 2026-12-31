@@ -110,16 +110,16 @@ describe('the hatch', () => {
 	});
 });
 
-const segment = (from: number, to: number, oper: string | null): TimelineView['segments'][0] => ({
-	...{ start: at(from), end: at(to), admin: 'up', oper },
-	samples: oper === null ? 0 : 1
+const segment = (from: number, to: number, oper: string | null, admin = 'up') => ({
+	...{ start: at(from), end: at(to), admin: oper && admin, oper },
+	samples: oper === 'up' ? to - from : 0
 });
 
-describe('which one is missing, when, and why', () => {
-	const page: Clock = { zone: 'UTC', end: T(120), live: true, slack: 180 };
-	const say = (from: number, to: number, segments: TimelineView['segments'], clock = page) =>
-		lackWords('ACME-7001', reasonsOf([T(from), T(to)], segments, page.slack), clock);
+const page: Clock = { zone: 'UTC', end: T(120), live: true, newest: T(118) };
+const say = (from: number, to: number, segments: TimelineView['segments'], clock = page, slack = 180) =>
+	lackWords('ACME-7001', reasonsOf([T(from), T(to)], segments, slack), clock); // prettier-ignore
 
+describe('which one is missing, when, and why', () => {
 	it('takes the stretches of all sums together, one after the other', () => {
 		const lacks = [
 			{ start: 50, end: 60, ids: ['b'] },
@@ -134,7 +134,14 @@ describe('which one is missing, when, and why', () => {
 			segment(21, 69, 'lower-layer-down'),
 			segment(69, 120, 'up')
 		];
-		expect(say(20, 70, down)).toBe('ACME-7001 was down 20:20 to 21:10');
+		expect(say(20, 70, down)).toBe('ACME-7001 was down 20:21 to 21:09');
+		// A step of an hour, two hours of them: the timeline knows the minutes.
+		expect(say(0, 120, down, { ...page, newest: T(120) }, 3720)).toBe('ACME-7001 was down 20:21 to 21:09'); // prettier-ignore
+	});
+	it('tells a port that a person shut, and gives no reason that nobody knows', () => {
+		expect(say(20, 70, [segment(20, 70, 'down', 'down')])).toBe('ACME-7001 was shut by a person 20:20 to 21:10'); // prettier-ignore
+		expect(say(20, 70, [segment(20, 70, 'unknown')])).toBe('ACME-7001 not measured 20:20 to 21:10'); // prettier-ignore
+		expect(say(20, 70, [segment(20, 70, 'not-present')])).toBe('ACME-7001 was not present 20:20 to 21:10'); // prettier-ignore
 	});
 	it('says "not measured" where nothing says why: no state, a port that is up, no answer', () => {
 		for (const segments of [[], [segment(0, 120, 'up')], [segment(20, 70, null)]])
@@ -146,11 +153,24 @@ describe('which one is missing, when, and why', () => {
 			'ACME-7001 was down 20:20 to 20:40, not measured 20:40 to 21:10'
 		);
 	});
+	it('gives a change the step of the graph and two polls', () => {
+		const [sum] = sumOf(three)?.series ?? [];
+		expect(sum && slackOf(sum)).toBe(180);
+	});
+});
+
+describe('the time of a missing one', () => {
 	it('says "since" for what lasts, and only in a window that ends now', () => {
 		const down = [segment(80, 120, 'down')];
 		expect(say(80, 119, down)).toBe('ACME-7001 down since 21:20');
 		expect(say(80, 120, [])).toBe('ACME-7001 not measured since 21:20');
 		expect(say(80, 120, down, { ...page, live: false })).toBe('ACME-7001 was down 21:20 to 22:00');
+	});
+	it('does not say "since" for one that is back, whatever the length of a step', () => {
+		const back = [segment(0, 100, 'up'), segment(100, 117, 'down'), segment(117, 120, 'up')];
+		expect(say(100, 117, back)).toBe('ACME-7001 was down 21:40 to 21:57');
+		// It is back in the newest step, which lacks it for a part.
+		expect(say(60, 120, back, { ...page, newest: T(60) }, 3720)).toBe('ACME-7001 was down 21:40 to 21:57'); // prettier-ignore
 	});
 	it('names the two longest, and counts the others', () => {
 		const reasons = [[0, 1], [10, 30], [40, 45], [50, 80]].flatMap(([a = 0, b = 0]) => reasonsOf([T(a), T(b)], [], 0)); // prettier-ignore
@@ -158,19 +178,16 @@ describe('which one is missing, when, and why', () => {
 			'x not measured 20:10 to 20:30, 20:50 to 21:20 and 2 more'
 		);
 	});
-	it('gives a change the step of the graph and two polls', () => {
-		const [sum] = sumOf(three)?.series ?? [];
-		expect(sum && slackOf(sum)).toBe(180);
-	});
 });
 
 describe('the use of several interfaces (RATE-008)', () => {
-	const use = (parts: Part[]) => useOfSum(parts)?.series[0]?.points.map((p) => p.value);
+	const useOf = (parts: Part[]) => useOfSum(parts, sumOf(parts));
+	const use = (parts: Part[]) => useOf(parts)?.series[0]?.points.map((p) => p.value);
 
 	it('is the traffic over the capacity of those that were measured', () => {
 		const parts = [part('a', [50, 50, 50], 100), part('b', [100, null, 100], 400)];
 		expect(use(parts)).toEqual([30, 50, 30]);
-		const view = useOfSum(parts);
+		const view = useOf(parts);
 		expect(view).toMatchObject({
 			...{ kind: 'utilization', available: true, noCapacity: [], unit: { display: '%' } },
 			references: [{ value: 100 }]
@@ -180,17 +197,24 @@ describe('the use of several interfaces (RATE-008)', () => {
 		expect(s && sumText(sumIn(s), T(1), '50%')).toBe('50% (1 of 2)');
 		expect(s && hatchedOf([s])).toMatchObject([{ says: '1 of 2' }]);
 	});
+	it('takes the capacity for as long as the traffic, where a step was measured in part', () => {
+		const b = part('b', [100, 100], 400);
+		const [s] = b.view?.series ?? [];
+		if (s) s.partial_steps = [{ t: at(1), measured: 0.5 }];
+		// 50 of 100 all the time, and 100 of 400 for half of it.
+		expect(use([part('a', [50, 50], 100), b])).toEqual([30, (100 * 100) / 300]);
+	});
 	it('leaves out one without a capacity, and names it', () => {
 		const parts = [part('a', [50, 50], 100), part('b', [50, 50], 0), silent];
 		expect(use(parts)).toEqual([50, 50]);
-		const view = useOfSum(parts);
+		const view = useOf(parts);
 		expect(view?.noCapacity).toEqual(['b']);
 		expect(view?.series[0]?.sum).toMatchObject({ of: 3, never: ['s', 'b'] });
 	});
 	it('says why there is none where no capacity is known, and while no answer is there', () => {
-		const none = useOfSum([part('a', [50], 0)]);
+		const none = useOf([part('a', [50], 0)]);
 		expect(none).toMatchObject({ available: false, series: [], noCapacity: ['a'] });
 		expect(none?.reason).toContain('capacity');
-		expect(useOfSum([{ id: 'a', view: undefined }])).toBeNull();
+		expect(useOf([{ id: 'a', view: undefined }])).toBeNull();
 	});
 });

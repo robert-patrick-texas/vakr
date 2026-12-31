@@ -1,14 +1,14 @@
 /**
  * The use of the capacity of several interfaces together (Appendix E.78; RATE-008, 12.6).
  *
- * At each step it is the measured traffic over the capacity of the same interfaces. With one circuit down that
- * is the use of what is left. So it is never "at least": the key says "82% (3 of 4)" alone. An
+ * At each step it is the measured traffic over the capacity of the same interfaces, for as long as each was
+ * measured. With one circuit down that is the use of what is left. So it is never "at least": the key says "82% (3 of 4)" alone. An
  * interface without a capacity is not in it, and `noCapacity` names it.
  *
  * @packageDocumentation
  */
 import { oneCollector, type Part } from './sum-steps.ts';
-import { sumOf, totalOf, type SummedGraph, type SummedSeries } from './sums.ts';
+import { totalOf, type SummedGraph, type SummedSeries } from './sums.ts';
 import { asUse, capacityOf } from './use-graph.ts';
 
 /** The use of several interfaces. */
@@ -36,7 +36,7 @@ function useOf(parts: readonly Part[], metric: string): SummedSeries | null {
 	return {
 		...series,
 		points: series.points.map((p, i) => {
-			const capacity = capacities.reduce((n, c, k) => (steps.own[k]?.[i] == null ? n : n + c), 0);
+			const capacity = capacities.reduce((n, c, k) => n + c * (steps.share[k]?.[i] ?? 0), 0);
 			return { ...p, value: p.value === null ? null : (100 * p.value) / capacity };
 		}),
 		sum: { ...sum, of: parts.length, never: [...sum.never, ...without], share: true }
@@ -47,11 +47,11 @@ function useOf(parts: readonly Part[], metric: string): SummedSeries | null {
  * Work out the use of several interfaces together from their traffic.
  *
  * @param parts - The interfaces with their traffic graphs, as `sumOf` takes them.
+ * @param traffic - The sum of them, which the page draws too (`sumOf`).
  * @returns The use in percent, with a line at 100 percent; not available, with the reason, where no
  * capacity is known; null while no interface has an answer.
  */
-export function useOfSum(parts: readonly Part[]): SummedUse | null {
-	const traffic = sumOf(parts);
+export function useOfSum(parts: readonly Part[], traffic: SummedGraph | null): SummedUse | null {
 	if (!traffic) return null;
 	const same = oneCollector(parts);
 	const metrics = traffic.series.map((s) => s.metric);

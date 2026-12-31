@@ -6,7 +6,7 @@ M4 services read, for any position, and build each service over the fleet
 with the display timezone fixed to UTC.
 
 Dependencies:
-    tests.unit.query.query_testkit, tests.contract.contract_samples.
+    tests.unit.query.query_testkit, tests.contract.contract_samples; the SQLite store.
     vakr.query: The services under test.
 
 Example:
@@ -15,11 +15,20 @@ Example:
     1000
 """
 
+from collections.abc import Generator
+from contextlib import contextmanager
 from datetime import timedelta
+from pathlib import Path
 from typing import Any
 
 from tests.contract import contract_samples as samples
 from tests.unit.query.query_testkit import NOW, Fleet
+from vakr.adapters.sqlite.telemetry import (
+    TELEMETRY_FILE,
+    SqliteTelemetryStore,
+    sqlite_telemetry_factory,
+    telemetry_migrations,
+)
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device
 from vakr.query import QuerySettings
@@ -49,6 +58,27 @@ def physical_fleet(positions: tuple[str, ...] = ("east",)) -> tuple[Fleet, Devic
     device = fleet.device("core1")
     iface = fleet.interface(device, "Gi0/0/1", if_type=ETHERNET, if_high_speed=1000)
     return fleet, device, iface
+
+
+@contextmanager
+def on_sqlite(fleet: Fleet, directory: Path) -> Generator[None]:
+    """Keep a fleet's telemetry in SQLite inside the block, in place of memory.
+
+    Args:
+        fleet: The fleet; it has no telemetry yet.
+        directory: Where the file goes.
+
+    Returns:
+        Generator[None]: The block.
+
+    Raises:
+        None
+    """
+    telemetry_migrations(directory / TELEMETRY_FILE).migrate()
+    store = SqliteTelemetryStore(directory / TELEMETRY_FILE)
+    fleet.telemetry = sqlite_telemetry_factory(store)
+    yield
+    store.close()
 
 
 def minutes(

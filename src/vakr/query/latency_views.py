@@ -161,14 +161,15 @@ class LatencyBatchView:
 
 @dataclass(frozen=True, slots=True)
 class StateSegment:
-    """A stretch with one ``admin/oper`` status, or without samples.
+    """A stretch with one ``admin/oper`` status, or in which nobody read it.
 
     Attributes:
         start: Segment start (UTC).
         end: Segment end (UTC).
         admin: ``ifAdminStatus`` name; ``None`` when unknown or not reported.
         oper: ``ifOperStatus`` name; ``None`` when unknown or not reported.
-        samples: Samples in the segment; 0 for a stretch without samples.
+        samples: Samples in the segment; 0 for a stretch without samples, and for a port that
+            is not up, whose state comes from its status record.
     """
 
     start: datetime

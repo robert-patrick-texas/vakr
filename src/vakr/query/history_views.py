@@ -33,6 +33,7 @@ from enum import StrEnum
 from uuid import UUID
 
 from vakr.domain.ids import CollectorId
+from vakr.query.history_parts import PartialStepView
 
 
 class MarkerKind(StrEnum):
@@ -162,6 +163,8 @@ class SeriesView:
             one, so show it with its time (UI-010, invariant 2).
         p95: The 95th percentile of the window, for traffic and utilization; ``None`` in an
             answer that does not work it out, such as one for several interfaces (E.72).
+        partial_steps: Steps with a value in which polls are missing, for a sum (E.78 #6);
+            ``None`` without any.
     """
 
     metric: str
@@ -177,6 +180,7 @@ class SeriesView:
     newest_at: datetime | None = None
     interval_seconds: int | None = None
     p95: PercentileView | None = None
+    partial_steps: tuple[PartialStepView, ...] | None = None
 
 
 @dataclass(frozen=True, slots=True)

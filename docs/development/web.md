@@ -193,14 +193,14 @@ CI runs the suite on the runner itself (`VAKR_E2E_CONTAINER=0`): nothing else st
 | `dashboards.spec.ts`, `custom-pages.spec.ts` | Custom pages (UI-004, E.61, E.63): the list, pins, roles, the wall and its rotation; each kind of section, one slider and one time axis for every graph to the pixel, two collectors, a page for any device |
 | `page-editor.spec.ts` | The editor on the page (E.63 #9 to #13): adding, moving by pointer, key and button, copying, removing and Undo, the preview, a version clash, copies of the standard pages |
 | `page-shared.spec.ts` | A custom page has the squares and the names of the overview, one by one; the names of sites and devices lead to their pages; the copies of the overview and of a site (E.63 #13, #31, #32) |
-| `page-claims.spec.ts` | A custom page claims nothing that is not so: squares with every device, what Enter takes, steps of 15 minutes, whole names at an edge, the same number of sites on both pages, whose gap the grey is (E.62 #3, #4, E.63 #4, #9, #16, #23, #31) |
+| `page-claims.spec.ts` | A custom page claims nothing that is not so: squares with every device, what Enter takes, steps of 15 minutes, whole names at an edge, the same number of sites on both pages, which circuit a stack lacks (E.62 #3, #4, E.63 #4, #9, #16, #23, #31, E.78) |
 | `page-names.spec.ts` | A custom page and its plots with names of real length, on the page and the wall: no shared domain, no two that read alike, the whole name in the title and for a screen reader (E.62 #14, E.63 #16) |
 | `page-plots.spec.ts` | Each plot of devices (E.63 #14 to #20): what it draws and leaves out, the marks from the keyboard, its table |
 | `page-plots-words.spec.ts` | What a plot says is known (E.63 #14 to #18, #28): no reading and no usual figure are never "usual", lost telemetry, the counts of one collector, the names, the wide spread, and the axis at half the width |
 | `page-editor-safely.spec.ts` | The editor loses nothing without a word (E.63 #9, #12): Back, an early Enter, more than four circuits, a changed rule or drawing, a page that someone deleted |
 | `page-devices.spec.ts` | A page for any device never shows one device's data, box or text under another's name (E.63 #8); every section waits for the window (#2) |
 | `page-graphs-custom.spec.ts` | Packets and states on the time axis of the traffic (E.63 #29), the sum of a stack and its volume, the counts of a choice, and a refresh that blanks nothing |
-| `sums.spec.ts` | A sum that lacks a circuit which is down (E.78): the line with the reason, "at least" in the key and on the slider, and one request for the states |
+| `sums.spec.ts` | A sum that lacks a circuit which is down (E.78): the line with the reason, "at least" in the key and on the slider, one request for the states, and the reason that stays in a refresh |
 | `page-wall.spec.ts` | A wall display with every kind of section has no link and no control (E.63 #26), and pinned cards follow the slider of a page |
 | `page-scale.spec.ts` | A page with the graphs of 86 sites: the first graph, the requests at one time and in all, the canvases and the memory. The limits are in E.63 |
 | `pages-a11y.spec.ts` | Axe on the pages, the editor and the plots, in every theme |

@@ -6227,6 +6227,23 @@ export interface components {
             total: number | null;
         };
         /**
+         * PartialStepView
+         * @description A step of a series in which polls are missing.
+         *
+         *     Attributes:
+         *         t: The ``t`` of its point (UTC).
+         *         measured: The share of the step that was measured, above 0 and below 1.
+         */
+        PartialStepView: {
+            /** Measured */
+            measured: number;
+            /**
+             * T
+             * Format: date-time
+             */
+            t: string;
+        };
+        /**
          * PathPoint
          * @description One 15-minute step of the recent path.
          *
@@ -7581,6 +7598,8 @@ export interface components {
          *             one, so show it with its time (UI-010, invariant 2).
          *         p95: The 95th percentile of the window, for traffic and utilization; ``None`` in an
          *             answer that does not work it out, such as one for several interfaces (E.72).
+         *         partial_steps: Steps with a value in which polls are missing, for a sum (E.78 #6);
+         *             ``None`` without any.
          */
         SeriesView: {
             /**
@@ -7601,6 +7620,8 @@ export interface components {
             /** Newest At */
             newest_at?: string | null;
             p95?: components["schemas"]["PercentileView"] | null;
+            /** Partial Steps */
+            partial_steps?: components["schemas"]["PartialStepView"][] | null;
             /** Points */
             points: components["schemas"]["PointView"][];
             /** Position */
@@ -8266,14 +8287,15 @@ export interface components {
         StateFilter: "down" | "degraded" | "unknown" | "maintenance" | "ok" | "not_polled";
         /**
          * StateSegment
-         * @description A stretch with one ``admin/oper`` status, or without samples.
+         * @description A stretch with one ``admin/oper`` status, or in which nobody read it.
          *
          *     Attributes:
          *         start: Segment start (UTC).
          *         end: Segment end (UTC).
          *         admin: ``ifAdminStatus`` name; ``None`` when unknown or not reported.
          *         oper: ``ifOperStatus`` name; ``None`` when unknown or not reported.
-         *         samples: Samples in the segment; 0 for a stretch without samples.
+         *         samples: Samples in the segment; 0 for a stretch without samples, and for a port that
+         *             is not up, whose state comes from its status record.
          */
         StateSegment: {
             /** Admin */

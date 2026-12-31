@@ -1,6 +1,6 @@
 /**
  * The steps of a sum: several interfaces on one time axis, and when one was not measured (Appendix
- * E.60 #11; RATE-004).
+ * E.78, on the time grid of E.60 #11; RATE-004).
  *
  * Interfaces that are polled at different intervals, or at different moments of one interval, have
  * no step in common on a fine grid. So a step here is at least as long as the longest interval. A
@@ -10,9 +10,13 @@
  * more than 7 days a slow interface comes as single samples, with one empty point in a gap, and none in
  * a gap at the end of the window. So each step in a gap is a missing one, with or without a point.
  *
+ * A step may be longer than an outage. The mean of its polls then stands for a part of the step only, and
+ * the traffic of that interface may be in the others for the rest. So it counts for that part alone, and
+ * the interface is one that the sum lacks there.
+ *
  * @packageDocumentation
  */
-import type { GraphView, Marker, Series } from '#lib/api/types.ts';
+import type { GraphView, Series } from '#lib/api/types.ts';
 import { epoch } from './series.ts';
 
 /** One interface of a sum. */
@@ -27,7 +31,7 @@ export interface Lack {
 	start: number;
 	/** The start of the first step after it, or the end of the window. */
 	end: number;
-	/** The interfaces that were not measured, in the order of the parts. All of the sum: a gap. */
+	/** The interfaces not measured, or not all the time, in the order of the parts. All of the sum: a gap. */
 	ids: string[];
 }
 
@@ -39,8 +43,13 @@ export interface Steps {
 	width: number;
 	/** The interfaces with a reading in the window, in the order of the parts. */
 	ids: string[];
-	/** A column for each of `ids`; null where it was not measured. */
+	/** A column for each of `ids`: what it adds to the sum; null where it was not measured. */
 	own: (number | null)[][];
+	/**
+	 * A column for each of `ids`: for how much of the time it was measured, 1 for all of it and 0 for none. The
+	 * time is that in which any of them was: what all of them lack is no reason to doubt the sum.
+	 */
+	share: number[][];
 }
 
 /**
@@ -90,60 +99,93 @@ export function readings(
 }
 
 /**
+ * The highest of some numbers, and 1 at least.
+ *
+ * @param values - The numbers.
+ * @returns The highest.
+ */
+function most(values: readonly (number | null | undefined)[]): number {
+	return values.reduce<number>((n, v) => Math.max(n, v ?? 0), 1);
+}
+
+/**
  * How long a step of a sum is: that of the graphs, or as many of them as the longest interval takes.
  *
  * @param series - The series of every interface.
  * @returns Seconds.
  */
 function widthOf(series: readonly Series[]): number {
-	const most = (values: (number | null | undefined)[]) =>
-		values.reduce<number>((n, v) => Math.max(n, v ?? 0), 1);
 	const interval = most(series.map((s) => s.interval_seconds));
 	const step = most(series.flatMap((s) => s.resolutions.map((r) => r.bucket_seconds)));
 	return Math.ceil(interval / step) * step;
 }
 
-/**
- * Put the readings of one interface into steps: the mean of what was measured in each.
- *
- * @param values - Its readings.
- * @param width - Seconds of a step.
- * @returns The start of each step to its value; null for one in which nothing was measured.
- */
-function inSteps(
-	values: ReadonlyMap<number, number | null>,
-	width: number
-): Map<number, number | null> {
-	const steps = Map.groupBy(values, ([t]) => Math.floor(t / width) * width);
-	return new Map(
-		[...steps].map(([step, found]) => {
-			const measured = found.flatMap(([, value]) => value ?? []);
-			const total = measured.reduce((a, b) => a + b, 0);
-			return [step, measured.length === 0 ? null : total / measured.length];
-		})
-	);
+/** What one interface has in a step. */
+interface Step {
+	/** The mean of what was measured. */
+	mean: number;
+	/** The share of the step in which it was measured. */
+	share: number;
 }
 
 /**
- * Add the steps of an interface's gaps that have no point: nothing was measured in them.
+ * How long a series was not measured in each step.
  *
- * @param steps - What it has in each step.
- * @param gaps - Its gaps, as the API has them.
+ * @param s - The series, with its gaps as the API has them.
  * @param width - Seconds of a step.
- * @returns The steps, not in the order of time.
+ * @returns The start of each step with a gap to its seconds.
  */
-function withGaps(
-	steps: ReadonlyMap<number, number | null>,
-	gaps: readonly Marker[],
-	width: number
-): Map<number, number | null> {
-	const out = new Map(steps);
-	for (const { start, end } of gaps) {
-		for (let step = Math.floor(epoch(start) / width) * width; step < epoch(end); step += width) {
-			if (!out.has(step)) out.set(step, null);
+function gapsIn(s: Series, width: number): Map<number, number> {
+	const found = new Map<number, number>();
+	for (const { kind, start, end } of s.markers) {
+		const [from, to] = [epoch(start), epoch(end)];
+		for (let step = startOf(from, width); kind === 'gap' && step < to; step += width) {
+			const inside = Math.min(to, step + width) - Math.max(from, step);
+			found.set(step, (found.get(step) ?? 0) + inside);
 		}
 	}
-	return out;
+	return found;
+}
+
+const startOf = (t: number, width: number) => Math.floor(t / width) * width;
+
+/**
+ * Put the readings of one interface into steps: the mean of what was measured in each, and for how
+ * much of it.
+ *
+ * @param series - Its series of the metrics that count.
+ * @param values - Its readings.
+ * @param width - Seconds of a step.
+ * @returns The start of each step to what it has, null where nothing was measured; not in the order of time.
+ */
+function inSteps(
+	series: readonly Series[],
+	values: ReadonlyMap<number, number | null>,
+	width: number
+): Map<number, Step | null> {
+	const interval = most(series.map((s) => s.interval_seconds));
+	const grain = most(series.flatMap((s) => s.resolutions.map((r) => r.bucket_seconds ?? interval)));
+	const partial = new Map<number, number>();
+	for (const { t, measured } of series.flatMap((s) => s.partial_steps ?? []))
+		partial.set(epoch(t), Math.min(measured, partial.get(epoch(t)) ?? 1));
+	const gaps = series.map((s) => gapsIn(s, width));
+	const found = Map.groupBy(values, ([t]) => startOf(t, width));
+	const all = new Set([...found.keys(), ...gaps.flatMap((g) => [...g.keys()])]);
+	return new Map(
+		[...all].map((step) => {
+			const points = found.get(step) ?? [];
+			const known = points.flatMap(([t, value]) =>
+				value === null ? [] : [{ value, share: partial.get(t) ?? 1 }]
+			);
+			if (known.length === 0) return [step, null];
+			const read = known.length * Math.max(grain, interval);
+			const empty = (points.length - known.length) * grain;
+			const missing = Math.max(empty, ...gaps.map((g) => g.get(step) ?? 0));
+			const shares = known.reduce((n, k) => n + k.share, 0);
+			const mean = known.reduce((n, k) => n + k.value * k.share, 0) / shares;
+			return [step, { mean, share: (shares / known.length) * (read / (read + missing)) }];
+		})
+	);
 }
 
 /**
@@ -161,7 +203,7 @@ export function stepsOf(parts: readonly Part[], metrics: readonly string[]): Ste
 	});
 	const inside = all.filter(({ values }) => [...values.values()].some((v) => v !== null));
 	const width = widthOf(inside.flatMap(({ series }) => series));
-	const columns = inside.map(({ values, gaps }) => withGaps(inSteps(values, width), gaps, width));
+	const columns = inside.map(({ series, values }) => inSteps(series, values, width));
 	const shared = [...(columns[0]?.keys() ?? [])]
 		.filter((step) => columns.every((column) => column.has(step)))
 		.sort((a, b) => a - b);
@@ -169,27 +211,38 @@ export function stepsOf(parts: readonly Part[], metrics: readonly string[]): Ste
 	const first = Math.min(
 		...inside.flatMap(({ values, gaps }) => [...values.keys(), ...gaps.map((g) => epoch(g.start))])
 	);
+	const longest = shared.map((step) => Math.max(...columns.map((c) => c.get(step)?.share ?? 0)));
+	const share = columns.map((column) =>
+		shared.map((step, i) => (column.get(step)?.share ?? 0) / (longest[i] || 1))
+	);
 	return {
 		xs: shared.map((step) => Math.max(first, step)),
 		width,
 		ids: inside.map(({ id }) => id),
-		own: columns.map((column) => shared.map((step) => column.get(step) ?? null))
+		own: columns.map((column, k) =>
+			shared.map((step, i) => {
+				const has = column.get(step);
+				return has ? has.mean * (share[k]?.[i] ?? 0) : null;
+			})
+		),
+		share
 	};
 }
 
 /**
- * Find the stretches in which interfaces were not measured: a new one where others are missing.
+ * Find the stretches in which interfaces were not measured, or not all the time: a new one where others
+ * are missing.
  *
  * @param steps - What each interface has.
  * @param end - The end of the window, in Unix seconds.
  * @returns The stretches, earliest first.
  */
 export function lacksOf(steps: Steps, end: number): Lack[] {
-	const { xs, width, ids, own } = steps;
+	const { xs, width, ids, share } = steps;
 	const lacks: Lack[] = [];
 	let before = '';
 	xs.forEach((start, i) => {
-		const missing = ids.filter((_, k) => own[k]?.[i] === null);
+		const missing = ids.filter((_, k) => (share[k]?.[i] ?? 0) < 1);
 		const until = xs[i + 1] ?? Math.min(start + width, end);
 		const last = lacks.at(-1);
 		if (last && missing.length > 0 && missing.join() === before) last.end = until;

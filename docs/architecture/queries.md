@@ -100,7 +100,7 @@ All times in views are UTC, and `to_jsonable` writes them as ISO 8601 with `Z` (
 - **Counted polls.** `polls` says how many polls of the window were measured, lost a probe, or got no answer (RET-008, E.56). It counts polls and never graph steps, in both modes. Beyond the native horizon there is nothing to count one by one, so `counted_from` gives the start of what was counted.
 - **Loss in buckets.** Rollups compute loss from summed probe counts (RET-008). Native buckets average the per-poll loss percentages, which equals the counted loss when every poll sent the same number of probes (5 by default).
 
-`TimelineView.segments` shows an interface's `admin`/`oper` status as segments from one position's native samples. A step longer than the gap threshold opens a segment without samples, with `admin` and `oper` set to `null`. Rollups keep no status, so a timeline covers at most the last 7 days of the request and at most 10,080 samples.
+`TimelineView.segments` shows an interface's `admin`/`oper` status as segments from one position's native samples and status records. A port that is not up has no samples, so its record gives the state until the next record (E.78 #3); such a segment has 0 `samples`. Else a step longer than the gap threshold opens a segment without samples, with `admin` and `oper` set to `null`. Rollups keep no status, so a timeline covers at most the last 7 days of the request and at most 10,080 samples.
 
 ## Rankings (E.17 #13, #15)
 

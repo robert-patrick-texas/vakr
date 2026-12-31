@@ -30,7 +30,7 @@ from vakr.adapters.snmp import PysnmpSessionFactory
 from vakr.collectors.snmp import CapabilityChange, InterfaceSample, SnmpPollResult
 from vakr.discovery import DiscoveryResult, SubtableStatus
 from vakr.ports.clock import Clock, SystemClock
-from vakr.ports.snmp import SnmpSettings, SnmpTarget
+from vakr.ports.snmp import Oid, SnmpSettings, SnmpTarget
 
 FAST = SnmpSettings(timeout_s=0.2, retries=1)
 """Settings that keep timeout tests quick: 0.2 s per attempt, one retry."""
@@ -152,13 +152,15 @@ def status(found: DiscoveryResult, table: str) -> SubtableStatus:
 
 @contextmanager
 def threaded_agent(
-    devices: Mapping[str, Sequence[Record]], path_limit: int | None = None
-) -> Generator[int]:
+    devices: Mapping[str, Sequence[Record]], path_limit: int | None = None,
+    lost: tuple[Oid, ...] = (),
+) -> Generator[int]:  # fmt: skip
     """Run an in-process agent on its own thread, for code that calls ``asyncio.run``.
 
     Args:
         devices: Records by community.
         path_limit: Lose answers of more bytes than this (E.74), or ``None``.
+        lost: Lose the requests that touch these subtrees.
 
     Returns:
         Generator[int]: Yields the agent's UDP port on 127.0.0.1.
@@ -169,7 +171,8 @@ def threaded_agent(
     loop = asyncio.new_event_loop()
     agent = SimAgent()
     for community, records in devices.items():
-        agent.add(community, records).faults.path_limit = path_limit
+        faults = agent.add(community, records).faults
+        faults.path_limit, faults.drop_subtrees = path_limit, lost
     thread = threading.Thread(target=loop.run_forever, daemon=True)
     thread.start()
     try:

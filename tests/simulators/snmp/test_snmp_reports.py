@@ -15,6 +15,7 @@ Example:
 """
 
 import re
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -24,14 +25,15 @@ from tests.simulators.snmp.iosxe_dataset import IP_ADDRESS_ENTRY, device_records
 from tests.simulators.snmp.simkit import fake_community
 from tests.simulators.snmp.simlab import threaded_agent
 from tests.simulators.snmp.snmprec import Record
+from tests.simulators.snmp.test_snmp_no_counters import BARE, COUNTER_COLUMNS
 from tests.unit.credentials.credentials_testkit import Install, v2c_table
 from vakr.cli.main import main
-from vakr.cli.snmp_poll_report import poll_report, rate_text
+from vakr.cli.snmp_poll_report import poll_incomplete, poll_report, rate_text
 from vakr.cli.snmp_report import discovery_report, effort_text, speed_text, uptime_text
 from vakr.collectors.snmp import CapabilityChange, InterfaceSample, SnmpPollResult
 from vakr.collectors.snmp.stage1 import InterfaceStatus, Stage1Result
 from vakr.collectors.snmp.stage2 import Stage2Result
-from vakr.discovery.mib import IFX_COLUMNS
+from vakr.discovery.mib import IF_COLUMNS, IFX_COLUMNS
 from vakr.discovery.model import (
     DiscoveredInterface,
     DiscoveryResult,
@@ -184,6 +186,75 @@ def test_disc_008_discover_exits_1_only_when_a_table_was_cut_short(
     if fault == "prefix":  # shown as a host address, as snmp.md says, and the port is named
         assert re.search(r"198\.51\.100\.101/32\b", out)
         assert re.search(r"missing fields: .*\b2 \(address_prefix\)", out)
+
+
+@pytest.mark.parametrize(
+    ("fault", "code", "note"),
+    [("none", 0, ""), ("bare", 0, "A counter that the device does not have"),
+     ("packets", 0, "A counter that the device does not have"),
+     ("lost", 1, "Some values did not arrive"), ("view", 1, "No interface gave a counter")],
+)  # fmt: skip
+@pytest.mark.parametrize("extra", [(), ("--rate-after", "1")])
+def test_disc_008_poll_exits_0_when_a_port_has_no_counters(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+    fault: str, code: int, note: str, extra: tuple[str, ...],
+) -> None:  # fmt: skip
+    """DISC-008, SNMP-010, E.75: what a device does not have is normal; a lost answer is not.
+
+    Args:
+        tmp_path: The relocated install.
+        monkeypatch: Sets ``VAKR_ROOT``.
+        capsys: Output capture.
+        fault: ``bare``: two ports have no counter; ``packets``: one port counts octets and
+            no packets, as a Catalyst 9300's do too; ``lost``: the answers with one port's
+            errors are lost; ``view``: no port gives a counter.
+        code: The exit status expected.
+        note: The line that says what a ``?`` stands for; empty for none.
+        extra: Options for a second poll.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    columns, bare = IF_COLUMNS | IFX_COLUMNS, set(COUNTER_COLUMNS)
+    counted = {columns[n] for n in columns if "Pkts" in n}
+    gone = {
+        "bare": lambda oid: oid[:-1] in bare and oid[-1] in BARE,
+        "packets": lambda oid: oid[:-1] in counted and oid[-1] == BARE[0],
+        "view": lambda oid: oid[:-1] in bare,
+    }.get(fault, lambda _: False)
+    records = [r for r in device_records(router(1)) if not gone(r.oid)]
+    community = fake_community()
+    monkeypatch.setenv("VAKR_ROOT", str(tmp_path))
+    Install.under(tmp_path).write(v2c_table("one", community))
+    lost = ((*IF_COLUMNS["ifInErrors"], BARE[0]),) if fault == "lost" else ()
+    with threaded_agent({community: records}, lost=lost) as port:
+        status = main(["snmp", "poll", "127.0.0.1", "--port", str(port), "--credential", "one",
+                       "--timeout", "1", "--retries", "0", "--dev", *extra])  # fmt: skip
+    out = capsys.readouterr().out
+    assert status == code, out
+    notes = [line for line in out.splitlines() if "shown as ?" in line or "SNMP view" in line]
+    assert [line.startswith(note) for line in notes] == ([True] if note else [])
+
+
+def test_disc_008_a_poll_without_an_uptime_or_a_state_is_incomplete() -> None:
+    """DISC-008, E.75: Stage 1 asks only for what every device has.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    whole = poll(1_000_000, 900_000, 0.0)
+    assert not poll_incomplete(whole)
+    stage1 = replace(whole.stage1, quality=Quality.MISSING_FIELDS)
+    assert poll_incomplete(replace(whole, stage1=stage1, quality=Quality.MISSING_FIELDS))
 
 
 @pytest.mark.parametrize(

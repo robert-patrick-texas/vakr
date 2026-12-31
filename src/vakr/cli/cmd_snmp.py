@@ -10,10 +10,11 @@ The device is named by address and a *credential name* from the protected
 credentials file; a community is never accepted on the command line
 (``vakr.cli.snmp_args``).
 
-Exit status: 0 every table was read whole; 1 the device answered but a table was
-cut short, or a poll lacked a counter; 2 usage or invalid target; 4 no usable
-answer from the device; 5 a collector-side problem (credential, DNS, socket),
-never a device problem. An address with no known prefix is no reason for 1 (E.75).
+Exit status: 0 everything asked for was answered; 1 the device answered but a table
+was cut short, or a poll lost an answer or got no counter from any interface; 2
+usage or invalid target; 4 no usable answer from the device; 5 a collector-side
+problem (credential, DNS, socket), never a device problem. What the device says it
+does not have is no reason for 1: a counter, or the prefix of an address (E.75).
 
 Dependencies:
     vakr.adapters.snmp: Imported on first use; PySNMP takes time to load.
@@ -36,7 +37,7 @@ from dataclasses import dataclass
 
 from vakr.cli.common import SubParsers
 from vakr.cli.snmp_args import common_arguments
-from vakr.cli.snmp_poll_report import poll_report
+from vakr.cli.snmp_poll_report import poll_incomplete, poll_report
 from vakr.cli.snmp_report import discovery_report
 from vakr.collectors.snmp.config import snmp_config
 from vakr.collectors.snmp.plan import plan_from_discovery
@@ -46,7 +47,6 @@ from vakr.credentials.provider import FileCredentialProvider
 from vakr.discovery import DiscoveryResult, discover
 from vakr.domain.enums import AddressFamily, SnmpState, SnmpVersion
 from vakr.domain.errors import ValidationError
-from vakr.domain.quality import Quality
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
 from vakr.ports.snmp import SnmpError, SnmpSessionError, SnmpSettings, SnmpTarget
@@ -271,5 +271,5 @@ def _report(
     credential = request.target.credential
     lines = poll_report(discovery, polls, credential) if polls else []
     print("\n".join(lines or discovery_report(discovery, credential, version)))
-    incomplete = any(p.quality & (Quality.PARTIAL_RESPONSE | Quality.MISSING_FIELDS) for p in polls)
-    return EXIT_PARTIAL if incomplete or discovery.incomplete_tables else EXIT_OK
+    incomplete = discovery.incomplete_tables or any(poll_incomplete(p) for p in polls)
+    return EXIT_PARTIAL if incomplete else EXIT_OK

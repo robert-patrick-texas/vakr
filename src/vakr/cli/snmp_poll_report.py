@@ -30,6 +30,7 @@ from vakr.domain.plurals import counted
 from vakr.domain.quality import Quality
 from vakr.logic.baseline import RateContext
 from vakr.logic.capacity import CapacityInputs
+from vakr.logic.counters import COUNTERS
 from vakr.logic.rates import RateResult, compute_rates
 
 REASONS = {
@@ -157,6 +158,63 @@ def _sample_rows(
     return table(rows)
 
 
+def _no_counters(poll: SnmpPollResult) -> bool:
+    """Tell whether interfaces were sampled and none of them gave a counter.
+
+    Args:
+        poll: The poll.
+
+    Returns:
+        bool: True then, as with an SNMP view that hides the counters.
+
+    Raises:
+        None
+    """
+    samples = [s.counter_sample() for s in poll.stage2.samples] if poll.stage2 else []
+    return bool(samples) and all(s.value(name) is None for s in samples for name in COUNTERS)
+
+
+def poll_incomplete(poll: SnmpPollResult) -> bool:
+    """Tell whether a poll lacks what the device should have given (E.75 #8).
+
+    A counter that the device says it does not have is normal: a Catalyst 9300
+    has ports with no counters, and ports that count octets and no packets.
+
+    Args:
+        poll: The poll.
+
+    Returns:
+        bool: True when an answer was lost, when the agent's uptime or an
+        interface's state is missing, or when no interface gave a counter.
+
+    Raises:
+        None
+    """
+    lost = poll.quality & Quality.PARTIAL_RESPONSE or poll.stage1.quality & Quality.MISSING_FIELDS
+    return bool(lost) or _no_counters(poll)
+
+
+def _missing_note(poll: SnmpPollResult) -> list[str]:
+    """Say what a ``?`` in the table of counters stands for.
+
+    Args:
+        poll: The poll.
+
+    Returns:
+        list[str]: One line, or none when nothing is missing.
+
+    Raises:
+        None
+    """
+    if poll_incomplete(poll):
+        if _no_counters(poll) and not poll.quality & Quality.PARTIAL_RESPONSE:
+            return ["No interface gave a counter. Check the SNMP view configured on the device."]
+        return ["Some values did not arrive; they are shown as ?, never as 0."]
+    if poll.quality & Quality.MISSING_FIELDS:
+        return ["A counter that the device does not have is shown as ?, never as 0."]
+    return []
+
+
 def poll_report(
     discovery: DiscoveryResult, polls: Sequence[SnmpPollResult], credential: str
 ) -> list[str]:
@@ -197,6 +255,4 @@ def poll_report(
         lines.append(
             f"Learned unsupported counters (not requested again until re-probe): {learned}"
         )
-    if last.quality & (Quality.PARTIAL_RESPONSE | Quality.MISSING_FIELDS):
-        lines.append("Some values did not arrive; they are shown as ?, never as 0.")
-    return lines
+    return lines + _missing_note(last)

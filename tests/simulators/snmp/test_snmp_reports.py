@@ -181,6 +181,9 @@ def test_disc_008_discover_exits_1_only_when_a_table_was_cut_short(
     assert status == code, out
     assert ("Some data did not arrive" in out) is (code == 1)
     assert ("Interfaces with missing fields" in out) is (fault != "contact")
+    if fault == "prefix":  # shown as a host address, as snmp.md says, and the port is named
+        assert re.search(r"198\.51\.100\.101/32\b", out)
+        assert re.search(r"missing fields: .*\b2 \(address_prefix\)", out)
 
 
 @pytest.mark.parametrize(

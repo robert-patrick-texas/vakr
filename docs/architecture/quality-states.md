@@ -114,7 +114,7 @@ A rate is the difference between two cumulative counters divided by the actual t
 | `BASELINE_ELAPSED_INVALID` | gap | Two samples with the same or reversed timestamps. |
 | `BASELINE_GAP` | gap | More time than the maximum gap passed between samples (see below). |
 | `BASELINE_UPTIME_RESET` | gap | The management agent restarted, or uptime continuity was inconsistent or unknown. |
-| `BASELINE_DISCONTINUITY` | gap | `ifCounterDiscontinuityTime` changed, appeared, or disappeared: the agent says its counters jumped. |
+| `BASELINE_DISCONTINUITY` | gap | `ifCounterDiscontinuityTime` changed, appeared, or disappeared: the agent says its counters jumped. A sample without any counter never has this flag. |
 | `BASELINE_WIDTH_CHANGE` | gap | The counters switched between 64-bit (HC) and 32-bit. Rates resume on the next interval. |
 | `BASELINE_DECREASE` | gap | A counter went down with no reset evidence and no plausible wrap. |
 | `BASELINE_IDENTITY_UNRESOLVED` | gap | The interface's persistent identity is ambiguous or awaiting review, so the two samples may not be the same port. |

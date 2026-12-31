@@ -285,6 +285,30 @@ def test_invalid_baselines_never_spike(
     assert_no_rates(r)
 
 
+def test_rate_003_a_sample_without_any_counter_is_no_discontinuity() -> None:
+    """RATE-003, E.75: a lost answer has no discontinuity time, and that is no reset.
+
+    With one counter there, the missing time still refuses the baseline.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    prev, nothing = sample(discontinuity_ticks=500), CounterSample(HC)
+    r = compute_rates(prev, nothing, ctx())
+    assert r.baseline is BaselineState.INVALIDATED
+    assert r.quality & BASELINE_INVALIDATING == Q.NONE
+    assert Q.MISSING_FIELDS in r.quality
+    assert_no_rates(r)
+    one = compute_rates(prev, replace(nothing, in_errors=1000), ctx())
+    assert one.quality & BASELINE_INVALIDATING == Q.BASELINE_DISCONTINUITY
+
+
 def test_rate_t07_family_switch_invalidates_exactly_one_interval() -> None:
     """RATE-T07: after a 32-bit to HC switch, the next HC pair is valid again.
 

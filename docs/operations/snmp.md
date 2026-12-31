@@ -97,7 +97,7 @@ IFINDEX  NAME                  TYPE  ADMIN  OPER  SPEED   COUNTERS   DESCRIPTION
 
 | Exit status | Meaning |
 |---|---|
-| 0 | The device answered, and every table was read whole. A value that the device does not have is shown as `?`, such as the prefix of an address |
+| 0 | The device answered, and every table was read whole. A value that the device does not have is shown as `?`. An address whose prefix the device does not give is shown with /32 or /128, and the line "Interfaces with missing fields" names the first five such interfaces |
 | 1 | The device answered, but a table was cut short; or a poll lacked counters, as it does for a port that has none |
 | 2 | Usage error or invalid target (for example a multicast address) |
 | 4 | No usable SNMP answer from the device |

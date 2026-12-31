@@ -25,6 +25,7 @@ from tests.simulators.snmp.snmprec import Record
 from tests.unit.app.collector.col_fakes import make_device
 from vakr.app.collector.plans import PlanBook
 from vakr.app.collector.snmp_parts import stage2_status
+from vakr.cli.snmp_poll_report import derive_rates, poll_report
 from vakr.collectors.snmp import InterfaceSample, SnmpPollResult, plan_from_discovery, poll_device
 from vakr.discovery import discover
 from vakr.discovery.mib import IF_COLUMNS, IFX_COLUMNS
@@ -313,5 +314,63 @@ def test_snmp_010_a_device_with_no_counters_at_all_still_ends_its_poll_well() ->
         assert third.stage2.stats.requests == 0
         assert len(samples(third)) == 10
         assert stage2_status(third.stage2) is StepStatus.OK
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("had", [False, True])
+def test_rate_003_a_port_without_counters_is_never_called_a_reset(had: bool) -> None:
+    """RATE-003, SNMP-010, E.75: nobody reset the counters of a port that has none.
+
+    Args:
+        had: False: the ports never had counters, as ``vakr snmp poll --rate-after``
+            sees them in its second poll. True: they had them in the first poll, which
+            stays the baseline while the collector polls on.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+
+    async def scenario() -> None:
+        """Compare the first poll with one that asks the ports for no counter.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        clock = ManualClock(AT, 5_000.0)
+        async with lab([router(1)], clock) as sim:
+            ((name, device),) = sim.devices.items()
+            for index in BARE:
+                oid = (*IFX_COLUMNS["ifCounterDiscontinuityTime"], index)
+                device.set(Record(oid, "67", str(TICKS)))
+            if not had:
+                strip(device)
+            async with sim.factory.open(sim.target(name), FAST) as session:
+                found = await discover(session, clock)
+                plan = plan_from_discovery(found)
+                first = last = await poll_device(session, plan, clock)
+                strip(device)
+                for _ in range(2 if had else 1):
+                    plan = plan.with_changes(changes(last))
+                    asked(device)
+                    clock.advance(timedelta(seconds=60))
+                    last = await poll_device(session, plan, clock)
+                assert not asked(device) & set(BARE)
+        rates = derive_rates(found, first, last)
+        for index in BARE:
+            assert Quality.MISSING_FIELDS in rates[index].quality
+            assert Quality.BASELINE_DISCONTINUITY not in rates[index].quality
+        assert "reset this interface's counters" not in "\n".join(
+            poll_report(found, [first, last], "net")
+        )
 
     asyncio.run(scenario())

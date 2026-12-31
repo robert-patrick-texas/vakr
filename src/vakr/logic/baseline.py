@@ -45,6 +45,7 @@ from vakr.domain.enums import CounterFamily, UptimeContinuity
 from vakr.domain.quality import Quality
 from vakr.logic.capacity import NO_CAPACITY, CapacityInputs, line_rate_bps
 from vakr.logic.counters import (
+    COUNTERS,
     DISCARD_COUNTERS,
     ERROR_COUNTERS,
     PACKET_COUNTERS,
@@ -156,7 +157,9 @@ def pair_flags(
     if prev.family is not curr.family:
         flags |= Quality.BASELINE_WIDTH_CHANGE
     # Support appearing or disappearing is treated as a change: no evidence, no trust.
-    if prev.discontinuity_ticks != curr.discontinuity_ticks:
+    # A sample without any counter has nothing that a reset could spoil (E.75).
+    counted = any(curr.value(name) is not None for name in COUNTERS)
+    if counted and prev.discontinuity_ticks != curr.discontinuity_ticks:
         flags |= Quality.BASELINE_DISCONTINUITY
     if ctx.continuity is not UptimeContinuity.CONTINUOUS:
         flags |= Quality.BASELINE_UPTIME_RESET

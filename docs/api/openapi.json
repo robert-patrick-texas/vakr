@@ -15405,7 +15405,7 @@
             "description": "metadata database unavailable"
           }
         },
-        "summary": "A page that is not saved, with current values (operator)",
+        "summary": "A page that is not saved, with current values",
         "tags": [
           "dashboards"
         ]

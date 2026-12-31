@@ -21,7 +21,7 @@
  */
 import { ApiFailure, describeFailure } from '#lib/api/errors.ts';
 import { masterZone } from '#lib/api/session.svelte.ts';
-import type { HealthView } from '#lib/api/types.ts';
+import type { DashboardView, HealthView } from '#lib/api/types.ts';
 import { formatZoned } from '#lib/format/time.ts';
 
 export type Blocking = 'loading' | 'signed-out' | 'denied' | 'not-found' | 'unavailable' | 'failed';
@@ -139,6 +139,20 @@ export function healthNotes(health: HealthView | null | undefined): string[] {
 		notes.push(`Collector ${c.position}: ${why}; its devices' states are less certain.`);
 	}
 	return notes;
+}
+
+/**
+ * Notes for a custom page whose answer lacks current values, or a part of the inventory (UI-014).
+ *
+ * @param view - The page's answer.
+ * @returns Notes; empty when the answer is whole.
+ */
+export function viewNotes(view: Pick<DashboardView, 'telemetry' | 'truncated'>): string[] {
+	const { value, reason, text } = view.telemetry;
+	return [
+		...(value === 'ok' ? [] : [`Current values unavailable: ${reason ?? text}.`]),
+		...(view.truncated ? ['The inventory is larger than one read covers (E.29).'] : [])
+	];
 }
 
 /** The completeness fields that list, graph, and ranking answers share. */

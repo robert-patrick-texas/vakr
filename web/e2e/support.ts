@@ -88,6 +88,8 @@ export function mainPages(): string[] {
 		`/devices/${fx.devices['core1']}?range=6h`,
 		'/interfaces',
 		`/interfaces/${fx.interfaces['core1/Gi0/0/1']}?range=6h`,
+		`/devices/together?id=${fx.devices['core1']}&id=${fx.devices['branch3']}`,
+		`/interfaces/together?id=${fx.interfaces['core1/Gi0/0/1']}&id=${fx.interfaces['core1/Gi0/0/2']}`,
 		'/rankings',
 		'/wan',
 		'/health',

@@ -6,8 +6,9 @@
   number of devices that it covers.
 - ``GET /api/v1/dashboards/{uuid}/sections/{number}`` (viewer): one section of a stored page
   alone, from any row, graph, site or device on: its next page.
-- ``POST /api/v1/dashboards/preview`` (operator): a page that is not saved, worked out as
-  ``view`` does it, after the checks of a save. It stores nothing.
+- ``POST /api/v1/dashboards/preview`` (viewer): a page that is not saved, worked out as
+  ``view`` does it, after the checks of a save. It stores nothing, so whoever may read may ask:
+  **Graph together** shows its section by it (E.81).
 
 These routes come before ``/dashboards/{dashboard_uuid}`` in the app, whose UUID the word
 ``choices`` would fail.
@@ -34,7 +35,7 @@ from fastapi.responses import JSONResponse
 from vakr.api.context import ApiContext, call, get_context
 from vakr.api.errors import ApiError, ErrorEnvelope, Responses
 from vakr.api.params import Collector, collector_id
-from vakr.api.principals import PageEditor, Viewer
+from vakr.api.principals import Viewer
 from vakr.api.responses import view_response
 from vakr.api.routes_dashboards import PageDevice, draft_of
 from vakr.api.schemas_dashboards import DashboardCreate
@@ -131,16 +132,16 @@ async def standard_page(
 
 
 @router.post("/dashboards/preview", response_model=DashboardView, responses=NOT_FOUND,
-             summary="A page that is not saved, with current values (operator)")  # fmt: skip
+             summary="A page that is not saved, with current values")  # fmt: skip
 async def preview(
-    body: DashboardCreate, principal: PageEditor, context: Context,
+    body: DashboardCreate, principal: Viewer, context: Context,
     collector: Collector = None, device: PageDevice = None,
 ) -> JSONResponse:  # fmt: skip
     """Work out a page as ``view`` does, without storing it.
 
     Args:
         body: The page.
-        principal: The operator or admin.
+        principal: The caller.
         context: The services.
         collector: Show this position's values; the local one by default.
         device: The device to open a page for any device for.

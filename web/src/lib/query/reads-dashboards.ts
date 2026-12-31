@@ -15,7 +15,8 @@
  */
 import { api, unwrap } from '#lib/api/client.ts';
 import type { DashboardView } from '#lib/api/types.ts';
-import { LIMITS, fromDefinition, newDraft, type Draft } from '#lib/dashboards/editor.ts';
+import { LIMITS, draftWith, fromDefinition, newDraft, type Draft } from '#lib/dashboards/editor.ts';
+import type { Together } from '#lib/dashboards/together.ts';
 import { FORM_RECORD, REFRESH } from './policy.ts';
 
 /** Dashboards the list reads at once: the API keeps at most 200 (E.31). */
@@ -88,6 +89,24 @@ export function dashboardViewQuery(
 			),
 		refetchInterval: (query: { state: { data: DashboardView | undefined } }) =>
 			viewInterval(query.state.data, overrideMs)
+	};
+}
+
+/**
+ * One section with what a reader ticked in a list, as a page that is not saved (E.81).
+ *
+ * @param kind - The kind of the section.
+ * @param ids - The UUIDs of the devices or the interfaces.
+ * @returns Query options. The answer for another choice does not stay until this one is there.
+ */
+export function togetherQuery(kind: Together, ids: readonly string[]) {
+	const body = { ...draftWith(kind, ids), name: 'together' };
+	return {
+		queryKey: ['together', kind, ids] as const,
+		queryFn: ({ signal }: { signal: AbortSignal }) =>
+			unwrap(api.POST('/api/v1/dashboards/preview', { body, signal })),
+		refetchInterval: (query: { state: { data: DashboardView | undefined } }) =>
+			viewInterval(query.state.data, null)
 	};
 }
 

@@ -9,8 +9,9 @@ serial number that each device reports, and the model that vakr recognizes, off 
 (`columns=hardware`, E.46 #67, E.49 #1). Browsing by region, site, tag, group, carrier, admin state, or model (`model=`, a
 link in the Model column, E.49 #2) is the same list with that filter (UI-009), named at the
 top. `/devices?hid=`, the address that hirdir links to, opens the device with that key
-(META-016). The list refreshes every 30 s in place. Operators and
-admins can select devices, on any page, and set their state at once (ADR-040); admins
+(META-016). The list refreshes every 30 s in place. Everybody can select devices, on any page, and
+graph their delay together (E.81). Operators and
+admins can set their state at once too (ADR-040); admins
 can also move them to a site or retire them (E.37). The panel shows from the first tick
 (E.59 #11) and then stays, so it says what a change did when that change empties the list
 (E.55 #16). With
@@ -21,8 +22,7 @@ retirement is hirdir's (META-020).
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createQuery } from '@tanstack/svelte-query';
-	import { holdInPlace } from '#lib/a11y/hold.ts';
-	import { canSetState, isAdmin } from '#lib/api/session.svelte.ts';
+	import { canSetState, canTick, isAdmin } from '#lib/api/session.svelte.ts';
 	import type { DeviceRow } from '#lib/api/types.ts';
 	import AddedThere from '#lib/inventory/AddedThere.svelte';
 	import BulkDevices from '#lib/inventory/BulkDevices.svelte';
@@ -32,10 +32,12 @@ retirement is hirdir's (META-020).
 	import { readDeviceFilters, toQuery } from '#lib/state/filters.ts';
 	import { CursorTrail } from '#lib/state/cursors.svelte.ts';
 	import { healthNotes, completenessNotes, pageState } from '#lib/state/page-state.ts';
+	import { Ticks } from '#lib/state/ticks.svelte.ts';
 	import { leavesTrail, type TrailRow } from '#lib/state/trail.ts';
 	import AddressNotice from '#lib/components/AddressNotice.svelte';
 	import DeviceFilters from '#lib/components/DeviceFilters.svelte';
 	import DeviceTable from '#lib/components/DeviceTable.svelte';
+	import GraphTogether from '#lib/components/GraphTogether.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import Pager from '#lib/components/Pager.svelte';
 
@@ -94,27 +96,8 @@ retirement is hirdir's (META-020).
 	);
 
 	const rows = $derived(query.data?.rows ?? []);
-	let selected = $state<string[]>([]);
-	/** Whether a row was ever selected: from then on the panel stays (E.55 #16). */
-	let used = $state(false);
-	const labels: Record<string, string> = {};
-
-	/**
-	 * Select or unselect rows. The panel that the first tick opens moves no row away.
-	 *
-	 * @param some - The rows.
-	 * @param on - Selected or not.
-	 * @param box - The box that changed: a browser may give a clicked box no focus.
-	 */
-	function select(some: DeviceRow[], on: boolean, box: HTMLInputElement): void {
-		for (const row of some) labels[row.device_id] = row.name;
-		const ids = some.map((r) => r.device_id);
-		void holdInPlace(box, () => {
-			used = true;
-			const others = selected.filter((s) => !ids.includes(s));
-			selected = on ? [...others, ...ids] : others;
-		});
-	}
+	const ticks = new Ticks();
+	const pairs = (some: DeviceRow[]) => some.map((r) => [r.device_id, r.name] as const);
 
 	/**
 	 * Write the view choices as the address holds them.
@@ -173,8 +156,18 @@ retirement is hirdir's (META-020).
 	onChange={apply}
 />
 <!-- Outside PageStatus, which shows no content for an empty list. -->
-{#if canSetState() && used}
-	<BulkDevices {rows} {selected} {labels} admin={isAdmin()} onClear={() => (selected = [])} />
+{#if ticks.used}
+	{const { selected, labels, clear } = $derived(ticks)}
+	<GraphTogether
+		kind="group_delay"
+		{selected}
+		{labels}
+		shown={rows.map((r) => r.device_id)}
+		onClear={canSetState() ? undefined : clear}
+	/>
+	{#if canSetState()}
+		<BulkDevices {rows} {selected} {labels} admin={isAdmin()} onClear={clear} />
+	{/if}
 {/if}
 <PageStatus state={shown} label="Devices" emptyText="No device matches these filters.">
 	{#snippet children(d)}
@@ -192,9 +185,9 @@ retirement is hirdir's (META-020).
 				{compact}
 				onSort={(sort) =>
 					apply({ ...filters, sort: sort as DeviceQuery['sort'] }, compact, hardware)}
-				{selected}
-				onSelect={canSetState() ? (row, on, box) => select([row], on, box) : undefined}
-				onSelectPage={(on, box) => select(d.rows, on, box)}
+				selected={ticks.selected}
+				onSelect={canTick() ? (row, on, box) => ticks.set(pairs([row]), on, box) : undefined}
+				onSelectPage={(on, box) => ticks.set(pairs(d.rows), on, box)}
 				{hardware}
 			/>
 		</div>

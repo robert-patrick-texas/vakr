@@ -6,8 +6,9 @@ A watched port that is down comes first, then High priority, then Primary (E.42,
 unless another sort is chosen. The list has two views, two lines to a cell or one line to a row, with a switch
 (E.59 #2). Filters, sort, view, and page size live in the URL, and links to an
 interface keep them, so Back returns to the same filtered list. Pages are
-the API's (at most 500 rows, E.19); nothing loads every interface. Admins
-can select interfaces and add or remove vakr tags on them at once, with
+the API's (at most 500 rows, E.19); nothing loads every interface. Everybody can select interfaces, on
+any page, and graph their sum (E.81). Admins
+can add or remove vakr tags on them at once too, with
 "Only not yet classified" narrowing the list to what is left (META-013). The panel shows
 from the first tick (E.59 #11) and then stays, so it says what a change did when that change
 empties the list (E.55 #16).
@@ -16,8 +17,7 @@ empties the list (E.55 #16).
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createQuery } from '@tanstack/svelte-query';
-	import { holdInPlace } from '#lib/a11y/hold.ts';
-	import { isAdmin } from '#lib/api/session.svelte.ts';
+	import { canTick, isAdmin } from '#lib/api/session.svelte.ts';
 	import type { InterfaceListRow } from '#lib/api/types.ts';
 	import { sentences } from '#lib/format/sentences.ts';
 	import BulkTag from '#lib/inventory/BulkTag.svelte';
@@ -32,8 +32,10 @@ empties the list (E.55 #16).
 		type InterfaceView
 	} from '#lib/state/interface-view.ts';
 	import { completenessNotes, pageState } from '#lib/state/page-state.ts';
+	import { Ticks } from '#lib/state/ticks.svelte.ts';
 	import { leavesTrail, type TrailRow } from '#lib/state/trail.ts';
 	import AddressNotice from '#lib/components/AddressNotice.svelte';
+	import GraphTogether from '#lib/components/GraphTogether.svelte';
 	import InterfaceFilters from '#lib/components/InterfaceFilters.svelte';
 	import InterfaceLines from '#lib/components/InterfaceLines.svelte';
 	import InterfaceTable from '#lib/components/InterfaceTable.svelte';
@@ -83,27 +85,9 @@ empties the list (E.55 #16).
 	);
 
 	const rows = $derived(query.data?.rows ?? []);
-	let selected = $state<string[]>([]);
-	/** Whether a row was ever selected: from then on the panel stays (E.55 #16). */
-	let used = $state(false);
-	const labels: Record<string, string> = {};
-
-	/**
-	 * Select or unselect rows. The panel that the first tick opens moves no row away.
-	 *
-	 * @param some - The rows.
-	 * @param on - Selected or not.
-	 * @param box - The box that changed: a browser may give a clicked box no focus.
-	 */
-	function select(some: InterfaceListRow[], on: boolean, box: HTMLInputElement): void {
-		for (const { ref } of some) labels[ref.interface_id] = `${ref.device} ${ref.name}`;
-		const ids = some.map((r) => r.ref.interface_id);
-		void holdInPlace(box, () => {
-			used = true;
-			const others = selected.filter((s) => !ids.includes(s));
-			selected = on ? [...others, ...ids] : others;
-		});
-	}
+	const ticks = new Ticks();
+	const pairs = (some: InterfaceListRow[]) =>
+		some.map(({ ref }) => [ref.interface_id, `${ref.device} ${ref.name}`] as const);
 
 	/**
 	 * Write new filters to the URL, keeping focus and scroll.
@@ -126,11 +110,12 @@ empties the list (E.55 #16).
 		sort: filters.sort,
 		onSort: (sort: string) => apply({ ...filters, sort: sort as InterfaceQuery['sort'] }),
 		keep: { from: `/interfaces?${toQuery({ ...filters, view: named }, DOWN_FIRST)}` },
-		selected,
-		onSelect: isAdmin()
-			? (row: InterfaceListRow, on: boolean, box: HTMLInputElement) => select([row], on, box)
+		selected: ticks.selected,
+		onSelect: canTick()
+			? (row: InterfaceListRow, on: boolean, box: HTMLInputElement) =>
+					ticks.set(pairs([row]), on, box)
 			: undefined,
-		onSelectPage: (on: boolean, box: HTMLInputElement) => select(rows, on, box)
+		onSelectPage: (on: boolean, box: HTMLInputElement) => ticks.set(pairs(rows), on, box)
 	})}
 	{#if view === 'one'}<InterfaceLines {...shared} />{:else}<InterfaceTable
 			{...shared}
@@ -164,8 +149,16 @@ empties the list (E.55 #16).
 	classify
 />
 <!-- Outside PageStatus, which shows no content for an empty list. -->
-{#if isAdmin() && used}
-	<BulkTag {rows} {selected} {labels} onClear={() => (selected = [])} />
+{#if ticks.used}
+	{const { selected, labels, clear } = $derived(ticks)}
+	<GraphTogether
+		kind="combined"
+		{selected}
+		{labels}
+		shown={rows.map((r) => r.ref.interface_id)}
+		onClear={isAdmin() ? undefined : clear}
+	/>
+	{#if isAdmin()}<BulkTag {rows} {selected} {labels} onClear={clear} />{/if}
 {/if}
 <PageStatus
 	state={shown}

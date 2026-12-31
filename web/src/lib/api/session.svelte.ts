@@ -171,6 +171,15 @@ export function isAdmin(): boolean {
 }
 
 /**
+ * Tell whether the lists have ticks: everybody may graph rows together (E.81).
+ *
+ * @returns True for every signed-in person; false for a kiosk display, which nobody works on.
+ */
+export function canTick(): boolean {
+	return session.info !== null && session.info.kind !== 'kiosk';
+}
+
+/**
  * Tell whether the signed-in user may set a device's state (ADR-040; the API checks again).
  *
  * @returns True for the operator and admin roles; false for a viewer and a kiosk display.

@@ -29,6 +29,10 @@ function ofSet() {
 		...LOOKS.map((look) => section('devices', look, { look, ...half })),
 		section('site_graphs', 'Sites', { look: 'ping_wan' }),
 		section('bands', 'Bands', { interfaces: [interfaces['core1/Gi0/0/1']] }),
+		section('combined', 'Combined', {
+			look: 'all',
+			interfaces: [interfaces['core1/Gi0/0/1'], interfaces['core1/Gi0/0/2']]
+		}),
 		section('interface_graphs', 'Graphs', { which: 'wan' }),
 		section('interface_graphs', 'Packets', { which: 'wan', look: 'packets' }),
 		section('interface_graphs', 'State', { which: 'wan', look: 'state' }),

@@ -45,7 +45,7 @@ describe('UI-014: pageState', () => {
 		const state = pageState(query({ rows: [1] }, error));
 		expect(state.kind).toBe('ready');
 		if (state.kind === 'ready') {
-			expect(state.stale).toContain('The last refresh failed');
+			expect(state.stale).toMatch(/^The last refresh failed \(.*[^.]\); showing the answer from /);
 			expect(state.data.rows).toEqual([1]);
 		}
 	});

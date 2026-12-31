@@ -17,7 +17,7 @@ Example: `<TrafficGraph id="…" group={ids} name="core1 Gi0/0/1" use collector=
 	import { trafficsQuery } from '#lib/query/reads-sections.ts';
 	import { completenessNotes, pageState } from '#lib/state/page-state.ts';
 	import { frameOf } from './page-frame.ts';
-	import { inWindow } from './window.ts';
+	import { inWindow, LEAST } from './window.ts';
 
 	interface Props {
 		/** Interface UUID. */
@@ -38,8 +38,6 @@ Example: `<TrafficGraph id="…" group={ids} name="core1 Gi0/0/1" use collector=
 	const { id, group, name, subject = '', use = false, collector, points, height }: Props = $props();
 	/** What the key takes beyond one line: the drawing gives it up, so nothing under it moves (E.72). */
 	let extra = $state(0);
-	/** Of a drawing on a phone, where a key has several lines. */
-	const LEAST = 80;
 	const page = frameOf();
 	const query = createQuery(() => ({
 		...trafficsQuery(group, page().window, points, collector, id),

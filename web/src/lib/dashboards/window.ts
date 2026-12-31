@@ -35,6 +35,10 @@ const STOPS = 288;
 export const POINTS = { full: 300, half: 150 } as const;
 /** Height of a graph in CSS pixels (E.63 #5). */
 export const GRAPH_HEIGHT = { low: 110, middle: 170, high: 260 } as const;
+/** Room for the graph of the drops, under the errors. */
+export const DROPS = 90;
+/** Least height of a drawing on a phone, where a key has several lines. */
+export const LEAST = 80;
 /** Height of a plot in CSS pixels (E.63 #5). */
 export const PLOT_HEIGHT = { low: 360, middle: 480, high: 640 } as const;
 

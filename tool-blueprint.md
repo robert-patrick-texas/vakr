@@ -7159,3 +7159,32 @@ The owner, 2026-12-31: "How best to show a selected group of devices ping/delay 
 12. **A device that cannot be read hides no other, and is named** (UI-014). A note says "hou-rtr-02: Not available: …", or "hou-acc-07, hou-acc-08: could not be read" where their request failed. The words above the strips then speak of the others alone. An answer about another range is never drawn on the new time axis: its missing time would read as "not measured". Until the new answers are there the section says that it loads, and keeps the room of its graph and strips. Without that room a page of several groups got shorter, and a reader far down lost their place.
 
 **Not covered.** The spread and the jitter of the probes: the page of a device has them. Forced colours have no test for the thick line.
+
+### E.80 Several interfaces as one
+
+The owner, 2026-12-31: "how best to show traffic volume combined on one graph, such as router1-interface1 plus router2-interface1 [...] on one 'interface' style page where the numbers for each graph are combined from the interfaces (traffic, packets, errors, drops)?" The section `combined` takes 2 to 12 interfaces of any devices. It has the graphs of an interface's own page, each of them the sum. It adds no configuration key and no migration. The sum itself, and what it says where an interface is missing, is that of `charts/sums.ts`.
+
+| Setting or bound | Value | Why |
+|---|---|---|
+| Interfaces of a sum | 2 to 12 | The owner's number, "good for now" |
+| Interfaces that one request reads | 6, and 1 in a window of more than 7 days | E.60 #10, E.63 #3 |
+| Requests at one time | 4 | E.63 #3 |
+| Height of a state strip | 14 pixels, with a line of words over it | That of a ping strip (E.58 #4): twelve of them fit in one window of a laptop |
+| Stretches that the words of a strip name | The 2 newest, then "and 3 earlier" | One line for each interface |
+
+1. **The browser adds up.** The graphs of all interfaces come on one time grid. So a tick that is taken off, and another drawing of the traffic, ask for nothing. A sum shows when every answer of its kind is there. Without one of them it would be too small, and nothing would say so. When an answer fails, that graph says so, and the others stay. While another range loads, the graphs, the lines above them and the table keep their room, so nothing on the page jumps.
+   - **The drawings of the section** (`look`): every graph, or the traffic, the use, the packets, or the errors with the drops under them (E.58 #15).
+   - **The traffic has a switch for the reader:** **Total**, **Stacked**, and **Each alone**, which is the small graph of each interface (E.63 #22), and not up to 24 lines in one graph.
+2. **A strip of figures** has the newest step of the graphs that the section draws: In, Out, Use, Errors, Drops and Packets, and the fullest single interface with its name. The figures come from the graphs, so they follow the ticks, the collector and the range. A section with the errors alone has the figures of the errors, and reads nothing more for its strip. A figure says "at least 700 Mbit/s (3 of 4)" while the newest step lacks an interface. A value that is not current has its time, the fullest one too. After a refresh that failed, every figure is faint and has the time of the answer that it came from.
+3. **The use of capacity is that of what is left.** It is the traffic that was measured, over the capacity of the same interfaces at that step. With one circuit of four down it is the use of the other three, and never "at least". An interface without a known capacity counts on neither side, and a line names it.
+4. **The table of volumes has a tick on each row** (E.63 #24). A tick that is off takes that interface out of every graph, every figure and the sum of the table at once. The choice is the reader's own, and lasts while the page is open. The rows are there before the volume is, and also for a window of more than 90 days, whose volume is not counted. When the reader chooses another range, the octets of the old one go at once: they would stand under the name of the new one. A refresh keeps them until the new ones are there.
+5. **A state strip for each interface,** under the table and on the time axis of the graphs. It has the marks of the ping strips: crossed for down, a dashed edge for a port that a person shut, hatched for no data. The rule and the words are those of every list (E.56): up, down, admin down. It is read when it comes into sight.
+   - The timeline of an interface's own page has a row for each of admin and oper, and a table. Twelve of those would be over 2,000 pixels high, so a strip has both states in one, and the name leads to that page.
+   - The API keeps 7 days of states, so in a longer window a strip begins there, and its words say "last 7 days", or "last 7 days of the window" where that ended in the past. One answer has at most 10,080 samples (E.28). Where a short poll interval gives more, the newest ones are left out: the strip ends there, and its words say "read to 10:06 only".
+6. **A port-channel beside another port of its device is named.** Where both are in the sum, a line says that they may count the same traffic twice. vakr does not store which ports belong to a port-channel, so it cannot be sure. The line goes when the tick of one of them is off. A sub-interface of a port-channel counts as another port.
+7. **A name says which interface it is.** It is the carrier with the circuit ID. Where two of them would read the same, it is the device with the port.
+8. **A line names what a sum lacks for the whole window.** An interface that no graph has is "not measured in this window". One that has traffic, and no count of packets, errors or drops, is in the sum of its traffic. So a line of its own names the graph that lacks it: "No count of packets, so not in their sum". Where a device counts one direction only, as some do with drops (E.57 #3), the line says that: "No count of drops in one direction, so not in that sum". A graph that has nobody says so itself.
+9. **One collector at a time** (E.61 #12, MPOS-008), with the switch of every section.
+10. **A wall display** has no ticks and no switch: it shows every interface, as one total.
+
+**Not covered.** The members of a port-channel (`ifStackTable`, LACP). A warning for a port together with its own sub-interface: both count the traffic of the sub-interface. A file of a sum: each interface has its own CSV and JSON.

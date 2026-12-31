@@ -4,7 +4,8 @@
  * A page with several full graphs makes one `PageCursor`. Each graph, ping strip and state
  * timeline on it follows the same moment. The pointer moves the cursor while it is over any of
  * them, and the slider pins it. Each graph also registers its words, so the slider can say what
- * all of them show at that moment.
+ * all of them show at that moment. The box of a range that is picked on one of them belongs to the
+ * cursor too, so that every graph shows it (`range-pick.svelte.ts`, E.77).
  *
  * Times are Unix seconds. A component that finds no cursor, such as a graph card or a list row's
  * graph, keeps its own.
@@ -19,6 +20,7 @@
  */
 import { getContext, setContext, untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
+import { RangePick } from './range-pick.svelte.ts';
 
 const KEY = Symbol('vakr.page-cursor');
 
@@ -30,6 +32,8 @@ export type Teller = (at: number | null) => string;
 
 /** The moment that every graph of a page marks. */
 export class PageCursor {
+	/** The range that is being picked on the graphs (E.77). */
+	readonly pick = new RangePick();
 	#pointed = $state<number | null>(null);
 	#pinned = $state<number | null>(null);
 	#tellers = new SvelteMap<string, { teller: Teller; where: () => Element | null }>();

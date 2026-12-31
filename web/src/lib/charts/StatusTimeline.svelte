@@ -18,7 +18,8 @@ Example: `<StatusTimeline view={timeline} />`
 	import { inKiosk, scrollRegion } from '#lib/state/kiosk-context.ts';
 	import { pageCursor } from '#lib/state/page-cursor.svelte.ts';
 	import { backgroundOf } from './picture-menu.ts';
-	import { PLOT_LEFT, placeOf, timeSpan } from './plot-area.ts';
+	import { picksRange } from './pick-on.ts';
+	import { PLOT_LEFT, momentAt, placeOf, stretchOf, timeSpan } from './plot-area.ts';
 	import { plotRoom } from './plot-room.ts';
 	import { clock } from './ping.ts';
 	import { epoch } from './series.ts';
@@ -37,6 +38,7 @@ Example: `<StatusTimeline view={timeline} />`
 	const span = $derived(timeSpan(view.window));
 	const cursor = pageCursor();
 	const x = $derived(placeOf(cursor?.at ?? null, span));
+	const picked = $derived(stretchOf(cursor?.pick.box ?? null, span));
 	let host: HTMLDivElement;
 	let failed = $state(false);
 	let chart = $state.raw<import('./echarts-timeline.ts').Timeline | null>(null);
@@ -84,9 +86,7 @@ Example: `<StatusTimeline view={timeline} />`
 	 * @param event - The pointer's move.
 	 */
 	function follow(event: PointerEvent & { currentTarget: SVGSVGElement }): void {
-		const box = event.currentTarget.getBoundingClientRect();
-		const share = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
-		cursor?.point(span[0] + share * (span[1] - span[0]));
+		cursor?.point(momentAt(event, event.currentTarget, span));
 	}
 
 	/**
@@ -125,14 +125,16 @@ Example: `<StatusTimeline view={timeline} />`
 		bind:this={host}
 	></div>
 	{#if cursor}
-		<!-- Over the plot alone: the page's cursor, and the pointer that moves it. -->
+		<!-- Over the plot alone: the page's cursor, and the pointer that moves it or picks a range (E.77). -->
 		<svg
 			class="over"
 			style:width="calc(100% - {PLOT_LEFT + room()}px)"
 			role="presentation"
 			onpointermove={follow}
 			onpointerleave={() => cursor.point(null)}
+			{@attach picksRange(cursor.pick, () => span)}
 		>
+			{#if picked}<rect class="picked" x={picked.x} width={picked.width} height="100%" />{/if}
 			{#if x}<line x1={x} x2={x} y1="0" y2="100%" />{/if}
 		</svg>
 	{/if}

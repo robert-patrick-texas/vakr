@@ -73,6 +73,20 @@ export function keptRange(params: Pick<URLSearchParams, 'get'>): Record<string, 
 }
 
 /**
+ * Tell whether two ranges are the same choice.
+ *
+ * @param a - One range.
+ * @param b - The other.
+ * @returns True for one preset, or for two custom ranges with the same moments. A preset moves on, so it is
+ *   never the same as a custom range.
+ */
+export function sameRange(a: GraphRange, b: GraphRange): boolean {
+	if (a.preset !== null || b.preset !== null) return a.preset === b.preset;
+	const at = Date.parse;
+	return at(a.start) === at(b.start) && at(a.end) === at(b.end);
+}
+
+/**
  * Check a custom range against the E.28 bounds.
  *
  * @param startMs - Start, epoch milliseconds.

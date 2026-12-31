@@ -153,6 +153,32 @@ export function zoneLabel(zone: string, siteZone: string | null = null): string 
 }
 
 /**
+ * Say a window of time: its two ends and its length (E.77).
+ *
+ * The end leaves out the day or the year that it shares with the start, so the words fit beside the range
+ * buttons. The two times are exact; a length of a day or more is to the hour.
+ *
+ * @param start - Epoch milliseconds.
+ * @param end - Epoch milliseconds.
+ * @param zone - The display zone.
+ * @returns Such as `2026-12-31 19:30 to 22:30, 3 h`, or `2026-12-30 19:30 to 12-31 22:30, 1 d 3 h`.
+ */
+export function rangeWords(start: number, end: number, zone: string): string {
+	const [from = '', to = ''] = [start, end].map((at) =>
+		formatInstant(new Date(at), zone).slice(0, 16)
+	);
+	const shared = [11, 5, 0].find((n) => from.slice(0, n) === to.slice(0, n));
+	const exact = Math.round((end - start) / 60_000);
+	const minutes = exact < 1440 ? exact : Math.round(exact / 60) * 60;
+	const length = [
+		[Math.floor(minutes / 1440), 'd'],
+		[Math.floor(minutes / 60) % 24, 'h'],
+		[minutes % 60, 'min']
+	].filter(([count]) => count !== 0);
+	return `${from} to ${to.slice(shared)}, ${length.map((part) => part.join(' ')).join(' ')}`;
+}
+
+/**
  * Express seconds as a short age.
  *
  * @param seconds - Elapsed seconds, or `null`.

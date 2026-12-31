@@ -40,6 +40,7 @@ came from a list.
 	import { setPageCursor } from '#lib/state/page-cursor.svelte.ts';
 	import { readRange, rangeParams, type GraphRange } from '#lib/state/range.ts';
 	import { completenessNotes, noteOf, pageState } from '#lib/state/page-state.ts';
+	import { keepSteps } from '#lib/state/trail.ts';
 	import FigureStrip, { type Figure } from '#lib/components/FigureStrip.svelte';
 	import GraphPanel from '#lib/components/GraphPanel.svelte';
 	import IdentityHistory from '#lib/components/IdentityHistory.svelte';
@@ -151,13 +152,12 @@ came from a list.
 	 *
 	 * @param next - The new range, or null to keep it.
 	 * @param nextView - The new view, or null to leave the address as it is.
+	 * @param picked - The range was picked on a graph: Back goes to the one before it (E.77).
 	 */
-	function navigate(next: GraphRange | null, nextView: View | null): void {
+	function navigate(next: GraphRange | null, nextView: View | null, picked = false): void {
 		const kept = nextView ?? page.url.searchParams.get('view');
-		void goto(`/interfaces/${id}${qs({ ...rangeParams(next ?? range), view: kept, from })}`, {
-			replace: true,
-			reset: false
-		});
+		const to = `/interfaces/${id}${qs({ ...rangeParams(next ?? range), view: kept, from })}`;
+		void keepSteps('interface', id, () => goto(to, { replace: !picked, reset: false }));
 	}
 </script>
 
@@ -190,7 +190,7 @@ came from a list.
 			</FigureStrip>
 
 			<section aria-label="Graphs">
-				<TimeBar {range} {zone} {times} onChange={(next) => navigate(next, null)} />
+				<TimeBar {range} {zone} {times} onChange={(next, picked) => navigate(next, null, picked)} />
 				{#if view === 'three'}
 					<GraphPanel
 						interfaceId={id}

@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { TRAIL_ROWS, noteStep, noteTrail, stepsAt, type TrailRow } from './trail.ts';
+import { TRAIL_ROWS, keepSteps, noteStep, noteTrail, stepsAt, type TrailRow } from './trail.ts';
 
 const kept = new Map<string, string>();
 // The browser's history: the test goes to an entry by its name.
@@ -67,6 +67,32 @@ describe('stepsAt', () => {
 		vi.stubGlobal('navigation', undefined);
 		noteTrail('device', LIST, 'b');
 		expect(stepsAt('device', 'c')?.place).toBe(3);
+	});
+});
+
+describe('keepSteps (UI-017, E.77 #6)', () => {
+	const to = (key: string) => () => Promise.resolve(void at(key));
+
+	it('keeps Previous and Next at an entry that a picked range made', async () => {
+		noteTrail('device', LIST, 'b');
+		at('one');
+		expect(stepsAt('device', 'b')?.place).toBe(2);
+		await keepSteps('device', 'b', to('picked'));
+		await keepSteps('device', 'b', to('picked again'));
+		for (const key of ['picked again', 'picked', 'one']) {
+			at(key); // Back, twice
+			expect(stepsAt('device', 'b')?.place).toBe(2);
+		}
+		at('search');
+		expect(stepsAt('device', 'b')).toBeNull();
+	});
+
+	it('gives none to a page that had none', async () => {
+		noteTrail('device', LIST, 'b');
+		at('search');
+		expect(stepsAt('device', 'c')).toBeNull();
+		await keepSteps('device', 'c', to('picked'));
+		expect(stepsAt('device', 'c')).toBeNull();
 	});
 });
 

@@ -98,7 +98,8 @@ page and the way to the devices stay: no value of the device before stands under
 			view={d}
 			stored
 			{range}
-			onRange={(next) => void goto(address(device, next), { replace: true, reset: false })}
+			onRange={(next, picked) =>
+				void goto(address(device, next), { replace: !picked, reset: false })}
 		>
 			<SectionGrid sections={placedSections(d)} />
 		</PageBody>

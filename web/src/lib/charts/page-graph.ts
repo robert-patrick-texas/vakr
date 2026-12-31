@@ -8,6 +8,7 @@
  */
 import type uPlot from 'uplot';
 import { nearest, type Teller } from '#lib/state/page-cursor.svelte.ts';
+import type { Span } from '#lib/state/range-pick.svelte.ts';
 
 /**
  * What a full graph of a page has in common with the others there (E.58 #13): the plot stands at
@@ -73,14 +74,25 @@ export function nearestSample(u: Pick<uPlot, 'data'>, series: number, at: number
 }
 
 /**
+ * The window that a chart shows.
+ *
+ * @param u - The chart.
+ * @returns Start and end, in Unix seconds; null before its first drawing, and without a sample.
+ */
+export function shownSpan(u: Pick<uPlot, 'scales'>): Span | null {
+	const { min, max } = u.scales['x'] ?? {};
+	return min == null || max == null ? null : [min, max];
+}
+
+/**
  * Mark a moment in a chart, or show its newest values in the legend when nothing is marked.
  *
  * @param u - The chart, drawn at least once.
  * @param at - Unix seconds, or null. A moment outside the chart's window marks nothing.
  */
 export function markMoment(u: uPlot, at: number | null): void {
-	const { min, max } = u.scales['x'] ?? {};
-	const inside = at !== null && min != null && max != null && at >= min && at <= max;
+	const span = shownSpan(u);
+	const inside = at !== null && span !== null && at >= span[0] && at <= span[1];
 	const here = inside ? { left: u.valToPos(at, 'x'), top: 1 } : { left: -10, top: -10 };
 	u.setCursor(here, false);
 	if (at === null) showNewest(u);

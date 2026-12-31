@@ -27,6 +27,7 @@ when, and when it last answered.
 	import { setPageCursor } from '#lib/state/page-cursor.svelte.ts';
 	import { readRange, rangeParams, type GraphRange } from '#lib/state/range.ts';
 	import { healthNotes, pageState } from '#lib/state/page-state.ts';
+	import { keepSteps } from '#lib/state/trail.ts';
 	import { query as qs } from '#lib/links.ts';
 	import DevicePages from '#lib/dashboards/DevicePages.svelte';
 	import DelayNumbers from '#lib/components/DelayNumbers.svelte';
@@ -93,11 +94,14 @@ when, and when it last answered.
 	 *
 	 * @param next - The new range, or `null` to keep it.
 	 * @param nextView - The interface view.
+	 * @param picked - The range was picked on a graph: Back goes to the one before it (E.77).
 	 */
-	function navigate(next: GraphRange | null, nextView: string): void {
+	function navigate(next: GraphRange | null, nextView: string, picked = false): void {
 		const r = rangeParams(next ?? range);
 		const q = qs({ ...r, view: nextView === 'graphs' ? 'graphs' : null });
-		void goto(`/devices/${id}${q}`, { replace: true, reset: false });
+		void keepSteps('device', id, () =>
+			goto(`/devices/${id}${q}`, { replace: !picked, reset: false })
+		);
 	}
 </script>
 
@@ -112,7 +116,13 @@ when, and when it last answered.
 			<DeviceFigures detail={d} />
 
 			<section aria-label="Reachability">
-				<TimeBar {range} {zone} {times} lossAxis onChange={(r) => navigate(r, view)}>
+				<TimeBar
+					{range}
+					{zone}
+					{times}
+					lossAxis
+					onChange={(r, picked) => navigate(r, view, picked)}
+				>
 					<ViewSwitch
 						label="Show delay as"
 						choices={DRAWINGS}

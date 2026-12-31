@@ -210,7 +210,8 @@ A full circuit drops packets without one error, so vakr counts both and never ad
 
 Graphs follow blueprint 12.6:
 
-- **Range.** Choose 1h, 6h, 24h, 7d, 30d, 90d, or 400d, or **Custom…** for a range of 1 minute to 400 days, typed in the master time zone. The range stays in the address.
+- **Range.** Choose 1h, 6h, 24h, 7d, 30d, 90d, or 400d, or **Custom…** for a range of 1 minute to 400 days, typed in the master time zone. The range stays in the address. The bar says a custom range in words.
+- **Pick a range on a graph.** Click on a graph where the range begins, move left or right, and click where it ends. Or press the button, drag, and let go. A shaded box shows the range on every graph of the page, and the bar says its two times and its length. The second click may be on another graph of the page. **Escape** or **Cancel** ends it. Your browser's **Back** goes to the range before, so you can look closer step by step and come back. A range has whole minutes, 1 at least. It works with a mouse or a pen, on the page of an interface, the page of a device and the [custom pages](dashboards.md). With a finger or the keyboard, use **Custom…**.
 - **Time zone.** Times are in the master time zone (`time.timezone`, America/New_York by default), named with the numbers of the graphs, or once above a group of small graphs, with the site's zone when it differs. The site's zone is information only. After `time.timezone` changes, reload open pages: they keep the old zone until then.
 - **Resolution.** With the numbers of the graphs: native samples, native samples in buckets, or 15-minute rollups (used beyond 30 days). Points are capped at 1,200 per series; when the cap applies, the page says so.
 - **Missing data.** A missing or invalid value is a break in the line, never a drop to zero. Shaded stretches mark quality problems, each with a letter: G gap, B invalid counter baseline, R agent restart, D counter discontinuity, P partial collection, C collector trouble, O above capacity. **Quality markers** lists them with the reason. The small graphs in a table have the shade without the letters: point at one, and its title says what is shaded. The last step of a graph is no gap while its next poll is not due yet.
@@ -289,7 +290,7 @@ A theme changes how the pages look: the colours, the type and the corners. It ne
 
 - **Tab** reaches every control, and the focused one is outlined. The first **Tab** reaches **Skip to content**.
 - Table headers that sort are buttons: **Enter** sorts, the header says its order to screen readers, and the change is announced ("Sorted by Name, A to Z").
-- Graph ranges are a group of buttons; the chosen one is marked pressed.
+- Graph ranges are a group of buttons; the chosen one is marked pressed. **Custom…** takes any range from the keyboard. A range that is picked on a graph with the mouse is announced.
 - A graph's key is one stop of **Tab**. The left and right arrow keys go from line to line, and **Enter** or **Space** hides a line or shows it again. A screen reader says "pressed" for a line that shows.
 - Each graph has a text description. One slider reads all graphs of a page point by point, and one table has the exact values.
 - A part that opens is a heading: **Enter** opens and closes it.

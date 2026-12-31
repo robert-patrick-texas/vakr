@@ -12,9 +12,9 @@ point by point; its value text says the time and every value there, for the keyb
 (12.6, 12.8).
 
 On a page with one cursor for all its graphs (`PageCursor`, E.58 #13), a full chart follows that
-cursor, moves it while the pointer is over the chart, and gives its words to the page's slider. With
-no moment marked, a legend shows the newest measured values (E.58 #19). `headed` puts it above the
-drawing, beside the graph's heading.
+cursor, moves it while the pointer is over the chart, and gives its words to the page's slider. A person
+can pick a range on it, and it shows the page's box (E.77). With no moment marked, a legend shows the
+newest measured values (E.58 #19). `headed` puts it above the drawing, beside the graph's heading.
 
 A compact chart has no legend. Its owner shows the values itself: `onpoint` says which moment the
 cursor is on, and null once the pointer or the slider leaves. The line under the slider then names
@@ -33,7 +33,8 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	import { nearest, pageCursor } from '#lib/state/page-cursor.svelte.ts';
 	import { focusedEntry, keyButtons, sayShown } from './graph-key.ts';
 	import { backgroundOf, openPictureMenu, paintBackground } from './picture-menu.ts';
-	import { markMoment, sayAt, showNewest, watchPointer } from './page-graph.ts';
+	import { markMoment, sayAt, showNewest, shownSpan, watchPointer } from './page-graph.ts';
+	import { drawBox, picksOn } from './pick-on.ts';
 	import PointSlider from './PointSlider.svelte';
 	import { layoutOf, liveOptions, type ChartOptions } from './uplot-options.ts';
 
@@ -147,7 +148,9 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 		);
 		nameDrawing();
 		if (shared) {
-			watchPointer(plot.over, listening.signal, (on) => {
+			const drawn = plot;
+			picksOn(drawn.over, listening.signal, shared.pick, () => shownSpan(drawn));
+			watchPointer(drawn.over, listening.signal, (on) => {
 				pointing = on;
 				if (!on) page?.point(null);
 				if (!on && plot) follow(plot);
@@ -173,14 +176,16 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 	}
 
 	/**
-	 * Mark the page's moment in this chart, unless the pointer is here and this chart leads. A chart
-	 * with a cursor of its own shows the newest values while nothing is marked.
+	 * Mark the page's moment in this chart, unless the pointer is here and this chart leads, and draw
+	 * the page's box. A chart with a cursor of its own shows the newest values while nothing is marked.
 	 *
 	 * @param u - The chart, drawn at least once.
 	 */
 	function follow(u: uPlot): void {
 		const at = untrack(() => shared?.at ?? null);
+		const box = untrack(() => shared?.pick.box ?? null);
 		if (shared && !pointing) markMoment(u, at);
+		if (shared) drawBox(u.over, box, shownSpan(u));
 		if (!shared && !compact && !spark && u.cursor.idx == null) showNewest(u);
 	}
 
@@ -219,6 +224,7 @@ Example: `<UPlotCanvas {options} {data} label="Traffic of sw10 Gi0/0/1" readout=
 
 	$effect(() => {
 		const at = shared?.at ?? null;
+		void shared?.pick.box;
 		// Before the first drawing there is no scale: the draw hook marks the moment then.
 		if (plot?.scales['x']?.min != null) follow(plot);
 		// A card shows its numbers itself, so it hears of the page's moment.

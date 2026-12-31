@@ -27,7 +27,8 @@ Example: `<PageBody view={answer} stored {range} onRange={set}>{@render …}</Pa
 		/** The answer is of a stored page, whose sections have a next part. */
 		stored?: boolean;
 		range: GraphRange;
-		onRange?: ((range: GraphRange) => void) | undefined;
+		/** Hears a new range, and whether it was picked on a graph (E.77). */
+		onRange?: ((range: GraphRange, picked: boolean) => void) | undefined;
 		children: Snippet;
 	}
 

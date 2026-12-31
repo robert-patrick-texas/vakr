@@ -4,15 +4,16 @@ One bar on the time axis of the graphs around it: a ping strip, or a row of dela
 (Appendix E.58 #4, #6, #13).
 
 It gives its drawing the plot area of the graphs, shows the page's cursor, and moves that cursor
-while the pointer is over it. The drawing is SVG with positions in percent, so it needs no
-measuring and no inline style (ADR-035 #13).
+while the pointer is over it. A range can be picked on it (E.77). The drawing is SVG with positions in
+percent, so it needs no measuring and no inline style (ADR-035 #13).
 
 Example: `<TimeTrack name="east" {span} words="Every poll answered.">{#snippet children()}<rect …/>{/snippet}</TimeTrack>`
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { pageCursor } from '#lib/state/page-cursor.svelte.ts';
-	import { placeOf } from './plot-area.ts';
+	import { picksRange } from './pick-on.ts';
+	import { momentAt, placeOf, stretchOf } from './plot-area.ts';
 
 	interface Props {
 		/** Stands at the left, in the room of the value axis. */
@@ -31,6 +32,7 @@ Example: `<TimeTrack name="east" {span} words="Every poll answered.">{#snippet c
 	const { name, span, words, lossAxis = false, track, children }: Props = $props();
 	const cursor = pageCursor();
 	const x = $derived(placeOf(cursor?.at ?? null, span));
+	const picked = $derived(stretchOf(cursor?.pick.box ?? null, span));
 
 	/**
 	 * Move the page's cursor to the moment under the pointer.
@@ -38,9 +40,7 @@ Example: `<TimeTrack name="east" {span} words="Every poll answered.">{#snippet c
 	 * @param event - The pointer's move.
 	 */
 	function follow(event: PointerEvent & { currentTarget: SVGSVGElement }): void {
-		const box = event.currentTarget.getBoundingClientRect();
-		const share = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
-		cursor?.point(span[0] + share * (span[1] - span[0]));
+		cursor?.point(momentAt(event, event.currentTarget, span));
 	}
 </script>
 
@@ -51,8 +51,10 @@ Example: `<TimeTrack name="east" {span} words="Every poll answered.">{#snippet c
 		aria-label={words}
 		onpointermove={follow}
 		onpointerleave={() => cursor?.point(null)}
+		{@attach picksRange(cursor?.pick, () => span)}
 	>
 		{@render children()}
+		{#if picked}<rect class="picked" x={picked.x} width={picked.width} height="100%" />{/if}
 		{#if x}<line class="cursor" x1={x} x2={x} y1="0" y2="100%" />{/if}
 	</svg>
 </div>

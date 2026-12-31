@@ -51,14 +51,14 @@ pages; the API refuses them anyway.
 		{device}
 		to={(one) => address({ device: one })}
 		{range}
-		onRange={(next) =>
+		onRange={(next, picked) =>
 			void goto(
 				address(
 					next.preset === null
 						? { range: null, start: next.start, end: next.end }
 						: { range: next.preset, start: null, end: null }
 				),
-				{ replace: true, reset: false }
+				{ replace: !picked, reset: false }
 			)}
 	/>
 {/snippet}

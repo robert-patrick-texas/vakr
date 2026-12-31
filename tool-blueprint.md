@@ -1831,7 +1831,7 @@ All graphs shall:
 - keep inbound and outbound visually distinct without relying only on hue;
 - permit bounded CSV/JSON export for authorized users.
 
-Traffic graphs shall optionally show the capacity as a reference line, or as one line for each direction when they differ (E.41 decision 16), and the 95th percentile of the window (E.72). Where a step of a graph holds more than one poll, the graph shall show the peak of the step beside its average (E.72). Latency graphs shall show individual RTT distribution (“smoke”), median/summary line, and loss overlay: the median has the colour of its loss, and a mark under it (Appendix E.71). A person may choose a plainer drawing, the median line alone or steps of colour (Appendix E.58). One cursor moves over all the full graphs of a page.
+Traffic graphs shall optionally show the capacity as a reference line, or as one line for each direction when they differ (E.41 decision 16), and the 95th percentile of the window (E.72). Where a step of a graph holds more than one poll, the graph shall show the peak of the step beside its average (E.72). Latency graphs shall show individual RTT distribution (“smoke”), median/summary line, and loss overlay: the median has the colour of its loss, and a mark under it (Appendix E.71). A person may choose a plainer drawing, the median line alone or steps of colour (Appendix E.58). One cursor moves over all the full graphs of a page. On any graph that follows it, a person can pick a custom range with two clicks or a drag, and a box shows the range on all of them (Appendix E.77).
 
 ### 12.7 Public dashboards
 
@@ -6546,7 +6546,7 @@ This round gives the overview two views, gives each site a page, and lets operat
 
 19. **The page of a site, a device and an interface starts with its place:** region, site, device, interface, each a link. A region leads to the page **Sites**, at that region. The links to the lists of a site or a region stand on their pages.
 20. **The time range goes along:** a link from one of these pages to another keeps `range`, or `start` and `end`.
-21. **Previous and Next go through the list that a person came from,** in its order, and name it: "Worst first at Dallas DC1, 3 of 47". The list is noted in the browser's tab when a row of it is opened, and nothing is sent to vakr. The page notes its own entry in the browser's history, so Back and a reload keep the buttons. A page that was opened by a search or by its address has none, also when the list holds it. A browser without the Navigation API can't tell the two apart, and shows them.
+21. **Previous and Next go through the list that a person came from,** in its order, and name it: "Worst first at Dallas DC1, 3 of 47". The list is noted in the browser's tab when a row of it is opened, and nothing is sent to vakr. The page notes its own entry in the browser's history, so Back and a reload keep the buttons. A page that was opened by a search or by its address has none, also when the list holds it. A browser without the Navigation API can't tell the two apart, and shows them. *Extended by E.77 #6: a range that is picked on a graph makes another entry, and that one keeps the buttons.*
 22. **A search with one hit opens it,** in the place of the page of results, so **Back** leads to where the search began. A site opens its own page. Several hits, or a kind with more hits than shown, are listed as before.
 
 **Values in place** (#23 to #25; META-007, META-013, SEC-006, DB-003, UI-011; the owner, 2026-12-24).
@@ -7074,3 +7074,34 @@ Before, the device list and the export showed no vendor for a Catalyst 9300, and
 9. **The first discovery after the update** adds one line to a device's hardware changes for each chassis, and one for a stack's own entry: the maker's code appears. Until then the maker is named from `sysObjectID` and not confirmed.
 
 **Not covered.** `snmpEngineID` holds an enterprise number too, but an administrator can change it. A table of model names by `sysObjectID` waits for hirdir's catalog.
+
+### E.77 A range picked on a graph
+
+The owner, 2026-12-31: "allow the user to click in the graph and move left or right showing a shaded box and a second click then sets custom timeframe based on the time marks for the two mouse clicks", so that the box "becomes the custom time view, like clicking the 1h, 6h, 24h, 7d, etc. buttons". It adds no configuration key, no migration and no field of the API: the range is a custom one (E.28), as **Custom…** makes it.
+
+| Setting or bound | Value | Why |
+|---|---|---|
+| Edges of the box | Whole minutes | The form of **Custom…** has whole minutes too, and the address stays short |
+| Shortest range | 1 minute | E.28 |
+| A press that moves farther is a drag | 4 CSS pixels | A hand is not quite still during a click |
+| Pointers that pick | Mouse and pen, main button, without Ctrl | #8, #9 |
+| How long the bar says why a box changed nothing | 6 s | Long enough to read one sentence. Nothing has changed, so nobody needs it later (#5) |
+| Windows in which the bar has two lines | Up to 60rem (960 pixels); up to 78rem (1248 pixels) on the page of a device | #7 |
+| Colour of the box | `--action`, at 22% inside its edges | #10 |
+
+1. **Two clicks, or press, drag and let go.** The first click marks one edge, and the box follows the pointer. The second click takes the range. Where the pointer moved with the button down, letting go takes it. People know both ways from other tools, and neither gets in the way of the other.
+2. **Every graph of the page shows the box,** as it shows the cursor (E.58 #13), and the second click may be on another graph. The box belongs to the page's cursor (`PageCursor.pick`), so there is one at most.
+3. **Both directions give the same range.**
+4. **The bar with the range says what is picked:** the two times and the length, in place of the cursor's moment. **Escape** or **Cancel** ends it. So do a preset, a range from **Custom…**, and another device, interface or custom page, also one whose answer the browser has already.
+5. **Whole minutes inside the window.** Each edge goes to the nearest whole minute that the window of its graph holds. When both are on one minute, nothing changes and the box closes. The bar then says "Too short: a range is at least 1 minute." for 6 seconds, and a screen reader hears it once. After that the words of the range are back by themselves. So a double click by mistake leaves nothing open. The browser's clock does not count: the window comes from the server.
+6. **The browser's Back goes to the range before.** A picked range is an entry of its own in the history. A person looks closer step by step, and comes back the same way. The presets and **Custom…** replace the entry, as before. A pick that gives the custom range that the page already has makes no entry, for Back would then lead to the same graphs. Three rules of Back follow from this:
+   - **Previous and Next stay** at the new entry, also after a reload (extends E.62 #21).
+   - **Back asks while a box holds unsaved text,** as every Back does (E.62 #24), also when it leads to another range of the same page. No Back is let through without the question: the browser can take the keyboard out of the box on the way, and that would save half a sentence. After **Leave without saving** the box is closed, because the page itself may stay.
+   - **The page editor keeps its draft** and asks nothing, because it is still the same editor.
+7. **The bar says a custom range in words,** in the master time zone, such as "2026-12-31 19:30 to 22:30, 3 h". Before, only the form of **Custom…** had the times. The end leaves out the day or the year that it shares with the start, and a length of a day or more is to the hour. So the bar keeps to one line in the window of a laptop (1265 pixels).
+   - **No graph moves while a box opens, moves or closes,** at any width. A ping strip is 14 pixels high, and a graph that moves by a line is no longer under the pointer. So what the bar says of a box lies over the words of the range and the moment, which keep their room.
+   - **In a narrower window the bar has two lines for every range,** with the buttons alone on the first one. The words of a custom range then need no line that was not there, so the bar keeps its height when a range is taken too. The sentence above the ping strips is that of the new range, and can be a line longer or shorter there.
+8. **Where it works:** on each graph, ping strip, row of delay cells and state timeline that follows the page's cursor. These are the page of an interface, the page of a device, and the custom pages with their editor. It does not work on a small graph with a cursor of its own (a list's row, a card on a device's page), nor on a wall display, which has no bar. A click that did something before still does it: the key of a graph is beside the plot, and the right button opens the browser's menu for the picture (E.31 #20). With Ctrl a Mac opens that menu, so such a press picks nothing.
+9. **A finger picks nothing.** Its drag scrolls the page and its tap moves the cursor. **Custom…** stays the way for touch, the keyboard and a screen reader, which hears the new range when it is set.
+10. **The box can be seen in every theme.** Its edges have the colour of a pressed button, which is measured against each theme's page at 3 to 1 (E.53). In forced colours the box has the system's `Highlight`. It is an element over the drawing, so a saved picture does not have it.
+11. **A refresh does not move or close the box.** Its edges are times. A window that ends now moves on under it. An edge that the window has left behind keeps its time.

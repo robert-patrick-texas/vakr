@@ -54,7 +54,8 @@ device, which the address names. After a conflict the newer version can be opene
 						{device}
 						to={(one) => address(one)}
 						{range}
-						onRange={(next) => void goto(address(device, next), { replace: true, reset: false })}
+						onRange={(next, picked) =>
+							void goto(address(device, next), { replace: !picked, reset: false })}
 						onReload={reload}
 					/>
 				{/snippet}

@@ -119,6 +119,26 @@ export function noteStep(kind: TrailKind, to: string): void {
 }
 
 /**
+ * Go to another entry of the history that shows the same page, such as after a range was picked on a graph
+ * (E.77). A page that has Previous and Next keeps them there, also after a reload.
+ *
+ * @param kind - What the page shows.
+ * @param id - Its UUID.
+ * @param go - Goes to the entry; settles once it is there.
+ */
+export async function keepSteps(
+	kind: TrailKind,
+	id: string,
+	go: () => Promise<void>
+): Promise<void> {
+	const listed = stepsAt(kind, id) !== null;
+	await go();
+	const [list, here] = [noted(kind), entry()];
+	if (!listed || !list || here === null || list.entries.includes(here)) return;
+	keep(kind, { ...list, entries: [...list.entries, here].slice(-ENTRIES) });
+}
+
+/**
  * Tell whether this page was opened from the list, and note its entry in the history.
  *
  * @param kind - What the page shows.

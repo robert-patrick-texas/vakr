@@ -1,0 +1,36 @@
+/*
+ * The box of a range that is picked on a graph (Appendix E.77). `TimeBar` brings it: only a page with that
+ * bar lets a person pick. `pick-on.ts` marks the plots, and draws the box over uPlot's.
+ */
+html:has(.time-bar) [data-pick] {
+	cursor: crosshair;
+	user-select: none;
+}
+
+.picked {
+	pointer-events: none;
+	fill: color-mix(in srgb, var(--action) 22%, transparent);
+	stroke: var(--action);
+}
+
+div.picked {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	background: color-mix(in srgb, var(--action) 22%, transparent);
+	border-inline: 1px solid var(--action);
+}
+
+/* Forced colours take a fill of the page away, and the box is a fill. */
+@media (forced-colors: active) {
+	.picked {
+		forced-color-adjust: none;
+		fill: color-mix(in srgb, Highlight 35%, transparent);
+		stroke: Highlight;
+	}
+
+	div.picked {
+		background: color-mix(in srgb, Highlight 35%, transparent);
+		border-color: Highlight;
+	}
+}

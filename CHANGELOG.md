@@ -4,6 +4,19 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
+## Unreleased
+
+A person can pick a time range on a graph with the mouse, and every graph of the page then shows it.
+
+### New
+
+- **Pick a range on a graph** (UI-002, UI-003, UI-010, Appendix E.77). Click where the range begins, move left or right, and click where it ends, or drag. A shaded box shows it on every graph of the page, and the bar says the two times. The browser's **Back** goes to the range before. It works on the page of an interface with its state timeline, on the page of a device with its ping strips, and on custom pages, with a mouse or a pen. **Escape** ends it.
+- **The bar says a custom range in words** (UI-010, Appendix E.77), such as "2026-12-31 19:30 to 22:30, 3 h".
+
+### Fixed
+
+- **Leave without saving closes the box also where Back stays on the same page** (UI-011, Appendix E.77). The box stayed open with the text that was given up, and nothing asked about that text any more.
+
 ## 0.24.0 - 2026-12-31
 
 SNMP now stays inside one packet of the path, 1400 bytes by default, so a link that drops larger packets no longer loses port descriptions or addresses. Every page names a device's maker the same way, and a discovery that was cut short says so. A poll of a Catalyst 9300 sends far fewer requests.

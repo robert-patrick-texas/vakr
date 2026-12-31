@@ -97,9 +97,13 @@ export class BoxInPlace implements OpenBox {
 	 */
 	unsaved = (): boolean => this.open && this.text.trim() !== this.#base.value;
 
-	/** Give the text up: it is not sent any more. */
+	/**
+	 * Give the text up: it is not sent any more. The box closes, because the page may stay, such as after Back
+	 * to the range before (E.77 #6), and nothing would guard the text there.
+	 */
 	drop = (): void => {
 		this.#sent = this.text.trim();
+		void this.close(true);
 	};
 
 	/** The page took the box away: nothing is saved from now on. */

@@ -136,6 +136,7 @@ Guides: [web UI](operations/web-ui.md), [web access](operations/web-access.md).
 - **Ranges from 1 hour to 400 days**, or any custom range, in the master time zone. The page states the resolution and any point cap.
 - **One master time zone.** Every page, the TUI, and the command line show every time in one zone, `time.timezone` (America/New_York by default), with the zone named, the same for everyone. Backup and download file names use it too; storage, the API, and exports stay in UTC.
 - **One cursor.** All graphs of a page mark the same moment, by the pointer or by one slider.
+- **A range picked on a graph.** Click where it begins and where it ends, or drag. Every graph of the page shows the box, and then the new range. The browser's Back goes to the range before.
 - **Exact values.** One table for the graphs of a page gives the last, minimum, mean, and maximum of each series, and how many points are missing.
 - **Downloads** of any graph's window as CSV or JSON.
 - **Admin tasks in the browser:** add and edit sites and devices, move or retire many devices at once, classify interfaces, decide identity reviews, and start a rediscovery.

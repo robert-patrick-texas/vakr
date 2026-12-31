@@ -28,7 +28,7 @@ A custom page is also called a custom dashboard: the API, the audit log and the 
 
 A refresh is one request to vakr-api, whatever the page holds. Every section loads as it comes near the window, at most four reads of graphs and plots at a time. Graphs and plots are taken away when they are far. When a refresh fails, the page keeps what it had and says it is stale, as every page does ([web UI](web-ui.md#what-the-page-states-mean)).
 
-**One slider moves the mark on every graph.** Each graph says its values at that moment beside its name. **Now** goes back to the newest values. Every graph of the page has the same start and end. Graphs of one width stand exactly under each other, so a loss, a slow line and a full circuit at one moment are in one column. The range buttons change all graphs at once.
+**One slider moves the mark on every graph.** Each graph says its values at that moment beside its name. **Now** goes back to the newest values. A range can be [picked on any of the graphs](web-ui.md#graphs), with two clicks or a drag. Every graph of the page has the same start and end. Graphs of one width stand exactly under each other, so a loss, a slow line and a full circuit at one moment are in one column. The range buttons change all graphs at once.
 
 What you choose while you look is for you alone: the collector, one site of a map, the shadow, and the next part of a long section. It stays while the page is open, also when the page goes to another device. The page keeps the choices of its maker.
 

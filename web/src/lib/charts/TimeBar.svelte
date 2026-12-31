@@ -8,6 +8,8 @@ graph marks that moment. Its words give the time and the value of each graph, fo
 hears the page. With no moment marked they are the newest measured values, and an old one has its
 time (E.58 #19). **Now** lets the moment go. `children` stands at the right end of the bar.
 
+The bar also takes a range that is picked on one of the graphs (E.77): `BarWords` says it, beside the moment.
+
 Example: `<TimeBar {range} {zone} {times} onChange={setRange} />`
 -->
 <script lang="ts">
@@ -16,11 +18,14 @@ Example: `<TimeBar {range} {zone} {times} onChange={setRange} />`
 	import { formatInstant, knownZone } from '#lib/format/time.ts';
 	import { nearest, pageCursor } from '#lib/state/page-cursor.svelte.ts';
 	import type { GraphRange } from '#lib/state/range.ts';
+	import BarWords from './BarWords.svelte';
+	import './range-pick.css';
 
 	interface Props {
 		range: GraphRange;
 		zone: string;
-		onChange: (range: GraphRange) => void;
+		/** Hears a new range. A picked one gets an entry of its own in the history, so Back leaves it. */
+		onChange: (range: GraphRange, picked: boolean) => void;
 		/** The points that the slider stops at, in Unix seconds. */
 		times: number[];
 		/** A graph under it has the loss axis at its right. */
@@ -38,6 +43,16 @@ Example: `<TimeBar {range} {zone} {times} onChange={setRange} />`
 	const moment = $derived(times[index]);
 	let slider = $state<HTMLInputElement>();
 
+	/**
+	 * Take a range from the buttons or the form. It closes an open box.
+	 *
+	 * @param next - The range.
+	 */
+	function choose(next: GraphRange): void {
+		cursor?.pick.cancel();
+		onChange(next, false);
+	}
+
 	$effect(() => {
 		const [first, end] = [times[0], times.at(-1)];
 		if (pinned === null || first === undefined || end === undefined) return;
@@ -49,20 +64,14 @@ Example: `<TimeBar {range} {zone} {times} onChange={setRange} />`
 </script>
 
 <div class="time-bar" data-testid="time-bar">
-	<RangePicker {range} zone={named} {onChange}>
-		<span class="mark muted" data-testid="moment">{shown}</span>
-		{#if pinned !== null}
-			<!-- The button goes with the moment, so the keyboard goes to the slider (UI-011). -->
-			<button
-				type="button"
-				onclick={() => {
-					cursor?.pin(null);
-					slider?.focus();
-				}}
-			>
-				Now
-			</button>
-		{/if}
+	<RangePicker {range} zone={named} onChange={choose}>
+		<BarWords
+			{range}
+			{zone}
+			{shown}
+			onPick={(next) => onChange(next, true)}
+			toSlider={() => slider?.focus()}
+		/>
 		{#if children}<span class="end">{@render children()}</span>{/if}
 	</RangePicker>
 	{#if times.length > 0}
@@ -90,16 +99,20 @@ Example: `<TimeBar {range} {zone} {times} onChange={setRange} />`
 		padding: 0.15rem 0 0;
 		background: var(--page);
 	}
-	.mark {
-		min-width: 9rem;
-		font-size: 0.87rem;
-		font-variant-numeric: tabular-nums;
-	}
-	button {
-		padding: 0.2rem 0.6rem;
-	}
 	.end {
 		margin-left: auto;
+	}
+	/* Where a custom range in words would need a second line, the bar has two lines for every range. A range that
+	   is picked then moves no graph. */
+	@media (max-width: 60rem) {
+		.time-bar :global(.range) {
+			flex-basis: 100%;
+		}
+	}
+	@media (max-width: 78rem) {
+		.time-bar :global(.line:has(.end) > .range) {
+			flex-basis: 100%;
+		}
 	}
 	/* The slider stands over the plot: its thumb is on the mark (plot-area.ts). */
 	.slider {

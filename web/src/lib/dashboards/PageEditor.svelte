@@ -47,7 +47,8 @@ Example: `<PageEditor initial={newDraft()} id={null} version={null} {range} … 
 		/** This address for another device. */
 		to: (device: string) => string;
 		range: GraphRange;
-		onRange: (range: GraphRange) => void;
+		/** Hears a new range, and whether it was picked on a graph (E.77). */
+		onRange: (range: GraphRange, picked: boolean) => void;
 		/** Opens the stored page after a conflict. */
 		onReload?: () => void;
 	}

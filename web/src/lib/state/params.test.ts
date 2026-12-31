@@ -10,7 +10,14 @@ import { query, safeNext } from '#lib/links.ts';
 import { MAX_RETRIES, retryDelay, shouldRetry } from '#lib/query/policy.ts';
 import { ApiFailure } from '#lib/api/errors.ts';
 import { ignoredParams, readDeviceFilters, readInterfaceFilters, toQuery } from './filters.ts';
-import { checkCustom, epochToWall, readRange, rangeParams, wallToEpoch } from './range.ts';
+import {
+	checkCustom,
+	epochToWall,
+	readRange,
+	rangeParams,
+	sameRange,
+	wallToEpoch
+} from './range.ts';
 
 const UUID = '0190a3c4-0000-7000-8000-00000000002a';
 
@@ -123,6 +130,16 @@ describe('12.6, E.28: graph ranges', () => {
 			start: '2026-10-01T00:00:00Z',
 			end: '2026-10-02T00:00:00Z'
 		});
+	});
+
+	it('E.77 #6: tells the range of now from another one, however its times are written', () => {
+		const [start, end] = ['2026-12-31T19:30:00.000Z', '2026-12-31T22:30:00.000Z'];
+		const now = { preset: null, start, end };
+		expect(sameRange({ preset: null, start: '2026-12-31T19:30Z', end }, now)).toBe(true);
+		expect(sameRange({ preset: null, start, end: '2026-12-31T22:31:00Z' }, now)).toBe(false);
+		expect(sameRange({ preset: '6h' }, { preset: '6h' })).toBe(true);
+		expect(sameRange({ preset: '6h' }, { preset: '1h' })).toBe(false);
+		expect(sameRange({ preset: '6h' }, now)).toBe(false);
 	});
 
 	it('refuses custom ranges outside the E.28 bounds', () => {

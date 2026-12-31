@@ -7,7 +7,7 @@ baseline flags become short explanations, so a blank rate says *why* it is
 blank ("first sample", "agent restarted") instead of looking like zero.
 
 Dependencies:
-    vakr.domain.enums, quality, set_values: The vocabularies being named.
+    vakr.domain.enums, maker, quality, set_values: The vocabularies being named.
     vakr.logic.status: The status being shown.
 
 Safety:
@@ -28,6 +28,9 @@ Example:
 from dataclasses import replace
 
 from vakr.domain.enums import IcmpState, IfAdminStatus, IfOperStatus, SnmpState
+from vakr.domain.maker import Maker, MakerSource
+from vakr.domain.model_catalog import fold
+from vakr.domain.observed_identity import ObservedIdentity
 from vakr.domain.quality import Quality
 from vakr.domain.set_values import MissingReason
 from vakr.logic.status import DeviceStatus
@@ -39,9 +42,12 @@ REASON_WORDS = {
     MissingReason.READ_FAILED: "read failed",
     MissingReason.BLANK: "left blank",
     MissingReason.NOT_FOUND: "not found",
+    MissingReason.CONFLICT: "two maker IDs",
 }
 """Each reason for a missing stored value in a few words: the lists, the CLI, the web UI (E.46)."""
 
+_MAKER_WORDS = {MakerSource.DEVICE: "in the device's own words",
+                MakerSource.MODEL: "from its model in the catalog"}  # fmt: skip
 _ICONS_BY_ROW = {1: "○", 2: "◐", 3: "?", 4: "✖", 10: "✔"}
 _DEGRADED_ICON = "▲"  # rows 5-9 and the split composite: amber, but evidence exists
 
@@ -158,6 +164,35 @@ def quality_words(quality: Quality) -> tuple[str, ...]:
         None
     """
     return tuple(text for flag, text in QUALITY_WORDS.items() if flag in quality)
+
+
+def maker_note(maker: Maker, said: ObservedIdentity) -> str | None:
+    """Say where a maker's name comes from, for the device page and the command line (E.76).
+
+    Args:
+        maker: The maker, by the one rule.
+        said: What the device says: the two enterprise numbers and its own words.
+
+    Returns:
+        str | None: Such as ``from the SNMP ID, confirmed by the chassis``, with the
+        device's own words where they differ from the name; ``None`` with nothing to say.
+        The words are untrusted text.
+
+    Raises:
+        None
+    """
+    parts = []
+    if maker.reason is MissingReason.CONFLICT:
+        parts.append(f"SNMP ID {said.enterprise_number}, chassis ID {said.chassis_number}")
+    elif maker.source in (MakerSource.CATALOG, MakerSource.BUILT_IN):
+        origin = "chassis" if said.enterprise_number is None else "SNMP"
+        check = "confirmed by the chassis" if maker.confirmed else "not confirmed"
+        parts.append(f"from the {origin} ID, {check}")
+    elif maker.source is not None:
+        parts.append(_MAKER_WORDS[maker.source])
+    if said.vendor is not None and fold(said.vendor) != fold(maker.name or ""):
+        parts.append(f'the device says "{said.vendor}"')
+    return "; ".join(parts) or None
 
 
 def if_state_text(admin: IfAdminStatus | None, oper: IfOperStatus | None) -> str:

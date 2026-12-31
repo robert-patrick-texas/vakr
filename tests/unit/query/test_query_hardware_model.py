@@ -139,7 +139,8 @@ def test_e47_the_vendor_is_compared_with_the_catalogs_names() -> None:
     assert other is not None
     assert HardwareDifference("vendor", None, "Example Networks", "Cisco") in other.differences
     assert other.identity.vendor is None  # the stack leaves entPhysicalMfgName blank
-    assert "Vendor: Cisco (hirdir: Example Networks)" in hardware_lines(other)
+    note = "from the SNMP ID, confirmed by the chassis"
+    assert f"Vendor: Cisco (hirdir: Example Networks), {note}" in hardware_lines(other)
 
 
 def test_e47_two_spellings_of_one_model_are_no_pid_difference() -> None:

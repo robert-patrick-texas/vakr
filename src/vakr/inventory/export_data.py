@@ -36,6 +36,7 @@ from vakr.domain.enums import InterfaceLifecycle, ManagedByKind
 from vakr.domain.ids import DeviceId
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.domain.inventory import Site
+from vakr.domain.maker import maker
 from vakr.domain.model_catalog import ModelIndex, model_label, recognized
 from vakr.domain.observed_identity import HARDWARE_SETS, device_hardware
 from vakr.domain.ownership import API_MANAGED, ManagedBy
@@ -72,8 +73,8 @@ class ExportSet:
         interfaces: Interfaces by device name, then interface name.
         regions: Regions, parents before the regions inside them.
         names: The names of every stored region.
-        observed: Each device's observed vendor, PID and serial number, for the CSV's
-            information columns; ``None`` where the device reports none (ADR-038).
+        observed: Each device's maker by the one rule (E.76), observed PID and serial
+            number, for the CSV's information columns; ``None`` for none (ADR-038).
     """
 
     owner: str
@@ -177,7 +178,7 @@ def _observed(uow: MetadataUnitOfWork, devices: Sequence[StoredDevice]
     for device_id in ids:
         seen = device_hardware(stored.get(device_id, {}))
         i, model = seen.identity, recognized(index, seen).entry
-        found[device_id] = {"observed_vendor": i.vendor, "observed_pid": i.pid,
+        found[device_id] = {"observed_vendor": maker(seen, index).name, "observed_pid": i.pid,
                             "observed_serial_number": i.serial_number,
                             "observed_catalog_entry_hid": str(model.hid) if model else None,
                             "observed_model": model_label(model.model_name, model.pid)

@@ -151,6 +151,7 @@ class HardwareEntry:
         mfg_name: ``entPhysicalMfgName``: the maker's name.
         contained_in: ``entPhysicalContainedIn``: the parent's index; 0 for none.
         position: ``entPhysicalParentRelPos``: the position in the parent; -1 for none.
+        vendor_type: ``entPhysicalVendorType``: the maker's own code for the part, an OID.
     """
 
     index: int
@@ -164,6 +165,7 @@ class HardwareEntry:
     mfg_name: str | None = None
     contained_in: int | None = None
     position: int | None = None
+    vendor_type: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

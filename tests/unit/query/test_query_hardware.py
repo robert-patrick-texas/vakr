@@ -230,7 +230,7 @@ def test_e46_the_list_reads_the_hardware_once_a_page(monkeypatch: pytest.MonkeyP
     assert stack.observed_serial_number is not None
     assert stack.observed_serial_number.text == STACK_SERIALS[1]
     assert stack.observed_vendor is not None
-    assert (stack.observed_vendor.value, stack.observed_vendor.reason) == (None, "left blank")
+    assert (stack.observed_vendor.value, stack.observed_vendor.reason) == ("Cisco", None)  # E.76
     reasons = [getattr(rows[n].observed_pid, "reason", None) for n in ("r1", "r2")]
     assert reasons == ["not supported", "not read yet"]
     detail = fleet.queries().device_detail("stack1")

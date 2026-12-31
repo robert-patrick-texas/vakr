@@ -46,6 +46,7 @@ SYSTEM_OBJECTS = ("sys_descr", "sys_object_id", "sys_name", "sys_contact", "sys_
 _SYSTEM_PAIRS = tuple(zip(("descr", "object_id", "name", "contact", "location"), SYSTEM_OBJECTS,
                           strict=True))  # fmt: skip
 """Each ``SystemGroup`` field with its object in the ``system`` set."""
+_UNKNOWN_CODE = "0.0"  # entPhysicalVendorType where the maker gives no code (RFC 6933)
 _PORT_STATES = {1: PortState.UP, 2: PortState.DOWN, 3: PortState.FORCED_DOWN}
 
 
@@ -198,11 +199,13 @@ def hardware(stored: StoredSet | None) -> ObservedHardware:
         at, kind = number(index), number(row.get("class"))
         if at is None or kind not in {c.value for c in EntityClass}:
             continue
+        code = _text(row, "vendor_type")
         entries.append(HardwareEntry(
             at, EntityClass(kind), _text(row, "descr"), _text(row, "name"),
             _text(row, "model_name"), _text(row, "serial_num"), _text(row, "software_rev"),
             _text(row, "hardware_rev"), _text(row, "mfg_name"), number(row.get("contained_in")),
-            number(row.get("parent_rel_pos"))))  # fmt: skip
+            number(row.get("parent_rel_pos")),
+            None if code == _UNKNOWN_CODE else code))  # fmt: skip
     entries.sort(key=lambda e: e.index)
     reason = None if entries else (missing(stored) or MissingReason.NOT_FOUND)
     return ObservedHardware(tuple(entries), reason)

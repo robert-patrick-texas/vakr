@@ -16,9 +16,9 @@ formats are validated alike. The cell rules (E.38):
   have a decimal point (E.41);
 - ``managed_by`` states the owner an export saw; an import compares it and
   never changes ownership. ``alias`` is the interface description an export
-  shows for classification, ``observed_vendor``, ``observed_pid`` and
-  ``observed_serial_number`` what a device reports of its hardware
-  (ADR-038), and ``observed_catalog_entry_hid`` and ``observed_model`` the
+  shows for classification, ``observed_vendor`` the maker by the one rule
+  (E.76), ``observed_pid`` and ``observed_serial_number`` what a device
+  reports of its hardware (ADR-038), and ``observed_catalog_entry_hid`` and ``observed_model`` the
   model that vakr recognizes (E.49 #1); an import reads none of them.
 
 Dependencies:

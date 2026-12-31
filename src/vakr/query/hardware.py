@@ -12,6 +12,7 @@ what hirdir declares and what the device reports is listed only where both
 sides hold a value, compared without case. The form is compared where hirdir
 records a single device or a stack (E.46 #50). The model and the vendor are
 compared with what vakr recognizes from the catalog (``hardware_model``, E.47).
+The maker's name follows one rule for every place (``vakr.domain.maker``, E.76).
 
 Dependencies:
     vakr.domain: The derivation, the declared hardware and the reasons.
@@ -39,7 +40,8 @@ from vakr.domain.observed_identity import HARDWARE_SETS, DeviceHardware, device_
 from vakr.domain.set_values import MissingReason, StoredSet
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.query.detail import find_device
-from vakr.query.hardware_model import model_differences, seen_model
+from vakr.query.hardware_identity_views import IdentityOut
+from vakr.query.hardware_model import model_differences, seen_maker, seen_model
 from vakr.query.hardware_ports import interface_names, stack_port_rows
 from vakr.query.hardware_views import (
     DeclaredMemberOut,
@@ -47,7 +49,6 @@ from vakr.query.hardware_views import (
     EntryOut,
     HardwareDifference,
     HardwareView,
-    IdentityOut,
     MemberOut,
     SetReadOut,
     SystemOut,
@@ -55,7 +56,8 @@ from vakr.query.hardware_views import (
 
 _ENTRY_OBJECTS = (("descr", "descr"), ("name", "name"), ("model_name", "model_name"),
                   ("serial_number", "serial_num"), ("software_rev", "software_rev"),
-                  ("hardware_rev", "hardware_rev"), ("mfg_name", "mfg_name"))  # fmt: skip
+                  ("hardware_rev", "hardware_rev"), ("mfg_name", "mfg_name"),
+                  ("vendor_type", "vendor_type"))  # fmt: skip
 """Each text field of an entry with its object in the ``entity-physical`` set."""
 
 
@@ -79,7 +81,7 @@ def _entries(found: ObservedHardware, stored: StoredSet | None) -> tuple[EntryOu
                    for key, name in _ENTRY_OBJECTS if getattr(e, key) is None}  # fmt: skip
         out.append(EntryOut(e.index, e.entity_class.name.lower(), e.descr, e.name, e.model_name,
                             e.serial_number, e.software_rev, e.hardware_rev, e.mfg_name,
-                            e.contained_in, e.position, reasons))  # fmt: skip
+                            e.contained_in, e.position, e.vendor_type, reasons))  # fmt: skip
     return tuple(out)
 
 
@@ -171,7 +173,7 @@ def differences(
             serial = found.serial_number
             pairs += [("pid", m.position, m.pid, found.model),
                       ("serial_number", m.position, m.serial_number, serial)]  # fmt: skip
-    return (*model_differences(said, model),
+    return (*model_differences(said, seen, model),
             *(HardwareDifference(field, member, declared, observed)
               for field, member, declared, observed in pairs
               if declared is not None and observed is not None
@@ -198,18 +200,21 @@ def hardware_view(device: Device, stored: Mapping[str, StoredSet], seen: DeviceH
     """
     s, i = seen.system, seen.identity
     system = SystemOut(s.descr, s.object_id, s.name, s.contact, s.location, dict(s.reasons))
-    identity = IdentityOut(i.vendor, i.pid, i.serial_number, i.enterprise_number, dict(i.reasons))
+    identity = IdentityOut(i.vendor, i.pid, i.serial_number, i.enterprise_number,
+                           i.chassis_number, i.software, dict(i.reasons))  # fmt: skip
     reads = tuple(SetReadOut(n, stored[n].read.read_at, stored[n].read.outcome)
                   for n in HARDWARE_SETS if n in stored)  # fmt: skip
     gone = seen.hardware.reason
     reasons = {} if gone is None else {"entries": gone, "observed_form": gone}
     source = device.managed_by.label if device.managed_by.is_source else None
     said, form = device.from_source.hardware, device.from_source.form
-    found, model = seen_model(ModelIndex(catalog), seen)
+    index = ModelIndex(catalog)
+    found, model = seen_model(index, seen)
     return HardwareView(device.id, device.name, source, form, seen.form,
                         system, _entries(seen.hardware, stored.get(ENTITY_SET)), _members(seen),
-                        stack_port_rows(seen, names), identity, model, _declared(said),
-                        differences(said, seen, form, found), reads, reasons)  # fmt: skip
+                        stack_port_rows(seen, names), identity, seen_maker(index, seen), model,
+                        _declared(said), differences(said, seen, form, found), reads,
+                        reasons)  # fmt: skip
 
 
 def read_hardware(metadata: MetadataUnitOfWorkFactory, key: str) -> HardwareView | None:

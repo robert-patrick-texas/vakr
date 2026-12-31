@@ -1,9 +1,10 @@
 """``vakr device hardware DEVICE``: a device's hardware, beside what hirdir declares (ADR-038).
 
 Prints the same facts as ``GET /api/v1/devices/{uuid}/hardware``: the form,
-the vendor, PID and serial number as the device reports them and as hirdir
-declares them, each difference, the system group, a stack's members and
-ports, and the chassis and stack entries. The device page's Hardware part
+the maker and where its name comes from (E.76), the PID and serial number as the
+device reports them, each beside hirdir's, the software version, each difference,
+the system group, a stack's members and ports, and the chassis and stack
+entries. The device page's Hardware part
 shows them too, except the system group, which its Summary has (E.55 #18).
 A missing value prints as "—" with its reason (DISC-008). ``--history``
 prints the changes instead, newest first, in the master time zone (E.46 #64).
@@ -87,6 +88,33 @@ def _said(value: object) -> str:
     return DASH if value is None else plain(str(getattr(value, "value", value)))
 
 
+def _identity_lines(view: HardwareView, by: str) -> list[str]:
+    """Render what the device is: its maker, PID, serial number, model and software (E.76).
+
+    Args:
+        view: The hardware.
+        by: Who declares the values beside it, such as ``hirdir``.
+
+    Returns:
+        list[str]: One line for each.
+
+    Raises:
+        None
+    """
+    i, d, made, m = view.identity, view.declared, view.maker, view.model
+    note = f", {plain(made.note)}" if made.note else ""
+    label = model_label(m.model_name, m.pid)
+    model = plain(label) if label else _value(None, m.reasons, "pid")
+    return [
+        f"Vendor: {_value(made.name, made.reasons, 'name')} ({by}: {_said(d.vendor)}){note}",
+        f"PID: {_value(i.pid, i.reasons, 'pid')} ({by}: {_said(d.pid)})",
+        f"Serial: {_value(i.serial_number, i.reasons, 'serial_number')} "
+        f"({by}: {_said(d.serial_number)})",
+        f"Model: {model} ({by}: {_said(model_label(d.model_name, d.pid))})",
+        f"Software: {_value(i.software, i.reasons, 'software')}",
+    ]
+
+
 def hardware_lines(view: HardwareView) -> list[str]:
     """Render the view as text.
 
@@ -99,19 +127,10 @@ def hardware_lines(view: HardwareView) -> list[str]:
     Raises:
         None
     """
-    i, d, by = view.identity, view.declared, view.source or "declared"
+    by = view.source or "declared"
     lines = [f"{plain(view.name)} ({view.source or 'no inventory source'})",
              f"Form: {_value(view.observed_form, view.reasons, 'observed_form')} "
-             f"({by}: {_said(view.form)})"]  # fmt: skip
-    # Where the device names no vendor, the one that vakr recognizes stands in (E.47 #4).
-    for label, key, seen, said in (("Vendor", "vendor", i.vendor or view.model.vendor, d.vendor),
-                                   ("PID", "pid", i.pid, d.pid),
-                                   ("Serial", "serial_number", i.serial_number,
-                                    d.serial_number)):  # fmt: skip
-        lines.append(f"{label}: {_value(seen, i.reasons, key)} ({by}: {_said(said)})")
-    m, label = view.model, model_label(view.model.model_name, view.model.pid)
-    seen = plain(label) if label else _value(None, m.reasons, "pid")
-    lines.append(f"Model: {seen} ({by}: {_said(model_label(d.model_name, d.pid))})")
+             f"({by}: {_said(view.form)})", *_identity_lines(view, by)]  # fmt: skip
     lines.append("Differences:" if view.differences else "Differences: none")
     for f in view.differences:
         where = f"member {f.member} " if f.member is not None else ""

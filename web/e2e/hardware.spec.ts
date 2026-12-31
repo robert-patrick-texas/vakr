@@ -4,7 +4,7 @@
  *
  * Every test uses the `hirdir` server. `core1` is a stack of three from hirdir, which records
  * switch 2 with another serial number and names another model; its switch 3 went and came back
- * (30 changes), and its interface `StackPort1/1` has a stack port's ifIndex. `edge-a` is a
+ * (32 changes), and its interface `StackPort1/1` has a stack port's ifIndex. `edge-a` is a
  * router with one chassis; `edge-b` answers no ENTITY-MIB. The node holds the contract's example
  * catalog (`tests/e2e/hardware.py`). The serial numbers are made up.
  *
@@ -31,10 +31,15 @@ test('META-001, ADR-038: a stack shows its members and marks the one difference'
 	const form = compare.locator('[data-row="Form"] td');
 	await expect(form.nth(0)).toHaveText('stack');
 	await expect(form.nth(1)).toHaveText('stack');
-	// A blank maker: the vendor that vakr recognizes stands in (E.47 #4).
-	await expect(compare.locator('[data-row="Vendor"] td').nth(0)).toHaveText('Cisco');
+	// A blank maker: the enterprise number names it, and the chassis confirms it (E.76).
+	await expect(compare.locator('[data-row="Vendor"] td').nth(0)).toHaveText(
+		'Cisco from the SNMP ID, confirmed by the chassis'
+	);
 	await expect(compare.locator('[data-row="Vendor"] td').nth(1)).toHaveText('Cisco');
 	await expect(compare.locator('[data-row="Serial"]')).toContainText('FOC0000A101');
+	const software = compare.locator('[data-row="Software"] td');
+	await expect(software.nth(0)).toHaveText('17.09.05');
+	await expect(software.nth(1)).toHaveText('—'); // hirdir declares no version
 	await expect(compare.getByText('Differs')).toHaveCount(1); // only the model hirdir names
 	await expect(compare.locator('[data-row="Model"]')).toContainText('Differs');
 	const members = part.getByTestId('hardware-members');
@@ -66,11 +71,12 @@ test('DISC-008: a device with no ENTITY-MIB shows a dash and the reason, never a
 	await settled(page);
 	const compare = page.getByTestId('hardware-compare');
 	await expect(compare.locator('thead')).not.toContainText('hirdir'); // vakr's own device
-	for (const row of ['Form', 'PID', 'Serial']) {
+	for (const row of ['Form', 'PID', 'Serial', 'Software']) {
 		await expect(compare.locator(`[data-row="${row}"] td`).first()).toHaveText('— (not supported)');
 	}
-	// No maker in ENTITY-MIB: the vendor that vakr recognizes by sysObjectID stands in (E.47 #4).
-	await expect(compare.locator('[data-row="Vendor"] td').first()).toHaveText('Cisco');
+	// No chassis to confirm the maker that sysObjectID names (E.76).
+	const vendor = compare.locator('[data-row="Vendor"] td').first();
+	await expect(vendor).toHaveText('Cisco from the SNMP ID, not confirmed');
 	await expect(compare.locator('[data-row="Members"]')).toContainText('—');
 	await expect(page.getByTestId('hardware-members')).toHaveCount(0);
 	const contact = page.getByTestId('device-facts').locator('dt:text-is("Contact") + dd');
@@ -79,6 +85,10 @@ test('DISC-008: a device with no ENTITY-MIB shows a dash and the reason, never a
 	await settled(page);
 	await expect(page.getByTestId('hardware-compare').locator('[data-row="PID"]')).toContainText(
 		'C8300-1N1S-6T'
+	);
+	// One name for one maker, with the device's own words beside it (E.76).
+	await expect(vendor).toHaveText(
+		'Cisco from the SNMP ID, confirmed by the chassis; the device says "Cisco Systems Inc"'
 	);
 });
 
@@ -112,15 +122,15 @@ test('E.46 #64: the changes show the newest 10, then all', async ({ page, joined
 	await page.goto(`${joined.url}/devices/${joined.fixtures.devices['core1']}`);
 	await settled(page);
 	const part = await openPart(page, 'Hardware changes');
-	await expect(part.locator('summary')).toContainText('30, newest 2026-12-0');
+	await expect(part.locator('summary')).toContainText('32, newest 2026-12-0');
 	const changes = page.getByTestId('hardware-changes');
 	await expect(changes.locator('tbody tr')).toHaveCount(10);
 	await expect(changes.locator('tbody tr').first()).toContainText('2026-12-0');
 	const serial = changes.locator('tbody tr', { hasText: 'serial_num' }).first();
 	await expect(serial.locator('td').nth(4)).toHaveText('—'); // it came back: no value before
 	await expect(serial.locator('td').nth(5)).toHaveText('FOC0000A103');
-	await page.getByRole('button', { name: 'Show all 30' }).click();
-	await expect(changes.locator('tbody tr')).toHaveCount(30);
+	await page.getByRole('button', { name: 'Show all 32' }).click();
+	await expect(changes.locator('tbody tr')).toHaveCount(32);
 	await expect(changes.getByText('— (left blank)')).toHaveCount(2); // the stack's blank maker
 	const scan = await new AxeBuilder({ page })
 		.include('[data-part="Hardware changes"]')
@@ -153,8 +163,8 @@ test('E.46 #67: the device list shows the hardware columns when asked', async ({
 		return row.locator(`td:nth-child(${at})`);
 	};
 	const vendor = /^Vendor\s*PID$/;
-	await expect(await cell('core1', vendor)).toHaveText(/^—\s*\(left blank\)\s*C9300-48P$/);
-	await expect(await cell('edge-b', vendor)).toHaveText(/—\s*\(not supported\)$/);
+	await expect(await cell('core1', vendor)).toHaveText(/^Cisco\s*C9300-48P$/); // E.76
+	await expect(await cell('edge-b', vendor)).toHaveText(/^Cisco\s*—\s*\(not supported\)$/);
 	await expect(await cell('core1', /^Model\s*Serial$/)).toHaveText(/FOC0000A101$/);
 	await expect(page.getByTestId('ignored-parameters')).toHaveCount(0);
 	const scan = await new AxeBuilder({ page }).include('table').withTags(TAGS);

@@ -56,13 +56,17 @@ class ReadOutcome(StrEnum):
 
 
 class MissingReason(StrEnum):
-    """Why a value is ``None`` (DISC-008): never an empty string or a zero in its place."""
+    """Why a value is ``None`` (DISC-008): never an empty string or a zero in its place.
+
+    ``conflict`` is for a value that vakr works out from two others which disagree (E.76).
+    """
 
     NOT_READ = "not_read"
     UNSUPPORTED = "unsupported"
     READ_FAILED = "read_failed"
     BLANK = "blank"
     NOT_FOUND = "not_found"
+    CONFLICT = "conflict"
 
 
 def _require_place(set_name: object, object_name: object, row_index: object) -> None:

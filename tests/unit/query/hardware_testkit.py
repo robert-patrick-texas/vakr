@@ -15,7 +15,7 @@ Example:
     ('stack3', 'stack_missing', 'router', 'none')
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime
 
@@ -32,7 +32,8 @@ SHAPES = ("stack3", "stack_missing", "router", "none")
 
 
 def store_hardware(metadata: MetadataUnitOfWorkFactory, device_id: DeviceId, shape: str, *,
-                   at: datetime | None = None) -> None:  # fmt: skip
+                   at: datetime | None = None,
+                   swap: Mapping[tuple[str, str], str | None] | None = None) -> None:  # fmt: skip
     """Store a shape's three sets for one device, and commit.
 
     A later read at another time adds a change for each value that differs.
@@ -42,6 +43,7 @@ def store_hardware(metadata: MetadataUnitOfWorkFactory, device_id: DeviceId, sha
         device_id: The device.
         shape: One of ``SHAPES``; ``none`` has no ENTITY-MIB at all.
         at: When the reads ended; ``None`` for the reference read's time.
+        swap: Other values by object and row index; ``None`` for a value not read.
 
     Returns:
         None
@@ -52,7 +54,13 @@ def store_hardware(metadata: MetadataUnitOfWorkFactory, device_id: DeviceId, sha
     with metadata() as uow:
         for stored in sets(shape).values():
             when = at or stored.read.read_at
-            values = [replace(v, device_id=device_id, since=when) for v in stored.values]
+            found: dict[tuple[str, str], str | None] = {
+                (v.object_name, v.row_index): v.value for v in stored.values
+            }
+            found.update(swap or {})
+            values = [replace(v, device_id=device_id, since=when, value=value)
+                      for v in stored.values
+                      if (value := found[v.object_name, v.row_index]) is not None]  # fmt: skip
             uow.inventory_values.replace_set(replace(stored.read, device_id=device_id,
                                                      read_at=when), values,
                                              source="discovery")  # fmt: skip

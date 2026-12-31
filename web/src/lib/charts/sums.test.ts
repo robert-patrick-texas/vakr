@@ -22,6 +22,8 @@ interface Read {
 	interval?: number;
 	/** Seconds from the start to the first poll. */
 	from?: number;
+	/** The end of the window, in minutes. */
+	end?: number;
 }
 
 /**
@@ -32,21 +34,21 @@ interface Read {
  * @param value - What each poll reads.
  * @param away - The stretch without polls, in minutes.
  * @param read - The steps and the polls.
- * @returns The series, over an hour.
+ * @returns The series, over an hour if `read` has no other end.
  */
 function series(metric: string, value: number, away: [number, number], read: Read = {}): Series {
-	const { step = 120, interval = 60, from = 0 } = read;
+	const { step = 120, interval = 60, from = 0, end = 60 } = read;
 	const at = new Map<number, number | null>();
 	for (let t = T(away[0]); t < T(away[1]); t += step) at.set(t, null);
 	let newest: string | null = null;
-	for (let t = START + from; t < T(60); t += interval) {
+	for (let t = START + from; t < T(end); t += interval) {
 		if (t >= T(away[0]) && t < T(away[1])) continue;
 		at.set(Math.floor(t / step) * step, value);
 		newest = iso(t);
 	}
 	const points = [...at].sort(([a], [b]) => a - b).map(([t, v]) => ({ t: iso(t), value: v, flags: [], high: v })); // prettier-ignore
 	return { metric, label: metric, collector_id: 'e', position: 'east', points, gaps: 0, markers: [],
-		resolutions: [{ source: 'native', start: iso(START), end: iso(T(60)), bucket_seconds: step }],
+		resolutions: [{ source: 'native', start: iso(START), end: iso(T(end)), bucket_seconds: step }],
 		truncated: false, newest_at: newest, interval_seconds: interval,
 		unit: metric.endsWith('_discards') ? 'drop/s' : null }; // prettier-ignore
 }
@@ -136,6 +138,13 @@ describe('interfaces without a reading', () => {
 		expect(sum?.series[0]?.sum.measured[0]).toBe(4);
 		expect(sum?.series[0]?.sum.measured.some((_, i) => sum.series[0] && isAtLeast(sum.series[0].sum, i))).toBe(false); // prettier-ignore
 	});
+	it('are those too that only a second collector measured: two never add up', () => {
+		const west = { ...series('in_bps', 100, NEVER), collector_id: 'w', position: 'west' };
+		const parts = [part('a', series('in_bps', 100, NEVER)), part('b', west)];
+		expect(new Set(values(parts))).toEqual(new Set([100]));
+		expect(sumOf(parts)?.series).toHaveLength(1);
+		expect(sumOf(parts)?.series[0]).toMatchObject({ position: 'east', sum: { never: ['b'] } });
+	});
 	it('have the reason where there is no sum at all', () => {
 		expect(sumOf([{ id: 'a', view: undefined }])).toBeNull();
 		expect(sumOf([part('a')])).toMatchObject({ available: false, series: [] });
@@ -176,5 +185,49 @@ describe('interfaces that are polled at 1 and at 5 minutes', () => {
 	it('are "at least" once, from the first missing step to the next poll', () => {
 		const [into] = sumOf([often, seldom('b', 0, [18, 42])])?.series ?? [];
 		expect(into?.sum.lacks).toEqual([{ start: T(18), end: T(42), ids: ['b'] }]);
+	});
+});
+
+describe('a slow interface over 8 days, which the API gives as single samples', () => {
+	const HOURS = 8 * 24;
+	const at = (hours: number) => T(hours * 60);
+	// One of the sum, over 8 days.
+	const long = (id: string, s: Series): Part => {
+		const { view } = part(id, s);
+		return { id, view: view && { ...view, window: { ...view.window, end: iso(at(HOURS)) } } };
+	};
+	const often = (id: string) =>
+		long(id, series('in_bps', 10, NEVER, { step: 7200, end: HOURS * 60 }));
+	// Polled each hour. A gap has one empty point, and none at the end; its marker has all of it.
+	const hourly = (id: string, [from, to]: [number, number]) => {
+		const all = series('in_bps', 1, NEVER, { step: 3600, interval: 3600, end: HOURS * 60 });
+		const points = all.points.flatMap((p, h) => {
+			if (h === from && to < HOURS) return [{ ...p, value: null, high: null }];
+			return h >= from && h < to ? [] : [p];
+		});
+		const resolutions = all.resolutions.map((r) => ({ ...r, bucket_seconds: null }));
+		const gap = { kind: 'gap', start: iso(at(from)), end: iso(at(to)), text: 'no data' } as const;
+		return long(id, { ...all, points, resolutions, markers: [gap] });
+	};
+
+	it('leaves the others in the sum while it is down in the middle', () => {
+		const parts = [often('a'), often('b'), hourly('c', [60, 108])];
+		const [into] = sumOf(parts)?.series ?? [];
+		expect(into?.points).toHaveLength(HOURS / 2);
+		expect(values(parts).filter((v) => v === 20)).toHaveLength(24);
+		expect(into?.sum.lacks).toEqual([{ start: at(60), end: at(108), ids: ['c'] }]);
+	});
+	it('leaves the others in the sum up to the end while it is down now', () => {
+		const parts = [often('a'), often('b'), hourly('c', [142, HOURS])];
+		const [into] = sumOf(parts)?.series ?? [];
+		expect(into?.points).toHaveLength(HOURS / 2);
+		expect(into?.sum.lacks).toEqual([{ start: at(142), end: at(HOURS), ids: ['c'] }]);
+	});
+	it('has a gap up to the end, or from the start, where every one is such an interface', () => {
+		const now = sumOf([hourly('c', [142, HOURS]), hourly('d', [142, HOURS])])?.series[0];
+		expect(now?.markers).toMatchObject([{ start: iso(at(142)), end: iso(at(HOURS)) }]);
+		const later = sumOf([hourly('c', [0, 20]), hourly('d', [0, 20])])?.series[0];
+		expect(later?.markers).toMatchObject([{ start: iso(at(0)), end: iso(at(20)) }]);
+		expect(new Set(later?.points.map((p) => p.t)).size).toBe(HOURS);
 	});
 });

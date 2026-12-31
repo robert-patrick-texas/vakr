@@ -139,8 +139,9 @@ function summed(parts: readonly Part[], metric: string, end: number): SummedSeri
 /**
  * Add up the graphs of several interfaces, each metric apart.
  *
- * Give it all the answers of one window and one kind, from one collector: an interface whose answer is
- * still on its way counts as not measured.
+ * Call it only when every request of the window has its answer. An interface whose answer is on its way
+ * or failed would be named as one without a reading (`never`), and the sum would be too small with no
+ * mark. The sum is of one collector, the first that has a graph: two of them never add up (MPOS-008).
  *
  * @param parts - The interfaces, in the order of the reader; each one once.
  * @returns The sum; null while no interface has an answer.
@@ -149,9 +150,14 @@ export function sumOf(parts: readonly Part[]): SummedGraph | null {
 	const views = parts.flatMap(({ view }) => view ?? []);
 	const like = views.find((v) => v.available) ?? views[0];
 	if (!like) return null;
-	const metrics = new Set(views.flatMap((v) => v.series.map((s) => s.metric)));
+	const [first] = views.flatMap((v) => v.series);
+	const same = parts.map(({ id, view }): Part => {
+		const own = view?.series.filter((s) => s.collector_id === first?.collector_id) ?? [];
+		return { id, view: view && { ...view, series: own } };
+	});
+	const metrics = new Set(same.flatMap(({ view }) => view?.series.map((s) => s.metric) ?? []));
 	const end = epoch(like.window.end);
-	const series = [...metrics].flatMap((metric) => summed(parts, metric, end) ?? []);
+	const series = [...metrics].flatMap((metric) => summed(same, metric, end) ?? []);
 	// A series with a unit of its own, such as the drops, never sets the unit of the others.
 	const values = series.flatMap((s) => (s.unit ? [] : s.points.map((p) => p.value ?? 0)));
 	return {

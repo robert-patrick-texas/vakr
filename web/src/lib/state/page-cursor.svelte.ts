@@ -19,7 +19,7 @@
  * @packageDocumentation
  */
 import { getContext, setContext, untrack } from 'svelte';
-import { SvelteMap } from 'svelte/reactivity';
+import { SvelteSet } from 'svelte/reactivity';
 import { RangePick } from './range-pick.svelte.ts';
 
 const KEY = Symbol('vakr.page-cursor');
@@ -36,7 +36,8 @@ export class PageCursor {
 	readonly pick = new RangePick();
 	#pointed = $state<number | null>(null);
 	#pinned = $state<number | null>(null);
-	#tellers = new SvelteMap<string, { teller: Teller; where: () => Element | null }>();
+	/** Each graph, and not each name: two sections may have graphs of one name. */
+	#tellers = new SvelteSet<Told>();
 
 	/**
 	 * The moment marked now: the pointer's, else the slider's.
@@ -83,8 +84,9 @@ export class PageCursor {
 	 * @returns A function that takes the graph away again.
 	 */
 	tell = (name: string, teller: Teller, where: () => Element | null = () => null): (() => void) => {
-		untrack(() => this.#tellers.set(name, { teller, where }));
-		return () => untrack(() => this.#tellers.delete(name));
+		const told = { name, teller, where };
+		untrack(() => this.#tellers.add(told));
+		return () => untrack(() => this.#tellers.delete(told));
 	};
 
 	/**
@@ -97,14 +99,18 @@ export class PageCursor {
 	words(at: number | null): string {
 		const said = inTurn([...this.#tellers])
 			.slice(0, SAID)
-			.map(([name, { teller }]) => `${name}: ${teller(at)}`);
+			.map(({ name, teller }) => `${name}: ${teller(at)}`);
 		const more = this.#tellers.size - said.length;
 		return [...said, ...(more > 0 ? [`and ${more} more graphs`] : [])].join('. ');
 	}
 }
 
-/** A graph with its words and its drawing. */
-type Told = [string, { teller: Teller; where: () => Element | null }];
+/** A graph with its name, its words and its drawing. */
+interface Told {
+	name: string;
+	teller: Teller;
+	where: () => Element | null;
+}
 
 /**
  * Put the graphs in the order in which a person meets them: those in the window, then the others, each from
@@ -115,7 +121,7 @@ type Told = [string, { teller: Teller; where: () => Element | null }];
  */
 function inTurn(told: Told[]): Told[] {
 	const placed = told.map((one) => {
-		const box = one[1].where()?.getBoundingClientRect();
+		const box = one.where()?.getBoundingClientRect();
 		const away = box !== undefined && (box.bottom < 0 || box.top > innerHeight);
 		return { one, away, top: box?.top ?? 0, left: box?.left ?? 0 };
 	});

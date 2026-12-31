@@ -40,6 +40,12 @@ export interface Palette {
 	smoke: string;
 }
 
+/**
+ * The four colours that tell the circuits of a stack apart, and the devices of a group (E.63 #23,
+ * E.79), from the first to the fourth.
+ */
+export const BAND_COLOURS = ['--series-3', '--series-4', '--series-6', '--series-5'];
+
 const followTheme = createSubscriber((update) => {
 	addEventListener('themechange', update);
 	return () => removeEventListener('themechange', update);

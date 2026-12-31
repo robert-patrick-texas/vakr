@@ -45,6 +45,20 @@ export interface Stretch {
 	end: number;
 }
 
+/** One strip, as `StripBoard` draws it. */
+export interface Strip {
+	key: string;
+	/** Stands at the left, in the room of the value axis. */
+	name: string;
+	/** The whole name, where `name` is cut. */
+	whole?: string;
+	stretches: readonly Stretch[];
+	/** Its points are steps of many polls. */
+	steps: boolean;
+	/** Text alternative of the drawing. */
+	says: string;
+}
+
 /** Seconds of one poll when the answer names no step (E.9). */
 const POLL_S = 60;
 

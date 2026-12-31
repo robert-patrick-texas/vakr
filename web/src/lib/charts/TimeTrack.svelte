@@ -18,6 +18,8 @@ Example: `<TimeTrack name="east" {span} words="Every poll answered.">{#snippet c
 	interface Props {
 		/** Stands at the left, in the room of the value axis. */
 		name: string;
+		/** The whole name, where `name` is cut. */
+		whole?: string | undefined;
 		/** Start and end of the window, in Unix seconds. */
 		span: [number, number];
 		/** Text alternative of the drawing. */
@@ -29,7 +31,7 @@ Example: `<TimeTrack name="east" {span} words="Every poll answered.">{#snippet c
 		children: Snippet;
 	}
 
-	const { name, span, words, lossAxis = false, track, children }: Props = $props();
+	const { name, whole, span, words, lossAxis = false, track, children }: Props = $props();
 	const cursor = pageCursor();
 	const x = $derived(placeOf(cursor?.at ?? null, span));
 	const picked = $derived(stretchOf(cursor?.pick.box ?? null, span));
@@ -45,7 +47,7 @@ Example: `<TimeTrack name="east" {span} words="Every poll answered.">{#snippet c
 </script>
 
 <div class={['track', { 'loss-axis': lossAxis }]} data-track={track}>
-	<span class="name muted">{name}</span>
+	<span class="name muted" title={whole}>{name}</span>
 	<svg
 		role="img"
 		aria-label={words}

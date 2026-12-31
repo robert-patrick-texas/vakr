@@ -95,7 +95,8 @@ def model_differences(
     """List where hirdir's model or vendor is not the one that vakr recognizes (E.47 #4).
 
     With two enterprise numbers that disagree vakr names no maker, so the vendor is
-    not compared (E.76).
+    not compared. Nor is a vendor with another number than the device's: the PID alone
+    would be a guess, as in ``maker`` (E.76).
 
     Args:
         said: What hirdir declares.
@@ -109,7 +110,10 @@ def model_differences(
         None
     """
     out = []
-    v, named = None if seen.identity.two_makers else found.vendor, said.vendor
+    i, v, named = seen.identity, found.vendor, said.vendor
+    other = v is not None and i.number is not None and v.enterprise_number not in (None, i.number)
+    if i.two_makers or other:
+        v = None
     if v is not None and named is not None and fold(named) not in map(fold, (v.name, *v.aliases)):
         out.append(HardwareDifference("vendor", None, named, v.name))
     e, hid = found.entry, said.catalog_entry_hid

@@ -1,7 +1,7 @@
 """The device list's hardware columns, and its filter by the recognized model (E.46 #67, E.49).
 
-``with_observed`` adds to a page of the device list what each device reports
-(vendor, PID, serial number) and the model that vakr recognizes from the
+``with_observed`` adds to a page of the device list the maker's one name (E.76), the
+PID and serial number that each device reports, and the model that vakr recognizes from the
 catalog (``observed_catalog_entry_hid`` and the model's name). ``types_seen`` gives
 the type of each recognized model, and ``of_model`` keeps the devices whose recognized
 model is the one asked for, by the same rule. All three ask one ``HardwareMemory``,

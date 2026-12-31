@@ -16,13 +16,14 @@ from uuid import UUID
 
 import pytest
 
+from tests.simulators.snmp.hardware_dataset import ROUTER_PID
 from tests.unit.domain.test_observed_hardware import sets
 from tests.unit.query.hardware_testkit import store_hardware
 from tests.unit.query.query_testkit import Fleet
 from vakr.cli.cmd_device_hardware import hardware_lines
 from vakr.domain.hardware import DeclaredHardware
 from vakr.domain.maker import Maker, MakerSource
-from vakr.domain.model_catalog import CatalogVendor, ModelCatalog
+from vakr.domain.model_catalog import CatalogEntry, CatalogVendor, ModelCatalog
 from vakr.domain.observed_identity import ObservedIdentity, device_hardware
 from vakr.domain.set_values import MissingReason
 from vakr.domain.source import HIRDIR, FromSource
@@ -33,8 +34,8 @@ from vakr.query.hardware_history import read_hardware_history
 from vakr.query.hardware_memory import CATALOG_UNREAD, observed
 from vakr.query.labels import maker_note
 
-OTHER_CODE = "1.3.6.1.4.1.32473.9.1"
-"""A chassis code under the enterprise number that IANA keeps for documentation."""
+OTHER_ID, OTHER_CODE = "1.3.6.1.4.1.32473.1", "1.3.6.1.4.1.32473.9.1"
+"""A sysObjectID and a chassis code under the number that IANA keeps for documentation."""
 
 
 @pytest.mark.parametrize(("made", "said", "note"), [
@@ -145,8 +146,50 @@ def test_e76_two_numbers_that_disagree_show_no_name_and_no_difference() -> None:
         assert load_export(uow, "all").observed[device.id]["observed_vendor"] is None
 
 
+@pytest.mark.parametrize(("words", "object_id", "code", "number", "fields"), [
+    ("Acme", OTHER_ID, OTHER_CODE, 9, []),
+    ("", OTHER_ID, OTHER_CODE, 9, []),
+    ("", None, None, 9, ["vendor"]),
+    ("", OTHER_ID, OTHER_CODE, None, ["vendor"]),
+])  # fmt: skip
+def test_e76_a_models_vendor_with_another_number_is_not_compared(
+    words: str, object_id: str | None, code: str | None, number: int | None, fields: list[str]
+) -> None:
+    """E.76, E.47 #4, invariant 1: the PID alone is a guess against the device's own number.
+
+    Args:
+        words: The device's ``entPhysicalMfgName``.
+        object_id: Its ``sysObjectID``; ``None`` for one not read.
+        code: Its chassis' ``entPhysicalVendorType``.
+        number: The enterprise number of the vendor whose model has the device's PID.
+        fields: The fields that differ from hirdir's, which names "Acme".
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet()
+    vendor = CatalogVendor(UUID(int=1), "Example Networks", (), number)
+    with fleet.uow() as uow:
+        uow.model_catalog.replace(
+            ModelCatalog((vendor,), (CatalogEntry(UUID(int=11), vendor.hid, ROUTER_PID),))
+        )
+        uow.commit()
+    said = FromSource("rtr1", hardware=DeclaredHardware(vendor="Acme"))
+    device = fleet.device("rtr1", managed_by=HIRDIR, from_source=said)
+    store_hardware(fleet.uow, device.id, "router", swap={
+        ("mfg_name", "1"): words, ("sys_object_id", "0"): object_id,
+        ("vendor_type", "1"): code})  # fmt: skip
+    view = read_hardware(fleet.uow, "rtr1")
+    assert view is not None
+    assert view.model.pid == ROUTER_PID  # the model is recognized in each case
+    assert [d.field for d in view.differences] == fields
+
+
 def test_e76_without_a_copy_of_the_catalog_the_list_says_so() -> None:
-    """E.76, E.49 #4: the built-in name stands; another number waits for the catalog.
+    """E.76, E.49 #4: the built-in name stands; another number waits, and a conflict is said.
 
     Args:
         None
@@ -161,8 +204,7 @@ def test_e76_without_a_copy_of_the_catalog_the_list_says_so() -> None:
     fleet = Fleet()
     device = fleet.device("sw1")
     store_hardware(fleet.uow, device.id, "stack3", swap={
-        ("sys_object_id", "0"): "1.3.6.1.4.1.32473.1",
-        ("vendor_type", "1000"): OTHER_CODE})  # fmt: skip
+        ("sys_object_id", "0"): OTHER_ID, ("vendor_type", "1000"): OTHER_CODE})  # fmt: skip
     with fleet.uow() as uow:
         seen = device_hardware(uow.inventory_values.sets([device.id])[device.id])
     assert observed(seen, None).cells["observed_vendor"].reason == CATALOG_UNREAD
@@ -175,6 +217,11 @@ def test_e76_without_a_copy_of_the_catalog_the_list_says_so() -> None:
     assert row.observed_vendor is not None
     assert row.observed_vendor.text == "Example"
     assert observed(device_hardware({}), None).cells["observed_vendor"].reason == "not read yet"
+    other = fleet.device("sw2")
+    store_hardware(fleet.uow, other.id, "stack3", swap={("vendor_type", "1000"): OTHER_CODE})
+    with fleet.uow() as uow:
+        clash = device_hardware(uow.inventory_values.sets([other.id])[other.id])
+    assert observed(clash, None).cells["observed_vendor"].reason == "two maker IDs"
 
 
 def test_e76_an_unknown_code_is_a_missing_value_with_its_reason() -> None:

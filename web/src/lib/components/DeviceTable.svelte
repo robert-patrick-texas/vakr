@@ -9,9 +9,9 @@ name (7.7). Sortable headers ask the API for its other orders (name, site,
 age). Values from stale evidence say "(stale)" in text; a missing value
 says why. `onSelect` adds a labelled checkbox per row for bulk changes
 (E.37): every device takes a state (ADR-040); the API refuses a move or a
-retirement of a device that a file or hirdir manages (META-020). `hardware` adds the vendor,
-PID and serial number that the device reports (ADR-038, E.46 #67), and the model that vakr
-recognizes from the catalog, which links to the list of that model (E.49 #1, #2).
+retirement of a device that a file or hirdir manages (META-020). `hardware` adds the maker's
+one name (E.76), the PID and serial number that the device reports (ADR-038, E.46 #67), and the
+model that vakr recognizes from the catalog, which links to the list of that model (E.49 #1, #2).
 
 `onSelectPage` puts the box that ticks every row in that column's head (E.59 #11).
 
@@ -47,7 +47,7 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 		onSelect?: (row: DeviceRow, on: boolean, box: HTMLInputElement) => void;
 		/** Ticks or clears every row, from the head of the selection column. */
 		onSelectPage?: (on: boolean, box: HTMLInputElement) => void;
-		/** Adds the vendor, PID and serial number that the device reports, and the model. */
+		/** Adds the maker's one name (E.76), the device's PID and serial number, and the model. */
 		hardware?: boolean;
 	}
 

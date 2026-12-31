@@ -62,14 +62,15 @@ Example: `<PageEditor initial={newDraft()} id={null} version={null} {range} … 
 		() => device
 	);
 	const drag = new SectionDrag();
-	const STARTS = ['about', 'copy', 'site', 'from'];
+	const STARTS = ['about', 'copy', 'site', 'from', 'with', 'id'];
 	setPageMemory();
 	let saved = false;
 	guardUnsaved(
 		() => !saved && changed($state.snapshot(page.draft), before),
 		() => saved,
 		// What a new page starts from is in the address: another start is another editor.
-		(to, from) => STARTS.every((s) => to.searchParams.get(s) === from.searchParams.get(s))
+		(to, from) =>
+			STARTS.every((s) => `${to.searchParams.getAll(s)}` === `${from.searchParams.getAll(s)}`)
 	);
 	const anyDevice = $derived(page.about === 'device');
 	/** Before the first preview the sections still need a page around them. */

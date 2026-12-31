@@ -106,7 +106,7 @@ describe('names go to the devices that moved (E.63 #15)', () => {
 		const mixed = namedRows([...dead, ...many], ['e'], 7).map((r) => r.name.slice(0, 3));
 		expect(mixed).toEqual(['far', 'far', 'far', 'far', 'dow', 'dow', 'dow']);
 	});
-	it('measures a name, and does not guess it from its letters (E.63 #16)', () => {
+	it('measures a name, and does not guess it from its letters (E.63 #15)', () => {
 		const wide = (text: string, bold = true) => [...text].length * (bold ? 11 : 10);
 		const label = { key: 'f', x: 380, y: 200, text: 'Frankfurt', anchor: 'start' as const, at: 370 }; // prettier-ignore
 		expect(placeLabels([label], 460)[0]?.anchor).toBe('start');

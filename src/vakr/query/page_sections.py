@@ -40,8 +40,10 @@ from vakr.query.views import Reading
 
 _NO_TELEMETRY = frozenset({SectionKind.NOTE, SectionKind.BROWSE, SectionKind.SITE_FACTS})
 """What shows no measurement, so that a telemetry store in trouble says nothing of it."""
-_ONE_POSITION = frozenset({SectionKind.INTERFACE_GRAPHS, SectionKind.BANDS})
-"""Each collector counts the same traffic, so these show one position at a time (E.61 #12)."""
+_ONE_POSITION = frozenset({SectionKind.INTERFACE_GRAPHS, SectionKind.BANDS, SectionKind.COMBINED,
+                           SectionKind.GROUP_DELAY})  # fmt: skip
+"""One position at a time: each collector counts the same traffic (E.61 #12), and a graph of a
+group has a line for each device alone."""
 
 
 def section_view(
@@ -107,7 +109,8 @@ def _found(basis: PageBasis, section: Section, selector: Selector, drawn: list[D
     found: Fields = {}
     telemetry = OK if section.kind in _NO_TELEMETRY else basis.standing.health.telemetry
     match section.kind:
-        case SectionKind.INTERFACE_GRAPHS | SectionKind.INTERFACE_TABLE | SectionKind.BANDS:
+        case (SectionKind.INTERFACE_GRAPHS | SectionKind.INTERFACE_TABLE | SectionKind.BANDS
+              | SectionKind.COMBINED):  # fmt: skip
             shown = drawn[0].collector_id if drawn else position
             found, telemetry = interfaces_of(basis, section, selector, shown, offset)
         case SectionKind.WAN_CIRCUITS:

@@ -218,7 +218,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * A page that is not saved, with current values (operator)
+         * A page that is not saved, with current values
          * @description Work out a page as ``view`` does, without storing it.
          */
         post: operations["preview_api_v1_dashboards_preview_post"];
@@ -914,6 +914,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/interfaces/history/errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Errors graphs of 1 to 12 interfaces, in one answer
+         * @description Return one graph of each of several interfaces (DASH-001, E.52).
+         */
+        get: operations["errors_histories_api_v1_interfaces_history_errors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/interfaces/history/packets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Packets graphs of 1 to 12 interfaces, in one answer
+         * @description Return one graph of each of several interfaces (DASH-001, E.52).
+         */
+        get: operations["packets_histories_api_v1_interfaces_history_packets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/interfaces/history/traffic": {
         parameters: {
             query?: never;
@@ -923,7 +963,7 @@ export interface paths {
         };
         /**
          * Traffic graphs of 1 to 12 interfaces, in one answer
-         * @description Return the traffic graphs of several interfaces (DASH-001, E.52).
+         * @description Return one graph of each of several interfaces (DASH-001, E.52).
          */
         get: operations["traffic_histories_api_v1_interfaces_history_traffic_get"];
         put?: never;
@@ -2310,6 +2350,45 @@ export interface components {
             state: string;
         };
         /**
+         * CombinedIn
+         * @description The sum of 2 to 12 interfaces: traffic, use of capacity, packets, errors and drops.
+         */
+        CombinedIn: {
+            /**
+             * Collector
+             * @description `both`, or the name of a position. Ignored while one collector gives data.
+             * @default both
+             */
+            collector: string;
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /** Interfaces */
+            interfaces: string[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "combined";
+            /**
+             * Look
+             * @default all
+             * @enum {string}
+             */
+            look: "all" | "traffic" | "use" | "packets" | "errors";
+            /** Title */
+            title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
+        };
+        /**
          * CountsIn
          * @description The chosen devices, counted by state.
          */
@@ -2453,7 +2532,7 @@ export interface components {
              */
             refresh_s: number;
             /** Widgets */
-            widgets?: (components["schemas"]["PinnedInterfacesIn"] | components["schemas"]["InterfaceSelectionIn"] | components["schemas"]["DeviceSelectionIn"] | components["schemas"]["RankingIn"] | components["schemas"]["HeadIn"] | components["schemas"]["KeyFiguresIn"] | components["schemas"]["PingStripsIn"] | components["schemas"]["DelayGraphIn"] | components["schemas"]["PingGraphIn"] | components["schemas"]["GraphNumbersIn"] | components["schemas"]["FactsIn"] | components["schemas"]["HardwareIn"] | components["schemas"]["DiscoveryIn"] | components["schemas"]["InterfaceGraphsIn"] | components["schemas"]["InterfaceTableIn"] | components["schemas"]["DevicesIn"] | components["schemas"]["SiteGraphsIn"] | components["schemas"]["BandsIn"] | components["schemas"]["AttentionIn"] | components["schemas"]["CountsIn"] | components["schemas"]["WanCircuitsIn"] | components["schemas"]["HighPriorityIn"] | components["schemas"]["EventsIn"] | components["schemas"]["HealthIn"] | components["schemas"]["BrowseIn"] | components["schemas"]["SiteFactsIn"] | components["schemas"]["NoteIn"])[];
+            widgets?: (components["schemas"]["PinnedInterfacesIn"] | components["schemas"]["InterfaceSelectionIn"] | components["schemas"]["DeviceSelectionIn"] | components["schemas"]["RankingIn"] | components["schemas"]["HeadIn"] | components["schemas"]["KeyFiguresIn"] | components["schemas"]["PingStripsIn"] | components["schemas"]["DelayGraphIn"] | components["schemas"]["PingGraphIn"] | components["schemas"]["GraphNumbersIn"] | components["schemas"]["FactsIn"] | components["schemas"]["HardwareIn"] | components["schemas"]["DiscoveryIn"] | components["schemas"]["InterfaceGraphsIn"] | components["schemas"]["InterfaceTableIn"] | components["schemas"]["DevicesIn"] | components["schemas"]["SiteGraphsIn"] | components["schemas"]["BandsIn"] | components["schemas"]["AttentionIn"] | components["schemas"]["CountsIn"] | components["schemas"]["WanCircuitsIn"] | components["schemas"]["HighPriorityIn"] | components["schemas"]["EventsIn"] | components["schemas"]["HealthIn"] | components["schemas"]["BrowseIn"] | components["schemas"]["SiteFactsIn"] | components["schemas"]["NoteIn"] | components["schemas"]["CombinedIn"] | components["schemas"]["GroupDelayIn"])[];
         };
         /**
          * DashboardOut
@@ -2505,7 +2584,7 @@ export interface components {
             /** Widget Schema */
             widget_schema: number;
             /** Widgets */
-            widgets: (components["schemas"]["PinnedInterfacesIn"] | components["schemas"]["InterfaceSelectionIn"] | components["schemas"]["DeviceSelectionIn"] | components["schemas"]["RankingIn"] | components["schemas"]["HeadIn"] | components["schemas"]["KeyFiguresIn"] | components["schemas"]["PingStripsIn"] | components["schemas"]["DelayGraphIn"] | components["schemas"]["PingGraphIn"] | components["schemas"]["GraphNumbersIn"] | components["schemas"]["FactsIn"] | components["schemas"]["HardwareIn"] | components["schemas"]["DiscoveryIn"] | components["schemas"]["InterfaceGraphsIn"] | components["schemas"]["InterfaceTableIn"] | components["schemas"]["DevicesIn"] | components["schemas"]["SiteGraphsIn"] | components["schemas"]["BandsIn"] | components["schemas"]["AttentionIn"] | components["schemas"]["CountsIn"] | components["schemas"]["WanCircuitsIn"] | components["schemas"]["HighPriorityIn"] | components["schemas"]["EventsIn"] | components["schemas"]["HealthIn"] | components["schemas"]["BrowseIn"] | components["schemas"]["SiteFactsIn"] | components["schemas"]["NoteIn"])[];
+            widgets: (components["schemas"]["PinnedInterfacesIn"] | components["schemas"]["InterfaceSelectionIn"] | components["schemas"]["DeviceSelectionIn"] | components["schemas"]["RankingIn"] | components["schemas"]["HeadIn"] | components["schemas"]["KeyFiguresIn"] | components["schemas"]["PingStripsIn"] | components["schemas"]["DelayGraphIn"] | components["schemas"]["PingGraphIn"] | components["schemas"]["GraphNumbersIn"] | components["schemas"]["FactsIn"] | components["schemas"]["HardwareIn"] | components["schemas"]["DiscoveryIn"] | components["schemas"]["InterfaceGraphsIn"] | components["schemas"]["InterfaceTableIn"] | components["schemas"]["DevicesIn"] | components["schemas"]["SiteGraphsIn"] | components["schemas"]["BandsIn"] | components["schemas"]["AttentionIn"] | components["schemas"]["CountsIn"] | components["schemas"]["WanCircuitsIn"] | components["schemas"]["HighPriorityIn"] | components["schemas"]["EventsIn"] | components["schemas"]["HealthIn"] | components["schemas"]["BrowseIn"] | components["schemas"]["SiteFactsIn"] | components["schemas"]["NoteIn"] | components["schemas"]["CombinedIn"] | components["schemas"]["GroupDelayIn"])[];
         };
         /**
          * DashboardPage
@@ -2539,7 +2618,7 @@ export interface components {
              */
             version: number;
             /** Widgets */
-            widgets?: (components["schemas"]["PinnedInterfacesIn"] | components["schemas"]["InterfaceSelectionIn"] | components["schemas"]["DeviceSelectionIn"] | components["schemas"]["RankingIn"] | components["schemas"]["HeadIn"] | components["schemas"]["KeyFiguresIn"] | components["schemas"]["PingStripsIn"] | components["schemas"]["DelayGraphIn"] | components["schemas"]["PingGraphIn"] | components["schemas"]["GraphNumbersIn"] | components["schemas"]["FactsIn"] | components["schemas"]["HardwareIn"] | components["schemas"]["DiscoveryIn"] | components["schemas"]["InterfaceGraphsIn"] | components["schemas"]["InterfaceTableIn"] | components["schemas"]["DevicesIn"] | components["schemas"]["SiteGraphsIn"] | components["schemas"]["BandsIn"] | components["schemas"]["AttentionIn"] | components["schemas"]["CountsIn"] | components["schemas"]["WanCircuitsIn"] | components["schemas"]["HighPriorityIn"] | components["schemas"]["EventsIn"] | components["schemas"]["HealthIn"] | components["schemas"]["BrowseIn"] | components["schemas"]["SiteFactsIn"] | components["schemas"]["NoteIn"])[] | null;
+            widgets?: (components["schemas"]["PinnedInterfacesIn"] | components["schemas"]["InterfaceSelectionIn"] | components["schemas"]["DeviceSelectionIn"] | components["schemas"]["RankingIn"] | components["schemas"]["HeadIn"] | components["schemas"]["KeyFiguresIn"] | components["schemas"]["PingStripsIn"] | components["schemas"]["DelayGraphIn"] | components["schemas"]["PingGraphIn"] | components["schemas"]["GraphNumbersIn"] | components["schemas"]["FactsIn"] | components["schemas"]["HardwareIn"] | components["schemas"]["DiscoveryIn"] | components["schemas"]["InterfaceGraphsIn"] | components["schemas"]["InterfaceTableIn"] | components["schemas"]["DevicesIn"] | components["schemas"]["SiteGraphsIn"] | components["schemas"]["BandsIn"] | components["schemas"]["AttentionIn"] | components["schemas"]["CountsIn"] | components["schemas"]["WanCircuitsIn"] | components["schemas"]["HighPriorityIn"] | components["schemas"]["EventsIn"] | components["schemas"]["HealthIn"] | components["schemas"]["BrowseIn"] | components["schemas"]["SiteFactsIn"] | components["schemas"]["NoteIn"] | components["schemas"]["CombinedIn"] | components["schemas"]["GroupDelayIn"])[] | null;
         };
         /**
          * DashboardSummary
@@ -4254,6 +4333,48 @@ export interface components {
             start: string;
             /** Step Seconds */
             step_seconds: number;
+        };
+        /**
+         * GroupDelayIn
+         * @description The delay of up to 8 devices in one graph, a line for each.
+         */
+        GroupDelayIn: {
+            /**
+             * Collector
+             * @description `both`, or the name of a position. Ignored while one collector gives data.
+             * @default both
+             */
+            collector: string;
+            /**
+             * Devices
+             * @description An empty list means every device.
+             */
+            devices?: (components["schemas"]["RecordTermIn"] | components["schemas"]["KindTermIn"] | components["schemas"]["PatternTermIn"])[];
+            /**
+             * Height
+             * @default middle
+             * @enum {string}
+             */
+            height: "low" | "middle" | "high";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "group_delay";
+            /**
+             * Look
+             * @default standard
+             * @constant
+             */
+            look: "standard";
+            /** Title */
+            title: string;
+            /**
+             * Width
+             * @default full
+             * @enum {string}
+             */
+            width: "full" | "half";
         };
         /**
          * HardwareChangeOut
@@ -6106,6 +6227,23 @@ export interface components {
             total: number | null;
         };
         /**
+         * PartialStepView
+         * @description A step of a series in which polls are missing.
+         *
+         *     Attributes:
+         *         t: The ``t`` of its point (UTC).
+         *         measured: The share of the step that was measured, above 0 and below 1.
+         */
+        PartialStepView: {
+            /** Measured */
+            measured: number;
+            /**
+             * T
+             * Format: date-time
+             */
+            t: string;
+        };
+        /**
          * PathPoint
          * @description One 15-minute step of the recent path.
          *
@@ -6422,7 +6560,6 @@ export interface components {
          *         position: Its position label.
          *         smoke_mode: What the distribution is (see the module docstring).
          *         probes: Per-poll probes in ``probes`` mode, else empty.
-         *         probes_truncated: True when more polls existed than were returned.
          *         median: Median RTT series (``us``), with the envelope when bucketed.
          *         loss: Loss percentage series.
          *         jitter: Jitter series (``us``).
@@ -6442,8 +6579,6 @@ export interface components {
             position: string;
             /** Probes */
             probes: components["schemas"]["SmokePoint"][];
-            /** Probes Truncated */
-            probes_truncated: boolean;
             smoke_mode: components["schemas"]["SmokeMode"];
         };
         /**
@@ -7287,7 +7422,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "head" | "key_figures" | "ping_strips" | "delay_graph" | "ping_graph" | "graph_numbers" | "facts" | "hardware" | "discovery" | "interface_graphs" | "interface_table" | "devices" | "site_graphs" | "bands" | "attention" | "counts" | "wan_circuits" | "high_priority" | "events" | "health" | "browse" | "site_facts" | "note";
+            kind: "head" | "key_figures" | "ping_strips" | "delay_graph" | "ping_graph" | "graph_numbers" | "facts" | "hardware" | "discovery" | "interface_graphs" | "interface_table" | "devices" | "site_graphs" | "bands" | "attention" | "counts" | "wan_circuits" | "high_priority" | "events" | "health" | "browse" | "site_facts" | "note" | "combined" | "group_delay";
             /** Look */
             look: string;
             /**
@@ -7339,11 +7474,12 @@ export interface components {
          *     Attributes:
          *         text: The terms in words, such as ``region Americas, without kind printer``.
          *         total: Devices covered.
-         *         drawn: Devices to draw on a plot: all of them, or one for each site; 0 for a
-         *             section that is no plot.
+         *         drawn: Devices to draw on a plot or in a graph of a group: all of them, or one for
+         *             each site; 0 for the other sections.
          *         more: Devices to draw that come after those in ``devices``.
-         *         devices: The devices to draw, what a person should see first at the start; empty
-         *             for a table, whose rows name them.
+         *         devices: The devices to draw, what a person should see first at the start; for
+         *             ``group_delay`` up to 8 in our order, so that a line keeps its place. Empty for a
+         *             table, whose rows name them.
          *         latency: How many of the covered devices stand out, for a plot of latency: no
          *             answer, a loss, far from usual, or shaky (E.60). They stand first in
          *             ``devices`` while all devices are drawn.
@@ -7459,6 +7595,10 @@ export interface components {
          *             one, so show it with its time (UI-010, invariant 2).
          *         p95: The 95th percentile of the window, for traffic and utilization; ``None`` in an
          *             answer that does not work it out, such as one for several interfaces (E.72).
+         *         longest_interval_seconds: The longest poll interval in force in the window. A step of a
+         *             sum is at least this long (E.82 #6).
+         *         partial_steps: Steps with a value in which polls are missing, for a sum (E.78 #6);
+         *             ``None`` without any.
          */
         SeriesView: {
             /**
@@ -7472,6 +7612,8 @@ export interface components {
             interval_seconds?: number | null;
             /** Label */
             label: string;
+            /** Longest Interval Seconds */
+            longest_interval_seconds?: number | null;
             /** Markers */
             markers: components["schemas"]["MarkerView"][];
             /** Metric */
@@ -7479,6 +7621,8 @@ export interface components {
             /** Newest At */
             newest_at?: string | null;
             p95?: components["schemas"]["PercentileView"] | null;
+            /** Partial Steps */
+            partial_steps?: components["schemas"]["PartialStepView"][] | null;
             /** Points */
             points: components["schemas"]["PointView"][];
             /** Position */
@@ -8144,14 +8288,15 @@ export interface components {
         StateFilter: "down" | "degraded" | "unknown" | "maintenance" | "ok" | "not_polled";
         /**
          * StateSegment
-         * @description A stretch with one ``admin/oper`` status, or without samples.
+         * @description A stretch with one ``admin/oper`` status, or in which nobody read it.
          *
          *     Attributes:
          *         start: Segment start (UTC).
          *         end: Segment end (UTC).
          *         admin: ``ifAdminStatus`` name; ``None`` when unknown or not reported.
          *         oper: ``ifOperStatus`` name; ``None`` when unknown or not reported.
-         *         samples: Samples in the segment; 0 for a stretch without samples.
+         *         samples: Samples in the segment; 0 for a stretch without samples. Such a stretch has a
+         *             status where a status record says that the port was not up (E.82).
          */
         StateSegment: {
             /** Admin */
@@ -12149,6 +12294,150 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InterfaceListPage"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    errors_histories_api_v1_interfaces_history_errors_get: {
+        parameters: {
+            query: {
+                /** @description Interface UUIDs, 1 to 12; repeat the parameter. */
+                interface: string[];
+                /** @description Every series on one time grid, at most 300 points each (E.60): the grid of /devices/history/reachability for the same range and max_points. */
+                grid?: boolean;
+                /** @description Preset; 24h by default. */
+                range?: components["schemas"]["RangePreset"] | null;
+                /** @description Custom start, ISO 8601. */
+                start?: string | null;
+                /** @description Custom end, ISO 8601. */
+                end?: string | null;
+                /** @description auto (10.6), native, or rollup. */
+                source?: components["schemas"]["SourceChoice"];
+                max_points?: number;
+                /** @description Show this collector's (position's) values. */
+                collector?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraphBatchView"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    packets_histories_api_v1_interfaces_history_packets_get: {
+        parameters: {
+            query: {
+                /** @description Interface UUIDs, 1 to 12; repeat the parameter. */
+                interface: string[];
+                /** @description Every series on one time grid, at most 300 points each (E.60): the grid of /devices/history/reachability for the same range and max_points. */
+                grid?: boolean;
+                /** @description Preset; 24h by default. */
+                range?: components["schemas"]["RangePreset"] | null;
+                /** @description Custom start, ISO 8601. */
+                start?: string | null;
+                /** @description Custom end, ISO 8601. */
+                end?: string | null;
+                /** @description auto (10.6), native, or rollup. */
+                source?: components["schemas"]["SourceChoice"];
+                max_points?: number;
+                /** @description Show this collector's (position's) values. */
+                collector?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraphBatchView"];
                 };
             };
             /** @description not signed in */

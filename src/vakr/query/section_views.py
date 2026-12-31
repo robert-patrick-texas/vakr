@@ -64,11 +64,12 @@ class SelectionView:
     Attributes:
         text: The terms in words, such as ``region Americas, without kind printer``.
         total: Devices covered.
-        drawn: Devices to draw on a plot: all of them, or one for each site; 0 for a
-            section that is no plot.
+        drawn: Devices to draw on a plot or in a graph of a group: all of them, or one for
+            each site; 0 for the other sections.
         more: Devices to draw that come after those in ``devices``.
-        devices: The devices to draw, what a person should see first at the start; empty
-            for a table, whose rows name them.
+        devices: The devices to draw, what a person should see first at the start; for
+            ``group_delay`` up to 8 in our order, so that a line keeps its place. Empty for a
+            table, whose rows name them.
         latency: How many of the covered devices stand out, for a plot of latency: no
             answer, a loss, far from usual, or shaky (E.60). They stand first in
             ``devices`` while all devices are drawn.
@@ -176,7 +177,7 @@ class SectionView:
         "head", "key_figures", "ping_strips", "delay_graph", "ping_graph", "graph_numbers",
         "facts", "hardware", "discovery", "interface_graphs", "interface_table", "devices",
         "site_graphs", "bands", "attention", "counts", "wan_circuits", "high_priority", "events",
-        "health", "browse", "site_facts", "note",
+        "health", "browse", "site_facts", "note", "combined", "group_delay",
     ]  # fmt: skip
     title: str
     look: str

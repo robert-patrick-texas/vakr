@@ -136,6 +136,7 @@ Guides: [web UI](operations/web-ui.md), [web access](operations/web-access.md).
 - **Ranges from 1 hour to 400 days**, or any custom range, in the master time zone. The page states the resolution and any point cap.
 - **One master time zone.** Every page, the TUI, and the command line show every time in one zone, `time.timezone` (America/New_York by default), with the zone named, the same for everyone. Backup and download file names use it too; storage, the API, and exports stay in UTC.
 - **One cursor.** All graphs of a page mark the same moment, by the pointer or by one slider.
+- **Graph together.** Tick devices or interfaces in a list, and see them in one graph: the delay of up to 8 devices, a line for each, or the sum of up to 12 interfaces of any devices. While a circuit is down, the sum goes on with the others and says "at least". Everyone who signs in can do it.
 - **A range picked on a graph.** Click where it begins and where it ends, or drag. Every graph of the page shows the box, and then the new range. The browser's Back goes to the range before.
 - **Exact values.** One table for the graphs of a page gives the last, minimum, mean, and maximum of each series, and how many points are missing.
 - **Downloads** of any graph's window as CSV or JSON.
@@ -150,7 +151,7 @@ Guides: [web UI](operations/web-ui.md), [web access](operations/web-access.md).
 Guides: [dashboards](operations/dashboards.md), [kiosk](operations/kiosk.md).
 
 - **Built-in dashboards:** overview, rankings, high-priority interfaces, and WAN circuits.
-- **Custom pages** that operators and admins make from sections: tables, graphs, plots of devices, a graph for each site, stacked bands of circuits, and notes. A page is about a set of devices, or it is made once and opened for any device. A selection names devices, sites, regions, organizations, kinds, tags, groups, or name patterns such as `*-rtr-*`, each with or without. A copy of a standard page starts with every section of it. The editor is the page itself: drag a section, choose its drawing, and see the result while you type. One slider marks the same moment on every graph.
+- **Custom pages** that operators and admins make from sections: tables, graphs, plots of devices, a graph for each site, stacked bands of circuits, the delay of a group of devices, interfaces added up, and notes. **Save as page** opens the editor with what was graphed together from a list. A page is about a set of devices, or it is made once and opened for any device. A selection names devices, sites, regions, organizations, kinds, tags, groups, or name patterns such as `*-rtr-*`, each with or without. A copy of a standard page starts with every section of it. The editor is the page itself: drag a section, choose its drawing, and see the result while you type. One slider marks the same moment on every graph.
 - **Rankings** of top utilization (95th percentile of the window against capacity) and top errors, 10 to 100 rows. Each row shows its coverage, the interfaces left out and why, and links to CSV and JSON downloads.
 - **Kiosk displays.** A wall screen shows a dashboard, or several in rotation, without anyone signing in. It uses a read-only kiosk token that an admin creates, lists, and revokes (`vakr kiosk`). Tokens expire after 30 days by default.
 

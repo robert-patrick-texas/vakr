@@ -240,10 +240,10 @@ test('SEC-006: operators see no controls that change a record', async ({ page })
 	await expect(page.getByRole('button', { name: 'Pin to a dashboard' })).toBeVisible();
 	await page.goto('/interfaces');
 	await settled(page);
+	// An operator ticks rows to graph them together (E.81), and gets no panel that tags them.
+	await page.getByLabel(/^Select all \d+ on this page$/).check();
+	await expect(page.getByTestId('together-status')).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Tag selected interfaces' })).toHaveCount(0);
-	// The panel shows from the first tick, and an operator has nothing to tick (E.59 #11).
-	await expect(page.getByRole('row')).not.toHaveCount(0);
-	await expect(page.getByRole('checkbox', { name: /^Select / })).toHaveCount(0);
 	await page.goto('/devices/new');
 	await expect(page.getByText('Only an admin can add devices.')).toBeVisible();
 });

@@ -6,7 +6,14 @@
 import { describe, expect, it } from 'vitest';
 import { ApiFailure, describeFailure, isRetryable, kindOf } from '#lib/api/errors.ts';
 import type { HealthView, Reading } from '#lib/api/types.ts';
-import { completenessNotes, healthNotes, noteOf, pageState } from './page-state.ts';
+import {
+	completenessNotes,
+	healthNotes,
+	noteOf,
+	pageState,
+	valuesNotes,
+	viewNotes
+} from './page-state.ts';
 
 const ok: Reading = { text: 'ok', value: 'ok', reason: null, stale: false };
 const query = <T>(data: T | undefined, error: unknown = null) => ({
@@ -45,7 +52,7 @@ describe('UI-014: pageState', () => {
 		const state = pageState(query({ rows: [1] }, error));
 		expect(state.kind).toBe('ready');
 		if (state.kind === 'ready') {
-			expect(state.stale).toContain('The last refresh failed');
+			expect(state.stale).toMatch(/^The last refresh failed \(.*[^.]\); showing the answer from /);
 			expect(state.data.rows).toEqual([1]);
 		}
 	});
@@ -68,6 +75,18 @@ describe('UI-014: partial notes', () => {
 			partial: () => [...completenessNotes(same, 'a'), ...completenessNotes(same, 'b')]
 		});
 		expect(state).toMatchObject({ kind: 'ready', partial: ['Not available: no telemetry.'] });
+	});
+
+	it('says why current values are missing, in the same words on every page', () => {
+		const locked: Reading = { text: 'unavailable', value: null, reason: 'locked', stale: false };
+		expect(valuesNotes(ok)).toEqual([]);
+		expect(valuesNotes({ ...locked, reason: null })).toEqual([
+			'Current values unavailable: unavailable.'
+		]);
+		expect(viewNotes({ telemetry: locked, truncated: true })).toEqual([
+			'Current values unavailable: locked.',
+			'The inventory is larger than one read covers (E.29).'
+		]);
 	});
 });
 

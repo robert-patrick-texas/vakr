@@ -37,6 +37,7 @@ from vakr.query.delay_rows import QUIET_ROWS, Compared, FigureKey, fresh_ping, m
 from vakr.query.delay_views import DelayPosition, DelayRow, PathPoint, SpreadView
 from vakr.query.device_rows import Seen
 from vakr.query.history_grid import without_false_gaps
+from vakr.query.poll_intervals import PollIntervals
 
 RANGE_SPAN = timedelta(hours=24)
 """Window of the lowest and the highest delay (E.60)."""
@@ -233,6 +234,7 @@ class UsualReads:
         if path is not None:
             # The present step has only begun, so no poll is missing there yet.
             begun = path if path[-1].delay_us is not None else path[:-1]
-            due = without_false_gaps(begun, path_window(self._now), self._intervals[mark])
+            every = PollIntervals(self._intervals[mark])
+            due = without_false_gaps(begun, path_window(self._now), every)
             points = tuple(PathPoint(step.at, ms(step.delay_us)) for step in due)
         return replace(p, low_ms=ms(low), high_ms=ms(high), path=points)

@@ -26,7 +26,7 @@ Example: `<InterfaceGraphs {view} number={4} />`
 	import { beside } from './section-tools.svelte.ts';
 	import StateGraph from './StateGraph.svelte';
 	import TrafficGraph from './TrafficGraph.svelte';
-	import { GRAPH_HEIGHT, POINTS } from './window.ts';
+	import { DROPS, GRAPH_HEIGHT, POINTS } from './window.ts';
 
 	interface Props {
 		view: SectionView;
@@ -48,7 +48,7 @@ Example: `<InterfaceGraphs {view} number={4} />`
 	);
 	const height = $derived(GRAPH_HEIGHT[view.height]);
 	/** The room of a graph that has more than its drawing, before it is made. */
-	const rooms = $derived<Record<string, number>>({ errors: height + 116, state: 190 });
+	const rooms = $derived<Record<string, number>>({ errors: height + DROPS + 26, state: 190 });
 	const points = $derived(POINTS[view.width]);
 	const collector = $derived(choice.who[0] ?? null);
 	// The device is in the page's own head, on a page for one device.

@@ -57,11 +57,12 @@ from vakr.query.history_views import GraphView
 from vakr.query.latency import latency_positions, notes_for
 from vakr.query.latency_views import LatencyView, TimelineView
 from vakr.query.link_events import links_lost
+from vakr.query.poll_intervals import IntervalReader, read_intervals
 from vakr.query.settings import QuerySettings
 from vakr.query.timeline import read_timeline
 from vakr.query.units import MICROSECONDS, PERCENT, fixed
 
-TIMELINE_NOTE = "Status comes from native samples only; rollups keep no interface status."
+TIMELINE_NOTE = "Status comes from native samples and status records; rollups keep neither."
 
 
 class HistoryQueries:
@@ -130,17 +131,16 @@ class HistoryQueries:
         return self._telemetry()
 
     def interface_graph(
-        self,
-        interface_id: InterfaceId,
-        kind: GraphKind = GraphKind.TRAFFIC,
-        request: GraphRequest | None = None,
-    ) -> GraphView | None:
+        self, interface_id: InterfaceId, kind: GraphKind = GraphKind.TRAFFIC,
+        request: GraphRequest | None = None, intervals: IntervalReader = read_intervals,
+    ) -> GraphView | None:  # fmt: skip
         """Return an interface's traffic, packet, error, or utilization graph (12.5, 12.6).
 
         Args:
             interface_id: The interface.
             kind: Which graph.
             request: Range, source, collector, and point cap; defaults when ``None``.
+            intervals: Reads the poll intervals; the graphs of one answer share it.
 
         Returns:
             GraphView | None: ``None`` when the interface does not exist.
@@ -159,7 +159,7 @@ class HistoryQueries:
         try:
             backend = self._backend()
             return interface_graph_view(
-                backend, subject, kind, request, window, shown, self._settings, now
+                backend, subject, kind, request, shown, self._settings, now, intervals
             )
         except StorageError as exc:
             return unavailable_graph(subject, kind, request, shown, now, _trouble(exc))
@@ -208,7 +208,7 @@ class HistoryQueries:
             return replace(base, available=False, reason=_trouble(exc))
         if not found:
             return replace(base, available=False, reason="no such collector")
-        cut = any(p.probes_truncated or p.median.truncated or p.loss.truncated for p in found)
+        cut = any(p.median.truncated or p.loss.truncated for p in found)
         return replace(base, positions=tuple(found), truncated=cut, notes=notes_for(raw=raw))
 
     def interface_timeline(
@@ -256,7 +256,7 @@ class HistoryQueries:
         try:
             backend = self._backend()
             interval = interval_of(backend, subject.device, chosen[0], self._settings, now)
-            return read_timeline(backend, base, chosen[0], window, interval)
+            return read_timeline(backend, base, subject, chosen[0], window, interval)
         except StorageError as exc:
             return replace(
                 base, collector_id=chosen[0].id, position=chosen[0].position, reason=_trouble(exc)

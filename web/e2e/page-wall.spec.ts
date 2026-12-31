@@ -29,6 +29,10 @@ function ofSet() {
 		...LOOKS.map((look) => section('devices', look, { look, ...half })),
 		section('site_graphs', 'Sites', { look: 'ping_wan' }),
 		section('bands', 'Bands', { interfaces: [interfaces['core1/Gi0/0/1']] }),
+		section('combined', 'Combined', {
+			look: 'all',
+			interfaces: [interfaces['core1/Gi0/0/1'], interfaces['core1/Gi0/0/2']]
+		}),
 		section('interface_graphs', 'Graphs', { which: 'wan' }),
 		section('interface_graphs', 'Packets', { which: 'wan', look: 'packets' }),
 		section('interface_graphs', 'State', { which: 'wan', look: 'state' }),
@@ -52,10 +56,11 @@ test('UI-013, E.63 #26: no section of a page has a link or a control on a wall d
 	const { devices } = fixtures();
 	const all = await newDashboard(request, ofSet());
 	const device = await newDashboard(request, OF_DEVICE.map((k) => section(k, k)), 60, 'device'); // prettier-ignore
+	const groups = await newDashboard(request, ['Group', 'Second group'].map((title) => section('group_delay', title, { width: 'half' }))); // prettier-ignore
 	const { token } = await newToken(request);
 	await setUp(page, token);
 	await page.setViewportSize({ width: 1920, height: 1080 });
-	for (const path of [all.id, `${device.id}?device=${devices['core1']}`]) {
+	for (const path of [all.id, groups.id, `${device.id}?device=${devices['core1']}`]) {
 		await page.goto(`/kiosk/dashboard/${path}`);
 		await shown(page);
 		const sections = page.locator('[data-section]');
@@ -72,6 +77,8 @@ test('UI-013, E.63 #26: no section of a page has a link or a control on a wall d
 				);
 			expect(found).toEqual([]);
 		}
+		// It belongs to the page and not to a section (E.79).
+		await expect(page.getByRole('button', { name: 'Same scale' })).toHaveCount(0);
 	}
 	await expect(page.locator('.device-header h3')).toHaveText('core1');
 });

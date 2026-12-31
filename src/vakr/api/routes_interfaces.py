@@ -14,8 +14,8 @@
   series was truncated (API-006, UI-010). A missing value is ``null``.
 - ``GET /api/v1/interfaces/{interface_uuid}/history/status``: the admin/oper
   timeline of the last 7 days of the range (12.5).
-- ``GET /api/v1/interfaces/history/traffic?interface=...``: the traffic graphs of
-  1 to 12 interfaces in one answer, for the High-priority page (DASH-001, E.52).
+- ``GET /api/v1/interfaces/history/{traffic|packets|errors}?interface=...``: one graph of
+  each of 1 to 12 interfaces in one answer, for lists and sums (DASH-001, E.52).
 
 All need the viewer role, which every role has.
 
@@ -233,33 +233,54 @@ def _graph_route(kind: GraphKind) -> Callable[..., Awaitable[JSONResponse]]:
     return graph
 
 
-@router.get(
-    "/interfaces/history/traffic",
-    response_model=GraphBatchView,
-    summary=f"Traffic graphs of 1 to {GRAPHS_PER_REQUEST} interfaces, in one answer",
-)
-async def traffic_histories(
-    _: Viewer, context: Context, request: Graph, interface: Interfaces, grid: Grid = False
-) -> JSONResponse:
-    """Return the traffic graphs of several interfaces (DASH-001, E.52).
+def _graphs_route(kind: GraphKind) -> Callable[..., Awaitable[JSONResponse]]:
+    """Build the history endpoint of one graph kind for several interfaces.
 
     Args:
-        _: The caller.
-        context: The services.
-        request: Range, source, point cap, and optional position of every graph.
-        interface: The interfaces, in the order the answer keeps.
-        grid: Put every series on one time grid, as the pings of several devices are.
+        kind: Traffic, packets, or errors.
 
     Returns:
-        JSONResponse: ``GraphBatchView``; an interface that does not exist is in ``missing``.
+        Callable: The endpoint.
 
     Raises:
-        ValidationError: If a bound is broken (422).
+        None
     """
-    ids = [InterfaceId(i) for i in interface]
-    view = await call(context.history.sets.graphs, ids, GraphKind.TRAFFIC, request, grid=grid)
-    return view_response(view)
 
+    async def graphs(
+        _: Viewer, context: Context, request: Graph, interface: Interfaces, grid: Grid = False
+    ) -> JSONResponse:
+        """Return one graph of each of several interfaces (DASH-001, E.52).
+
+        Args:
+            _: The caller.
+            context: The services.
+            request: Range, source, point cap, and optional position of every graph.
+            interface: The interfaces, in the order the answer keeps.
+            grid: Put every series on one time grid, as the pings of several devices are.
+
+        Returns:
+            JSONResponse: ``GraphBatchView``; an interface that does not exist is in ``missing``.
+
+        Raises:
+            ValidationError: If a bound is broken (422).
+        """
+        ids = [InterfaceId(i) for i in interface]
+        view = await call(context.history.sets.graphs, ids, kind, request, grid=grid)
+        return view_response(view)
+
+    graphs.__name__ = f"{kind.value}_histories"
+    return graphs
+
+
+for _kind in (GraphKind.TRAFFIC, GraphKind.PACKETS, GraphKind.ERRORS):
+    router.add_api_route(
+        f"/interfaces/history/{_kind.value}",
+        _graphs_route(_kind),
+        methods=["GET"],
+        response_model=GraphBatchView,
+        summary=f"{_kind.value.capitalize()} graphs of 1 to {GRAPHS_PER_REQUEST} interfaces, "
+        "in one answer",
+    )
 
 for _kind in GraphKind:
     router.add_api_route(

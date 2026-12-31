@@ -58,6 +58,7 @@ function graphs(campus: Server): Body[] {
 	return [
 		section('site_graphs', 'Sites', { look: 'ping_wan', height: 'low' }),
 		section('bands', 'Bands', { look: 'three', interfaces: circuits, height: 'low' }),
+		section('combined', 'Combined', { look: 'all', interfaces: circuits, height: 'low' }),
 		section('interface_table', 'Interfaces', { ...half, which: 'watched' }),
 		section('wan_circuits', 'WAN', half),
 		section('attention', 'Attention', half),

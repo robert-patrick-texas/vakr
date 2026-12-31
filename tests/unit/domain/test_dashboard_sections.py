@@ -16,7 +16,7 @@ from vakr.domain.dashboard_codec import widgets_from_json, widgets_to_json
 from vakr.domain.dashboard_frame import Height, PageAbout, Width
 from vakr.domain.dashboard_kinds import SPECS, SectionKind, Which
 from vakr.domain.dashboard_page_codec import page_from_json, page_to_json
-from vakr.domain.dashboard_sections import MAX_BANDS, MAX_CHOSEN, MAX_NOTE_LENGTH, make_section
+from vakr.domain.dashboard_sections import MAX_CHOSEN, MAX_NOTE_LENGTH, make_section
 from vakr.domain.dashboard_widgets import (
     DeviceCriteria,
     DeviceSelection,
@@ -55,7 +55,7 @@ def ids(n: int) -> tuple[InterfaceId, ...]:
 
 
 def test_e61_4_every_kind_round_trips_with_every_choice() -> None:
-    """E.61 #4, DASH-007: encoding then decoding gives the same sections, all 23 kinds.
+    """E.61 #4, DASH-007: encoding then decoding gives the same sections, all 25 kinds.
 
     Args:
         None
@@ -94,7 +94,10 @@ def test_e61_4_every_kind_round_trips_with_every_choice() -> None:
         lambda: make_section(K.INTERFACE_TABLE, "x", which=Which.CHOSEN,
                              interfaces=ids(MAX_CHOSEN + 1)),
         lambda: make_section(K.BANDS, "x"),
-        lambda: make_section(K.BANDS, "x", interfaces=ids(MAX_BANDS + 1)),
+        lambda: make_section(K.BANDS, "x", interfaces=ids(5)),
+        lambda: make_section(K.COMBINED, "x", interfaces=ids(1)),  # one interface is no sum
+        lambda: make_section(K.COMBINED, "x", interfaces=ids(13)),
+        lambda: make_section(K.GROUP_DELAY, "x", limit=8),
         lambda: make_section(K.BANDS, "x", interfaces=ids(1) * 2),
         lambda: make_section(K.NOTE, "x"),
         lambda: make_section(K.NOTE, "x", text=" "),
@@ -244,6 +247,42 @@ def test_e61_5_a_page_is_bounded_by_its_rows_and_its_graphs() -> None:
         dashboard(widgets=(sites, *room, bands))
 
 
+def test_dash010_a_sum_and_a_group_count_the_graphs_that_they_draw() -> None:
+    """DASH-010, E.61 #5: every graph of a sum is four, one kind of it one, and a group one.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    ports = ids(12)
+    whole, traffic = (make_section(K.COMBINED, "c", interfaces=ports, look=look)
+                      for look in ("all", "traffic"))  # fmt: skip
+    assert make_section(K.COMBINED, "c", interfaces=ids(2)).look == "all"
+    assert (whole.graphs, traffic.graphs, make_section(K.GROUP_DELAY, "g").graphs) == (4, 1, 1)
+
+
+def test_dash007_a_page_of_schema_4_opens_as_it_was() -> None:
+    """DASH-007: schema 5 adds two kinds, and no page of before changes.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    before = tuple(s for s in every_section() if s.kind not in (K.COMBINED, K.GROUP_DELAY))
+    stored = page_to_json(PageAbout.DEVICE, before)
+    assert page_from_json(4, stored) == (PageAbout.DEVICE, before)
+
+
 def test_e61_5_the_largest_dashboard_of_before_still_fits() -> None:
     """E.61 #5: twelve widgets of 100 rows, or with 50 pins, load as they were stored.
 
@@ -338,7 +377,7 @@ def test_dash007_schema_3_gains_a_drawing_a_width_and_a_height() -> None:
 @pytest.mark.parametrize("value", [{"about": "sites", "widgets": []}, {"about": "set"}, 7,
                                    {"about": "set", "widgets": [], "owner": "x"}])  # fmt: skip
 def test_dash007_a_damaged_page_is_refused(value: Any) -> None:
-    """DASH-007: what schema 4 never wrote is refused, not guessed at.
+    """DASH-007: what no schema wrote is refused, not guessed at.
 
     Args:
         value: A stored value.

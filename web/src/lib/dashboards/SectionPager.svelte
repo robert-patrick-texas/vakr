@@ -42,7 +42,10 @@ Example: `<SectionPager {choice} shown={24} total={86} first={24} noun="sites" /
 
 {#if total > shown}
 	<div class="pager" data-testid="section-pager">
-		<span class="muted">{from + 1} to {from + shown} of {total} {noun}</span>
+		<span class="muted">
+			{shown > 0 ? `${from + 1} to ${from + shown}` : 'None'} of {total}
+			{noun}
+		</span>
 		{#if choice.pages && !kiosk}
 			<button type="button" disabled={choice.offset === 0} onclick={() => go(from - first)}>
 				Previous

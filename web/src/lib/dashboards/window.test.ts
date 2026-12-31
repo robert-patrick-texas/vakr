@@ -4,7 +4,8 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from 'vitest';
-import { isCounted, isLong, pageWindow, sliderStops, spanOf } from './window.ts';
+import type { GraphRange } from '#lib/state/range.ts';
+import { isCounted, isLong, pageWindow, rangeName, sliderStops, spanOf } from './window.ts';
 
 const AT = '2026-12-24T10:00:42Z';
 
@@ -26,6 +27,21 @@ describe('pageWindow (E.63 #7)', () => {
 		expect(isLong(pageWindow({ preset: '30d' }, AT))).toBe(true);
 		expect(isCounted(pageWindow({ preset: '90d' }, AT))).toBe(true);
 		expect(isCounted(pageWindow({ preset: '400d' }, AT))).toBe(false);
+	});
+});
+
+describe('rangeName (E.79)', () => {
+	it('stays while the window of a preset moves on, and changes with the range', () => {
+		const [now, later] = ['2026-12-24T10:00:42Z', '2026-12-24T10:05:42Z'];
+		const name = (range: GraphRange, at: string) =>
+			rangeName({ window: pageWindow(range, at), preset: range.preset });
+		expect(name({ preset: '1h' }, now)).toBe(name({ preset: '1h' }, later));
+		const names = [
+			name({ preset: '1h' }, now),
+			name({ preset: '6h' }, now),
+			name({ preset: null, start: now, end: later }, now)
+		];
+		expect(new Set(names).size).toBe(3);
 	});
 });
 

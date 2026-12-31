@@ -16,6 +16,7 @@ import csv
 import io
 import json
 from datetime import timedelta
+from itertools import pairwise
 from typing import Any
 
 import pytest
@@ -23,7 +24,7 @@ import pytest
 from tests.contract import contract_samples as samples
 from tests.unit.query.history_testkit import history, minutes, physical_fleet
 from tests.unit.query.query_testkit import NOW, Fleet
-from vakr.domain.enums import IcmpState, IfAdminStatus, IfOperStatus
+from vakr.domain.enums import IcmpState, IfAdminStatus, IfOperStatus, SnmpState
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import DeviceId
 from vakr.query import history_limits
@@ -214,6 +215,57 @@ def test_12_5_state_timeline_with_gaps() -> None:
     week = history(fleet).interface_timeline(iface.id, GraphRequest(TimeRange(RangePreset.D30)))
     assert week is not None
     assert week.window.end - week.window.start == timedelta(days=7)
+
+
+def test_12_5_a_port_that_was_down_says_so_while_its_device_answered() -> None:
+    """12.5, SNMP-006, E.35, invariant 2: a port that is not up has no sample, and still a state.
+
+    The device answered for 20 of the 30 minutes in which the port was down; for the other ten
+    nobody knows. A stretch without samples of a port that was up stays without a state.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet, device, iface = physical_fleet()
+    east = fleet.collectors["east"].id
+    for stretch in (range(59, 49, -1), range(40, 35, -1), range(5, 0, -1)):
+        minutes(fleet, iface, stretch, admin_status=IfAdminStatus.UP, oper_status=IfOperStatus.UP)
+
+    def said(minutes_ago: int, oper: IfOperStatus) -> None:
+        """Write a status record, a little after the time of its poll.
+
+        Args:
+            minutes_ago: Minutes before ``NOW``.
+            oper: The state.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        at = NOW - timedelta(minutes=minutes_ago) + timedelta(seconds=2)
+        fleet.write(samples.status(device.id, iface.id, east, at, oper_status=oper))
+
+    said(59, IfOperStatus.UP)
+    said(35, IfOperStatus.LOWER_LAYER_DOWN)
+    said(5, IfOperStatus.UP)
+    for ago in (*range(59, 15, -1), *range(5, 0, -1)):
+        fleet.write(samples.snmp(device.id, east, NOW - timedelta(minutes=ago),
+                                 state=SnmpState.RESPONDING))  # fmt: skip
+    view = history(fleet).interface_timeline(iface.id, H1)
+    assert view is not None
+    ago = [round((NOW - s.start) / timedelta(minutes=1)) for s in view.segments]
+    shown = [(a, s.oper, s.samples) for a, s in zip(ago, view.segments, strict=True)]
+    assert shown == [(60, "up", 10), (49, None, 0), (40, "up", 5),
+                     (35, "lower-layer-down", 0), (15, None, 0), (5, "up", 5)]  # fmt: skip
+    assert all(a.end == b.start for a, b in pairwise(view.segments))
 
 
 def test_api012_csv_and_json_export() -> None:

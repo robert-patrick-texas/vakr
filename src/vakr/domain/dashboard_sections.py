@@ -34,8 +34,6 @@ BOTH = "both"
 MAX_POSITION_LENGTH = 255
 MAX_CHOSEN = 50
 """Interfaces chosen one by one in one section, as many as a pinned widget (E.31)."""
-MAX_BANDS = 4
-"""Circuits in one graph of stacked bands (Appendix E.61)."""
 MAX_NOTE_LENGTH = 2000
 _LAYOUT = "\t\n\r"
 """The control characters that a note may hold: a tab and the ends of lines."""
@@ -62,7 +60,8 @@ class Section:
         devices: Which devices, as terms.
         per_site: How many devices of each site stand on a plot.
         which: Which interfaces of those devices.
-        interfaces: The interfaces chosen one by one, or the circuits of stacked bands.
+        interfaces: The interfaces chosen one by one, the circuits of stacked bands, or the
+            interfaces of a sum.
         limit: Most rows, graphs or sites.
         text: The text of a note.
         site_id: The site of a site's facts.
@@ -133,17 +132,17 @@ class Section:
             require_enum(self.which, Which, "which")
         if self.which is Which.IGNORED and self.kind is not SectionKind.INTERFACE_TABLE:
             raise ValidationError("an Ignored interface has no graph", field="which")
-        chosen = self.which is Which.CHOSEN if by_rule else self.kind is SectionKind.BANDS
+        fewest, most = (1, MAX_CHOSEN) if by_rule else SPECS[self.kind].chosen
+        chosen = self.which is Which.CHOSEN if by_rule else most > 0
         if chosen and self.devices:
             raise ValidationError("interfaces chosen one by one take no devices", field="devices")
         if not chosen:
             if self.interfaces:
                 raise ValidationError("interfaces need the rule chosen", field="interfaces")
             return
-        most = MAX_CHOSEN if by_rule else MAX_BANDS
         ids = self.interfaces
-        if not isinstance(ids, tuple) or not 1 <= len(ids) <= most:
-            raise ValidationError(f"interfaces must hold 1 to {most} interface UUIDs",
+        if not isinstance(ids, tuple) or not fewest <= len(ids) <= most:
+            raise ValidationError(f"interfaces must hold {fewest} to {most} interface UUIDs",
                                   field="interfaces")  # fmt: skip
         for one in ids:
             require_uuid(one, "interfaces")
@@ -164,7 +163,7 @@ class Section:
             None
         """
         each = SPECS[self.kind].graphs * (self.limit or 1)
-        return each * {"ping_wan": 2, "three": 3}.get(self.look, 1)
+        return each * {"ping_wan": 2, "three": 3, "all": 4}.get(self.look, 1)
 
     @property
     def rows(self) -> int:

@@ -55,9 +55,13 @@ describe('the key of a section (E.63 #14)', () => {
 
 describe('a section waits for the window (E.63 #2)', () => {
 	it('has room before it is drawn, and a plot goes away again', () => {
-		expect(['devices', 'ping_graph', 'bands'].map(staysDrawn)).toEqual([false, false, false]);
+		const graphs = ['devices', 'ping_graph', 'bands', 'combined', 'group_delay'];
+		expect(graphs.some(staysDrawn)).toBe(false);
 		expect(['interface_table', 'note', 'head', 'site_graphs'].every(staysDrawn)).toBe(true);
 		const plot = { kind: 'devices', selection: null, height: 'low', interfaces: [], device_rows: [], sites: [], collectors: [] }; // prettier-ignore
 		expect(roomOf(plot as unknown as WidgetView)).toBeGreaterThan(360);
+		const group = (devices: number) =>
+			roomOf({ ...plot, kind: 'group_delay', selection: { devices: Array(devices) } } as unknown as WidgetView); // prettier-ignore
+		expect(group(8) - group(4)).toBe(4 * 16);
 	});
 });

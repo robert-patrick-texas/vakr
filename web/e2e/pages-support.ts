@@ -107,3 +107,33 @@ export function watchGraphs(page: Page): Watched {
  */
 export const sectionOf = (page: Page, title: string) =>
 	page.locator('[data-section]').filter({ has: page.getByRole('heading', { name: title, exact: true, level: 2 }) }); // prettier-ignore
+
+/**
+ * Hold some answers of the API for a while.
+ *
+ * @param page - The page.
+ * @param path - Which ones.
+ * @param ms - How long.
+ */
+export async function hold(page: Page, path: string, ms: number): Promise<void> {
+	await page.route(path, async (route) => {
+		await new Promise((done) => setTimeout(done, ms));
+		await route.continue().catch(() => undefined);
+	});
+}
+
+/**
+ * Hold answers back while a test looks at a page that waits for them.
+ *
+ * @param page - The page, before it asks.
+ * @param path - Which requests.
+ * @returns Set `on` to hold them; false lets them go on.
+ */
+export async function holding(page: Page, path: RegExp): Promise<{ on: boolean }> {
+	const hold = { on: false };
+	await page.route(path, async (route) => {
+		while (hold.on) await new Promise((done) => setTimeout(done, 50));
+		await route.fallback().catch(() => undefined);
+	});
+	return hold;
+}

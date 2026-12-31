@@ -16,6 +16,7 @@ Example:
 import uuid
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 
@@ -112,6 +113,55 @@ def test_e52_a_rule_s_high_priority_reaches_the_page_with_its_graph() -> None:
     body = client.get(URL, params=asking(uplink.id, range="1h")).json()
     assert (body["missing"], [g["subject_id"] for g in body["graphs"]]) == ([], [str(uplink.id)])
     assert any(p["value"] for s in body["graphs"][0]["series"] for p in s["points"])
+
+
+@pytest.mark.parametrize(
+    ("kind", "fields", "metrics"),
+    [
+        ("packets", {"in_pps": 40.0, "out_pps": 20.0}, ["in_pps", "out_pps"]),
+        ("errors", {"in_error_rate": 0.1, "out_error_rate": 0.0, "in_discard_rate": 0.2,
+                    "out_discard_rate": 0.0},
+         ["in_errors", "out_errors", "in_discards", "out_discards"]),
+    ],
+)  # fmt: skip
+def test_e60_packets_and_errors_of_several_interfaces_share_the_grid_of_traffic(
+    kind: str, fields: dict[str, Any], metrics: list[str]
+) -> None:
+    """DASH-001, E.60 #11: a sum adds step by step, so each kind has the steps of the traffic.
+
+    Args:
+        kind: The graph.
+        fields: What each sample holds.
+        metrics: The series of the graph.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = ApiKit.create()
+    device = kit.fleet.device("core1")
+    ports = [kit.fleet.interface(device, f"Gi0/0/{n}", if_type=ETHERNET) for n in (1, 2)]
+    minutes(kit.fleet, ports[0], range(60), **fields)
+    minutes(kit.fleet, ports[1], range(60), skip=frozenset(range(20, 40)), **fields)
+    client, unknown = kit.socket_client(Role.VIEWER), uuid.uuid4()
+    asked = asking(ports[1].id, ports[0].id, unknown, range="1h", grid="true")
+    url = URL.replace("traffic", kind)
+    body = client.get(url, params=asked).json()
+    assert body["grid"] == client.get(URL, params=asked).json()["grid"]
+    assert (body["missing"], [g["kind"] for g in body["graphs"]]) == ([str(unknown)], [kind] * 2)
+    gone, whole = body["graphs"]
+    assert (gone["subject_id"], whole["subject_id"]) == (str(ports[1].id), str(ports[0].id))
+    assert [s["metric"] for s in whole["series"]] == metrics
+    for lost, kept in zip(gone["series"], whole["series"], strict=True):
+        values = {p["t"]: p["value"] for p in lost["points"]}
+        assert None not in [p["value"] for p in kept["points"]]
+        assert list(values.values()).count(None) >= 8  # 20 minutes in steps of 2, never zero
+        assert values.keys() <= {p["t"] for p in kept["points"]}
+    many = [uuid.uuid4() for _ in range(GRAPHS_PER_REQUEST + 1)]
+    assert client.get(url, params=asking(*many)).status_code == 422
+    assert client.get(url, params=asking(many[0], range="30d", grid="true")).status_code == 422
 
 
 def test_dash001_graph_batch_is_bounded_and_needs_a_role() -> None:

@@ -1,5 +1,5 @@
 /**
- * How wide the names of a plot are, in the font that the page has (Appendix E.63 #16).
+ * How wide the names of a plot are, in the font that the page has (Appendix E.63 #15).
  *
  * Every system has its own font, so a width for each letter is only a guess: with it a name at an edge of the
  * drawing lost a part of a letter. A canvas measures the text itself. A theme or a font that comes later
@@ -17,8 +17,8 @@ import { createSubscriber } from 'svelte/reactivity';
 /** Measures a name: bold, as the names that count are, or not. */
 export type Measure = (text: string, bold?: boolean) => number;
 
-/** The letters of a plot (`PlotFrame`), in CSS pixels. */
-const SIZE = 12;
+/** The letters of a plot (`PlotFrame`), in CSS pixels: the size that `measured` takes. */
+export const SIZE = 12;
 const LETTER = 6.6;
 
 /**

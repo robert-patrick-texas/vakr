@@ -83,6 +83,8 @@ LEVELS = {
     ("GET", "/api/v1/interfaces/{interface_uuid}/history/errors"): VIEW,
     ("GET", "/api/v1/interfaces/{interface_uuid}/history/utilization"): VIEW,
     ("GET", "/api/v1/interfaces/history/traffic"): VIEW,  # DASH-001, E.52
+    ("GET", "/api/v1/interfaces/history/packets"): VIEW,
+    ("GET", "/api/v1/interfaces/history/errors"): VIEW,
     ("GET", "/api/v1/interfaces/history/volume"): VIEW,  # E.60
     ("GET", "/api/v1/interfaces/{interface_uuid}/identity-history"): VIEW,
     ("POST", "/api/v1/interfaces/{interface_uuid}/identity-resolution"): ADMIN,
@@ -123,7 +125,7 @@ LEVELS = {
     ("GET", "/api/v1/dashboards/templates/{page}"): VIEW,
     ("GET", "/api/v1/dashboards/choices"): VIEW,
     ("GET", "/api/v1/dashboards/{dashboard_uuid}/sections/{number}"): VIEW,  # E.61 #13
-    ("POST", "/api/v1/dashboards/preview"): STATE,  # E.61 #20
+    ("POST", "/api/v1/dashboards/preview"): VIEW,  # it stores nothing: E.81
     ("GET", "/api/v1/keywords"): ADMIN,
     ("POST", "/api/v1/keywords"): ADMIN,
     ("PATCH", "/api/v1/keywords/{keyword_uuid}"): ADMIN,

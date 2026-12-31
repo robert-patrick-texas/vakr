@@ -3,9 +3,9 @@
 A new custom page: empty, or a copy (UI-004, SEC-006; operators and admins; Appendix E.61 #18, E.63 #13).
 
 The address says what it starts from: `?about=set` or `?about=device` for an empty one,
-`?copy=overview`, `?copy=device` or `?copy=site&site=<uuid>` for a standard page, and `?from=<uuid>`
-for another custom page. Nothing is stored before the first Save. A viewer is told who can make
-pages; the API refuses them anyway.
+`?copy=overview`, `?copy=device` or `?copy=site&site=<uuid>` for a standard page, `?from=<uuid>`
+for another custom page, and `?with=combined&id=<uuid>&id=…` for what was graphed together (E.81).
+Nothing is stored before the first Save. A viewer is told who can make pages; the API refuses them anyway.
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
@@ -14,13 +14,15 @@ pages; the API refuses them anyway.
 	import { canEditPages } from '#lib/api/session.svelte.ts';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import PageEditor from '#lib/dashboards/PageEditor.svelte';
-	import { newDraft } from '#lib/dashboards/editor.ts';
+	import { draftWith, newDraft, type Draft } from '#lib/dashboards/editor.ts';
+	import { startsWith } from '#lib/dashboards/together.ts';
 	import { query as qs } from '#lib/links.ts';
 	import { startOf, startQuery } from '#lib/query/reads-dashboards.ts';
 	import { pageState } from '#lib/state/page-state.ts';
 	import { readRange } from '#lib/state/range.ts';
 
 	const start = $derived(startOf(page.url.searchParams));
+	const together = $derived(startsWith(page.url.searchParams));
 	const about = $derived(page.url.searchParams.get('about'));
 	const device = $derived(page.url.searchParams.get('device'));
 	const range = $derived(readRange(page.url.searchParams));
@@ -34,18 +36,16 @@ pages; the API refuses them anyway.
 	 * @returns The path with its query.
 	 */
 	function address(change: Record<string, string | null | undefined>): string {
-		const now = Object.fromEntries(page.url.searchParams);
-		return `/dashboards/new${qs({ ...now, ...change })}`;
+		const now = page.url.searchParams;
+		return `/dashboards/new${qs({ ...Object.fromEntries(now), id: now.getAll('id'), ...change })}`;
 	}
 </script>
 
 <svelte:head><title>New page · vakr</title></svelte:head>
 
-{#snippet editor(
-	initial: Parameters<typeof newDraft>[0] | import('#lib/dashboards/editor.ts').Draft
-)}
+{#snippet editor(initial: Draft)}
 	<PageEditor
-		initial={typeof initial === 'object' ? initial : newDraft(initial)}
+		{initial}
 		id={null}
 		version={null}
 		{device}
@@ -73,8 +73,11 @@ pages; the API refuses them anyway.
 			{@render editor(draft)}
 		{/snippet}
 	</PageStatus>
+{:else if together}
+	<p class="muted">Give the page a name and save it. You can add more sections first.</p>
+	{@render editor(draftWith(together.kind, together.ids))}
 {:else if about === 'set' || about === 'device'}
-	{@render editor(about)}
+	{@render editor(newDraft(about))}
 {:else}
 	<p>What is the page about?</p>
 	<p class="row">

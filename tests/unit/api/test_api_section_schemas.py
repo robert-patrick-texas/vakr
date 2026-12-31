@@ -20,7 +20,12 @@ from vakr.domain.dashboard_kinds import SPECS, PerSite, SectionKind, Which
 from vakr.domain.dashboards import WIDGET_SCHEMA
 
 K = SectionKind
-NEEDS = {K.BANDS: {"interfaces"}, K.SITE_FACTS: {"site_id"}, K.NOTE: {"text"}}
+NEEDS = {
+    K.BANDS: {"interfaces"},
+    K.COMBINED: {"interfaces"},
+    K.SITE_FACTS: {"site_id"},
+    K.NOTE: {"text"},
+}
 """What a body must give beside its kind and title; every other choice has a default."""
 
 
@@ -64,6 +69,9 @@ def test_api008_each_body_model_follows_the_table_of_kinds(model: type[BaseModel
     for name, words in (("which", rules), ("per_site", PerSite)):
         if name in spec.has:
             assert typing.get_args(fields[name].annotation) == tuple(w.value for w in words)
+    if spec.chosen[1]:
+        sizes = {type(m).__name__: m for m in fields["interfaces"].metadata}
+        assert (sizes["MinLen"].min_length, sizes["MaxLen"].max_length) == spec.chosen
     required = {name for name, field in fields.items() if field.is_required()}
     assert required == {"kind", "title"} | NEEDS.get(kind, set())
 
@@ -95,6 +103,7 @@ def test_api008_a_stored_section_is_a_valid_body() -> None:
     Raises:
         None
     """
-    sections = every_section()
-    body = DashboardCreate(name="x", about="device", widgets=widgets_to_json(sections))
-    assert widgets_from_json(WIDGET_SCHEMA, widgets_json(body.widgets)) == sections
+    every = every_section()
+    for sections in (every[:12], every[12:]):  # more kinds than one page holds
+        body = DashboardCreate(name="x", about="device", widgets=widgets_to_json(sections))
+        assert widgets_from_json(WIDGET_SCHEMA, widgets_json(body.widgets)) == sections

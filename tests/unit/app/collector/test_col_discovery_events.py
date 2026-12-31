@@ -302,11 +302,14 @@ def test_obs_002_the_service_lists_incomplete_discoveries(tmp_path: Path) -> Non
         Raises:
             None
         """
-        service = CollectorService(await build_parts(make_root(tmp_path, 1161)))
+        parts = await build_parts(make_root(tmp_path, 1161))
+        service = CollectorService(parts)
         device = make_device(1)
         service.discovery.replan([make_target(device)])
         service.discovery._settle(make_target(device), cut(SnmpErrorKind.TIMEOUT))
         (row,) = service.tally.problems.latest(service.tally.now_us())
+        await parts.spool.close()
+        await parts.close()
         assert (row.device, row.what) == ("dev001", "discovery incomplete (ifXTable)")
 
     asyncio.run(scenario())

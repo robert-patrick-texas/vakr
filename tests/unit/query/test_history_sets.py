@@ -21,6 +21,7 @@ from vakr.domain.series import SeriesPoint, TimeWindow
 from vakr.query import GraphKind, GraphRequest, RangePreset, SourceChoice, TimeRange
 from vakr.query.history_grid import grid_request, without_false_gaps
 from vakr.query.history_limits import DEVICES_PER_REQUEST, GRAPHS_PER_REQUEST, GRID_POINTS
+from vakr.query.poll_intervals import PollIntervals
 
 HOUR = GraphRequest(TimeRange(RangePreset.H1))
 
@@ -134,7 +135,7 @@ def test_e60_12_an_empty_step_is_a_gap_only_when_a_poll_is_missing() -> None:
             points.append(SeriesPoint(start + timedelta(minutes=m), 1.0 if taken else None,
                                       first=min(taken, default=None),
                                       last=max(taken, default=None)))  # fmt: skip
-        left = without_false_gaps(points, window, interval)
+        left = without_false_gaps(points, window, PollIntervals(interval))
         return [((p.timestamp - start).seconds // 60, p.value is not None) for p in left]
 
     assert line([1, 6, 11, 16, 21, 26], 300) == [(m, True) for m in (0, 6, 10, 16, 20, 26)]

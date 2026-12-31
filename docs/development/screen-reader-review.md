@@ -135,7 +135,7 @@ This serves the production build with the production Content-Security-Policy, so
 |---|---|---|
 | 6.1 | Read the first lines, then open **Identity and circuit**. | The port's state is one word, with since when and the last traffic for a port that is down. Name, alias, description, device, WAN circuit, carrier, carrier circuit ID, enterprise circuit ID, circuit type, circuit rate with its direction, and circuit port speed are each read with a label. |
 | 6.2 | Read the graphs, in both choices of **View**. | Steps 5.3 to 5.6 hold, and the slider reads the values of every graph. Interface gaps and invalid-baseline markers are described in words in **Numbers of these graphs**. |
-| 6.3 | Read the state timeline. | The segment table is always present: start, end, admin state, oper state, and samples. "No data" is read for a stretch without samples, never "up". The ECharts picture beside it is decorative, or is described by the table. |
+| 6.3 | Read the state timeline. | The segment table is always present: start, end, admin state, oper state, and samples. "No data" is read where vakr does not know the state, never "up"; a port that was down reads "down" with 0 samples. The ECharts picture beside it is decorative, or is described by the table. |
 | 6.4 | Read the identity history. | It is a table with headers. Earlier `ifIndex` values are read with their dates. |
 | 6.5 | As an admin, press **Pin**, then use **Pin to dashboard**. | The dashboard choice has a label. The result ("Pinned to <dashboard>.") is announced once. A conflict says to pin again. |
 

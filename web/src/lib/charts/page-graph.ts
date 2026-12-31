@@ -28,7 +28,7 @@ export function pageGraph(
 		cursor: {
 			drag: { x: false, y: false },
 			y: false,
-			dataIdx: nearestSample,
+			dataIdx: (u, series, at) => nearestSample(u, series, at),
 			// A dot in the line's own colour: uPlot's would blot out the value that it marks.
 			points: { size: 7, fill: strokeOf, stroke: strokeOf }
 		},
@@ -49,7 +49,10 @@ function strokeOf(u: uPlot, series: number): string {
 	return typeof colour === 'string' ? colour : 'currentColor';
 }
 
-/** How many points of the shared axis a series may be away from its own next sample. */
+/**
+ * How many points of the shared axis a series may be away from its own next sample: enough for two
+ * collectors of one device, which poll in turn.
+ */
 const SAMPLE_REACH = 6;
 
 /**
@@ -61,17 +64,90 @@ const SAMPLE_REACH = 6;
  * @param u - The chart.
  * @param series - The series' index.
  * @param at - The index under the cursor.
+ * @param reach - How many points away to look.
  * @returns The index of the series' sample, or `at` with none near.
  */
-export function nearestSample(u: Pick<uPlot, 'data'>, series: number, at: number): number {
+export function nearestSample(
+	u: Pick<uPlot, 'data'>,
+	series: number,
+	at: number,
+	reach = SAMPLE_REACH
+): number {
 	const values = u.data[series];
 	if (!values) return at;
-	for (let by = 0; by <= SAMPLE_REACH; by += 1) {
+	for (let by = 0; by <= reach; by += 1) {
 		if (values[at - by] !== undefined) return at - by;
 		if (values[at + by] !== undefined) return at + by;
 	}
 	return at;
 }
+
+/**
+ * The points that belong to a series: a value, or a gap (`null`). At the times of the others it has nothing.
+ *
+ * @param values - The series' column.
+ * @returns Their indices.
+ */
+function ownPoints(values: ArrayLike<unknown>): number[] {
+	return Array.from(values, (v, i) => (v === undefined ? -1 : i)).filter((i) => i >= 0);
+}
+
+/**
+ * Cut a line from the last value before a gap to the first value after it.
+ *
+ * uPlot cuts only from the point before each `null` to the point after it. On an axis that a series shares
+ * with others, such a point is mostly another one's: pieces of the line went on through an outage, as a
+ * delay that nobody measured (invariant 1).
+ *
+ * @param u - The chart.
+ * @param series - The series' index.
+ * @param from - The first index that is drawn.
+ * @param to - The last one.
+ * @returns The gaps, in pixels of the canvas.
+ */
+export function ownGaps(
+	u: Pick<uPlot, 'data' | 'valToPos'>,
+	series: number,
+	from: number,
+	to: number
+): [number, number][] {
+	const values = u.data[series] ?? [];
+	const place = (i: number) => Math.round(u.valToPos(u.data[0][i] ?? 0, 'x', true));
+	const gaps: [number, number][] = [];
+	let [last, open] = [from, false];
+	for (const i of ownPoints(values)) {
+		if (i < from || i > to) continue;
+		if (values[i] === null) open = true;
+		else {
+			if (open) gaps.push([place(last), place(i)]);
+			[last, open] = [i, false];
+		}
+	}
+	return open ? [...gaps, [place(last), place(to)]] : gaps;
+}
+
+/**
+ * Find the values that no line reaches, because a gap stands on both sides. Each gets a dot.
+ *
+ * @param u - The chart.
+ * @param series - The series' index.
+ * @param all - uPlot has the room to draw a dot for every value.
+ * @returns Their indices; null leaves the dots to uPlot.
+ */
+export function loneValues(u: Pick<uPlot, 'data'>, series: number, all: boolean): number[] | null {
+	if (all) return null;
+	const values = u.data[series] ?? [];
+	const own = ownPoints(values);
+	const none = (k: number) => values[own[k] ?? -1] == null;
+	return own.filter((_i, k) => !none(k) && none(k - 1) && none(k + 1));
+}
+
+/** How a line is drawn whose time axis has the points of others too. */
+export const OWN_LINE = {
+	spanGaps: false,
+	gaps: ownGaps,
+	points: { filter: loneValues }
+} satisfies uPlot.Series;
 
 /**
  * The window that a chart shows.

@@ -19,6 +19,9 @@ In a window whose steps are longer than one poll, a full graph draws the peak of
 line over the average, and its key and its slider say both (E.72). A card and a row keep the average
 alone.
 
+A sum of several interfaces (`sums.ts`) goes on without one that was not measured. That stretch is hatched, and
+the key and the slider say "at least" (E.78).
+
 Example: `<TimeSeriesChart view={graph} height={260} />`
 -->
 <script lang="ts">
@@ -47,6 +50,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	import { referenceHook } from './reference-lines.ts';
 	import { alignSeries, formatValue, shadedBands, unitOf } from './series.ts';
 	import { sparkText } from './spark.ts';
+	import { hatchHook, hatchWords, hatchedOf, sumIn, sumText } from './sum-words.ts';
 	import { readPalette } from './palette.ts';
 	import { bandHook, seriesStyle, timeAxis, zonedDate } from './uplot-options.ts';
 
@@ -125,9 +129,10 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		const { display } = unitOf(s, view.unit);
 		const old = oldText(s, view.generated_at, zone);
 		const say = (v: number | null, idx: number | null, unit: string) => {
-			if (!peaks) return formatValue(v, unit).trim();
+			const at = aligned.xs[idx ?? -1] ?? 0;
+			if (!peaks) return v == null ? '—' : sumText(sumIn(s), at, formatValue(v, unit).trim());
 			// The heading has the unit, and the key's first words say which value is which.
-			if (isPoll(s, aligned.xs[idx ?? -1] ?? 0)) return formatValue(v, onPage ? '' : unit).trim();
+			if (isPoll(s, at)) return formatValue(v, onPage ? '' : unit).trim();
 			const peak = tops[i]?.[idx ?? -1];
 			return onPage ? pairText(v, peak) : bothText(v, peak, unit);
 		};
@@ -165,6 +170,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 		};
 	}
 
+	const hatched = $derived(hatchedOf(view.series));
 	const options = $derived.by((): Omit<uPlot.Options, 'width'> => {
 		const top = refs.length > 0 ? Math.max(...refs.map((r) => r.value)) * 1.05 : null;
 		const common = onPage ? pageGraph(timeSpan(view.window), room()) : null;
@@ -205,8 +211,12 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 			hooks: {
 				init: [sampleHook(samples)],
 				setSeries: peaks ? [peakToggle(view.series.length)] : [],
-				drawClear: [crowdHook(tops.length), bandHook(shadedBands(view.series), palette, !spark)],
-				draw: refs.length > 0 ? [referenceHook(refs, palette)] : []
+				drawClear: [
+					crowdHook(tops.length),
+					bandHook(shadedBands(view.series), palette, !spark),
+					hatchHook(hatched, palette)
+				],
+				draw: [referenceHook(refs, palette), hatchWords(hatched, palette)]
 			}
 		};
 	});
@@ -239,8 +249,10 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 			const v = aligned.ys[k]?.[at];
 			if (v == null) return `${s.label} ${v === undefined ? 'no sample' : 'no data (gap)'}`;
 			const { display } = unitOf(s, view.unit);
-			const alone = !peaks || isPoll(s, aligned.xs[at] ?? 0);
-			return `${s.label} ${alone ? formatValue(v, display) : bothText(v, tops[k]?.[at], display)}`;
+			const x = aligned.xs[at] ?? 0;
+			const alone = !peaks || isPoll(s, x);
+			const says = alone ? formatValue(v, display) : bothText(v, tops[k]?.[at], display);
+			return `${s.label} ${sumText(sumIn(s), x, says)}`;
 		});
 		return values.join(', ');
 	}

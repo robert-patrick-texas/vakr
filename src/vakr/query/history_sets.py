@@ -37,6 +37,7 @@ from vakr.query.history_limits import DEVICES_PER_REQUEST, GRAPHS_PER_REQUEST, V
 from vakr.query.history_requests import GraphKind, GraphRequest, batch_request
 from vakr.query.history_views import GraphBatchView, GraphView
 from vakr.query.latency_views import LatencyBatchView, LatencyView
+from vakr.query.poll_intervals import IntervalReader, shared_intervals
 from vakr.query.settings import QuerySettings
 from vakr.query.volume_views import VolumeBatchView
 from vakr.query.volumes import VOLUME_NOTE, volume_views
@@ -46,14 +47,16 @@ class OneGraph(Protocol):
     """The graphs of one subject (``HistoryQueries``)."""
 
     def interface_graph(
-        self, interface_id: InterfaceId, kind: GraphKind = ..., request: GraphRequest | None = None
-    ) -> GraphView | None:
+        self, interface_id: InterfaceId, kind: GraphKind = ...,
+        request: GraphRequest | None = None, intervals: IntervalReader = ...,
+    ) -> GraphView | None:  # fmt: skip
         """Return an interface's graph.
 
         Args:
             interface_id: The interface.
             kind: Which graph.
             request: Range, source, collector, and point cap.
+            intervals: Reads the poll intervals; the graphs of one answer share it.
 
         Returns:
             GraphView | None: ``None`` when the interface does not exist.
@@ -167,7 +170,8 @@ class SetHistory:
             request, shown = grid_request(request, now, self._horizon())
         else:
             request = batch_request(request, len(unique), now)
-        views = [(i, self._one.interface_graph(i, kind, request)) for i in unique]
+        every = shared_intervals()  # the ports of one device have the same ones
+        views = [(i, self._one.interface_graph(i, kind, request, every)) for i in unique]
         return GraphBatchView(tuple(v for _, v in views if v is not None),
                               tuple(i for i, v in views if v is None), shown)  # fmt: skip
 

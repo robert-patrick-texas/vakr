@@ -15,7 +15,7 @@ Example: `<SectionChoices bind:widget {total} {terms} {names} anyDevice={false} 
 	import { LIMITS } from './editor.ts';
 	import InterfacePicker from './InterfacePicker.svelte';
 	import PinPicker from './PinPicker.svelte';
-	import { MOST_CIRCUITS } from './sections.ts';
+	import { MOST_CIRCUITS, SUMMED } from './sections.ts';
 
 	interface Props {
 		widget: WidgetIn;
@@ -64,6 +64,8 @@ Example: `<SectionChoices bind:widget {total} {terms} {names} anyDevice={false} 
 {/if}
 {#if widget.kind === 'bands'}
 	<InterfacePicker bind:interfaces={widget.interfaces} {names} most={MOST_CIRCUITS} circuits />
+{:else if widget.kind === 'combined'}
+	<InterfacePicker bind:interfaces={widget.interfaces} {names} most={SUMMED.most} />
 {:else if widget.kind === 'site_facts'}
 	<label for="{id}-site">
 		Site

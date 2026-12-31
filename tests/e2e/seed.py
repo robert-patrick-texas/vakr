@@ -17,6 +17,8 @@ Scenarios:
   telemetry unavailable", never Down (UI-014, UI-015, WEB-T07).
 - ``campus``: the fleet, one site of 47 devices, both collectors healthy, and three days
   of ping rollups with the usual delay (``tests.e2e.campus``, E.60).
+- ``groups``: the fleet, four east and four west routers, and four internet circuits, for
+  combined graphs; both collectors healthy (``tests.e2e.groups``, E.82).
 - ``hirdir``: the fleet, with hirdir as the inventory source, which manages a
   few of its records (``tests.e2e.joined``, META-020), and the hardware of
   three devices (``tests.e2e.hardware``, ADR-038).
@@ -33,7 +35,7 @@ Safety:
 
 Example:
     >>> SCENARIOS
-    ('normal', 'no-telemetry', 'hirdir', 'campus')
+    ('normal', 'no-telemetry', 'hirdir', 'campus', 'groups')
 """
 
 from dataclasses import dataclass
@@ -42,6 +44,7 @@ from pathlib import Path
 
 from tests.e2e.campus import CAMPUS_FLEET, CAMPUS_SITES, seed_usual
 from tests.e2e.fleet import COLLECTORS, DEVICES, SITES
+from tests.e2e.groups import GROUP_FLEET, GROUP_SITES
 from tests.e2e.hardware import seed_hardware
 from tests.e2e.joined import CONFIG as JOINED
 from tests.e2e.joined import join_hirdir
@@ -63,7 +66,9 @@ from vakr.domain.users import Role
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
 
-SCENARIOS = ("normal", "no-telemetry", "hirdir", "campus")
+SCENARIOS = ("normal", "no-telemetry", "hirdir", "campus", "groups")
+LARGER = {"campus": (CAMPUS_FLEET, CAMPUS_SITES), "groups": (GROUP_FLEET, GROUP_SITES)}
+"""Devices and sites of the scenarios with more than the fleet; both collectors give data there."""
 ADMIN_USER, OPERATOR_USER = "e2e-admin", "e2e-operator"
 DISPLAY_ZONE = "America/Chicago"
 CAMPUS_CONFIG = """
@@ -195,10 +200,9 @@ def build_install(
         raise ValueError(f"unknown scenario {scenario!r}; choose from {', '.join(SCENARIOS)}")
     paths = lay_out(root, port, scenario)
     anchor = anchor_now()
-    large = scenario == "campus"
-    seeded = seed_metadata(paths.state_dir, anchor, devices=CAMPUS_FLEET if large else DEVICES,
-                           sites=CAMPUS_SITES if large else SITES)  # fmt: skip
-    seeded.healthy = COLLECTORS if large else seeded.healthy
+    devices, sites = LARGER.get(scenario, (DEVICES, SITES))
+    seeded = seed_metadata(paths.state_dir, anchor, devices=devices, sites=sites)
+    seeded.healthy = COLLECTORS if scenario in LARGER else seeded.healthy
     if scenario == "hirdir":
         join_hirdir(paths.state_dir, seeded)
         seed_hardware(paths.state_dir, seeded)
@@ -207,6 +211,6 @@ def build_install(
     if scenario != "no-telemetry":
         collector = LiveCollector(paths.state_dir, seeded, anchor)
         collector.seed(anchor)
-        if large:
+        if scenario == "campus":
             seed_usual(collector.backend, seeded, anchor)
     return Install(paths, seeded, anchor, collector)

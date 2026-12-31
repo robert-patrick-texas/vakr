@@ -41,7 +41,7 @@ from vakr.query.delay_views import CollectorCounts, DelayCollector, DelayRow, De
 from vakr.query.interface_sorts import priority_key
 from vakr.query.page_basis import PageBasis
 from vakr.query.page_devices import Selector
-from vakr.query.page_refs import PLACES, device_ref, drawn_ref
+from vakr.query.page_refs import PLACES, device_ref, drawn_ref, group_of
 from vakr.query.section_views import SelectionView, SiteGraphView, WorstDevice
 from vakr.query.site_boards import NO_SITE, in_trouble
 from vakr.query.views import DeviceRow, Reading
@@ -180,6 +180,8 @@ def selection_of(
         StorageError: If the metadata store cannot be read.
     """
     rows = selector.rows(basis.standing.rows)
+    if section.kind is SectionKind.GROUP_DELAY:
+        return group_of(basis.index, selector, rows, offset)
     if section.kind is not SectionKind.DEVICES:
         names = section.kind is SectionKind.ATTENTION and section.look == "names"
         return SelectionView(selector.text, len(rows), 0, 0, terms=selector.words,

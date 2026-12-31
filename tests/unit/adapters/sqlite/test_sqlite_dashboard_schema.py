@@ -24,7 +24,7 @@ import pytest
 
 from tests.contract import contract_auth_samples as a
 from tests.contract import contract_samples as s
-from tests.contract.contract_dashboards import dashboard
+from tests.contract.contract_dashboards import dashboard, every_section
 from tests.unit.adapters.sqlite.sqlite_old_schema import filled_before
 from tests.unit.adapters.sqlite.sqlite_testkit import manager, migrated_store, raw_rows, raw_write
 from vakr.adapters.sqlite.metadata import (
@@ -33,7 +33,9 @@ from vakr.adapters.sqlite.metadata import (
     metadata_migrations,
     sqlite_uow_factory,
 )
+from vakr.domain import dashboards
 from vakr.domain.dashboard_frame import PageAbout
+from vakr.domain.dashboard_kinds import SectionKind
 from vakr.domain.dashboard_widgets import (
     DeviceCriteria,
     DeviceSelection,
@@ -43,7 +45,7 @@ from vakr.domain.dashboard_widgets import (
     RankingKind,
     RankingWidget,
 )
-from vakr.domain.dashboards import UnreadableDashboard
+from vakr.domain.dashboards import WIDGET_SCHEMA, UnreadableDashboard
 from vakr.domain.enums import InterestClass
 from vakr.domain.errors import StorageError
 from vakr.domain.ids import InterfaceId, SiteId
@@ -97,7 +99,7 @@ def test_mig002_a_database_before_dashboards_upgrades_with_data(tmp_path: Path) 
 
 
 def test_dash007_older_widgets_are_upgraded_on_read_and_rewritten_current(tmp_path: Path) -> None:
-    """DASH-007, E.41, E.42 #13, E.61 #3: schema 1 opens with its filters; a save stores schema 4.
+    """DASH-007, E.41, E.42 #13, E.61 #3: schema 1 opens with its filters; a save stores today's.
 
     Args:
         tmp_path: Directory for the database.
@@ -126,7 +128,8 @@ def test_dash007_older_widgets_are_upgraded_on_read_and_rewritten_current(tmp_pa
     with sqlite_uow_factory(store)() as uow:
         uow.dashboards.update(replace(noc, description="rewritten"))
         uow.commit()
-    assert raw_rows(db, "SELECT widget_schema, widgets FROM dashboard") == [(4, text)]
+    assert raw_rows(db, "SELECT widget_schema, widgets FROM dashboard") == [
+        (WIDGET_SCHEMA, text)]  # fmt: skip
     store.close()
 
 
@@ -288,4 +291,42 @@ def test_c4_a_page_that_cannot_be_read_hides_no_other_in_the_list(tmp_path: Path
     assert "schema 9, newer than this release's" in first.reason
     assert isinstance(third, UnreadableDashboard)
     assert third.reason == "a stored dashboard is not valid"
+    store.close()
+
+
+@pytest.mark.parametrize("kind", [SectionKind.COMBINED, SectionKind.GROUP_DELAY])
+def test_dash007_an_older_release_names_a_page_with_a_new_kind(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: SectionKind
+) -> None:
+    """DASH-007, E.61 #21: a release of schema 4 says "update vakr", and opens its own pages.
+
+    Args:
+        tmp_path: Directory for the database.
+        monkeypatch: Makes this release one of schema 4.
+        kind: The kind that such a release does not know.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    db = tmp_path / METADATA_FILE
+    store = migrated_store(db)
+    section = next(s for s in every_section() if s.kind is kind)
+    new, old = dashboard(name="A new", widgets=(section,)), dashboard(name="B old")
+    with sqlite_uow_factory(store)() as uow:
+        uow.dashboards.add(new)
+        uow.dashboards.add(old)
+        uow.commit()
+    raw_write(db, "UPDATE dashboard SET widget_schema = 4 WHERE name = ?", (old.name,))
+    monkeypatch.setattr(dashboards, "WIDGET_SCHEMA", 4)
+    with sqlite_uow_factory(store)() as uow:
+        first, second = uow.dashboards.list_all(limit=5)
+        with pytest.raises(StorageError, match="update vakr"):
+            uow.dashboards.get(new.id)
+    assert isinstance(first, UnreadableDashboard)
+    assert first.name == "A new"
+    assert "schema 5, newer than this release's 4; update vakr" in first.reason
+    assert second == old
     store.close()

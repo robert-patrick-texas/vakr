@@ -6,16 +6,41 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ## Unreleased
 
-A person can pick a time range on a graph with the mouse, and every graph of the page then shows it.
+Several devices or interfaces can now share one graph: the delay of up to 8 devices, a line for each, or what up to 12 interfaces carry, added up. Where a circuit is down, the sum goes on with the others and says "at least". A person can also pick a time range on a graph with the mouse, and every graph of the page then shows it.
 
 ### New
 
+- **Graph together** (UI-004, UI-011, Appendix E.81). Tick devices or interfaces in a list, on any of its pages, and press the button. The page that opens has the delay of 1 to 8 devices, or the sum of 2 to 12 interfaces of any devices. Everyone who signs in can do it. The address holds the choice, so a link or a bookmark opens the same graph. An operator or an admin turns it into a custom page with **Save as page**.
+- **The section "Combined interfaces" for custom pages** (UI-004, UI-010, RATE-004, Appendix E.80). It adds up the traffic, the use of capacity, the packets, the errors and the drops of 2 to 12 interfaces. The newest figures stand on top, with the fullest single interface. The traffic is one total, stacked, or a graph for each interface. A tick beside each interface takes it out of the sum at once. A strip shows when each port was up, down, or shut by a person.
+- **The section "Delay of a group" for custom pages** (UI-004, ICMP-009, Appendix E.79). One graph has the median delay of up to 8 devices, a line and a ping strip for each. Two sections of half the width stand side by side, such as four east routers beside four west routers. **Same scale** puts them on one scale. Point at a name in the key to make its line thick and the others faint.
+- **A sum says "at least" where an interface is missing** (RATE-004, SNMP-006, Appendix E.78), such as "at least 3.2 Gbit/s (3 of 4)". That stretch is hatched. A line above the graphs says which one, when, and why, such as "was down 13:06 to 13:26".
+- **A line warns of a port-channel beside another port of its device** (RATE-004, Appendix E.80), because a sum of both may count the same traffic twice. vakr does not know which ports belong to a port-channel.
+- **The API has the packets and the errors of several interfaces in one answer** (API-005, Appendix E.80): `GET /api/v1/interfaces/history/packets` and `/errors`, like `/traffic`. A series has two new fields for a sum: `partial_steps`, the steps that were measured only in part, and `longest_interval_seconds`, the longest poll interval in the window.
 - **Pick a range on a graph** (UI-002, UI-003, UI-010, Appendix E.77). Click where the range begins, move left or right, and click where it ends, or drag. A shaded box shows it on every graph of the page, and the bar says the two times. The browser's **Back** goes to the range before. It works on the page of an interface with its state timeline, on the page of a device with its ping strips, and on custom pages, with a mouse or a pen. **Escape** ends it.
 - **The bar says a custom range in words** (UI-010, Appendix E.77), such as "2026-12-31 19:30 to 22:30, 3 h".
 
+### Changed
+
+- **Stacked bands go on when a circuit is down** (RATE-004, Appendix E.78). They had a gap there. The band of that circuit stops, those above it move down, and the sum says "at least".
+- **Everyone who signs in can tick rows** in the lists of devices and interfaces (SEC-006, Appendix E.81). The panels that change the ticked rows are for the same roles as before. The ticks are still there when you come back with the browser's **Back**. A wall display has no ticks.
+- **A viewer may call `POST /api/v1/dashboards/preview`** (SEC-006, Appendix E.81). It stores nothing, and answers no more than a viewer reads already.
+- **Graphs take less work on the server** (12.9, Appendix E.82). A point without a quality flag skips the check of its flags.
+- **The API no longer gives `probes_truncated`** (12.6, Appendix E.82). A graph of the delay with more polls than fit now shows all of them in steps, so none is cut off.
+
 ### Fixed
 
+- **The state timeline of an interface says "down" for the time a port was down** (SNMP-006, 12.5, Appendix E.82). It said "no data", because vakr reads the counters of ports that are up alone. "No data" now means that vakr does not know.
+- **A changed poll interval makes no false gaps** (UI-010, Appendix E.82). After a change from 5 minutes to 1, every graph had a gap at each older poll. Now each part of a window is judged by the interval of its time.
+- **The slider of a custom page says the values of both graphs of one name** (UI-011, Appendix E.79), such as Inbound in two sections of stacked bands. It said only one.
+- **The strip of key figures no longer runs out of a section of half the width** (UI-011, Appendix E.80).
+- **Nothing under a graph of stacked bands moves when the words of its key come and go** (UI-011, Appendix E.78). The page jumped by a line each time the pointer came onto the graph or left it.
+- **A line on the graph of the delay stops through a whole outage** (UI-010, invariant 1, Appendix E.79), also where two collectors poll the device at different moments. Pieces of it went on.
 - **Leave without saving closes the box also where Back stays on the same page** (UI-011, Appendix E.77). The box stayed open with the text that was given up, and nothing asked about that text any more.
+
+### Additional Notes
+
+- The update changes no database schema and no configuration. **A release older than this one cannot open a custom page that was saved after the update,** also one without the new sections. After a rollback it names each such page and says "update vakr". Pages that nobody saved since the update open as before.
+- **The build of the web UI fails when a page that people open all day loads more script than its budget** (12.9, Appendix E.82). The overview, the lists, and the pages of a device and an interface ask the API for the same as before.
 
 ## 0.24.0 - 2026-12-31
 

@@ -112,8 +112,7 @@ def test_sec006_operators_make_change_and_delete_pages_that_everyone_sees() -> N
         assert [r["name"] for r in reader.get(PAGES).json()["rows"]] == ["Night shift"]
     for reader in (vera, wall):
         for refused in (reader.post(PAGES, json={"name": "x"}), reader.delete(own),
-                        reader.patch(own, json={"version": 1, "name": "x"}),
-                        reader.post(f"{PAGES}/preview", json={"name": "x"})):  # fmt: skip
+                        reader.patch(own, json={"version": 1, "name": "x"})):  # fmt: skip
             assert (refused.status_code, refused.json()["code"]) == (403, "forbidden")
     changed = adam.patch(own, json={"version": 1, "description": "by the admin"})
     assert changed.json()["updated_by"] == "adam"
@@ -226,7 +225,7 @@ def test_e61_19_every_kind_is_on_a_standard_page_or_made_for_custom_pages() -> N
         None
     """
     used = {name.partition("/")[0] for names in STANDARD.values() for name in names}
-    only_custom = {"ping_graph", "site_graphs", "bands", "note"}
+    only_custom = {"ping_graph", "site_graphs", "bands", "note", "combined", "group_delay"}
     assert {k.value for k in SectionKind} - used == only_custom
 
 
@@ -343,6 +342,37 @@ def test_e61_20_a_preview_makes_the_checks_of_a_save_and_stores_nothing() -> Non
     assert again["widgets"] == shown.json()["widgets"]
 
 
+def test_e81_a_viewer_graphs_together_without_a_page() -> None:
+    """E.81, SEC-006: a viewer reads the section of what they ticked, and nothing is stored.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit, fleet = setup()
+    vera = signed_in(kit, "vera")
+    ports = [str(i.id) for i in list(fleet.ports.values())[:2]]
+    devices = [{"by": "device", "id": str(fleet.devices[n].id)}
+               for n in ("oak-rtr-01", "mesa-rtr-01")]  # fmt: skip
+    body = {"name": "together", "widgets": [
+        {"kind": "combined", "title": "Sum", "interfaces": ports},
+        {"kind": "group_delay", "title": "Delay", "devices": devices},
+    ]}  # fmt: skip
+    shown = vera.post(f"{PAGES}/preview", json=body)
+    assert shown.status_code == 200, shown.text
+    total, delay = shown.json()["widgets"]
+    assert [r["ref"]["interface_id"] for r in total["interfaces"]] == ports
+    assert {d["name"] for d in delay["selection"]["devices"]} == {"oak-rtr-01", "mesa-rtr-01"}
+    del vera.headers["X-CSRF-Token"]
+    assert vera.post(f"{PAGES}/preview", json=body).json()["code"] == "csrf_failed"
+    assert (vera.get(PAGES).json()["rows"], audited(kit)) == ([], [])
+
+
 @pytest.mark.parametrize(
     ("section", "field"),
     [
@@ -351,6 +381,9 @@ def test_e61_20_a_preview_makes_the_checks_of_a_save_and_stores_nothing() -> Non
         ({"kind": "devices", "devices": [{"by": "device", "id": str(uuid.uuid4())}]},
          "widgets[0].devices[0].id"),
         ({"kind": "bands", "interfaces": [str(uuid.uuid4())]}, "widgets[0].interfaces"),
+        ({"kind": "combined", "interfaces": [str(uuid.uuid4()) for _ in range(2)]},
+         "widgets[0].interfaces"),
+        ({"kind": "combined", "interfaces": [str(uuid.uuid4())]}, "widgets.0"),
         ({"kind": "site_facts", "site_id": str(uuid.uuid4())}, "widgets[0].site_id"),
         ({"kind": "interface_table", "which": "chosen"}, "widgets[0].interfaces"),
         ({"kind": "events", "look": "bars"}, "widgets.0"),
@@ -486,6 +519,32 @@ def test_c8_a_section_is_read_page_by_page() -> None:
     olivia.patch(f"{PAGES}/{page['id']}", json={"version": 1, "widgets": body["widgets"][::-1]})
     moved = part(1, offset=3)
     assert (moved.status_code, moved.json()["code"]) == (409, "conflict")
+
+
+def test_e79_a_group_of_more_than_eight_devices_has_a_next_part() -> None:
+    """E.79, UI-004: the delay group has no number of rows, and its other devices can be read.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit, _ = setup()
+    olivia, vera = signed_in(kit, "olivia"), signed_in(kit, "vera")
+    body = {"name": "Delay", "widgets": [{"kind": "group_delay", "title": "All"}]}
+    page = olivia.post(PAGES, json=body).json()
+    shown = vera.get(f"{PAGES}/{page['id']}/view").json()["widgets"][0]["selection"]
+    answer = vera.get(f"{PAGES}/{page['id']}/sections/0", params={"version": 1, "offset": 1})
+    assert answer.status_code == 200, answer.text
+    part = answer.json()
+    assert part["offset"] == 1
+    assert part["selection"]["total"] == shown["total"]
+    names = [d["name"] for d in shown["devices"]]
+    assert [d["name"] for d in part["selection"]["devices"]][: len(names) - 1] == names[1:]
 
 
 def test_c4_the_list_names_a_page_that_this_release_cannot_read(

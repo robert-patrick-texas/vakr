@@ -64,8 +64,7 @@ Example: `<DelayNumbers deviceId={id} params={{ range: '24h' }} />`
 					: `Polls with loss: ${with_loss} of ${measured}; with every probe lost: ${unanswered}.`,
 			counted_from ? `Counted from ${formatInstant(counted_from, zone)}.` : null,
 			measured !== null && reason ? `${reason}.` : null,
-			rtts.length > 0 ? `${answered} of ${rtts.length} probes answered.` : null,
-			p.probes_truncated ? 'Only part of the probes are shown (point cap).' : null
+			rtts.length > 0 ? `${answered} of ${rtts.length} probes answered.` : null
 		]
 			.filter(Boolean)
 			.join(' ');

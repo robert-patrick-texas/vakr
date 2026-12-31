@@ -17,7 +17,7 @@ Example: `<Strips devices={shown} who={collectors} />`
 	import DeviceLine, { pingedOf } from '#lib/components/DeviceLine.svelte';
 	import DeviceLinesHead from '#lib/components/DeviceLinesHead.svelte';
 	import { frameOf } from '#lib/dashboards/page-frame.ts';
-	import { inWindow } from '#lib/dashboards/window.ts';
+	import { inWindow, rangeName } from '#lib/dashboards/window.ts';
 	import { keepEach } from '#lib/query/keep.ts';
 	import { latencyQuery } from '#lib/query/reads-page.ts';
 	import { perRequest, pingsQuery } from '#lib/query/reads-sections.ts';
@@ -60,7 +60,7 @@ Example: `<Strips devices={shown} who={collectors} />`
 	const history = $derived(
 		new Map(
 			keepPings(
-				'',
+				rangeName(page()),
 				ids,
 				pings.flatMap((q) => q.data ?? []),
 				pings.some((q) => q.isPending || q.isError)

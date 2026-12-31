@@ -17,7 +17,7 @@ of rows at a time once the row is on screen (DASH-001, E.52).
 	import { RecentGraphs } from '#lib/query/recent-graphs.svelte.ts';
 	import { readInterfaceFilters, toQuery, WAN_SORT } from '#lib/state/filters.ts';
 	import { CursorTrail } from '#lib/state/cursors.svelte.ts';
-	import { pageState } from '#lib/state/page-state.ts';
+	import { pageState, valuesNotes } from '#lib/state/page-state.ts';
 	import { leavesTrail, type TrailRow } from '#lib/state/trail.ts';
 	import AddressNotice from '#lib/components/AddressNotice.svelte';
 	import InterfaceFilters from '#lib/components/InterfaceFilters.svelte';
@@ -51,10 +51,7 @@ of rows at a time once the row is on screen (DASH-001, E.52).
 	const shown = $derived(
 		pageState(query, {
 			isEmpty: (d) => d.rows.length === 0,
-			partial: (d) =>
-				d.telemetry.value === 'ok'
-					? []
-					: [`Current values unavailable: ${d.telemetry.reason ?? d.telemetry.text}.`]
+			partial: (d) => valuesNotes(d.telemetry)
 		})
 	);
 

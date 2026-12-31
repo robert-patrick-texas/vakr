@@ -3,7 +3,7 @@
 An interface's admin and oper state over time (12.5 "state timeline", 12.8).
 
 The segment table is always shown: start, end, admin and oper state, and
-the number of samples, with "no data" for a stretch without samples, so a
+the number of samples, with "no data" where vakr does not know the state, so a
 gap is never read as "up". A line under the chart names the master time
 zone, as under every graph (ADR-039). The chart beside it is ECharts,
 loaded on demand as its own chunk (E.31 lists the reason). If the chart

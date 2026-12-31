@@ -14,7 +14,7 @@ import type { Unit } from '#lib/api/types.ts';
 import { formatInstant } from '#lib/format/time.ts';
 import type { DelayPart } from './latency.ts';
 import { oldText } from './newest.ts';
-import { atNewest, pageGraph } from './page-graph.ts';
+import { atNewest, OWN_LINE, pageGraph } from './page-graph.ts';
 import { LOSS_AXIS, PLOT_LEFT } from './plot-area.ts';
 import { formatValue } from './series.ts';
 import { withAlpha, type Palette } from './palette.ts';
@@ -71,7 +71,7 @@ function partSeries(input: LatencyOptionInput, part: DelayPart, index: number): 
 			stroke,
 			dash,
 			width: 2,
-			spanGaps: false,
+			...OWN_LINE,
 			value: (u, v) => `${formatValue(v, rtt.display)}${timed(u, v, old.median)}`
 		},
 		{

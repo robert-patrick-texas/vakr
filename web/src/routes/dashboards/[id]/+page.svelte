@@ -24,7 +24,7 @@ page and the way to the devices stay: no value of the device before stands under
 	import SectionGrid from '#lib/dashboards/SectionGrid.svelte';
 	import { query as qs } from '#lib/links.ts';
 	import { dashboardViewQuery } from '#lib/query/reads-dashboards.ts';
-	import { fetchedAt, pageState } from '#lib/state/page-state.ts';
+	import { fetchedAt, pageState, viewNotes } from '#lib/state/page-state.ts';
 	import { rangeParams, readRange, type GraphRange } from '#lib/state/range.ts';
 
 	const id = $derived(page.params['id'] ?? '');
@@ -38,16 +38,7 @@ page and the way to the devices stay: no value of the device before stands under
 		if (query.data) last = query.data;
 	});
 	const head = $derived(query.data ?? (last?.dashboard_id === id ? last : null));
-	const shown = $derived(
-		pageState(query, {
-			partial: (d) => [
-				...(d.telemetry.value === 'ok'
-					? []
-					: [`Current values unavailable: ${d.telemetry.reason ?? d.telemetry.text}.`]),
-				...(d.truncated ? ['The inventory is larger than one read covers (E.29).'] : [])
-			]
-		})
-	);
+	const shown = $derived(pageState(query, { partial: viewNotes }));
 
 	/**
 	 * This page's address for a device and a range.

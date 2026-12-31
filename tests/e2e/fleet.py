@@ -74,6 +74,9 @@ class IfaceSpec:
         down_min: Minutes since the port lost its link or was shut; 0 for one that is up. It has
             no sample after that, because vakr reads the traffic of ports that are up alone.
         shut: A person shut the port (admin down), and it did not lose its link.
+        outage: Minutes before the anchor at which its link was down; it came back after that. No
+            sample then, and a status record at either end.
+        busier: Minutes before the anchor at which it carries a third more, for another circuit.
     """
 
     name: str
@@ -99,6 +102,8 @@ class IfaceSpec:
     counts_drops: bool = True
     down_min: int = 0
     shut: bool = False
+    outage: range = range(0)
+    busier: range = range(0)
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,6 +120,8 @@ class DeviceSpec:
         groups: Group names.
         interfaces: Planned interfaces.
         kind: The type of its model that hirdir gives, or ``None`` (E.60 #17).
+        delay_us: Added to each reply, so that the lines of several devices differ.
+        history_h: Hours of polls of a device that answers.
     """
 
     name: str
@@ -125,6 +132,8 @@ class DeviceSpec:
     groups: tuple[str, ...] = ()
     interfaces: tuple[IfaceSpec, ...] = field(default_factory=tuple)
     kind: str | None = None
+    delay_us: int = 0
+    history_h: int = 1
 
 
 REGIONS = (
@@ -215,7 +224,16 @@ EDGE_WAN = IfaceSpec("Gi0/0/0", 1, "Globex branch", wan=True, carrier="Globex", 
                      port_mbps=1000, up_mbps=40, history_h=1)  # fmt: skip
 
 DEVICES = (
-    DeviceSpec("core1", "192.0.2.10", OK, "DAL1", ("core",), ("backbone",), _core1_interfaces()),
+    DeviceSpec(
+        "core1",
+        "192.0.2.10",
+        OK,
+        "DAL1",
+        ("core",),
+        ("backbone",),
+        _core1_interfaces(),
+        history_h=24,
+    ),
     DeviceSpec("dist1", "192.0.2.11", OK, "DAL1", ("core",), ("backbone",), DIST1_INTERFACES),
     DeviceSpec("edge-a", "192.0.2.20", OK, "AUS1", ("wan",), (), _small(("Gi0/0/1",), EDGE_WAN)),
     DeviceSpec("edge-b", "192.0.2.21", OK, "FRA1", ("wan",), (), _small(("Gi0/0/0", "Gi0/0/1"))),

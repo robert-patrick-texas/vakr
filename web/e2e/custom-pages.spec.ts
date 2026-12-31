@@ -54,6 +54,7 @@ test('UI-004, E.63 #1: a page for a set of devices draws each kind', async ({ pa
 	const { interfaces, sites } = campus.fixtures;
 	const every: [Body, string][] = [
 		[section('attention', 'Attention'), 'tbody tr'],
+		[section('group_delay', 'Group'), '[data-graph="group-delay"] canvas'],
 		[section('counts', 'Counts', { width: 'half' }), '[data-testid="state-figures"]'],
 		[section('health', 'Health', { width: 'half' }), 'table'],
 		[section('wan_circuits', 'WAN'), 'tbody tr'],

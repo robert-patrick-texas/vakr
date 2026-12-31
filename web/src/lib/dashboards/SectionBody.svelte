@@ -4,15 +4,16 @@ What a section of a custom page shows, by its kind (ADR-041; Appendix E.61 #4, E
 
 Each kind is drawn by the component of the standard page that has it. The notes of the answer always
 stand on top: they say why a section is empty, or what it leaves out. A kind that this release does not know
-says so. What is about one device is made anew for another one, so no open box and no typed text goes along
-(#8).
+says so. The code of the three kinds that draw several subjects in one graph loads when a section of its kind
+is drawn, so no other page weighs more for them (E.82). What is about one device is made anew for another one, so no open
+box and no typed text goes along (#8).
 
 Example: `<SectionBody {view} number={0} cards={[]} />`
 -->
 <script lang="ts">
+	import type { Component } from 'svelte';
 	import type { InterfaceListRow, SectionView, WidgetView } from '#lib/api/types.ts';
 	import { setHalfWidth } from '#lib/state/half-width.ts';
-	import BandsSection from './BandsSection.svelte';
 	import DeviceSection from './DeviceSection.svelte';
 	import InterfaceGraphs from './InterfaceGraphs.svelte';
 	import { kindName } from './kinds.ts';
@@ -21,6 +22,7 @@ Example: `<SectionBody {view} number={0} cards={[]} />`
 	import { frameOf } from './page-frame.ts';
 	import PingSection from './PingSection.svelte';
 	import PlotSection from './PlotSection.svelte';
+	import { roomOf } from './rooms.ts';
 	import SiteFacts from './SiteFacts.svelte';
 	import SiteGraphs from './SiteGraphs.svelte';
 	import TableSection from './TableSection.svelte';
@@ -35,12 +37,21 @@ Example: `<SectionBody {view} number={0} cards={[]} />`
 
 	const { view, number, cards }: Props = $props();
 	const FIRST = ['pinned_interfaces', 'interface_selection', 'device_selection', 'ranking'];
+	type Drawing = Component<{ view: SectionView; number: number }>;
+	/** Kinds with a chunk of their own. */
+	const APART: Record<string, () => Promise<{ default: Drawing }>> = {
+		bands: () => import('./BandsSection.svelte'),
+		combined: () => import('./CombinedSection.svelte'),
+		group_delay: () => import('./DelayGroupSection.svelte')
+	};
 	const page = frameOf();
 	// The grid makes the body anew when the width changes.
 	// svelte-ignore state_referenced_locally
 	setHalfWidth(view.width === 'half');
 	const device = $derived(page().device?.device_id ?? null);
 	const first = $derived(FIRST.includes(view.kind));
+	/** The same function after a refresh: with another one the section would be made anew. */
+	const load = $derived(APART[view.kind]);
 </script>
 
 {#snippet noDevice()}<p class="muted">Choose a device at the top of the page.</p>{/snippet}
@@ -55,8 +66,17 @@ Example: `<SectionBody {view} number={0} cards={[]} />`
 		<PlotSection view={w} {number} />
 	{:else if w.kind === 'site_graphs'}
 		<SiteGraphs view={w} {number} />
-	{:else if w.kind === 'bands'}
-		<BandsSection view={w} {number} />
+	{:else if load}
+		{#await load()}
+			<!-- With the room that the page kept for it, or a reader far down is thrown up. -->
+			<div style:min-height="{roomOf(w)}px">
+				<p class="muted" data-state="loading">Loading…</p>
+			</div>
+		{:then { default: Section }}
+			<Section view={w} {number} />
+		{:catch}
+			<p data-state="failed">Load failed: this section. Load the page again.</p>
+		{/await}
 	{:else if w.kind === 'interface_graphs'}
 		<InterfaceGraphs view={w} {number} />
 	{:else if ['interface_table', 'attention', 'wan_circuits', 'high_priority'].includes(w.kind)}

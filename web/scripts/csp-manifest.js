@@ -7,7 +7,8 @@
  * reads the hash from this manifest at startup. The script also refuses a
  * build whose HTML carries inline styles or event-handler attributes, which
  * the CSP would block, and a build whose initial JavaScript or CSS exceeds
- * the E.31 budget (gzip).
+ * the E.31 budget (gzip), or whose standard pages exceed theirs
+ * (`page-budget.js`, E.82).
  *
  * Usage: `node scripts/csp-manifest.js build` (run by `npm run build`).
  *
@@ -17,6 +18,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { pageProblems, pageSizes } from './page-budget.js';
 
 /** Initial JavaScript budget, gzip bytes (Appendix E.31). */
 export const JS_BUDGET = 120 * 1024;
@@ -135,6 +137,7 @@ function main(root) {
 	if (initial.js_gzip > JS_BUDGET) problems.push(`initial JS ${initial.js_gzip} B > ${JS_BUDGET}`);
 	if (initial.css_gzip > CSS_BUDGET)
 		problems.push(`initial CSS ${initial.css_gzip} B > ${CSS_BUDGET}`);
+	problems.push(...pageProblems(pageSizes(root, files)));
 	const bundled = JSON.parse(readFileSync('.svelte-kit/vakr-bundled.json', 'utf8'));
 	if (bundled.length === 0) problems.push('the bundled package list is empty');
 	if (problems.length > 0) {

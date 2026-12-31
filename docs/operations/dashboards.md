@@ -12,6 +12,8 @@ A custom page is also called a custom dashboard: the API, the audit log and the 
 - [Sections](#sections)
 - [Plots of devices](#plots-of-devices)
 - [Graphs of ping and circuits](#graphs-of-ping-and-circuits)
+- [Delay of a group](#delay-of-a-group)
+- [Combined interfaces](#combined-interfaces)
 - [Which devices](#which-devices)
 - [Which interfaces](#which-interfaces)
 - [One collector or two](#one-collector-or-two)
@@ -41,6 +43,8 @@ Operators and admins make, change, and delete pages. No page is private, and no 
 3. Under **Add a section**, choose a kind. The section appears at once, with its controls above what it shows. The preview follows your typing.
 4. **Save**, in the bar at the foot. The bar lists what is still missing, for example stacked bands without a circuit.
 
+**Or start from a list.** Tick devices or interfaces, press [**Graph together**](web-ui.md#graph-together), and then **Save as page**. The editor opens with that section filled in.
+
 To change a page, open it and select **Edit page**. The editor is the page itself:
 
 | To | Do |
@@ -51,6 +55,7 @@ To change a page, open it and select **Edit page**. The editor is the page itsel
 | Take a section off | **Remove**. **Undo** stands in its place until you save |
 | Choose devices | Type in **Add devices**; [below](#which-devices) |
 | Choose circuits for stacked bands | Type in **Add a circuit**, or add the WAN circuits of a site. When they do not all fit in four, none is added, and the page says so |
+| Choose the interfaces of a sum | Type in **Add an interface**; 2 to 12, of any devices |
 
 Leaving the editor with something unsaved asks first, also with **Back** from a new page. **Delete page** removes the page after a confirmation; kiosk displays showing it say so at their next refresh.
 
@@ -101,6 +106,8 @@ Every section has a title, a drawing (`look`), a width (full or half), and a hei
 | Devices on a plot | `devices` | The chosen devices | `radar`, `usual` (against usual), `delay_loss`, `map` (latency map), `bars`, `columns`, `dots`, `squares`, `strips`; devices; for each site `one`, `two` (the best and the worst two) or `all`; collector. Squares and strips always have every device of a site, so that none that is down is hidden |
 | A graph for each site | `site_graphs` | One device's ping for each site, the site with the worst device first | `ping`, or `ping_wan` for the ping over the use of the site's WAN circuits; devices; 1 to 100 sites, 24 by default; collector |
 | Stacked bands | `bands` | The traffic of 1 to 4 circuits, one on the other | `inbound`, `outbound`, `together`, or `three` graphs; collector |
+| Combined interfaces | `combined` | What 2 to 12 interfaces carry, [added up](#combined-interfaces) | `all` (every graph), `traffic`, `use` (of capacity), `packets`, `errors` (errors and drops); the interfaces, one by one; collector |
+| Delay of a group | `group_delay` | The delay of up to 8 devices in [one graph](#delay-of-a-group), a line for each | Devices; collector |
 | Needs attention | `attention` | Devices in trouble, the worst first | `names` (by site, with names, as on the [overview](web-ui.md#the-overview); at most 12 of a site) or `list` (one line for each device, with **Previous** and **Next** to reach them all); devices; 1 to 100 rows |
 | Counts | `counts` | Devices by state | Devices |
 | WAN circuits, High priority | `wan_circuits`, `high_priority` | Those interfaces, of the chosen devices and sites | Devices; 1 to 100 rows |
@@ -149,7 +156,33 @@ Every plot shows the delay as the median of the last three polls, against the us
 
 **A graph for each site** can show the use of the site's WAN circuits under its ping. A loss that comes when a circuit is full then stands right above the peak.
 
-**Stacked bands** put up to four circuits on each other, the first at the bottom. Where one of them was not measured there is a gap, because a sum without it would read as less traffic. The grey names that circuit, and a line above the graphs says when. A circuit without any reading in the window is left out, and a line says so. The table has the volume of each circuit inbound, outbound and together, its share, and the time that was not measured. **Three graphs** share one scale.
+**Stacked bands** put up to four circuits on each other, the first at the bottom. Where one of them was not measured, its band goes and the others stay. That stretch is hatched, and the sum is [**at least**](#combined-interfaces) what it says. A line above the graphs names the circuit, the time and the reason. A circuit without any reading in the window is left out, and a line says so. The table has the volume of each circuit inbound, outbound and together, its share, and the time that was not measured. **Three graphs** share one scale.
+
+## Delay of a group
+
+One graph has the median delay of 1 to 8 devices, a line for each. vakr never makes an average of devices or of collectors, so the graph shows one collector at a time.
+
+- **A line that stops** is a gap in the data, never a delay of 0. The thin ping strip of each device under the graph shows when it gave no answer.
+- **Point at a name in the key** to make its line thick and the others faint. Four colours are drawn solid, and then dashed.
+- **More than 8 devices:** the graph has the first 8 in our order. A line says how many are left out, and **Next** shows them, 8 at a time. The section has no number of rows to set.
+
+**Two groups on one page,** such as four east routers and four west routers: add the section twice, choose the devices of each, and set **Width** to **Half** on both. They then stand side by side. Each graph has a scale of its own. **Same scale**, beside the range, puts every group of the page on one scale. It is there when a page has two groups or more. It is your own choice, and it is not saved.
+
+## Combined interfaces
+
+The graphs add up 2 to 12 interfaces, of any devices: traffic, use of capacity, packets, errors, and dropped packets. Inbound and outbound are apart.
+
+**At least.** vakr reads the counters of a port only while the port is up. So a circuit that is down has no traffic value, and vakr never puts a 0 in its place. The sum goes on with the other interfaces, and that stretch has a light hatched band. The key then says how many were measured, such as "at least 3.2 Gbit/s (3 of 4)". A line above the graphs names the interface, the time and the reason, such as "was down 13:06 to 13:26". The reason is known for 7 days; in a longer window the line says "not measured". Grey is a time at which none was measured.
+
+**The figures on top** are the newest values of the sum: in, out, use, errors, drops and packets. **Fullest** is the one interface that is nearest to its own capacity, with its direction. An old value has its time beside it.
+
+- **The use of capacity** compares the measured traffic with the capacity of the same interfaces. With one circuit down it is the use of what is left. An interface without a known capacity is left out of the use, and a line names it.
+- **Total, Stacked, Each alone** is a switch for the traffic: one sum, a band for each interface, or a small graph for each.
+- **The table of volumes** has a tick on each row. Take a tick off to leave that interface out of every graph at once. That is for you alone; the page keeps its interfaces.
+- **The strip of each interface,** under the table, shows when its port was up, down, or "admin down" (a person shut it). It has the time axis of the graphs. vakr keeps 7 days of states, so in a longer window a strip begins there.
+- **No peak and no 95th percentile.** The peak of a sum is not the sum of the peaks, so vakr shows neither.
+
+**Do not count traffic twice.** Choose a port-channel or its member ports, not both. vakr does not know which ports belong to a port-channel, so it warns when a port-channel and another port of the same device are both chosen. The two ends of one link carry the same traffic too: choose one end. vakr gives no warning for that.
 
 ## Which devices
 
@@ -177,7 +210,7 @@ In the editor, type a part of a name in **Add devices**: groups, sites, kinds an
 | `ignored` | The Ignored interfaces, by name alone; in a table only |
 | `chosen` | The ones in `interfaces`, chosen one by one, in that order |
 
-On a page for any device they are the interfaces of that device. Interfaces chosen one by one take no selection of devices. Those that are Ignored, on another device, retired, or gone are left out, and a note says how many and why. Read that note on stacked bands: the sum lacks those circuits.
+On a page for any device they are the interfaces of that device. Interfaces chosen one by one take no selection of devices. Those that are Ignored, on another device, retired, or gone are left out, and a note says how many and why. Read that note on stacked bands and on combined interfaces: the sum lacks those.
 
 ## One collector or two
 
@@ -213,7 +246,7 @@ A pinned interface that is retired keeps its row with its names and "Retired: no
 
 ## The widget format
 
-The API takes and returns widgets as JSON (widget schema 4); unknown fields are refused, so a typo never drops a filter silently:
+The API takes and returns widgets as JSON (widget schema 5); unknown fields are refused, so a typo never drops a filter silently:
 
 ```json
 {
@@ -240,9 +273,9 @@ The API takes and returns widgets as JSON (widget schema 4); unknown fields are 
 
 Interface criteria are `site_id`, `region_id`, `tag_id`, `group_id`, `carrier`, `wan_only`, and `interest` (`high`, `primary`, which finds `high` too, or `secondary`); device criteria the first four. A `region_id` covers every region inside that region, too. With `site_id` as well, both must match. UUIDs come from `GET /api/v1/sites`, `/regions`, `/tags`, `/groups`, and the interface endpoints ([API](api.md#endpoints)). A UUID that does not exist is refused with its field path, such as `widgets[1].criteria.site_id` or `widgets[0].devices[2].id`.
 
-`POST /api/v1/dashboards/preview` takes the same body, makes the same checks, and answers what the page would show. It stores nothing.
+`POST /api/v1/dashboards/preview` takes the same body, makes the same checks, and answers what the page would show. It stores nothing, so a viewer may ask too.
 
-Stored pages keep the schema version that wrote them. A later release that changes the format upgrades older pages when it reads them, and the next save stores the new format. A dashboard of schema 1, 2 or 3 opens as it was. **Going back to an older release** needs the metadata backup from before the update ([database](database.md)): the older release refuses the newer database. The pages saved since the update are then lost.
+Stored pages keep the schema version that wrote them. A later release that changes the format upgrades older pages when it reads them, and the next save stores the new format. A page of an older schema opens as it was. A page that this release saved does not open on a release of an older schema: the list there names it and says to update vakr. **Going back to an older release** needs the metadata backup from before the update ([database](database.md)): the older release refuses the newer database. The pages saved since the update are then lost.
 
 **A page that cannot be read** stays in the list with the reason, for example when a newer release saved it. The other pages open as usual.
 
@@ -265,7 +298,9 @@ Stored pages keep the schema version that wrote them. A later release that chang
 | Graph cards of pinned interfaces, on a page | 12, for the first live pinned interfaces |
 | Requests for graphs and plots at one time | 4 |
 | Devices of a scatter plot | 40, the worst first |
-| Volume of stacked bands | windows of at most 90 days |
+| Devices in one graph of a group | 8; the pager has the others |
+| Interfaces of a sum | 2 to 12 |
+| Volume of stacked bands and of a sum | windows of at most 90 days |
 
 These are the bounds of Appendix E.31, [E.61](../../tool-blueprint.md#e61-custom-pages) and [E.63](../../tool-blueprint.md#e63-custom-pages-the-drawing-the-editor-and-the-plots).
 

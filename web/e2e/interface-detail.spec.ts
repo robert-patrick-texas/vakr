@@ -5,7 +5,9 @@
  * @packageDocumentation
  */
 import { readFileSync } from 'node:fs';
+import { circuitsOf } from './examples-support.ts';
 import {
+	OPERATOR,
 	expect,
 	fixtures,
 	openAndRead,
@@ -159,4 +161,21 @@ test('ADR-035 #9: the ECharts chunk loads only with the state timeline', async (
 	await expect(page.locator('.timeline canvas')).toBeVisible();
 	expect(scripts).toContain(`/${chunk}`);
 	await expect(page.getByText(/^State segments \(/)).toBeVisible();
+});
+
+test('12.5, SNMP-006, E.82: the state timeline says "down" for the time a circuit was down', async ({
+	page,
+	groups
+}) => {
+	const [, , lost = ''] = circuitsOf(groups);
+	await signIn(page, OPERATOR, groups.url);
+	await page.goto(`${groups.url}/interfaces/${lost}?range=6h`);
+	await settled(page);
+	await expect(page.locator('.timeline canvas')).toBeVisible();
+	await page.getByText(/^State segments \(/).click();
+	const states = page.getByRole('table', { name: /^State segments of/ }).locator('tbody tr');
+	// Down for 50 minutes without a sample. Where every circuit lacks its samples, vakr does not know.
+	await expect(states.filter({ hasText: 'down' })).toHaveText(/up\s*down\s*0$/);
+	await expect(states.filter({ hasText: 'no data' })).toHaveCount(1);
+	await expect(states.last()).toHaveText(/up\s*up\s*\d+$/);
 });

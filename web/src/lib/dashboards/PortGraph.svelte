@@ -15,7 +15,7 @@ Example: `<PortGraph id="…" kind="packets" name="Gi0/0/1" collector={null} poi
 	import { portQuery } from '#lib/query/reads-sections.ts';
 	import { completenessNotes, pageState } from '#lib/state/page-state.ts';
 	import { frameOf } from './page-frame.ts';
-	import { inWindow } from './window.ts';
+	import { DROPS, inWindow } from './window.ts';
 
 	interface Props {
 		/** Interface UUID. */
@@ -29,8 +29,6 @@ Example: `<PortGraph id="…" kind="packets" name="Gi0/0/1" collector={null} poi
 	}
 
 	const { id, kind, name, collector, points, height }: Props = $props();
-	/** Room for the graph of the drops, under the errors. */
-	const DROPS = 90;
 	const TITLE = { packets: 'Packets', errors: 'Errors' };
 	const page = frameOf();
 	const query = createQuery(() => ({

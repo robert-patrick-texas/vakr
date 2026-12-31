@@ -31,7 +31,8 @@ const READS: Record<string, (id: string) => object> = {
 	'the errors of several interfaces': (id) => graphs.portsQuery('errors', [id], WINDOW, 150, null),
 	'the packets of an interface': (id) => graphs.portQuery('packets', id, WINDOW, 150, null),
 	'the states on a custom page': (id) => graphs.stateQuery(id, WINDOW, null),
-	'the volume of circuits': (id) => graphs.volumesQuery([id], WINDOW, null),
+	'the volume of circuits': (id) =>
+		graphs.volumesQuery([id], { window: WINDOW, preset: null }, null),
 	'the latency of a site': (id) => siteLatencyQuery(id, 'now')
 };
 
@@ -56,6 +57,18 @@ describe('the last answer while the next one loads', () => {
 		// The answers are there: what they leave out is gone. Another scope starts anew.
 		expect(show('', ['b', 'a'], [a2], false)).toEqual([a2]);
 		expect(show('west', ['a'], [], true)).toEqual([]);
+	});
+});
+
+describe('the volume of a window (E.80 #4)', () => {
+	const at = (end: string, preset: '1h' | '24h' | null) =>
+		graphs.volumesQuery(['a'], { window: { ...WINDOW, end }, preset }, null);
+	const { placeholderData } = at(WINDOW.end, '1h');
+	const kept = (before: ReturnType<typeof at>) => placeholderData('old' as never, before);
+	it('stays for a refresh, and goes with another range: its octets are not those of this one', () => {
+		expect(kept(at('2026-12-24T10:59:00Z', '1h'))).toBe('old');
+		expect(kept(at(WINDOW.end, '24h'))).toBeUndefined();
+		expect(kept(at(WINDOW.end, null))).toBeUndefined();
 	});
 });
 

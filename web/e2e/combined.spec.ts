@@ -94,6 +94,87 @@ test('UI-010, E.80 #1: the traffic as one total, stacked, or each alone, without
 	await page.goto(`${campus.url}/dashboards/${made.id}?range=400d`);
 	await expect(page.getByText('The volume is counted for at most 90 days.')).toBeVisible();
 	await expect(page.getByRole('checkbox', { name: /in the sum$/ })).toHaveCount(4);
+	// vakr keeps 7 days of states, so the words of a strip claim no more.
+	const port = page.locator('[data-port-state]').first();
+	await port.scrollIntoViewIfNeeded();
+	await expect(port).toContainText('last 7 days: ');
+	await expect(port.getByRole('img')).toHaveAttribute('aria-label', /: last 7 days: /);
+});
+
+test('UI-014, UI-015, E.80 #2: after a refresh that failed the old sum has the time of its answer', async ({
+	page,
+	campus
+}) => {
+	await knownTraffic(page, campus, { down: null, made: '2026-06-01T18:05:09Z' });
+	let views = 0;
+	await rewrite(page, /\/dashboards\/[^/]+\/view$/, (json: { generated_at: string }) => {
+		json.generated_at = new Date(Date.parse(json.generated_at) + views * 120_000).toISOString();
+		views += 1;
+	});
+	let failing = false;
+	await page.route(/\/interfaces\/history\/traffic/, (route) =>
+		failing
+			? route.fulfill({ status: 500, json: { error: { code: 'internal', message: 'broken' } } })
+			: route.fallback()
+	);
+	const made = await combinedPage(page, campus);
+	await page.clock.install();
+	await page.goto(`${campus.url}/dashboards/${made.id}?range=1h`);
+	await expect(figure(page, 'In')).toContainText('1.00 Gbit/s');
+	await settled(page);
+	failing = true;
+	await page.clock.runFor('01:02');
+	const stale = page.locator('[data-state="stale"]').first();
+	await expect(stale).toContainText('showing the answer from 13:05:09 CDT');
+	await expect(page.locator('[data-graph="traffic"] canvas')).toHaveCount(1);
+	await expect(figure(page, 'In')).toContainText('at 13:05');
+	await expect(figure(page, 'Fullest')).toContainText('Globex GLX-2002, inbound at 13:05');
+	await expect(figure(page, 'Packets in / out')).not.toContainText('at 13:05');
+});
+
+test('UI-015, RATE-004, E.80 #4, #5: another range takes the old numbers and words away at once', async ({
+	page,
+	campus
+}) => {
+	const made = await combinedPage(page, campus, { look: 'traffic' });
+	let held = false;
+	await page.route(/\/history\/(volume|status|traffic)/, async (route) => {
+		while (held) await new Promise((done) => setTimeout(done, 50));
+		await route.continue().catch(() => undefined);
+	});
+	await page.goto(`${campus.url}/dashboards/${made.id}?range=1h`);
+	const volume = page.getByTestId('volume');
+	const port = page.locator('[data-port-state]').first();
+	await expect(volume.locator('tfoot td.num').first()).toHaveText(/[KMG]B$/);
+	await port.scrollIntoViewIfNeeded();
+	await expect(port).not.toContainText('loading');
+	await settled(page);
+	held = true;
+	await page.getByRole('button', { name: '24h', exact: true }).click();
+	await expect(volume.locator('caption')).toHaveText('Volume in 24h');
+	await expect(volume.locator('tfoot td.num').first()).toHaveText('—');
+	await expect(page.getByText('Loading volume…')).toBeVisible();
+	await expect(volume.getByRole('checkbox')).toHaveCount(4);
+	await expect(port).toContainText('loading');
+	await expect(figure(page, 'In')).toContainText('loading');
+	held = false;
+	await expect(volume.locator('tfoot td.num').first()).toHaveText(/[KMGT]B$/);
+	await expect(port).not.toContainText('loading');
+});
+
+test('RATE-004, E.80 #8: a circuit with traffic and no count of packets is missing from the packets alone', async ({
+	page,
+	campus
+}) => {
+	await knownTraffic(page, campus, { down: null, uncounted: 2 });
+	const made = await combinedPage(page, campus);
+	await page.goto(`${campus.url}/dashboards/${made.id}?range=1h`);
+	await expect(
+		page.getByText('No count of packets, so not in their sum: ACME ACME-1001.')
+	).toBeVisible();
+	await expect(page.getByText(/^Not measured in this window/)).toHaveCount(0);
+	await expect(figure(page, 'In')).toContainText('1.00 Gbit/s');
+	await expect(figure(page, 'Packets in / out')).toContainText('(3 of 4)');
 });
 
 test('UI-011, E.80 #2: every figure stands inside a section of half the width', async ({

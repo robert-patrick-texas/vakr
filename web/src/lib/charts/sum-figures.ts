@@ -80,23 +80,29 @@ export interface Fullest {
 	metric: string;
 	/** Percent of its own capacity. */
 	percent: number;
+	/** When it was measured, such as `10:09`; empty for a current value (`oldTime`). */
+	time: string;
 }
 
 /**
  * Find the interface that is nearest to its own capacity, in the newest step with a reading.
  *
  * @param parts - The interfaces with their traffic.
+ * @param zone - The display zone.
  * @returns The interface; null where no capacity is known, or nothing was measured.
  */
-export function fullestOf(parts: readonly Part[]): Fullest | null {
+export function fullestOf(parts: readonly Part[], zone: string): Fullest | null {
 	const all = ['in_bps', 'out_bps'].flatMap((metric) => {
 		const { xs, ids, own } = stepsOf(parts, [metric]);
 		const last = xs.findLastIndex((_, i) => own.some((column) => column[i] != null));
 		return ids.flatMap((id, k): Fullest[] => {
 			const value = own[k]?.[last] ?? null;
-			const capacity = capacityOf(parts.find((p) => p.id === id)?.view, metric);
-			if (value === null || capacity === null) return [];
-			return [{ id, metric, percent: (100 * value) / capacity }];
+			const view = parts.find((p) => p.id === id)?.view;
+			const series = view?.series.find((s) => s.metric === metric);
+			const capacity = capacityOf(view, metric);
+			if (value === null || capacity === null || !view || !series) return [];
+			const time = oldTime(series, view.generated_at, zone);
+			return [{ id, metric, percent: (100 * value) / capacity, time }];
 		});
 	});
 	return all.sort((a, b) => b.percent - a.percent)[0] ?? null;

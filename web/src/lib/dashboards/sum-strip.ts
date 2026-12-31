@@ -7,9 +7,11 @@
  * @packageDocumentation
  */
 import type { GraphView } from '#lib/api/types.ts';
+import { clock } from '#lib/charts/ping.ts';
+import { epoch } from '#lib/charts/series.ts';
 import { newestFigure, noFigure, type Fullest, type SumFigure } from '#lib/charts/sum-figures.ts';
 import type { SummedUse } from '#lib/charts/sum-use.ts';
-import type { SummedGraph } from '#lib/charts/sums.ts';
+import type { SummedGraph, SummedSeries } from '#lib/charts/sums.ts';
 import type { Figure } from '#lib/components/FigureStrip.svelte';
 import { usePercent } from '#lib/format/units.ts';
 import { noteOf, type PageState } from '#lib/state/page-state.ts';
@@ -28,6 +30,20 @@ export interface Traffic extends Summed {
 }
 
 /**
+ * The time of the figures that a failed refresh left on the page. They are current only in their own answer.
+ *
+ * @param of - The sum.
+ * @param zone - The display zone.
+ * @returns When the answer was made, such as `14:07`; empty while the refreshes work.
+ */
+function leftFrom(of: Summed, zone: string): string {
+	const { sum, state } = of;
+	if (!sum || state.kind !== 'ready' || state.stale === null) return '';
+	const made = epoch(sum.generated_at);
+	return clock(made, zone, made);
+}
+
+/**
  * Say a figure, or why there is none.
  *
  * @param of - The sum.
@@ -39,7 +55,10 @@ export interface Traffic extends Summed {
 function say(of: Summed, name: string, metrics: string[], zone: string): Figure {
 	const { sum, state } = of;
 	const why = noteOf(state, () => (sum ? (sum.reason ?? 'not measured') : 'nothing is ticked'));
-	return { name, ...(sum?.available ? newestFigure(sum, metrics, zone) : noFigure(why)) };
+	const { reading, note } = sum?.available ? newestFigure(sum, metrics, zone) : noFigure(why);
+	const left = leftFrom(of, zone);
+	const stale = left !== '';
+	return { name, reading: { ...reading, stale }, note: note || (stale ? `at ${left}` : '') };
 }
 
 /**
@@ -57,10 +76,13 @@ export function trafficFigures(
 ): Figure[] {
 	const { use, fullest, state } = traffic;
 	const both = say({ sum: use, state }, 'Use in / out', ['in_bps', 'out_bps'], zone);
+	const { stale } = both.reading;
+	const time = fullest?.time || leftFrom(traffic, zone);
+	const flow = fullest?.metric === 'in_bps' ? 'inbound' : 'outbound';
 	const one: SumFigure = fullest
 		? {
-				reading: { text: usePercent(fullest.percent), value: fullest.percent, reason: null, stale: false },
-				note: `${nameOf(fullest.id)}, ${fullest.metric === 'in_bps' ? 'inbound' : 'outbound'}`
+				reading: { text: usePercent(fullest.percent), value: fullest.percent, reason: null, stale },
+				note: `${nameOf(fullest.id)}, ${flow}${time && ` at ${time}`}`
 			}
 		: noFigure(both.reading.reason ?? 'no capacity is known'); // prettier-ignore
 	return [
@@ -96,18 +118,44 @@ export function packetFigures(packets: Summed, zone: string): Figure[] {
 	return [say(packets, 'Packets in / out', ['in_pps', 'out_pps'], zone)];
 }
 
+/** What each graph counts, by the end of its metrics, and the words for an interface that it alone lacks. */
+const COUNTS = [
+	['_bps', 'No traffic was measured, so not in its sum'],
+	['_pps', 'No count of packets, so not in their sum'],
+	['_errors', 'No count of errors, so not in their sum'],
+	['_discards', 'No count of drops, so not in their sum']
+] as const;
+
+/** What the lines above the graphs say of the interfaces without a reading. */
+export interface Lacking {
+	/** The sums for the general lines: they name an interface only where every sum lacks it. */
+	told: SummedSeries[];
+	/** The interfaces that one graph lacks and another one has, each graph with its words. */
+	apart: { words: string; ids: string[] }[];
+}
+
 /**
- * Find the interfaces whose device has no count of dropped packets, though their errors were read.
+ * Tell an interface that no graph has from one that a graph has not: a port with traffic and no count of
+ * packets is in the sum of the traffic.
  *
- * @param errors - The sum of the errors; null until it is there.
- * @returns Their UUIDs: they are not in the sum of the drops.
+ * @param series - The sums that are drawn.
+ * @returns The lines. A graph that has nobody says so itself.
  */
-export function uncounted(errors: SummedGraph | null): string[] {
-	const lacks = (drops: boolean) => {
-		const series = errors?.series.filter((s) => s.metric.endsWith('_discards') === drops) ?? [];
-		const [first, ...rest] = series.map((s) => s.sum.never);
-		return (first ?? []).filter((id) => rest.every((never) => never.includes(id)));
-	};
-	const absent = lacks(false);
-	return lacks(true).filter((id) => !absent.includes(id));
+export function lackingIn(series: readonly SummedSeries[]): Lacking {
+	const [first, ...rest] = series.map((s) => s.sum.never);
+	const never = (first ?? []).filter((id) => rest.every((other) => other.includes(id)));
+	const apart = COUNTS.flatMap(([end, words]) => {
+		const some = series.filter((s) => s.metric.endsWith(end) && s.sum.never.length < s.sum.of);
+		const lacks = new Set(some.flatMap((s) => s.sum.never).filter((id) => !never.includes(id)));
+		return lacks.size > 0 ? [{ words, ids: [...lacks] }] : [];
+	});
+	// The drops have a line of their own only: no count of them is no outage. What has a line of its own is no
+	// longer asked for (`of`), so a sum that lacks all of the others still reads as one of nobody.
+	const told = series
+		.filter((s) => !s.metric.endsWith('_discards'))
+		.map((s) => ({
+			...s,
+			sum: { ...s.sum, never, of: s.sum.of - s.sum.never.length + never.length }
+		}));
+	return { told, apart };
 }

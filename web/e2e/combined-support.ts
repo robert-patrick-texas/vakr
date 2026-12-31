@@ -31,6 +31,7 @@ const DOWN_MS = 50 * 60_000;
 /** The parts of a graph answer that these tests change. */
 interface Graph {
 	subject_id: string;
+	generated_at: string;
 	window: { end: string };
 	unit: { base: string; display: string; divisor: number };
 	references: { kind: string; value: number; label: string }[];
@@ -45,6 +46,10 @@ interface Graph {
 export interface Known {
 	/** The place of the circuit that is down, from 0; null for none. */
 	down: number | null;
+	/** The place of the circuit whose packets nobody counts. */
+	uncounted?: number;
+	/** When each graph was made, for a test of its age; else the server's own time. */
+	made?: string;
 }
 
 /**
@@ -59,13 +64,15 @@ export async function knownTraffic(page: Page, campus: Server, known: Known): Pr
 	const change = (graph: Graph) => {
 		const n = ids.indexOf(graph.subject_id);
 		if (n < 0) return;
+		graph.generated_at = known.made ?? graph.generated_at;
+		const never = n === known.uncounted && graph.unit.base === 'pkt/s';
 		const from = new Date(Date.parse(graph.window.end) - DOWN_MS).toISOString();
 		if (graph.unit.base === 'bit/s')
 			graph.references = [{ kind: 'capacity', value: 1000 * MBPS, label: 'Capacity: 1 Gb/s' }];
 		for (const s of graph.series) {
 			// A collector that reads no traffic goes on reading none.
 			if (s.points.every((p) => p.value === null)) continue;
-			const value = (VALUES[s.metric] ?? 0) * (n + 1);
+			const value = never ? null : (VALUES[s.metric] ?? 0) * (n + 1);
 			const away = (t: string) => n === known.down && Date.parse(t) >= Date.parse(from);
 			s.points = s.points.map((p) => {
 				const now = away(p.t) ? null : value;

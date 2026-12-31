@@ -35,6 +35,10 @@ const STOPS = 288;
 export const POINTS = { full: 300, half: 150 } as const;
 /** Height of a graph in CSS pixels (E.63 #5). */
 export const GRAPH_HEIGHT = { low: 110, middle: 170, high: 260 } as const;
+/** Room for the graph of the drops, under the errors. */
+export const DROPS = 90;
+/** Least height of a drawing on a phone, where a key has several lines. */
+export const LEAST = 80;
 /** Height of a plot in CSS pixels (E.63 #5). */
 export const PLOT_HEIGHT = { low: 360, middle: 480, high: 640 } as const;
 
@@ -111,6 +115,17 @@ export interface PageTime {
 	window: GraphWindow;
 	/** The reader's preset; null for a custom range. */
 	preset: RangePreset | null;
+}
+
+/**
+ * Name the range that a page shows, to tell an answer about it from one about another range. A preset keeps
+ * its name while its window moves on.
+ *
+ * @param page - The page's window and preset.
+ * @returns Such as `24h`; both ends of a custom range.
+ */
+export function rangeName(page: PageTime): string {
+	return page.preset ?? `${page.window.start} ${page.window.end}`;
 }
 
 /**

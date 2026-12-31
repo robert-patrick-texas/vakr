@@ -43,7 +43,7 @@ Example: `<BandsVolume circuits={[{ id: '…', name: 'Example ISP' }]} collector
 	const query = createQuery(() => ({
 		...volumesQuery(
 			circuits.map((c) => c.id),
-			page().window,
+			page(),
 			collector
 		),
 		enabled: counted

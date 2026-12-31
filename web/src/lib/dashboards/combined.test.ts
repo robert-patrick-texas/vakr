@@ -6,14 +6,14 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { GraphView, InterfaceListRow, Series, StateSegment } from '#lib/api/types.ts';
-import { portStretches, portWords } from '#lib/charts/port-states.ts';
+import { portStretches, stateWords } from '#lib/charts/port-states.ts';
 import { fullestOf, newestFigure } from '#lib/charts/sum-figures.ts';
 import type { Part } from '#lib/charts/sum-steps.ts';
 import { useOfSum } from '#lib/charts/sum-use.ts';
 import { sumOf, type SummedGraph } from '#lib/charts/sums.ts';
 import { pageState } from '#lib/state/page-state.ts';
 import { countedTwice, sumNames } from './sum-names.ts';
-import { errorFigures, packetFigures, trafficFigures, uncounted } from './sum-strip.ts';
+import { errorFigures, lackingIn, packetFigures, trafficFigures } from './sum-strip.ts';
 
 const MINUTES = 10;
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 24, 10, minute)).toISOString();
@@ -135,37 +135,79 @@ describe('the figures of a sum (E.80 #2)', () => {
 		expect(newestFigure(old, ['in_pps'], 'UTC').reading).toMatchObject({ text: '—', value: null });
 	});
 	it('names the fullest of those that were measured last, not one that is down now', () => {
-		expect(fullestOf(parts)).toEqual({ id: 'a', metric: 'in_bps', percent: 60 });
-		expect(fullestOf([traffic('a', 600, 50), traffic('b', 990, 1, [9])])?.id).toBe('a');
-		expect(fullestOf([traffic('a', 6, 5, [], null)])).toBeNull();
+		expect(fullestOf(parts, 'UTC')).toEqual({ id: 'a', metric: 'in_bps', percent: 60, time: '' });
+		expect(fullestOf([traffic('a', 600, 50), traffic('b', 990, 1, [9])], 'UTC')?.id).toBe('a');
+		expect(fullestOf([traffic('a', 6, 5, [], null)], 'UTC')).toBeNull();
 	});
 	it('says in the strip why a figure is missing', () => {
 		const state = pageState<GraphView[]>({ data: undefined, error: null, isPending: true, dataUpdatedAt: 0 }); // prettier-ignore
 		const waiting = trafficFigures({ sum: null, use: null, fullest: null, state }, String, 'UTC');
 		expect(waiting.map((f) => f.reading.reason)).toEqual(new Array(4).fill('loading'));
 		const ready = pageState({ data: [] as GraphView[], error: null, isPending: false, dataUpdatedAt: 0 }); // prettier-ignore
-		const fullest = fullestOf(parts);
+		const fullest = fullestOf(parts, 'UTC');
 		const [into, , , most] = trafficFigures({ sum, use: useOfSum(parts), fullest, state: ready }, () => 'ACME-7001', 'UTC'); // prettier-ignore
 		expect(into?.reading.text).toBe('at least 600 bit/s (1 of 2)');
 		expect(most).toMatchObject({ reading: { text: '60.0%' }, note: 'ACME-7001, inbound' });
 		expect(packetFigures({ sum: null, state: ready }, 'UTC')[0]?.reading.reason).toBe('nothing is ticked'); // prettier-ignore
 	});
+});
+
+describe('the age of the figures (UI-015, E.80 #2)', () => {
+	it('gives every figure the time of an old value, the fullest one too', () => {
+		const silent = [traffic('a', 600, 50, [6, 7, 8, 9]), traffic('b', 200, 100, [6, 7, 8, 9])];
+		const state = pageState({ data: [] as GraphView[], error: null, isPending: false, dataUpdatedAt: 0 }); // prettier-ignore
+		const all = { sum: sumOf(silent), use: useOfSum(silent), fullest: fullestOf(silent, 'UTC'), state }; // prettier-ignore
+		expect(trafficFigures(all, String, 'UTC').map((f) => f.note)).toEqual(['at 10:05', 'at 10:05', 'at 10:05', 'a, inbound at 10:05']); // prettier-ignore
+	});
+	it('gives the figures of an old answer its time, once a refresh failed', () => {
+		const state = pageState({ data: [] as GraphView[], error: new Error('busy'), isPending: true, dataUpdatedAt: 0 }); // prettier-ignore
+		const parts = [traffic('a', 600, 50), traffic('b', 200, 100)];
+		const all = {
+			sum: sumOf(parts),
+			use: useOfSum(parts),
+			fullest: fullestOf(parts, 'UTC'),
+			state
+		};
+		const figures = trafficFigures(all, String, 'UTC');
+		expect(figures.map((f) => f.note)).toEqual(['at 10:10', 'at 10:10', 'at 10:10', 'a, inbound at 10:10']); // prettier-ignore
+		expect(figures.every((f) => f.reading.stale)).toBe(true);
+	});
+});
+
+describe('the lines above the graphs of a sum (E.80 #8)', () => {
+	const errors = (id: string, drops: number | null) =>
+		part(id, [series('in_errors', 1), series('out_errors', 0), series('in_discards', drops), series('out_discards', drops)], null, 'error/s'); // prettier-ignore
 	it('names one whose drops nobody counts, and keeps its errors in the sum', () => {
-		const errors = (id: string, drops: number | null) =>
-			part(id, [series('in_errors', 1), series('out_errors', 0), series('in_discards', drops), series('out_discards', drops)], null, 'error/s'); // prettier-ignore
 		const all = sumOf([errors('a', 4), errors('b', null)]) as SummedGraph;
 		const state = pageState({ data: [] as GraphView[], error: null, isPending: false, dataUpdatedAt: 0 }); // prettier-ignore
 		expect(errorFigures({ sum: all, state }, 'UTC').map((f) => f.reading.text)).toEqual(['2.00 / 0 error/s', '4.00 / 4.00 drop/s (1 of 2)']); // prettier-ignore
-		expect(uncounted(all)).toEqual(['b']);
-		expect(uncounted(null)).toEqual([]);
+		const { told, apart } = lackingIn(all.series);
+		expect(apart).toEqual([{ words: 'No count of drops, so not in their sum', ids: ['b'] }]);
+		expect(told.map((s) => [s.metric, s.sum.never])).toEqual([['in_errors', []], ['out_errors', []]]); // prettier-ignore
+		// Nobody counts drops: the graph of the errors says so itself.
+		expect(lackingIn(sumOf([errors('a', null), errors('b', null)])?.series ?? []).apart).toEqual([]); // prettier-ignore
+	});
+	it('names the graph that lacks an interface, and "not measured" only one that every graph lacks', () => {
+		const packets = (id: string, value: number | null) =>
+			part(id, [series('in_pps', value), series('out_pps', value)], null, 'pkt/s');
+		const none = [...Array(MINUTES).keys()];
+		const rate = sumOf([traffic('a', 600, 50), traffic('b', 200, 1), traffic('c', 0, 0, none)]);
+		const count = sumOf([packets('a', 5), packets('b', null), packets('c', null)]);
+		const { told, apart } = lackingIn([rate, count].flatMap((one) => one?.series ?? []));
+		expect(apart).toEqual([{ words: 'No count of packets, so not in their sum', ids: ['b'] }]);
+		expect(told.map((s) => s.sum.never)).toEqual(new Array(4).fill(['c']));
+		// Those that a sum can have: a and b carry traffic, and a alone counts packets.
+		expect(told.map((s) => s.sum.of - s.sum.never.length)).toEqual([2, 2, 1, 1]);
 	});
 });
 
 describe('the states of a port in one strip (E.80 #5)', () => {
 	const segment = (from: number, to: number, admin: string | null, oper: string | null) =>
 		({ start: at(from), end: at(to), admin, oper, samples: oper ? 1 : 0 }) as StateSegment;
-	const words = (segments: StateSegment[], live = true) =>
-		portWords(portStretches(segments), 'UTC', Date.parse(NOW) / 1000, live);
+	const words = (segments: StateSegment[], live = true, long = false, cut = false) => {
+		const page = { zone: 'UTC', end: Date.parse(NOW) / 1000, live, long, cut };
+		return stateWords(portStretches(segments, cut), page);
+	};
 	it('says when it was down, and since when it is', () => {
 		const down = [segment(0, 3, 'up', 'up'), segment(3, 5, 'up', 'down'), segment(5, 6, 'up', 'lower-layer-down')]; // prettier-ignore
 		expect(portStretches(down)).toHaveLength(2);
@@ -175,9 +217,23 @@ describe('the states of a port in one strip (E.80 #5)', () => {
 	});
 	it('tells a port that a person shut from one that lost its link, and silence from both', () => {
 		expect(words([segment(0, 10, 'up', 'up')])).toBe('up');
-		expect(words([segment(0, 10, 'down', 'down')])).toBe('shut by a person since 10:00');
+		expect(words([segment(0, 10, 'down', 'down')])).toBe('admin down since 10:00');
 		expect(words([segment(0, 10, null, null)])).toBe('no data');
 		expect(words([])).toBe('no data');
 		expect(words([segment(0, 4, null, null), segment(4, 10, 'up', 'up')])).toBe('no data 10:00 to 10:04'); // prettier-ignore
+	});
+	it('has the rule of every list (E.56): a port under test is shut, one that is not there is down', () => {
+		expect(words([segment(0, 10, 'up', 'not-present')])).toBe('down since 10:00');
+		expect(words([segment(0, 10, 'testing', 'up')])).toBe('admin down since 10:00');
+		expect(words([segment(0, 10, null, 'up')])).toBe('no data');
+	});
+	it('says how much of the window it knows: 7 days at most, and what one answer holds', () => {
+		const up = segment(0, 6, 'up', 'up');
+		expect(words([up], true, true)).toBe('last 7 days: up');
+		// The API left out the newest samples, so the silence at the end is not that of the port.
+		const cut = [up, segment(6, 10, null, null)];
+		expect(words(cut)).toBe('no data since 10:06');
+		expect(words(cut, true, false, true)).toBe('up, read to 10:06 only');
+		expect(words([segment(0, 6, 'up', 'down'), cut[1] as StateSegment], true, false, true)).toBe('down 10:00 to 10:06, read to 10:06 only'); // prettier-ignore
 	});
 });

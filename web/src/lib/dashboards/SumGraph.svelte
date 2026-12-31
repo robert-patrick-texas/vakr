@@ -8,8 +8,6 @@ Example: `<SumGraph kind="packets" title="Packets" view={sum} subject="Internet"
 <script lang="ts" module>
 	/** The graphs of a sum. */
 	export type SumKind = 'traffic' | 'use' | 'packets' | 'errors';
-	/** Room for the graph of the drops, under the errors. */
-	export const DROPS = 90;
 </script>
 
 <script lang="ts">
@@ -18,6 +16,7 @@ Example: `<SumGraph kind="packets" title="Packets" view={sum} subject="Internet"
 	import { legendLines } from '#lib/charts/legend-lines.ts';
 	import { isMeasured } from '#lib/charts/sum-steps.ts';
 	import TimeSeriesChart from '#lib/charts/TimeSeriesChart.svelte';
+	import { DROPS, LEAST } from './window.ts';
 
 	interface Props {
 		kind: SumKind;
@@ -32,8 +31,6 @@ Example: `<SumGraph kind="packets" title="Packets" view={sum} subject="Internet"
 	const { kind, title, view, subject, height }: Props = $props();
 	/** What the key takes beyond one line: the drawing gives it up, so nothing under it moves (E.72). */
 	let extra = $state(0);
-	/** Of a drawing on a phone, where a key has several lines. */
-	const LEAST = 80;
 	const measured = $derived(isMeasured(view));
 </script>
 

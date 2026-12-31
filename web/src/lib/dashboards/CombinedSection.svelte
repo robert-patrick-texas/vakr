@@ -32,10 +32,10 @@ Example: `<CombinedSection {view} number={0} />`
 	import { beside } from './section-tools.svelte.ts';
 	import { countedTwice, sumNames } from './sum-names.ts';
 	import { SumRead } from './sum-read.svelte.ts';
-	import { errorFigures, packetFigures, trafficFigures, uncounted } from './sum-strip.ts';
-	import SumGraph, { DROPS } from './SumGraph.svelte';
+	import { errorFigures, lackingIn, packetFigures, trafficFigures } from './sum-strip.ts';
+	import SumGraph from './SumGraph.svelte';
 	import SumNotes from './SumNotes.svelte';
-	import { GRAPH_HEIGHT, POINTS } from './window.ts';
+	import { DROPS, GRAPH_HEIGHT, POINTS, rangeName } from './window.ts';
 
 	interface Props {
 		view: SectionView;
@@ -89,7 +89,7 @@ Example: `<CombinedSection {view} number={0} />`
 	const nameOf = (one: string) => names.find((n) => n.id === one)?.name ?? '';
 	const figures = $derived.by(() => {
 		const { zone } = page();
-		const all = { sum: rate, use, fullest: fullestOf(circuits), state: traffic.state };
+		const all = { sum: rate, use, fullest: fullestOf(circuits, zone), state: traffic.state };
 		return [
 			...(rated ? trafficFigures(all, nameOf, zone) : []),
 			...(has('errors') ? errorFigures({ sum: error, state: errors.state }, zone) : []),
@@ -99,12 +99,8 @@ Example: `<CombinedSection {view} number={0} />`
 	const twice = $derived(
 		countedTwice(rows.filter((r) => inSum.some((n) => n.id === r.ref.interface_id)))
 	);
-	const drops = $derived(uncounted(error).map(nameOf));
 	const sums = $derived([rate, packet, error].filter((sum) => sum?.available));
-	/** The lines above the graphs speak of the drops apart: no count of them is no outage. */
-	const told = $derived(
-		sums.flatMap((sum) => sum?.series.filter((s) => !s.metric.endsWith('_discards')) ?? [])
-	);
+	const lacking = $derived(lackingIn(sums.flatMap((sum) => sum?.series ?? [])));
 
 	/**
 	 * Take an interface out of the sum, or put it back.
@@ -183,11 +179,15 @@ Example: `<CombinedSection {view} number={0} />`
 			<p class="muted">Tick an interface to add it up.</p>
 		{:else}
 			{#if sums.length > 0}
-				<SumNotes sums={told} interfaces={inSum} noCapacity={has('use') ? use?.noCapacity : []} />
+				<SumNotes
+					sums={lacking.told}
+					interfaces={inSum}
+					noCapacity={has('use') ? use?.noCapacity : []}
+				/>
 			{/if}
-			{#if drops.length > 0}
-				<p class="line muted">No count of drops, so not in their sum: {drops.join(', ')}.</p>
-			{/if}
+			{#each lacking.apart as { words, ids: some } (words)}
+				<p class="line muted">{words}: {some.map(nameOf).join(', ')}.</p>
+			{/each}
 			<div class="graphs">
 				{#if has('traffic')}{@render cell('Traffic', traffic, height, true, trafficGraph)}{/if}
 				{#if has('use')}{@render cell('Use of capacity', traffic, height, false, useGraph)}{/if}
@@ -205,7 +205,10 @@ Example: `<CombinedSection {view} number={0} />`
 		<StatePatterns {id} />
 		<div class="ports">
 			{#each names as port (port.id)}
-				<Near height={40}><PortStrip {port} {collector} patterns={id} /></Near>
+				<Near height={40}>
+					<!-- Made anew for another range: "up" of the old one says nothing of this one. -->
+					{#key rangeName(page())}<PortStrip {port} {collector} patterns={id} />{/key}
+				</Near>
 			{/each}
 		</div>
 	</div>

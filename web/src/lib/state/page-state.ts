@@ -84,9 +84,9 @@ export function pageState<T>(query: QueryLike<T>, rules: StateRules<T> = {}): Pa
 	}
 	const notes: string[] = [];
 	if (query.error !== null && query.error !== undefined) {
-		const { detail } = describeFailure(query.error);
+		const why = describeFailure(query.error).detail.replace(/\.$/, '');
 		notes.push(
-			`The last refresh failed (${detail}); showing the answer from ${fetchedAt(query.dataUpdatedAt)}.`
+			`The last refresh failed (${why}); showing the answer from ${fetchedAt(query.dataUpdatedAt)}.`
 		);
 	}
 	const evidence = rules.stale?.(data) ?? null;

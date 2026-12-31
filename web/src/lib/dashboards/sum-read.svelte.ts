@@ -2,7 +2,8 @@
  * One kind of graph of every interface of a sum, read together (RATE-004, UI-013; Appendix E.80 #1).
  *
  * A sum needs every answer: without one of them it would be too small, and nothing would say so. So the
- * graphs are there all at once or not at all, and the last ones stay until all the new ones are there.
+ * graphs are there all at once or not at all, and the last ones of this range stay until all the new ones
+ * are there.
  *
  * @packageDocumentation
  */
@@ -13,7 +14,7 @@ import { perRequest, portsQuery, trafficsQuery } from '#lib/query/reads-sections
 import { groupsOf } from '#lib/query/recent-graphs.svelte.ts';
 import { completenessNotes, pageState, type PageState } from '#lib/state/page-state.ts';
 import { frameOf, type PageFrame } from './page-frame.ts';
-import { inWindow } from './window.ts';
+import { inWindow, rangeName } from './window.ts';
 
 /** What is read. */
 export interface Wanted {
@@ -90,13 +91,15 @@ export class SumRead {
 		const page = this.#page();
 		const waiting = this.#queries.some((q) => q.data === undefined);
 		const now = waiting ? [] : this.#queries.flatMap((q) => q.data ?? []);
-		const views = this.#keep([collector, ...ids].join(), ids, now, waiting);
+		const views = this.#keep([rangeName(page), collector, ...ids].join(), ids, now, waiting);
+		// Of the graphs that are drawn: the query of a new window has no time until its answer is there.
+		const times = views.map((v) => Date.parse(v.generated_at));
 		return pageState(
 			{
 				data: waiting && views.length === 0 ? undefined : views.map((v) => inWindow(v, page)),
 				error: this.#queries.find((q) => q.error)?.error ?? null,
 				isPending: waiting,
-				dataUpdatedAt: this.#queries[0]?.dataUpdatedAt ?? 0
+				dataUpdatedAt: times.length > 0 ? Math.min(...times) : 0
 			},
 			{ partial: (all) => all.flatMap((v) => completenessNotes(v, 'graph')) }
 		);

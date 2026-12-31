@@ -631,7 +631,7 @@ type = "int"
 min = 1280
 max = 9000
 default = 1400
-since = "0.23.0"
+since = "0.24.0"
 reload = "live"
 description = "Largest IP packet, in bytes, that SNMP may need on the way to a device (SNMP-017, Appendix E.74). vakr asks for no more values than should fit in one packet of this size, because a firewall or an IPsec tunnel may drop the parts of a larger answer. Set it to the smallest MTU between this collector and its devices."
 

@@ -4,7 +4,7 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
-## Unreleased
+## 0.24.0 - 2026-12-31
 
 SNMP now stays inside one packet of the path, 1400 bytes by default, so a link that drops larger packets no longer loses port descriptions or addresses. Every page names a device's maker the same way, and a discovery that was cut short says so. A poll of a Catalyst 9300 sends far fewer requests.
 
@@ -39,7 +39,9 @@ SNMP now stays inside one packet of the path, 1400 bytes by default, so a link t
 
 ### Additional Notes
 
+- The update changes no database schema and no configuration. `vakr self-update` first backs up `/etc/vakr` and `metadata.db`, and a rollback restores them. No manual update is needed, so the update timer installs this release.
 - **After the update, each device gets a new line or two under "Hardware changes"** (Appendix E.76), at its first discovery: one for each chassis, and one for a stack's own entry. The maker's code appears there for the first time; the hardware did not change.
+- **TypeScript 7.1.2 is held back; the web UI stays on TypeScript 6.0.3** (TOOLS-004, first recorded 2026-10-27, last tested 2026-12-22). With 7.1.2, vakr's lint and the generation of its API types fail. typescript-eslint 8.79.0, which this release takes, still accepts no TypeScript from 6.1 on. It is tested again when TypeScript publishes its next release, or when one of the tools behind them moves.
 
 ## 0.23.0 - 2026-12-26
 

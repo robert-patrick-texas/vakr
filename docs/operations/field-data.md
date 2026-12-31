@@ -161,7 +161,9 @@ The community or the SNMPv3 settings are handed to net-snmp through an `snmp.con
 
 Every external program is started with an argument list and never through a shell.
 
-**Load on devices.** Devices are walked one at a time, with one request in flight, 10 repetitions per GETBULK, and a pause of `--device-pause` seconds between devices. Each walk stops at `--walk-timeout` seconds or `--max-walk-records` records, whichever comes first. The kit then stops the walk, so the device gets no more requests, and keeps what came before. A walk stopped at its record limit is noted in `manifest.json`, and is not an error. If a device that answers loses a large answer on the way, the kit does that walk once more with 3 rows a request. That takes longer: on a slow path, raise `--walk-timeout`. A run of 100 devices normally takes a few minutes, and `--time-budget` caps the whole run.
+**Load on devices.** Devices are walked one at a time, with one request in flight, 10 repetitions per GETBULK, and a pause of `--device-pause` seconds between devices. Each walk stops at `--walk-timeout` seconds or `--max-walk-records` records, whichever comes first. The kit then stops the walk, so the device gets no more requests, and keeps what came before. A walk stopped at its record limit is noted in `manifest.json`, and is not an error. If a device that answers loses a large answer on the way, the kit does that walk once more with 3 rows a request. That takes longer: on a slow path, raise `--walk-timeout`. A run of 100 devices normally takes a few minutes, and `--time-budget` caps the whole run: once it is used up, the kit starts no more walks, and `manifest.json` names what it did not walk.
+
+**The limit of 180 s is for a first look at a device.** A large chassis or stack has tens of thousands of hardware records, and the kit reads them all: a Nexus 7718 had 42,165, read in 71 s on a fast path. vakr's own discovery reads only the columns that it needs, so it is far shorter.
 
 ### A switch stack
 
@@ -285,7 +287,7 @@ To replace the recipient, generate a new key pair, commit the new certificate in
 | `--profile` | `host` | Comma-separated: `host`, `snmp`, `paths`, `vakr` |
 | `--output-dir` | current directory | Where the bundle is written |
 | `--time-budget` | 1800 s | Upper bound for the whole run |
-| `--walk-timeout` | 60 s | Per walk and per `snmpget` |
+| `--walk-timeout` | 180 s | Per walk and per `snmpget` |
 | `--max-walk-records` | 100000 | Records per walk, 100 to 1000000; the walk stops there |
 | `--snmp-timeout`, `--snmp-retries` | 2 s, 1 | net-snmp `-t` and `-r` |
 | `--snmpv3-file` | none | SNMPv3 settings (TOML, mode 0600) in place of `--community-file` |

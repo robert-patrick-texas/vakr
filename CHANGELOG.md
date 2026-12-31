@@ -16,6 +16,7 @@ SNMP now stays inside one packet of the path, 1400 bytes by default, so a link t
 ### Changed
 
 - **The field kit takes 100,000 records a walk** in place of 50,000 (FIELD-002, Appendix E.74). A real stack of three had 17,782, so a stack of nine did not fit.
+- **The field kit gives each walk 180 seconds** in place of 60 (FIELD-009, Appendix E.16). The hardware table of a Nexus 7718 took 71 seconds on a fast path. Once `--time-budget` is used up, the kit also stops between two walks of a device, and `manifest.json` names what it did not walk.
 
 ### Fixed
 

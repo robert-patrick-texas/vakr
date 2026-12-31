@@ -29,6 +29,7 @@ import os
 from pathlib import Path
 
 import fieldkit
+import fieldkit_run
 import pytest
 from fieldkit_mibscrub import scrub_walk
 from fieldkit_pseudo import Pseudonymizer
@@ -158,6 +159,7 @@ def test_field002_walks_entity_mib_and_stackwise_and_only_reads(stack_env: dict[
     assert all("-Cr10" in argv for argv in calls if Path(argv[0]).name == "snmpbulkwalk")
     manifest = json.loads(content["manifest.json"])
     assert manifest["parameters"]["snmp"]["max_walk_records"] == 100_000
+    assert manifest["parameters"]["snmp"]["walk_timeout"] == 180
     assert manifest["errors"] == []
 
 
@@ -249,3 +251,41 @@ def test_field005_stack_identities_are_pseudonymized_and_the_rest_kept() -> None
     mac = values[f"{csw}1.1.7.1000"].removeprefix("Hex-STRING: ").split()
     assert len(mac) == 6
     assert int(mac[0], 16) & 0x03 == 0x02  # locally administered, unicast
+
+
+def test_field009_no_walk_starts_after_the_time_budget(
+    stack_env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A budget used up in the middle of a device ends its walks there, and the notes name the rest.
+
+    Args:
+        stack_env: Fake SNMP environment.
+        monkeypatch: Uses the budget up once ENTITY-MIB is walked.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+
+    def expired(log: fieldkit_run.StepLog) -> bool:
+        """Say that the budget is used up once ENTITY-MIB is walked.
+
+        Args:
+            log: The step log.
+
+        Returns:
+            bool: Whether the ENTITY-MIB walk is done.
+
+        Raises:
+            None
+        """
+        return any(step["name"].endswith(".entPhysicalTable") for step in log.steps)
+
+    monkeypatch.setattr(fieldkit_run.StepLog, "expired", expired)
+    content = collect(stack_env)
+    assert content[f"snmp/{DEVICE}/entPhysicalTable.txt"].decode() == ENTITY_WALK
+    assert f"snmp/{DEVICE}/cswStackInfo.txt" not in content
+    notes = json.loads(content["manifest.json"])["notes"]
+    assert f"snmp/{DEVICE}: time budget reached, not walked: cswStackInfo" in notes

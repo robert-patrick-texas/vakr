@@ -28,7 +28,8 @@ Safety:
     with ``--device-pause`` between devices, to protect weak control
     planes. Each walk stops at ``--max-walk-records`` records or
     ``--walk-timeout`` seconds: the kit stops the walk program, so the
-    device gets no more requests. Only GET and GETBULK requests are sent.
+    device gets no more requests. No walk starts once ``--time-budget`` is
+    used up. Only GET and GETBULK requests are sent.
     The community and SNMPv3's passphrases reach net-snmp only through the
     private ``snmp.conf``; none is ever an argument.
 
@@ -167,7 +168,8 @@ def _walk(
     member = f"snmp/{label}/{name}.txt"
     with ctx.steps.step(f"snmp.{label}.{name}") as record:
         result = _bulk(ctx, device, oid, env, REPETITIONS[0])
-        if answers and not result.ok and "Timeout" in result.stderr:
+        lost = answers and not result.ok and "Timeout" in result.stderr
+        if lost and not ctx.steps.expired():
             again = _bulk(ctx, device, oid, env, REPETITIONS[1])
             result = max(result, again, key=lambda r: len(r.stdout))
             record["walked_again"] = f"{REPETITIONS[1]} rows a request, after a timeout"
@@ -200,7 +202,12 @@ def _device(ctx: Context, device: str, env: dict[str, str]) -> None:
     label = ctx.label(device)
     first = _uptime(ctx, device, env)
     extra = tuple((f"extra-{oid}", oid) for oid in ctx.args.extra_oid)
-    for walk in WALKS + extra:
+    walks = WALKS + extra
+    for index, walk in enumerate(walks):
+        if ctx.steps.expired():  # one walk may take minutes, so look before each
+            left = ", ".join(name for name, _ in walks[index:])
+            ctx.bundle.notes.append(f"snmp/{label}: time budget reached, not walked: {left}")
+            break
         _walk(ctx, device, label, walk, env, answers=first["ticks"] is not None)
     # Space the two samples so the tick rate is measurable (~100 ticks/s).
     time.sleep(max(0.0, ctx.args.uptime_gap - (time.monotonic() - first["monotonic"])))

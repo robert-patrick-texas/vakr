@@ -383,6 +383,49 @@ def test_field002_a_walk_lost_to_large_answers_is_done_again_with_small_ones(
     assert sum("-Cr3" in argv for argv in calls) == 1
 
 
+def test_field009_a_lost_walk_is_not_done_again_after_the_time_budget(
+    snmp_env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The second walk with small answers starts only while time is left (FIELD-009).
+
+    Args:
+        snmp_env: Fake SNMP environment.
+        monkeypatch: Uses the budget up while ifXTable is walked for the first time.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    log = snmp_env["log"]
+
+    def expired(_: fieldkit_run.StepLog) -> bool:
+        """Say that the budget is used up once ifXTable was asked for.
+
+        Args:
+            _: The step log.
+
+        Returns:
+            bool: Whether the fake was asked for ifXTable.
+
+        Raises:
+            None
+        """
+        return log.exists() and "1.3.6.1.2.1.31.1.1" in log.read_text(encoding="utf-8")
+
+    monkeypatch.setattr(fieldkit_run.StepLog, "expired", expired)
+    snmp_env["devices"].write_text("mtu.example\n", encoding="ascii")
+    assert collect(snmp_env)[0] == 0
+    content = members(snmp_env["out"])
+    assert content["snmp/mtu.example/ifXTable.txt"].count(b"\n") == 1  # what came before is kept
+    calls = [json.loads(line)["argv"] for line in log.read_text(encoding="utf-8").splitlines()]
+    assert not any("-Cr3" in argv for argv in calls)
+    notes = json.loads(content["manifest.json"])["notes"]
+    left = "ipAddressTable, ipAddrTable, entPhysicalTable, cswStackInfo"
+    assert f"snmp/mtu.example: time budget reached, not walked: {left}" in notes
+
+
 @pytest.mark.parametrize(
     "value", ["", " lead", "trail ", '"quoted', "tab\tx", "new\nline", "café", "x" * 256]
 )

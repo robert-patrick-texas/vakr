@@ -4,6 +4,18 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
+## Unreleased
+
+The field kit says plainly that a device did not answer.
+
+### New
+
+- **The field-kit guide has the steps for an SSH tunnel** (FIELD-002): how to walk a device that only another host can reach.
+
+### Fixed
+
+- **The field kit records "Timeout" for a device that does not answer** (FIELD-002, Appendix E.16). On a host without MIB files, `manifest.json` had only net-snmp's warnings about those files. The kit no longer loads MIB files, so a walk also reads the same on every host.
+
 ## 0.23.0 - 2026-12-26
 
 The graphs show more: the peak of each step, a 95th percentile, and the latency in the style of SmokePing, in new colours and with two themes for colorblind readers. The lists of interfaces, the WAN circuits, the custom pages and the first overview of a minute answer faster, above all on a large network with many unused ports. One small migration of the telemetry runs at this update.

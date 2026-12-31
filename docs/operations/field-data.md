@@ -62,6 +62,48 @@ If some steps failed (for example, one router didn't answer), the line says how 
 | 2 | A usage or preflight problem. Nothing was collected. |
 | 130 | Interrupted with Ctrl-C. The partial bundle was removed. |
 
+### Through an SSH tunnel
+
+Use this when the host that runs the kit can't reach a device, but a host at the other end of an SSH connection can. That host is the far host below. SNMP uses UDP and `ssh -L` carries only TCP, so a small relay, `socat`, runs at each end.
+
+**You need:**
+- on this host: `ssh`, `socat`, and the `snmp` package;
+- on the far host: `socat`, and an SSH server that allows TCP forwarding, which is its default;
+- on the device: SNMP access for the far host's address, because the requests come from there.
+
+In this example the far host is `jump.example.net` and the device is `192.0.2.10`.
+
+1. In a first terminal, open the tunnel and start the relay on the far host:
+
+   ```sh
+   ssh -t -L 127.0.0.1:16161:127.0.0.1:16161 operator@jump.example.net \
+       'socat -T 30 TCP4-LISTEN:16161,bind=127.0.0.1,reuseaddr,fork UDP4:192.0.2.10:161'
+   ```
+
+2. In a second terminal, start the relay on this host:
+
+   ```sh
+   socat -T 30 UDP4-LISTEN:16161,bind=127.0.0.1,reuseaddr,fork TCP4:127.0.0.1:16161
+   ```
+
+3. In a third terminal, list this end of the tunnel as the device, and run the kit:
+
+   ```sh
+   echo '127.0.0.1:16161' > tunnel-devices.txt
+   uv run --python 3.15 vakr-fieldkit.pyz collect --profile snmp \
+       --devices tunnel-devices.txt --community-file ~/.vakr-community --pseudonymize
+   ```
+
+4. Press Ctrl-C in the first two terminals when the kit is done. The relay on the far host ends with the SSH connection.
+
+Both relays listen on `127.0.0.1` only, so no other host can use them.
+
+- **Use only the `snmp` profile.** `paths` would ping this host, not the device, and `host` would describe this host.
+- **Give each device a port of its own.** For a second device, use another port, such as 16162, with its own two relays, and add its line to the list. The bundle names a device by its line in the list, so keep the same port for the same device.
+- **"Timeout: No Response"** in `manifest.json` means that no answer came back. Check that both relays run, that the device allows the far host's address, and that the community or the SNMPv3 user is right. On a slow path, raise `--snmp-timeout`.
+
+If `socat` can't be on the far host, run the kit on that host instead, and send the bundle from there.
+
 ## Prepare the inputs
 
 **Device list** (`--devices`) has one device per line. `#` starts a comment. Entries are host names, addresses, or net-snmp agent specifications such as `10.0.0.1:1161` or `udp6:[2001:db8::1]:161`.

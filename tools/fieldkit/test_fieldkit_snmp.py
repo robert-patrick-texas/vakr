@@ -44,6 +44,10 @@ with open(os.environ["FAKE_SNMP_LOG"], "a") as log:
     log.write(json.dumps(entry) + "\n")
 host, oid = sys.argv[-2], sys.argv[-1]
 if host.startswith("dead"):
+    if os.environ.get("MIBS") != "":  # as net-snmp 5.9.4 does on a host without MIB files
+        print("MIB search path: /root/.snmp/mibs:/usr/share/snmp/mibs", file=sys.stderr)
+        for mib in ("SNMPv2-MIB", "IF-MIB", "IP-MIB", "TCP-MIB", "UDP-MIB", "SNMPv2-SMI"):
+            print("Cannot find module (%s): At line 1 in (none)" % mib, file=sys.stderr)
     print("Timeout: No Response from " + host, file=sys.stderr)
     sys.exit(1)
 community = text.split("defCommunity ", 1)[-1].strip() if text else ""
@@ -314,6 +318,37 @@ def test_failed_walks_and_time_budget_are_recorded(
     assert collect(snmp_env)[0] == 0
     notes = json.loads(members(snmp_env["out"])["manifest.json"])["notes"]
     assert "snmp: time budget reached, 2 devices not walked" in notes
+
+
+def test_field002_a_silent_device_is_recorded_as_a_timeout(
+    snmp_env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The record says "Timeout", and never the warnings about MIB files (FIELD-002, E.16).
+
+    A step keeps the first 200 characters of an error. On a host without MIB
+    files, net-snmp writes more than that about them before it says that the
+    device did not answer.
+
+    Args:
+        snmp_env: Fake SNMP environment.
+        monkeypatch: Sets the ``MIBS`` of an operator who loads every MIB.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    snmp_env["devices"].write_text("dead.example\n", encoding="ascii")
+    monkeypatch.setenv("MIBS", "ALL")
+    assert collect(snmp_env)[0] == 0
+    content = members(snmp_env["out"])
+    errors = json.loads(content["manifest.json"])["errors"]
+    assert len(errors) == 7  # one for each walk
+    assert all(e.endswith(": Timeout: No Response from dead.example") for e in errors), errors
+    uptime = json.loads(content["snmp/dead.example/uptime.json"])
+    for sample in ("first", "second"):
+        assert uptime[sample]["error"] == "Timeout: No Response from dead.example"
 
 
 @pytest.mark.parametrize(

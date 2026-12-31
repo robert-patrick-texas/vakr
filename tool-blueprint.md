@@ -4036,6 +4036,7 @@ Operators add keywords in `[[interface_classification.keywords]]`. Setting `inte
 | Per-walk timeout / net-snmp timeout and retries | 60 s / `-t 2 -r 1` |
 | Pause between devices | 1 s |
 | Gap between the two `sysUpTime` samples | 5 s |
+| MIB files that net-snmp loads | none (`MIBS` is empty), so a walk reads the same on every host, and a warning about a missing file never hides the error of a silent device |
 | Maximum devices per run / devices pinged by the `paths` profile | 500 / 5 |
 | Maximum bundle size / maximum member size | 256 MiB / 32 MiB |
 | Journal lines collected by the `vakr` profile | 5000 |

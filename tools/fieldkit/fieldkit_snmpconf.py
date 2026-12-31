@@ -10,8 +10,9 @@ prompt), writes it to an ``snmp.conf`` (``defVersion 2c`` and
 and points net-snmp there with ``SNMPCONFPATH``. SNMPv3 settings take the
 same way (``fieldkit_snmpv3``): ``SnmpAccess`` holds the file's lines. ``SNMP_PERSISTENT_DIR``
 points at the same directory, so net-snmp writes no state under ``~/.snmp``
-or ``/var/lib/snmp`` (FIELD-009). The directory is deleted when collection
-ends. This was verified against net-snmp 5.9.4 and a local ``snmpd``:
+or ``/var/lib/snmp`` (FIELD-009). ``MIBS`` is empty, so net-snmp loads no MIB
+file and a walk reads the same on every host. The directory is deleted when
+collection ends. This was verified against net-snmp 5.9.4 and a local ``snmpd``:
 ``defCommunity`` is honoured, and a wrong one gets no response.
 
 Dependencies:
@@ -187,6 +188,9 @@ def private_snmp_env(access: SnmpAccess, base: Mapping[str, str]) -> Generator[d
         # override the credentials or version.
         env["SNMPCONFPATH"] = str(directory)
         env["SNMP_PERSISTENT_DIR"] = str(directory)
+        # /etc/snmp turns the MIB files off, and it is not read here. Without this,
+        # net-snmp warns of each missing file first, which hid a silent device's "Timeout".
+        env["MIBS"] = ""
         yield env
     finally:
         shutil.rmtree(directory, ignore_errors=True)

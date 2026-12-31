@@ -11,9 +11,9 @@ Example: `<StripBoard {strips} {span} lossAxis>Every poll answered.</StripBoard>
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { PING_WORDS, STEP_WORDS, type PingState, type Strip, type Stretch } from './ping.ts';
+	import { PING_WORDS, STEP_WORDS, type PingState, type Strip } from './ping.ts';
 	import PingRect from './PingRect.svelte';
-	import { placeOf } from './plot-area.ts';
+	import { stretchOf } from './plot-area.ts';
 	import StatePatterns from './StatePatterns.svelte';
 	import TimeTrack from './TimeTrack.svelte';
 
@@ -36,18 +36,6 @@ Example: `<StripBoard {strips} {span} lossAxis>Every poll answered.</StripBoard>
 				state === 'answered' || strips.some((s) => s.stretches.some((x) => x.state === state))
 		)
 	);
-
-	/**
-	 * The width of a stretch on the time axis.
-	 *
-	 * @param s - The stretch.
-	 * @returns Such as `0.139%`.
-	 */
-	function width(s: Stretch): string {
-		const share = ((s.end - s.start) / (span[1] - span[0])) * 100;
-		// About one pixel at least: a single lost poll in a long window must be seen.
-		return `${Math.max(share, 0.1).toFixed(3)}%`;
-	}
 </script>
 
 <section class="ping" aria-label="Ping" data-testid="ping">
@@ -68,12 +56,8 @@ Example: `<StripBoard {strips} {span} lossAxis>Every poll answered.</StripBoard>
 	{#each strips as s (s.key)}
 		<TimeTrack track="ping" name={s.name} whole={s.whole} {span} {lossAxis} words={s.says}>
 			{#each s.stretches as part (part.start)}
-				<PingRect
-					state={part.state}
-					x={placeOf(part.start, span) ?? '0'}
-					width={width(part)}
-					patterns={id}
-				/>
+				{const at = $derived(stretchOf([part.start, part.end], span))}
+				{#if at}<PingRect state={part.state} x={at.x} width={at.width} patterns={id} />{/if}
 			{/each}
 		</TimeTrack>
 	{/each}

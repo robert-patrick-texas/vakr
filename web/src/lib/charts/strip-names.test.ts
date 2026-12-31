@@ -30,6 +30,13 @@ describe('the names beside the strips of a group (E.79)', () => {
 		expect(cut('a-very-long-name')).toEqual(['…ong-name']);
 	});
 
+	it('tells apart the devices of two sites that have the same number', () => {
+		const sites = ['hou-rtr-01', 'hou-rtr-02', 'dal-rtr-01', 'dal-rtr-02'];
+		expect(stripNames(sites, 7, letters)).toEqual(['hou-…01', 'hou-…02', 'dal-…01', 'dal-…02']);
+		const long = ['houston-edge-1a', 'dallas-edge-1a', 'austin-core-2a', 'austin-core-1a'];
+		expect(new Set(stripNames(long, 7, letters)).size).toBe(4);
+	});
+
 	it('tells apart a name that another one begins with', () => {
 		expect(cut('mesa-switch', 'mesa-switch-2')).toEqual(['…switch', '…switch-2']);
 	});

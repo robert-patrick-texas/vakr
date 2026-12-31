@@ -22,7 +22,7 @@ Example: `<PageBody view={answer} stored {range} onRange={set}>{@render …}</Pa
 	import type { GraphRange } from '#lib/state/range.ts';
 	import { setFrame } from './page-frame.ts';
 	import { setSameScale } from './same-scale.svelte.ts';
-	import { pageWindow, sliderStops } from './window.ts';
+	import { pageWindow, rangeName, sliderStops } from './window.ts';
 
 	interface Props {
 		view: DashboardView;
@@ -50,7 +50,7 @@ Example: `<PageBody view={answer} stored {range} onRange={set}>{@render …}</Pa
 	const loss = $derived(kinds.some((k) => WITH_LOSS.has(k)));
 	const scale = setSameScale(
 		() => view.widgets.flatMap((w, n) => (w.kind === 'group_delay' ? [n] : [])),
-		() => range.preset ?? `${window.start} ${window.end}`
+		() => rangeName({ window, preset: range.preset })
 	);
 	setPageCursor();
 	setPlotRoom(() => (loss ? LOSS_AXIS : PLOT_RIGHT));

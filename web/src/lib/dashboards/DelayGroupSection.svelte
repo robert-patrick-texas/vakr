@@ -20,14 +20,15 @@ Example: `<DelayGroupSection {view} number={0} />`
 	import { keepEach } from '#lib/query/keep.ts';
 	import { perRequest, pingsQuery } from '#lib/query/reads-sections.ts';
 	import { groupsOf } from '#lib/query/recent-graphs.svelte.ts';
-	import { completenessNotes, pageState } from '#lib/state/page-state.ts';
+	import { pageState } from '#lib/state/page-state.ts';
 	import CollectorSwitch from './CollectorSwitch.svelte';
+	import { deviceNotes } from './device-notes.ts';
 	import { frameOf } from './page-frame.ts';
 	import { sameScale } from './same-scale.svelte.ts';
 	import { SectionChoice } from './section-choice.svelte.ts';
 	import SectionPager from './SectionPager.svelte';
 	import { beside } from './section-tools.svelte.ts';
-	import { GRAPH_HEIGHT, inWindow, POINTS } from './window.ts';
+	import { GRAPH_HEIGHT, inWindow, POINTS, rangeName } from './window.ts';
 
 	interface Props {
 		view: SectionView;
@@ -56,37 +57,48 @@ Example: `<DelayGroupSection {view} number={0} />`
 		)
 	}));
 	const keep = keepEach<LatencyView>((one) => one.device_id);
-	/** A device keeps its own last answer until the new one is there. */
-	const views = $derived(
-		keep(
-			'',
-			ids,
-			read.flatMap((q) => q.data ?? []),
-			read.some((q) => q.isPending || q.isError)
-		)
+	const fresh = $derived(read.flatMap((q) => q.data ?? []));
+	const waiting = $derived(read.some((q) => q.isPending));
+	const failed = $derived(read.find((q) => q.error)?.error ?? null);
+	const range = $derived(rangeName(page()));
+	/** A device keeps its own last answer about this range until the new one is there. */
+	const views = $derived(keep(range, ids, fresh, waiting || failed !== null));
+	/** The range and the devices of which every request has ended once. */
+	let ended = '';
+	/** Until then a device without an answer is on its way. After that it could not be read, and hides no other. */
+	const loading = $derived.by(() => {
+		const asked = `${range} ${ids.join()}`;
+		if (!waiting) ended = asked;
+		return ended !== asked;
+	});
+	const unread = $derived(
+		loading ? [] : devices.filter((d) => !views.some((v) => v.device_id === d.device_id))
 	);
+	const complete = $derived(views.length === ids.length || (!waiting && failed === null));
+	const old = $derived(views.some((v) => !fresh.includes(v)));
 	const shown = $derived(
 		pageState(
 			{
-				data: read.every((q) => q.data) || views.length === ids.length ? views : undefined,
-				error: read.find((q) => q.error)?.error ?? null,
-				isPending: read.some((q) => q.isPending),
-				dataUpdatedAt: read[0]?.dataUpdatedAt ?? 0
+				data: complete || (views.length > 0 && !loading) ? views : undefined,
+				// Of a device that was never read a note says so: nothing old stands in its place.
+				error: !waiting && (old || views.length === 0) ? failed : null,
+				isPending: waiting,
+				dataUpdatedAt: Math.min(...views.map((v) => Date.parse(v.generated_at)))
 			},
 			{
 				isEmpty: (all) => all.length === 0,
-				partial: (all) => all.flatMap((one) => completenessNotes(one, 'graph'))
+				partial: (all) => deviceNotes(all, unread.map((d) => d.name)) // prettier-ignore
 			}
 		)
 	);
 	const collector = $derived(choice.who[0]);
 	const answer = $derived(views[0] ? inWindow(views[0], page()) : null);
-	/** Those whose telemetry could be read: of the others nothing is known, and a note says why. */
+	/** Those that could be read: of the others nothing is known, and a note says why. */
 	const members = $derived(
 		devices.flatMap(({ device_id: id, name: whole }) => {
 			const one = views.find((v) => v.device_id === id);
 			const position = one?.positions.find((p) => p.collector_id === collector);
-			if (one && !one.available) return [];
+			if (!one?.available) return [];
 			return [{ id, whole, name: plotName(whole, NAME), position }];
 		})
 	);
@@ -103,7 +115,7 @@ Example: `<DelayGroupSection {view} number={0} />`
 {/snippet}
 
 {#if devices.length === 0}
-	<p class="muted">No device to draw.</p>
+	<p class="muted">{total > 0 ? 'No device in this part.' : 'No device to draw.'}</p>
 {:else}
 	{#if total > devices.length}
 		<p class="muted rest" data-testid="left-out">
@@ -123,11 +135,18 @@ Example: `<DelayGroupSection {view} number={0} />`
 					height={GRAPH_HEIGHT[view.height]}
 				/>
 			{/if}
-			<GroupStrips {group} {silent} window={answer.window} zone={page().zone} />
+			<GroupStrips
+				{group}
+				{silent}
+				unread={members.length < devices.length}
+				window={answer.window}
+				zone={page().zone}
+			/>
 		{/if}
 	</PageStatus>
-	<SectionPager {choice} shown={devices.length} {total} first={MOST} noun="devices" />
 {/if}
+<!-- Outside: a group that got smaller has no device in this part, and the way back must stay. -->
+<SectionPager {choice} shown={devices.length} {total} first={MOST} noun="devices" />
 
 <style>
 	.rest {

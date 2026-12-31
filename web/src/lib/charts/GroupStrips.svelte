@@ -23,11 +23,13 @@ Example: `<GroupStrips {group} {silent} window={view.window} zone="UTC" />`
 		group: GroupDelay;
 		/** The devices without any reading in the window. */
 		silent: Pick<Member, 'id' | 'whole'>[];
+		/** Some devices have no strip and no words here, because they could not be read. */
+		unread?: boolean;
 		window: WindowView;
 		zone: string;
 	}
 
-	const { group, silent, window, zone }: Props = $props();
+	const { group, silent, unread = false, window, zone }: Props = $props();
 	/** The room of a name at the left of its strip, in the letters that `stripNames` measures. */
 	const NAME = 52;
 	const room = plotRoom();
@@ -60,7 +62,7 @@ Example: `<GroupStrips {group} {silent} window={view.window} zone="UTC" />`
 		{#each said as s (s.key)}
 			<span><DeviceName id={s.key} name={s.whole} />: {s.line}</span>
 		{:else}
-			Every poll answered.
+			{unread ? 'The others answered every poll.' : 'Every poll answered.'}
 		{/each}
 	</StripBoard>
 </div>

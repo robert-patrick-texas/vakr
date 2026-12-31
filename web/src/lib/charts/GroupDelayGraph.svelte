@@ -14,8 +14,7 @@ Example: `<GroupDelayGraph {group} rtt={view.rtt_unit} window={view.window} now=
 	import type { Unit, WindowView } from '#lib/api/types.ts';
 	import { formatInstant, knownZone } from '#lib/format/time.ts';
 	import { measured } from '#lib/plots/letters.ts';
-	import { delayAt, groupOptions, newestDelay, type GroupDelay } from './group-delay.ts';
-	import { nearestSample } from './page-graph.ts';
+	import { delayAt, groupOptions, newestDelay, ownSample, type GroupDelay } from './group-delay.ts';
 	import { readPalette } from './palette.ts';
 	import { timeSpan } from './plot-area.ts';
 	import { plotRoom } from './plot-room.ts';
@@ -48,8 +47,15 @@ Example: `<GroupDelayGraph {group} rtt={view.rtt_unit} window={view.window} now=
 			right: room()
 		})
 	);
-	/** Room of the longest name: the key is written larger than a plot, whose letters are measured. */
-	const longest = $derived(Math.max(0, ...group.lines.map((l) => measured(l.name))) * LARGER);
+	/**
+	 * The room that the longest of some texts takes in the key, which is written larger than a plot.
+	 *
+	 * @param texts - The texts.
+	 * @returns Such as `81.6px`.
+	 */
+	const roomFor = (texts: string[]) =>
+		`${Math.max(0, ...texts.map((text) => measured(text))) * LARGER}px`;
+	const newest = $derived(group.lines.map((l) => newestDelay(l, words)));
 	const data = $derived([group.xs, ...group.lines.map((l) => l.delay)] as uPlot.AlignedData);
 
 	/**
@@ -60,7 +66,7 @@ Example: `<GroupDelayGraph {group} rtt={view.rtt_unit} window={view.window} now=
 	 */
 	const readout = (at: number) =>
 		group.lines
-			.map((l, k) => `${l.whole} ${delayAt(l, nearestSample({ data }, k + 1, at), rtt.display)}`)
+			.map((l, k) => `${l.whole} ${delayAt(l, ownSample({ data }, k + 1, at), rtt.display)}`)
 			.join(', ');
 
 	/**
@@ -75,7 +81,12 @@ Example: `<GroupDelayGraph {group} rtt={view.rtt_unit} window={view.window} now=
 	}
 </script>
 
-<section class="graph" data-graph="group-delay" style:--name="{longest}px">
+<section
+	class="graph"
+	data-graph="group-delay"
+	style:--name={roomFor(group.lines.map((l) => l.name))}
+	style:--newest={roomFor(newest)}
+>
 	<h3>Delay, {rtt.display}</h3>
 	<UPlotCanvas
 		{options}
@@ -84,7 +95,7 @@ Example: `<GroupDelayGraph {group} rtt={view.rtt_unit} window={view.window} now=
 		name="{name}, delay"
 		heading="Delay, {rtt.display}"
 		{readout}
-		newest={group.lines.map((l) => `${l.whole} ${newestDelay(l, words)}`).join(', ')}
+		newest={group.lines.map((l, k) => `${l.whole} ${newest[k]}`).join(', ')}
 		{time}
 	/>
 </section>
@@ -101,10 +112,14 @@ Example: `<GroupDelayGraph {group} rtt={view.rtt_unit} window={view.window} now=
 		line-height: 1.5rem;
 	}
 	/* Each name keeps its place whatever stands after it, so the graph under the key never moves. A column has
-	   the room of the longest name, of the sample before it, and of "no answer since 13:20" after it. */
+	   the room of the longest name, of the sample before it, and of the words after it: "no answer since 13:20", or
+	   the longest newest words, which in a past window have two dates. */
 	.graph :global(.u-legend tbody) {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--name) + 13rem)), 1fr));
+		grid-template-columns: repeat(
+			auto-fill,
+			minmax(min(100%, calc(var(--name) + max(13rem, var(--newest) + 3rem))), 1fr)
+		);
 		text-align: left;
 	}
 	.graph :global(.u-legend .u-series) {

@@ -1,80 +1,15 @@
 /**
  * The section "Delay of a group" of a custom page: a line and a ping strip for each device, the parts of
  * a large selection, the names in the key, and Same scale (UI-004, UI-010, UI-011, ICMP-009, MPOS-008,
- * WEB-T08, WEB-T09; Appendix E.79).
+ * WEB-T08, WEB-T09; Appendix E.79). `group-delay-missing.spec.ts` has what is missing.
  *
  * @packageDocumentation
  */
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
+import { inkOf, keyOf, named, REACHABILITY, spread, type Pings } from './group-support.ts';
 import { makePage, section, sectionOf, watchGraphs, type Body } from './pages-support.ts';
 import { realName, realNames } from './real-names.ts';
 import { expect, rewrite, settled, test } from './support.ts';
-
-/** What the tests change in the answer about several devices. */
-interface Pings {
-	devices: {
-		device: string;
-		positions: { position: string; median: { points: { value: number | null }[] } }[];
-	}[];
-}
-
-/**
- * Choose devices by their names.
- *
- * @param texts - Names or patterns.
- * @returns The terms of a selection.
- */
-const named = (...texts: string[]) => ({
-	devices: texts.map((text) => ({ by: 'pattern', text, without: false }))
-});
-
-/**
- * Give each device a delay of its own: in the seed nearly all have the same.
- *
- * @param page - The page, before it asks.
- * @param factors - How many times slower a device is than the seed has it, by its name.
- */
-async function spread(page: Page, factors: Record<string, number>): Promise<void> {
-	await rewrite(page, /\/devices\/history\/reachability$/, (json: Pings) => {
-		for (const { device, positions } of json.devices)
-			for (const p of positions.flatMap((one) => one.median.points))
-				if (p.value !== null) p.value *= factors[device] ?? 1;
-	});
-}
-
-/**
- * The names in the key of a section, with the words after each.
- *
- * @param page - The page.
- * @param title - The section's title.
- * @returns The entries.
- */
-const keyOf = (page: Page, title: string) =>
-	sectionOf(page, title).locator('.u-legend .u-series:not(.u-quiet)');
-
-/**
- * Count the pixels of a graph that have the pure colour of a line.
- *
- * @param page - The page.
- * @param place - The line's place in the key, from 0.
- * @returns How many there are.
- */
-async function inkOf(page: Page, place: number): Promise<number> {
-	const graph = page.locator('[data-graph="group-delay"] .canvas').first();
-	return graph.evaluate((host, k) => {
-		const canvas = host.querySelector('canvas');
-		const ctx = canvas?.getContext('2d');
-		const stroke = host.querySelectorAll('.sample-line')[k]?.getAttribute('stroke') ?? '';
-		if (!canvas || !ctx) return -1;
-		const wanted = [1, 3, 5].map((at) => parseInt(stroke.slice(at, at + 2), 16));
-		const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
-		let found = 0;
-		for (let i = 0; i < data.length; i += 4)
-			if (wanted.every((v, c) => Math.abs(v - (data[i + c] ?? 0)) < 3)) found += 1;
-		return found;
-	}, place);
-}
 
 const GROUP = ['hou-rtr-01', 'hou-rtr-02', 'hou-core-01', 'hou-acc-29'];
 
@@ -85,7 +20,6 @@ test('MPOS-008, ICMP-009, invariant 2: a line and a strip for each device, on on
 	const made = await makePage(page, campus.url, [
 		section('group_delay', 'Houston', named(...GROUP))
 	]);
-	const seen = watchGraphs(page);
 	await page.goto(`${campus.url}/dashboards/${made.id}?range=1h`);
 	const one = sectionOf(page, 'Houston');
 	await expect(one.locator('canvas')).toBeVisible();
@@ -118,12 +52,38 @@ test('MPOS-008, ICMP-009, invariant 2: a line and a strip for each device, on on
 	await expect(key.filter({ hasText: 'hou-acc-29' })).toHaveText(/no answer$/);
 	await expect(key.filter({ hasText: 'hou-rtr-01' })).toHaveText(/\d ms$/);
 	await page.mouse.move(0, 0);
-	// Each collector is drawn apart, and the answer has both.
+});
+
+test('MPOS-008: one collector is drawn at a time, and another one costs no request', async ({
+	page,
+	campus
+}) => {
+	await rewrite(page, REACHABILITY, (json: Pings) => {
+		for (const p of json.devices.flatMap((d) => d.positions))
+			if (p.position === 'west') p.median.points.forEach((x) => x.value && (x.value *= 10));
+	});
+	const made = await makePage(page, campus.url, [
+		section('group_delay', 'Houston', named(...GROUP))
+	]);
+	const seen = watchGraphs(page);
+	await page.goto(`${campus.url}/dashboards/${made.id}?range=1h`);
+	const one = sectionOf(page, 'Houston');
+	const key = keyOf(page, 'Houston');
+	await expect(key).toHaveCount(4);
 	const asked = seen.asked.length;
 	expect(asked).toBe(1);
+	const delay = async () =>
+		parseFloat(
+			(await key.filter({ hasText: 'hou-rtr-01' }).innerText()).split('hou-rtr-01')[1] ?? ''
+		);
+	const east = await delay();
+	expect(east).toBeGreaterThan(0);
 	const west = one.getByRole('button', { name: 'West' });
 	await west.click();
 	await expect(west).toHaveAttribute('aria-pressed', 'true');
+	await expect.poll(delay).toBeGreaterThan(east * 5);
+	await one.getByRole('button', { name: 'East' }).click();
+	await expect.poll(delay).toBe(east);
 	await expect(one.getByRole('button', { name: 'Both' })).toHaveCount(0);
 	await expect(key).toHaveCount(4);
 	expect(seen.asked).toHaveLength(asked);
@@ -232,27 +192,6 @@ test('E.60 #10, DASH-001: over more than 7 days each device is read alone, at mo
 	expect(seen.asked).toHaveLength(6);
 	expect(seen.most).toBeLessThanOrEqual(4);
 	await expect(sectionOf(page, 'Long').locator('[data-track="ping"]')).toHaveCount(6);
-});
-
-test('UI-014, invariant 2: telemetry that cannot be read is never a device without an answer', async ({
-	page,
-	campus
-}) => {
-	await rewrite(
-		page,
-		/\/devices\/history\/reachability$/,
-		(json: { devices: { available: boolean; reason: string; positions: unknown[] }[] }) => {
-			for (const one of json.devices)
-				Object.assign(one, { available: false, reason: 'the database is locked', positions: [] });
-		}
-	);
-	const made = await makePage(page, campus.url, [
-		section('group_delay', 'Houston', named('hou-rtr-*'))
-	]);
-	await page.goto(`${campus.url}/dashboards/${made.id}?range=1h`);
-	const one = sectionOf(page, 'Houston');
-	await expect(one.locator('[data-state="partial"]')).toContainText('the database is locked');
-	await expect(one).not.toContainText(/not measured|no answer/i);
 });
 
 test('UI-011, E.62 #14, E.79: names of real length are told apart in the key and beside the strips', async ({

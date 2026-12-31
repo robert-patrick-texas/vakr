@@ -19,7 +19,7 @@
  * @packageDocumentation
  */
 import { getContext, setContext, untrack } from 'svelte';
-import { SvelteMap } from 'svelte/reactivity';
+import { SvelteSet } from 'svelte/reactivity';
 import { RangePick } from './range-pick.svelte.ts';
 
 const KEY = Symbol('vakr.page-cursor');
@@ -36,8 +36,8 @@ export class PageCursor {
 	readonly pick = new RangePick();
 	#pointed = $state<number | null>(null);
 	#pinned = $state<number | null>(null);
-	/** By the graph and not by its name: two sections may have graphs of one name. */
-	#tellers = new SvelteMap<symbol, Told>();
+	/** Each graph, and not each name: two sections may have graphs of one name. */
+	#tellers = new SvelteSet<Told>();
 
 	/**
 	 * The moment marked now: the pointer's, else the slider's.
@@ -84,9 +84,9 @@ export class PageCursor {
 	 * @returns A function that takes the graph away again.
 	 */
 	tell = (name: string, teller: Teller, where: () => Element | null = () => null): (() => void) => {
-		const graph = Symbol(name);
-		untrack(() => this.#tellers.set(graph, { name, teller, where }));
-		return () => untrack(() => this.#tellers.delete(graph));
+		const told = { name, teller, where };
+		untrack(() => this.#tellers.add(told));
+		return () => untrack(() => this.#tellers.delete(told));
 	};
 
 	/**
@@ -97,7 +97,7 @@ export class PageCursor {
 	 * @returns Such as `Traffic: Inbound (east) 131 Mbit/s. Errors: none`.
 	 */
 	words(at: number | null): string {
-		const said = inTurn([...this.#tellers.values()])
+		const said = inTurn([...this.#tellers])
 			.slice(0, SAID)
 			.map(({ name, teller }) => `${name}: ${teller(at)}`);
 		const more = this.#tellers.size - said.length;

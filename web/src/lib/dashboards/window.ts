@@ -114,6 +114,17 @@ export interface PageTime {
 }
 
 /**
+ * Name the range that a page shows, to tell an answer about it from one about another range. A preset keeps
+ * its name while its window moves on.
+ *
+ * @param page - The page's window and preset.
+ * @returns Such as `24h`; both ends of a custom range.
+ */
+export function rangeName(page: PageTime): string {
+	return page.preset ?? `${page.window.start} ${page.window.end}`;
+}
+
+/**
  * Put an answer on the page's own window.
  *
  * The routes for several subjects start their window on a step of their grid, a little before the

@@ -21,9 +21,9 @@ import { pointedLine } from './key-point.ts';
 import { sampleHook } from './key-samples.ts';
 import { delayTimes, hasReading, latencyData } from './latency.ts';
 import { newestText } from './newest.ts';
-import { atNewest, pageGraph } from './page-graph.ts';
+import { atNewest, nearestSample, OWN_LINE, pageGraph } from './page-graph.ts';
 import { BAND_COLOURS, themeColor, type Palette } from './palette.ts';
-import { clock, pingStretches, type Stretch } from './ping.ts';
+import { clock, PING_WORDS, pingStretches, type Stretch } from './ping.ts';
 import { PLOT_LEFT } from './plot-area.ts';
 import { formatValue } from './series.ts';
 import { timeAxis, zonedDate, type ChartOptions } from './uplot-options.ts';
@@ -63,7 +63,6 @@ export interface GroupDelay {
 	highest: number;
 }
 
-const PERCENT: Unit = { base: '%', display: '%', divisor: 1 };
 /** Width of a line, in CSS pixels. */
 const WIDTH = 2;
 /** The dash of the second four lines. */
@@ -139,7 +138,22 @@ export function delayAt(line: GroupLine, i: number, unit: string): string {
 	const [delay, loss] = [line.delay[i], line.loss[i]];
 	if (delay == null) return (loss ?? 0) >= 100 ? 'no answer' : 'not measured';
 	const text = formatValue(delay, unit).trim();
-	return loss ? `${text}, loss ${formatValue(loss, PERCENT.display)}` : text;
+	return loss ? `${text}, loss ${formatValue(loss, '%')}` : text;
+}
+
+/**
+ * Find a device's own sample nearest to a point of the time axis that the group shares.
+ *
+ * Between two polls of a device that is polled less often stand many of the others. It may be any number of
+ * them away, because `closeGaps` has marked the times at which a device was not measured.
+ *
+ * @param u - The chart, or its data.
+ * @param series - The device's index in the chart.
+ * @param at - Index on the time axis.
+ * @returns The index of its sample.
+ */
+export function ownSample(u: Pick<uPlot, 'data'>, series: number, at: number): number {
+	return nearestSample(u, series, at, u.data[0].length);
 }
 
 /** What the words of a group need to know. */
@@ -154,18 +168,22 @@ export interface GroupWords {
 
 /**
  * Say what a device gave last: that it gives no answer, else its newest delay, with the time of an old one.
+ * Without any delay in the window its last state speaks: one that is not measured is not one that gives no
+ * answer (invariant 2).
  *
  * @param line - Its line.
  * @param words - The unit, the time of the answer and the zone.
- * @returns Such as `1.22 ms`, `1.22 ms at 17:14`, or `no answer since 13:50`.
+ * @returns Such as `1.22 ms`, `1.22 ms at 17:14`, `no answer since 13:50`, or `not measured since 14:05`.
  */
 export function newestDelay(line: GroupLine, words: GroupWords): string {
 	const { rtt, now, zone, live } = words;
 	const last = line.stretches.at(-1);
-	if (last?.state !== 'none') return newestText(line.median, rtt, now, zone) ?? 'no answer';
+	const newest = last?.state === 'none' ? null : newestText(line.median, rtt, now, zone);
+	if (newest !== null || !last) return newest ?? PING_WORDS.unmeasured;
 	const end = Date.parse(now) / 1000;
 	const from = clock(last.start, zone, end);
-	return live ? `no answer since ${from}` : `no answer ${from} to ${clock(last.end, zone, end)}`;
+	const when = live ? `since ${from}` : `${from} to ${clock(last.end, zone, end)}`;
+	return `${PING_WORDS[last.state]} ${when}`;
 }
 
 /** What the options depend on. */
@@ -195,7 +213,7 @@ function groupSeries(input: GroupInput): uPlot.Series[] {
 			label: line.name,
 			...lineStyle(line.place, palette),
 			width: WIDTH,
-			spanGaps: false,
+			...OWN_LINE,
 			value: (u, _v, _s, i) =>
 				atNewest(u) || i === null ? newestDelay(line, input) : delayAt(line, i, rtt.display)
 		}))
@@ -237,7 +255,7 @@ export function groupOptions(input: GroupInput): ChartOptions {
 		tzDate: zonedDate(zone),
 		legend: { show: true, live: true, markers: { width: 0, fill: () => 'none' } },
 		padding: common.padding,
-		cursor: common.cursor,
+		cursor: { ...common.cursor, dataIdx: ownSample },
 		scales: { x: common.x, y: { range: (_u, _min, max) => [0, (top ?? max ?? 0) * 1.1 || 1] } },
 		axes: [
 			timeAxis(palette, zone),

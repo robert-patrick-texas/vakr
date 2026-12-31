@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PositionLatency, Series } from '#lib/api/types.ts';
 import { PageCursor, nearest } from '#lib/state/page-cursor.svelte.ts';
-import { nearestSample } from './page-graph.ts';
+import { loneValues, nearestSample, ownGaps } from './page-graph.ts';
 import { placeOf } from './plot-area.ts';
 import { formatValue, sharedBands } from './series.ts';
 import { delayCells, shadeOf, shadeScale } from './shades.ts';
@@ -62,6 +62,36 @@ describe('E.58 #13: one cursor for a page', () => {
 	it('places a moment in the window, and nowhere outside it', () => {
 		expect(placeOf(25, [0, 100])).toBe('25.000%');
 		expect([placeOf(101, [0, 100]), placeOf(null, [0, 100])]).toEqual([null, null]);
+	});
+});
+
+describe('E.79 #2: a line on a time axis that it shares', () => {
+	// A chart with one series, and ten pixels from each point to the next.
+	const chart = (values: (number | null | undefined)[]) =>
+		({ data: [values.map((_v, i) => i), values], valToPos: (at: number) => at * 10 }) as never;
+	const none = undefined;
+	const gaps = (...values: (number | null | undefined)[]) =>
+		ownGaps(chart(values), 1, 0, values.length - 1);
+
+	it('looks as far as it is told to', () => {
+		const data = [Array(12).fill(0), [5, ...Array(11).fill(undefined)]] as never;
+		expect([nearestSample({ data }, 1, 9), nearestSample({ data }, 1, 9, 12)]).toEqual([9, 0]);
+	});
+
+	it('is cut once through an outage, also at the points of the others', () => {
+		expect(gaps(3, none, null, none, none, null, none, 3)).toEqual([[0, 70]]);
+		expect(gaps(3, null, 3, none, 3, none, null, 3)).toEqual([[0, 20], [40, 70]]); // prettier-ignore
+	});
+
+	it('goes on between two of its own values, and ends with them', () => {
+		expect(gaps(3, none, none, 3)).toEqual([]);
+		expect(gaps(none, null, 3, none, null, none)).toEqual([[0, 20], [20, 50]]); // prettier-ignore
+	});
+
+	it('has a dot for a value between two gaps, which no line reaches', () => {
+		const lone = chart([3, none, 3, null, none, 3, none, null, 3]);
+		expect(loneValues(lone, 1, false)).toEqual([5, 8]);
+		expect(loneValues(lone, 1, true)).toBeNull();
 	});
 });
 

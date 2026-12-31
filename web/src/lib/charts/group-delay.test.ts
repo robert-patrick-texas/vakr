@@ -14,9 +14,11 @@ import {
 	groupOptions,
 	lineStyle,
 	newestDelay,
+	ownSample,
 	type GroupInput,
 	type Member
 } from './group-delay.ts';
+import { loneValues, ownGaps } from './page-graph.ts';
 import type { Palette } from './palette.ts';
 import { epoch } from './series.ts';
 
@@ -37,12 +39,13 @@ const muted = { muted: 'grey', grid: 'grey' } as Palette;
  *
  * @param values - The values; null is a point without one.
  * @param second - The second of each minute at which the device is polled.
+ * @param every - Minutes from one poll to the next.
  * @returns The series.
  */
-function series(values: (number | null)[], second = 0): Series {
-	const points = values.map((value, i) => ({ t: at(i, second), value, flags: [] }));
+function series(values: (number | null)[], second = 0, every = 1): Series {
+	const points = values.map((value, i) => ({ t: at(i * every, second), value, flags: [] }));
 	return { metric: 'm', label: 'm', collector_id: 'e', position: 'east', points, gaps: 0,
-		resolutions: [], markers: [], truncated: false, interval_seconds: 60 } as unknown as Series; // prettier-ignore
+		resolutions: [], markers: [], truncated: false, interval_seconds: 60 * every } as unknown as Series; // prettier-ignore
 }
 
 /**
@@ -51,13 +54,14 @@ function series(values: (number | null)[], second = 0): Series {
  * @param name - Its name.
  * @param polls - Microseconds; `x` for a poll that nobody answered, null for one that is missing.
  * @param second - The second at which it is polled.
+ * @param every - Minutes from one poll to the next.
  * @returns The device of a group.
  */
-function device(name: string, polls: (number | 'x' | null)[], second = 0): Member {
+function device(name: string, polls: (number | 'x' | null)[], second = 0, every = 1): Member {
 	const position = {
 		collector_id: 'e', position: 'east', smoke_mode: 'median_envelope', probes: [],
-		median: series(polls.map((p) => (typeof p === 'number' ? p : null)), second),
-		loss: series(polls.map((p) => (p === 'x' ? 100 : p === null ? null : 0)), second)
+		median: series(polls.map((p) => (typeof p === 'number' ? p : null)), second, every),
+		loss: series(polls.map((p) => (p === 'x' ? 100 : p === null ? null : 0)), second, every)
 	} as unknown as PositionLatency; // prettier-ignore
 	return { id: name, name, whole: `${name}.example.net`, position };
 }
@@ -112,6 +116,24 @@ describe('the delay of a group (E.79)', () => {
 	});
 });
 
+describe('a device that is polled less often than the others (E.79 #2)', () => {
+	it.each([
+		['every poll answered', 12, '1.20 ms', '1.20 ms'],
+		['its polls stop at half the window', 6, '1.20 ms', 'not measured']
+	])('says a device that is polled less often at each moment: %s', (_case, polls, early, late) => {
+		const hour = { ...window, end: at(60) };
+		const others = Array.from({ length: 7 }, (_, k) => device(`a${k}`, Array(60).fill(900), k * 7)); // prettier-ignore
+		const slow = device('slow', Array<number>(polls).fill(1200), 53, 5);
+		const { xs, lines } = groupDelay([...others, slow], MS, hour);
+		const data = [xs, ...lines.map((l) => l.delay)] as uPlot.AlignedData;
+		const last = lines.at(-1);
+		const said = xs.map((_x, i) => last && delayAt(last, ownSample({ data }, 8, i), 'ms'));
+		const half = xs.indexOf(epoch(at(35)));
+		expect(new Set(said.slice(0, xs.indexOf(epoch(at(25)))))).toEqual(new Set([early]));
+		expect(new Set(said.slice(half))).toEqual(new Set([late]));
+	});
+});
+
 describe('the newest words of a device', () => {
 	const newest = (polls: (number | 'x' | null)[], live = true) => {
 		const [line] = groupDelay([device('a', polls)], MS, window).lines;
@@ -121,6 +143,11 @@ describe('the newest words of a device', () => {
 	it('gives a value of now alone, and an old one with its time', () => {
 		expect(newest(TEN)).toBe('1.20 ms');
 		expect(newest([1200, 1200, null, null, null])).toBe('1.20 ms at 10:01');
+	});
+
+	it('says of a device that never had a delay what it is now (invariant 2)', () => {
+		expect(newest(['x', 'x', null, null, null])).toBe('not measured since 10:02');
+		expect(newest(['x', 'x', null, null, null], false)).toBe('not measured 10:02 to 10:10');
 	});
 
 	it('says that a device gives no answer, and never its last delay in place of that', () => {
@@ -140,6 +167,11 @@ describe('the scale of a group', () => {
 	});
 	const range = (made: GroupInput, highest: number | null) =>
 		(groupOptions(made).scales?.['y']?.range as uPlot.Range.Function)(null as never, 0, highest as number, 'y'); // prettier-ignore
+
+	it('draws each line by the points of its own device alone', () => {
+		const line = { gaps: ownGaps, points: { filter: loneValues }, spanGaps: false };
+		expect(groupOptions(input).series[1]).toMatchObject(line);
+	});
 
 	it('begins at 0, and goes by its own lines or by the shared top', () => {
 		expect(range(input, 10)).toEqual([0, 11]);

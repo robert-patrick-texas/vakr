@@ -1,5 +1,5 @@
 /**
- * The names that a plot writes, by the rule of every list (UI-011; Appendix E.62 #14, E.63 #16).
+ * The names that a plot writes, by the rule of every list (UI-011; Appendix E.62 #14, E.63 #15).
  *
  * The domain that the names on the page share is left out. Where the rest has no room, the part that is like
  * other names gives way, and never the letters that tell one device from another. A plot is a drawing, which

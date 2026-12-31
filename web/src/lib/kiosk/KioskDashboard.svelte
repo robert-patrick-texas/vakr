@@ -22,7 +22,7 @@ Example: `<KioskDashboard id={uuid} settings={{ refreshMs: null, window: '15m' }
 	import SectionGrid from '#lib/dashboards/SectionGrid.svelte';
 	import { dashboardViewQuery, viewInterval } from '#lib/query/reads-dashboards.ts';
 	import type { RotationPosition } from '#lib/state/kiosk.ts';
-	import { pageState } from '#lib/state/page-state.ts';
+	import { pageState, viewNotes } from '#lib/state/page-state.ts';
 	import type { BoardSettings } from './boards.ts';
 	import KioskHeader from './KioskHeader.svelte';
 	import KioskNotice from './KioskNotice.svelte';
@@ -48,14 +48,7 @@ Example: `<KioskDashboard id={uuid} settings={{ refreshMs: null, window: '15m' }
 	/** The page is there, and the device of the address is not. */
 	const noDevice = $derived(device !== null && missing?.startsWith('device ') === true);
 	const gone = $derived(missing !== null && !noDevice);
-	const shown = $derived(
-		pageState(query, {
-			partial: (d) =>
-				d.telemetry.value === 'ok'
-					? []
-					: [`Current values unavailable: ${d.telemetry.reason ?? d.telemetry.text}.`]
-		})
-	);
+	const shown = $derived(pageState(query, { partial: viewNotes }));
 </script>
 
 {#if noDevice}

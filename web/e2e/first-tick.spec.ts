@@ -48,7 +48,10 @@ test('E.59 #11: the panel shows from the first tick, and the ticked row stays in
 	await signIn(page, OPERATOR);
 	await page.goto('/interfaces');
 	await settled(page);
-	await expect(page.getByRole('checkbox', { name: /^Select/ })).toHaveCount(0);
+	// An operator tags no interfaces, but graphs them together (E.81): the ticks, and no panel.
+	await page.getByLabel('Select core1 Gi1/0/7', { exact: true }).check();
+	await expect(page.getByTestId('together-status')).toHaveText('1 selected.');
+	await expect(page.getByRole('heading', { name: 'Tag selected interfaces' })).toHaveCount(0);
 });
 
 test('E.59 #11: a clicked box that gets no focus, as in Safari, keeps its row in place too', async ({

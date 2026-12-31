@@ -13,7 +13,7 @@ screen (E.52).
 	import { highPriorityQuery } from '#lib/query/reads.ts';
 	import { RecentGraphs } from '#lib/query/recent-graphs.svelte.ts';
 	import { CursorTrail } from '#lib/state/cursors.svelte.ts';
-	import { pageState } from '#lib/state/page-state.ts';
+	import { pageState, valuesNotes } from '#lib/state/page-state.ts';
 	import { leavesTrail, type TrailRow } from '#lib/state/trail.ts';
 	import InterfaceTable from '#lib/components/InterfaceTable.svelte';
 	import RecentGraph from '#lib/components/RecentGraph.svelte';
@@ -26,10 +26,7 @@ screen (E.52).
 	const shown = $derived(
 		pageState(query, {
 			isEmpty: (d) => d.rows.length === 0,
-			partial: (d) =>
-				d.telemetry.value === 'ok'
-					? []
-					: [`Current values unavailable: ${d.telemetry.reason ?? d.telemetry.text}.`]
+			partial: (d) => valuesNotes(d.telemetry)
 		})
 	);
 </script>

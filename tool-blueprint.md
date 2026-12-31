@@ -6443,7 +6443,7 @@ The limits come from a measurement on 2026-12-24, on the development host while 
 17. **`Permission.EDIT_PAGES`, held by operators and admins:** make, change, copy and delete a page. Viewers and kiosk tokens never hold it. Everyone signed in sees every page (the owner, 2026-12-24: "operators can change pages and all see the pages, none private"). The stored `visibility` stays `private`, which means "not public" (27.4).
 18. **A copy is a new page.** To copy a page, read its definition and `POST` it under another name. To copy a standard page, read `GET /dashboards/templates/{page}`, where `page` is `overview`, `site` (with `site`) or `device`. The answer is the body to `POST`, with a name that is free.
 19. **A template has every section of its page.** So `head`, `graph_numbers`, `hardware`, `discovery` and `site_facts` are kinds too, and the template of a device has a second table for the Ignored interfaces. A test holds each template to the list of its own page. A template of the overview has the devices in trouble by name and the squares of all, because that page has both views.
-20. **Two helpers for the editor.** `GET /dashboards/choices?q=` finds the terms that fit a text, each with its name and the number of devices that it covers. `POST /dashboards/preview` works out a page that is not saved, with the same checks and the same answer as `view`. It stores nothing, so it is not audited.
+20. **Two helpers for the editor.** `GET /dashboards/choices?q=` finds the terms that fit a text, each with its name and the number of devices that it covers. `POST /dashboards/preview` works out a page that is not saved, with the same checks and the same answer as `view`. It stores nothing, so it is not audited, and a viewer may ask for it too (E.81 #5).
 21. **A page that this release cannot read hides no other** (DASH-007). A newer release may have saved it, or the row may be damaged. The list names it with `problem`, the reason, and without a count of sections. Reading it alone, changing it and deleting it fail as before. Releases before this one fail the whole list. They never meet a page of schema 4 all the same: this release ships with metadata migration 0024 (E.60). An older peer refuses the whole copy until it is updated (E.13), and an older release refuses the database.
 
 **Large networks** (#22 to #25; STATE-001, UI-008, DASH-010, invariant 1; amends E.28 #10, E.59 #7 and E.60 #18). The owner's network has several sites with hundreds of devices each, many with dozens, and many small ones. So a few thousand devices must feel quick, beyond the MVP's 100. No answer changes: what follows only saves work that gave the same result.
@@ -7188,3 +7188,22 @@ The owner, 2026-12-31: "how best to show traffic volume combined on one graph, s
 10. **A wall display** has no ticks and no switch: it shows every interface, as one total.
 
 **Not covered.** The members of a port-channel (`ifStackTable`, LACP). A warning for a port together with its own sub-interface: both count the traffic of the sub-interface. A file of a sum: each interface has its own CSV and JSON.
+
+### E.81 Graph together from a list, and saving it as a page
+
+The owner, 2026-12-31: "allowing selecting multiple interfaces to display on one 'interface' style page", and "yes viewers can use Graph together and saving is left to operators and admins". It adds no configuration key, no migration and no API route.
+
+| Setting or bound | Value | Why |
+|---|---|---|
+| Devices in one graph | 1 to 8 | The owner, 2026-12-31; the bound of the section `group_delay` |
+| Interfaces in one sum | 2 to 12 | The owner, 2026-12-31; the bound of the section `combined` |
+| Refresh of the page | 60 s | The usual interval of a custom page (E.31) |
+
+1. **Two ways in, one drawing.** A person ticks rows in the list of devices or of interfaces and presses **Graph together**, or adds the section to a custom page. Both show the same section by the same component, so they never disagree.
+2. **The address holds the choice.** The pages are `/devices/together` and `/interfaces/together`, with `id=<uuid>` once for each record, and the range as on every page. Nothing is saved, so a link or a bookmark opens the same graph. An address with too few or too many says how many a graph takes, and asks the server nothing.
+3. **Everyone who signs in has the ticks.** Before, the ticks of the devices were for those who may set a state, and those of the interfaces for admins. The panels that change the ticked rows keep exactly those rights (E.37, ADR-040, META-013). Whoever has no panel gets the count, **Clear selection** and the names of the ticked rows out of sight beside the button. A kiosk display has no ticks: nobody works on it.
+4. **The button is off outside the bounds,** and the words beside it say how many a graph takes. It cuts no choice short by itself: a person decides which ones to leave out.
+5. **The server works the section out by the preview** (`POST /dashboards/preview`, E.61 #20), which now takes a viewer. It makes the checks of a save, stores nothing, and answers no more than the lists and the pages that a viewer reads already. A route of its own would repeat it. Making, changing and deleting a page still needs an operator (E.61 #17). Each answer has a new ID, for no page is stored; the browser gives them all one ID, so a refresh keeps the section and what the reader chose in it (E.63 #8).
+6. **Save as page** opens the editor of a new page with the section filled in, at `/dashboards/new?with=<kind>&id=<uuid>`, and takes the range along. Nothing is stored before the first Save. A viewer does not see the button, and the editor refuses a viewer.
+7. **Back finds the ticks.** They stay with their entry in the browser's history, so a person who forgot one device goes back and adds it. They are in the browser's tab alone, as the list that a person came from is (E.62 #21). Back inside the list changes no tick: the list stays on the screen, and what was ticked or cleared last holds. The ticks belong to the person who made them, so the next one who signs in in that tab does not get them.
+8. **The lists stay light.** They load the bounds and the address of the pages, and no code of a custom page or of a graph. They send no request more than before.

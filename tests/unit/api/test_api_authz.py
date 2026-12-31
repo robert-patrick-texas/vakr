@@ -125,7 +125,7 @@ LEVELS = {
     ("GET", "/api/v1/dashboards/templates/{page}"): VIEW,
     ("GET", "/api/v1/dashboards/choices"): VIEW,
     ("GET", "/api/v1/dashboards/{dashboard_uuid}/sections/{number}"): VIEW,  # E.61 #13
-    ("POST", "/api/v1/dashboards/preview"): STATE,  # E.61 #20
+    ("POST", "/api/v1/dashboards/preview"): VIEW,  # it stores nothing: E.81
     ("GET", "/api/v1/keywords"): ADMIN,
     ("POST", "/api/v1/keywords"): ADMIN,
     ("PATCH", "/api/v1/keywords/{keyword_uuid}"): ADMIN,

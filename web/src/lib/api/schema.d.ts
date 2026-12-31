@@ -218,7 +218,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * A page that is not saved, with current values (operator)
+         * A page that is not saved, with current values
          * @description Work out a page as ``view`` does, without storing it.
          */
         post: operations["preview_api_v1_dashboards_preview_post"];

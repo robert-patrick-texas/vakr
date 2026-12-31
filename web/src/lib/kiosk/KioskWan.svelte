@@ -13,7 +13,7 @@ Example: `<KioskWan settings={{ refreshMs: null, window: '15m' }} />`
 	import { wanRead, type BoardSettings } from './boards.ts';
 	import { WAN_SORT } from '#lib/state/filters.ts';
 	import { BOARD_TITLES, type RotationPosition } from '#lib/state/kiosk.ts';
-	import { pageState } from '#lib/state/page-state.ts';
+	import { pageState, valuesNotes } from '#lib/state/page-state.ts';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import WanTable from '#lib/components/WanTable.svelte';
 	import KioskHeader from './KioskHeader.svelte';
@@ -32,11 +32,7 @@ Example: `<KioskWan settings={{ refreshMs: null, window: '15m' }} />`
 	const shown = $derived(
 		pageState(query, {
 			isEmpty: (d) => d.rows.length === 0,
-			partial: (d) => [
-				...(d.telemetry.value === 'ok'
-					? []
-					: [`Current values unavailable: ${d.telemetry.reason ?? d.telemetry.text}.`])
-			]
+			partial: (d) => valuesNotes(d.telemetry)
 		})
 	);
 </script>

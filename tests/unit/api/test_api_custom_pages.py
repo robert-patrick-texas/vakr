@@ -112,8 +112,7 @@ def test_sec006_operators_make_change_and_delete_pages_that_everyone_sees() -> N
         assert [r["name"] for r in reader.get(PAGES).json()["rows"]] == ["Night shift"]
     for reader in (vera, wall):
         for refused in (reader.post(PAGES, json={"name": "x"}), reader.delete(own),
-                        reader.patch(own, json={"version": 1, "name": "x"}),
-                        reader.post(f"{PAGES}/preview", json={"name": "x"})):  # fmt: skip
+                        reader.patch(own, json={"version": 1, "name": "x"})):  # fmt: skip
             assert (refused.status_code, refused.json()["code"]) == (403, "forbidden")
     changed = adam.patch(own, json={"version": 1, "description": "by the admin"})
     assert changed.json()["updated_by"] == "adam"
@@ -341,6 +340,37 @@ def test_e61_20_a_preview_makes_the_checks_of_a_save_and_stores_nothing() -> Non
     saved = olivia.post(PAGES, json=body).json()
     again = olivia.get(f"{PAGES}/{saved['id']}/view").json()
     assert again["widgets"] == shown.json()["widgets"]
+
+
+def test_e81_a_viewer_graphs_together_without_a_page() -> None:
+    """E.81, SEC-006: a viewer reads the section of what they ticked, and nothing is stored.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit, fleet = setup()
+    vera = signed_in(kit, "vera")
+    ports = [str(i.id) for i in list(fleet.ports.values())[:2]]
+    devices = [{"by": "device", "id": str(fleet.devices[n].id)}
+               for n in ("oak-rtr-01", "mesa-rtr-01")]  # fmt: skip
+    body = {"name": "together", "widgets": [
+        {"kind": "combined", "title": "Sum", "interfaces": ports},
+        {"kind": "group_delay", "title": "Delay", "devices": devices},
+    ]}  # fmt: skip
+    shown = vera.post(f"{PAGES}/preview", json=body)
+    assert shown.status_code == 200, shown.text
+    total, delay = shown.json()["widgets"]
+    assert [r["ref"]["interface_id"] for r in total["interfaces"]] == ports
+    assert {d["name"] for d in delay["selection"]["devices"]} == {"oak-rtr-01", "mesa-rtr-01"}
+    del vera.headers["X-CSRF-Token"]
+    assert vera.post(f"{PAGES}/preview", json=body).json()["code"] == "csrf_failed"
+    assert (vera.get(PAGES).json()["rows"], audited(kit)) == ([], [])
 
 
 @pytest.mark.parametrize(

@@ -11,11 +11,12 @@
  */
 import type { DeviceCriteriaIn, InterfaceCriteriaIn, WidgetIn } from '#lib/api/types.ts';
 import { KINDS, type Kind } from './kinds.ts';
+import { TOGETHER } from './together.ts';
 
 /** Circuits of one stack (E.61). */
 export const MOST_CIRCUITS = 4;
 /** Interfaces of one sum: the API takes no fewer and no more. */
-export const SUMMED = { least: 2, most: 12 } as const;
+export const SUMMED = TOGETHER.combined;
 
 /**
  * Empty interface criteria.

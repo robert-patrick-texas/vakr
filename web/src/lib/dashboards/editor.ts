@@ -23,6 +23,7 @@
 import type { DashboardCreate, DashboardOut, DashboardPatch, WidgetIn } from '#lib/api/types.ts';
 import { KINDS, kindName } from './kinds.ts';
 import { emptySection, sectionProblem } from './sections.ts';
+import type { Together } from './together.ts';
 
 /** Appendix E.31 and E.61 bounds, as the API enforces them. */
 export const LIMITS = {
@@ -58,6 +59,21 @@ export interface Draft {
  */
 export function newDraft(about: DashboardOut['about'] = 'set'): Draft {
 	return { name: '', description: '', refresh_s: 60, widgets: [], about };
+}
+
+/**
+ * A new page with one section: what a reader ticked in a list (E.81).
+ *
+ * @param kind - The kind of the section.
+ * @param ids - The UUIDs of the devices or the interfaces.
+ * @returns The draft, without a name.
+ */
+export function draftWith(kind: Together, ids: readonly string[]): Draft {
+	const chosen =
+		kind === 'combined'
+			? { interfaces: [...ids] }
+			: { devices: ids.map((id) => ({ by: 'device', id, without: false })) };
+	return { ...newDraft(), widgets: [{ ...emptySection(kind), ...chosen } as WidgetIn] };
 }
 
 /**

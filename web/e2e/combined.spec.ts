@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import type { Page } from '@playwright/test';
-import { combinedPage, knownTraffic } from './combined-support.ts';
+import { combinedPage, holding, knownTraffic } from './combined-support.ts';
 import { makePage, section, sectionOf, watchGraphs } from './pages-support.ts';
 import { expect, rewrite, settled, test } from './support.ts';
 
@@ -137,11 +137,7 @@ test('UI-015, RATE-004, E.80 #4, #5: another range takes the old numbers and wor
 	campus
 }) => {
 	const made = await combinedPage(page, campus, { look: 'traffic' });
-	let held = false;
-	await page.route(/\/history\/(volume|status|traffic)/, async (route) => {
-		while (held) await new Promise((done) => setTimeout(done, 50));
-		await route.continue().catch(() => undefined);
-	});
+	const hold = await holding(page, /\/history\/(volume|status|traffic)/);
 	await page.goto(`${campus.url}/dashboards/${made.id}?range=1h`);
 	const volume = page.getByTestId('volume');
 	const port = page.locator('[data-port-state]').first();
@@ -149,31 +145,72 @@ test('UI-015, RATE-004, E.80 #4, #5: another range takes the old numbers and wor
 	await port.scrollIntoViewIfNeeded();
 	await expect(port).not.toContainText('loading');
 	await settled(page);
-	held = true;
+	hold.on = true;
 	await page.getByRole('button', { name: '24h', exact: true }).click();
-	await expect(volume.locator('caption')).toHaveText('Volume in 24h');
+	await expect(volume.locator('caption')).toHaveText('Volume in 24h, loading…');
 	await expect(volume.locator('tfoot td.num').first()).toHaveText('—');
-	await expect(page.getByText('Loading volume…')).toBeVisible();
 	await expect(volume.getByRole('checkbox')).toHaveCount(4);
 	await expect(port).toContainText('loading');
 	await expect(figure(page, 'In')).toContainText('loading');
-	held = false;
+	hold.on = false;
 	await expect(volume.locator('tfoot td.num').first()).toHaveText(/[KMGT]B$/);
 	await expect(port).not.toContainText('loading');
+});
+
+test('UI-004, E.80 #1: the graphs keep their room while another range loads, in each drawing', async ({
+	page,
+	campus
+}) => {
+	await knownTraffic(page, campus, { down: null, oneWay: 1 });
+	const hold = await holding(page, /\/history\/(traffic|errors|volume)/);
+	const volume = page.getByTestId('volume');
+	const top = async () => (await volume.boundingBox())?.y ?? NaN;
+	const graphs = page.locator('[data-graph] canvas');
+	const keepsRoom = async (many: number, range: string) => {
+		await expect(graphs).toHaveCount(many);
+		await settled(page);
+		const before = await top();
+		hold.on = true;
+		await page.getByRole('button', { name: range, exact: true }).click();
+		await expect(page.getByText(/^Loading (traffic|errors)…$/)).toBeVisible();
+		await expect(volume.locator('caption')).toContainText('loading…');
+		// The room is in whole pixels.
+		expect(Math.abs((await top()) - before)).toBeLessThan(1);
+		hold.on = false;
+		await expect(graphs).toHaveCount(many);
+	};
+	const traffic = await combinedPage(page, campus, { look: 'traffic' });
+	await page.goto(`${campus.url}/dashboards/${traffic.id}?range=1h`);
+	await keepsRoom(1, '6h');
+	await page.getByRole('button', { name: 'Stacked' }).click();
+	await keepsRoom(2, '24h');
+	await page.getByRole('button', { name: 'Each alone' }).click();
+	await keepsRoom(4, '7d');
+	// A line above the graphs goes with the old range, and leaves its room.
+	const errors = await combinedPage(page, campus, { look: 'errors' });
+	await page.goto(`${campus.url}/dashboards/${errors.id}?range=1h`);
+	await expect(page.getByText(/^No count of drops in one direction/)).toBeVisible();
+	await keepsRoom(2, '6h');
 });
 
 test('RATE-004, E.80 #8: a circuit with traffic and no count of packets is missing from the packets alone', async ({
 	page,
 	campus
 }) => {
-	await knownTraffic(page, campus, { down: null, uncounted: 2 });
+	await knownTraffic(page, campus, { down: null, uncounted: 2, oneWay: 1 });
 	const made = await combinedPage(page, campus);
 	await page.goto(`${campus.url}/dashboards/${made.id}?range=1h`);
 	await expect(
 		page.getByText('No count of packets, so not in their sum: ACME ACME-1001.')
 	).toBeVisible();
+	// Drops have two counters, and a device may have one of them (E.57 #3).
+	await expect(
+		page.getByText('No count of drops in one direction, so not in that sum: Globex GLX-7002.')
+	).toBeVisible();
+	await expect(page.getByText(/^No count of drops, /)).toHaveCount(0);
 	await expect(page.getByText(/^Not measured in this window/)).toHaveCount(0);
 	await expect(figure(page, 'In')).toContainText('1.00 Gbit/s');
+	await expect(figure(page, 'Drops in / out')).toContainText('/ 20.0 drop/s');
 	await expect(figure(page, 'Packets in / out')).toContainText('(3 of 4)');
 });
 

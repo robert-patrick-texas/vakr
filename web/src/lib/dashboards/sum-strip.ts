@@ -120,10 +120,10 @@ export function packetFigures(packets: Summed, zone: string): Figure[] {
 
 /** What each graph counts, by the end of its metrics, and the words for an interface that it alone lacks. */
 const COUNTS = [
-	['_bps', 'No traffic was measured, so not in its sum'],
-	['_pps', 'No count of packets, so not in their sum'],
-	['_errors', 'No count of errors, so not in their sum'],
-	['_discards', 'No count of drops, so not in their sum']
+	['_bps', 'traffic', 'No traffic was measured, so not in its sum'],
+	['_pps', 'packets', 'No count of packets, so not in their sum'],
+	['_errors', 'errors', 'No count of errors, so not in their sum'],
+	['_discards', 'drops', 'No count of drops, so not in their sum']
 ] as const;
 
 /** What the lines above the graphs say of the interfaces without a reading. */
@@ -136,7 +136,8 @@ export interface Lacking {
 
 /**
  * Tell an interface that no graph has from one that a graph has not: a port with traffic and no count of
- * packets is in the sum of the traffic.
+ * packets is in the sum of the traffic. Each direction has a counter of its own, and a device may lack one of
+ * the two (E.57 #3): the port is then in the sum of the other direction.
  *
  * @param series - The sums that are drawn.
  * @returns The lines. A graph that has nobody says so itself.
@@ -144,10 +145,17 @@ export interface Lacking {
 export function lackingIn(series: readonly SummedSeries[]): Lacking {
 	const [first, ...rest] = series.map((s) => s.sum.never);
 	const never = (first ?? []).filter((id) => rest.every((other) => other.includes(id)));
-	const apart = COUNTS.flatMap(([end, words]) => {
+	const apart = COUNTS.flatMap(([end, what, words]) => {
 		const some = series.filter((s) => s.metric.endsWith(end) && s.sum.never.length < s.sum.of);
 		const lacks = new Set(some.flatMap((s) => s.sum.never).filter((id) => !never.includes(id)));
-		return lacks.size > 0 ? [{ words, ids: [...lacks] }] : [];
+		const inAll = (id: string) => some.every((s) => s.sum.never.includes(id));
+		return [
+			{ words, ids: [...lacks].filter(inAll) },
+			{
+				words: `No count of ${what} in one direction, so not in that sum`,
+				ids: [...lacks].filter((id) => !inAll(id))
+			}
+		].filter(({ ids }) => ids.length > 0);
 	});
 	// The drops have a line of their own only: no count of them is no outage. What has a line of its own is no
 	// longer asked for (`of`), so a sum that lacks all of the others still reads as one of nobody.

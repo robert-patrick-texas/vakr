@@ -48,6 +48,8 @@ export interface Known {
 	down: number | null;
 	/** The place of the circuit whose packets nobody counts. */
 	uncounted?: number;
+	/** The place of the circuit whose device counts no drops inbound, and does outbound. */
+	oneWay?: number;
 	/** When each graph was made, for a test of its age; else the server's own time. */
 	made?: string;
 }
@@ -72,7 +74,8 @@ export async function knownTraffic(page: Page, campus: Server, known: Known): Pr
 		for (const s of graph.series) {
 			// A collector that reads no traffic goes on reading none.
 			if (s.points.every((p) => p.value === null)) continue;
-			const value = never ? null : (VALUES[s.metric] ?? 0) * (n + 1);
+			const none = never || (n === known.oneWay && s.metric === 'in_discards');
+			const value = none ? null : (VALUES[s.metric] ?? 0) * (n + 1);
 			const away = (t: string) => n === known.down && Date.parse(t) >= Date.parse(from);
 			s.points = s.points.map((p) => {
 				const now = away(p.t) ? null : value;
@@ -87,6 +90,22 @@ export async function knownTraffic(page: Page, campus: Server, known: Known): Pr
 	await rewrite(page, /\/interfaces\/history\/(traffic|packets|errors)$/, (json: { graphs: Graph[] }) =>
 		json.graphs.forEach(change)
 	); // prettier-ignore
+}
+
+/**
+ * Hold answers back while a test looks at a page that waits for them.
+ *
+ * @param page - The page, before it asks.
+ * @param path - Which requests.
+ * @returns Set `on` to hold them; false lets them go on.
+ */
+export async function holding(page: Page, path: RegExp): Promise<{ on: boolean }> {
+	const hold = { on: false };
+	await page.route(path, async (route) => {
+		while (hold.on) await new Promise((done) => setTimeout(done, 50));
+		await route.fallback().catch(() => undefined);
+	});
+	return hold;
 }
 
 /**

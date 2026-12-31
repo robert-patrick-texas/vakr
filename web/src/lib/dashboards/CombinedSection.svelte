@@ -102,6 +102,12 @@ Example: `<CombinedSection {view} number={0} />`
 	const sums = $derived([rate, packet, error].filter((sum) => sum?.available));
 	const lacking = $derived(lackingIn(sums.flatMap((sum) => sum?.series ?? [])));
 
+	/** How high each graph was when it was last drawn, so that nothing jumps while another range loads. */
+	const heights = $state<Record<string, number>>({});
+	/** The same for the lines above the graphs: what they say of the old range goes, and their room stays. */
+	let linesHeight = $state(0);
+	const waiting = $derived([traffic, packets, errors].some((r) => r.state.kind === 'loading'));
+
 	/**
 	 * Take an interface out of the sum, or put it back.
 	 *
@@ -162,7 +168,17 @@ Example: `<CombinedSection {view} number={0} />`
 
 <!-- A graph has its room before its answers are there: what stands under it is not in sight by mistake. -->
 {#snippet cell(label: string, read: SumRead, room: number, wide: boolean, graph: Snippet)}
-	<div class={{ wide }} style:min-height={read.state.kind === 'loading' ? `${room + 26}px` : null}>
+	{const loading = $derived(read.state.kind === 'loading')}
+	<div
+		class={{ wide }}
+		style:min-height={loading ? `${heights[label] ?? room + 26}px` : null}
+		bind:offsetHeight={
+			null,
+			(now) => {
+				if (read.state.kind === 'ready') heights[label] = now ?? 0;
+			}
+		}
+	>
 		<PageStatus state={read.state} {label}>{@render graph()}</PageStatus>
 	</div>
 {/snippet}
@@ -178,16 +194,27 @@ Example: `<CombinedSection {view} number={0} />`
 		{#if inSum.length === 0}
 			<p class="muted">Tick an interface to add it up.</p>
 		{:else}
-			{#if sums.length > 0}
-				<SumNotes
-					sums={lacking.told}
-					interfaces={inSum}
-					noCapacity={has('use') ? use?.noCapacity : []}
-				/>
-			{/if}
-			{#each lacking.apart as { words, ids: some } (words)}
-				<p class="line muted">{words}: {some.map(nameOf).join(', ')}.</p>
-			{/each}
+			<div
+				class="lines"
+				style:min-height={waiting ? `${linesHeight}px` : null}
+				bind:offsetHeight={
+					null,
+					(now) => {
+						if (!waiting) linesHeight = now ?? 0;
+					}
+				}
+			>
+				{#if sums.length > 0}
+					<SumNotes
+						sums={lacking.told}
+						interfaces={inSum}
+						noCapacity={has('use') ? use?.noCapacity : []}
+					/>
+				{/if}
+				{#each lacking.apart as { words, ids: some } (words)}
+					<p class="line muted">{words}: {some.map(nameOf).join(', ')}.</p>
+				{/each}
+			</div>
 			<div class="graphs">
 				{#if has('traffic')}{@render cell('Traffic', traffic, height, true, trafficGraph)}{/if}
 				{#if has('use')}{@render cell('Use of capacity', traffic, height, false, useGraph)}{/if}
@@ -220,6 +247,10 @@ Example: `<CombinedSection {view} number={0} />`
 		flex-wrap: wrap;
 		gap: 0.2rem 1rem;
 		align-items: center;
+	}
+	/* The margins of the lines count in its height. */
+	.lines {
+		display: flow-root;
 	}
 	.line {
 		margin: 0 0 0.2rem;

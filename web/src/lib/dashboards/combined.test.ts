@@ -175,8 +175,8 @@ describe('the age of the figures (UI-015, E.80 #2)', () => {
 });
 
 describe('the lines above the graphs of a sum (E.80 #8)', () => {
-	const errors = (id: string, drops: number | null) =>
-		part(id, [series('in_errors', 1), series('out_errors', 0), series('in_discards', drops), series('out_discards', drops)], null, 'error/s'); // prettier-ignore
+	const errors = (id: string, drops: number | null, out = drops) =>
+		part(id, [series('in_errors', 1), series('out_errors', 0), series('in_discards', drops), series('out_discards', out)], null, 'error/s'); // prettier-ignore
 	it('names one whose drops nobody counts, and keeps its errors in the sum', () => {
 		const all = sumOf([errors('a', 4), errors('b', null)]) as SummedGraph;
 		const state = pageState({ data: [] as GraphView[], error: null, isPending: false, dataUpdatedAt: 0 }); // prettier-ignore
@@ -186,6 +186,15 @@ describe('the lines above the graphs of a sum (E.80 #8)', () => {
 		expect(told.map((s) => [s.metric, s.sum.never])).toEqual([['in_errors', []], ['out_errors', []]]); // prettier-ignore
 		// Nobody counts drops: the graph of the errors says so itself.
 		expect(lackingIn(sumOf([errors('a', null), errors('b', null)])?.series ?? []).apart).toEqual([]); // prettier-ignore
+	});
+	it('tells one whose drops are counted in one direction from one without any count of them (E.57 #3)', () => {
+		const one = 'No count of drops in one direction, so not in that sum';
+		const apart = (...parts: Part[]) => lackingIn(sumOf(parts)?.series ?? []).apart;
+		expect(apart(errors('a', 4), errors('b', null, 2))).toEqual([{ words: one, ids: ['b'] }]);
+		expect(apart(errors('a', 4), errors('b', null, 2), errors('c', null))).toEqual([
+			{ words: 'No count of drops, so not in their sum', ids: ['c'] },
+			{ words: one, ids: ['b'] }
+		]);
 	});
 	it('names the graph that lacks an interface, and "not measured" only one that every graph lacks', () => {
 		const packets = (id: string, value: number | null) =>
@@ -230,6 +239,8 @@ describe('the states of a port in one strip (E.80 #5)', () => {
 	it('says how much of the window it knows: 7 days at most, and what one answer holds', () => {
 		const up = segment(0, 6, 'up', 'up');
 		expect(words([up], true, true)).toBe('last 7 days: up');
+		// The 7 days before the end of a window of the past are not the last ones before today.
+		expect(words([up], false, true)).toBe('last 7 days of the window: up');
 		// The API left out the newest samples, so the silence at the end is not that of the port.
 		const cut = [up, segment(6, 10, null, null)];
 		expect(words(cut)).toBe('no data since 10:06');

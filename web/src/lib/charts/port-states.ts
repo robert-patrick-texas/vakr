@@ -95,12 +95,13 @@ export interface StripTime {
  *
  * @param stretches - Its stretches.
  * @param page - The zone, the window, and what the answer lacks of it.
- * @returns Such as `down 20:20 to 21:10`, `down since 09:41`, or `last 7 days: up`.
+ * @returns Such as `down 20:20 to 21:10`, `down since 09:41`, or `last 7 days: up`. The 7 days are those
+ * before the end of the window, so a window of the past says that they are its own.
  */
 export function stateWords(stretches: readonly PortStretch[], page: StripTime): string {
 	const time = (at: number) => clock(at, page.zone, page.end);
 	const last = stretches.at(-1);
-	const before = page.long ? 'last 7 days: ' : '';
+	const before = page.long ? `last 7 days${page.live ? '' : ' of the window'}: ` : '';
 	const after = page.cut && last ? `, read to ${time(last.end)} only` : '';
 	return `${before}${notUp(stretches, time, page.live && !page.cut)}${after}`;
 }

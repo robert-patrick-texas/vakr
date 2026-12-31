@@ -8,7 +8,8 @@ has the words "at least" while any part of the window was not measured, because 
 measured.
 
 With `onTick` each row has a tick, and the sum has the ticked ones alone. The rows are then there before
-the volume is, and also where it cannot be counted: a window of more than 90 days.
+the volume is, and also where it cannot be counted: a window of more than 90 days. The caption then says that
+the volume loads: a notice over the table would move it, and all that stands under it.
 
 Example: `<BandsVolume circuits={[{ id: '…', name: 'Example ISP' }]} collector={null} />`
 -->
@@ -51,6 +52,7 @@ Example: `<BandsVolume circuits={[{ id: '…', name: 'Example ISP' }]} collector
 	const shown = $derived(
 		pageState(query, { partial: (d) => (d.available ? [] : [d.reason ?? 'not available']) })
 	);
+	const loading = $derived(counted && shown.kind === 'loading');
 	const plus = (a: number | null, b: number | null) =>
 		a === null || b === null ? (a ?? b) : a + b;
 
@@ -99,7 +101,14 @@ Example: `<BandsVolume circuits={[{ id: '…', name: 'Example ISP' }]} collector
 	{const all = $derived(sums(each))}
 	<div class="table-wrap">
 		<table class="density-compact" data-testid="volume">
-			<caption>Volume{page().preset ? ` in ${page().preset}` : ' in this window'}</caption>
+			<caption>
+				Volume{page().preset ? ` in ${page().preset}` : ' in this window'}{#if loading}<span
+						class="muted"
+						data-state="loading"
+					>
+						, loading…
+					</span>{/if}
+			</caption>
 			<thead>
 				<tr>
 					{#if onTick}<th scope="col">Sum</th>{/if}
@@ -166,14 +175,14 @@ Example: `<BandsVolume circuits={[{ id: '…', name: 'Example ISP' }]} collector
 	</div>
 {/snippet}
 
-{#if counted}
+{#if !counted}
+	<p class="muted">The volume is counted for at most 90 days.</p>
+{:else if !onTick || !loading}
 	<PageStatus state={shown} label="Volume">
 		{#snippet children(answer)}
 			{#if !onTick}{@render table(answer.interfaces)}{/if}
 		{/snippet}
 	</PageStatus>
-{:else}
-	<p class="muted">The volume is counted for at most 90 days.</p>
 {/if}
 <!-- One table from the first moment, so a tick keeps the keyboard when the volume comes. -->
 {#if onTick}{@render table((counted && query.data?.interfaces) || null)}{/if}

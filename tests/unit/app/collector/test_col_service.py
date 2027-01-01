@@ -649,6 +649,35 @@ def test_identity_survives_and_conflicts_are_refused(tmp_path: Path) -> None:
     meta.close()
 
 
+def test_a_node_built_again_takes_its_old_id_from_a_file_written_by_hand(tmp_path: Path) -> None:
+    """MPOL-006, E.88: the runbook "Building a node again"; the name alone would not do.
+
+    Args:
+        tmp_path: Test directory.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    state, old = root(tmp_path).state_dir, uuid4()
+    meta = SqliteMetadataStore(state / "metadata.db")
+    wrong = resolve_identity(sqlite_uow_factory(meta), state, "west", "west")
+    again = resolve_identity(sqlite_uow_factory(meta), state, "west-2", "west-2")
+    assert again == wrong  # a registered collector keeps its name and its ID
+    identity_path(state).write_text(
+        f'{{"format": "vakr-collector-identity", "version": 1, "collector_id": "{old}", '
+        '"name": "west"}\n')  # fmt: skip
+    with pytest.raises(IdentityConflictError):  # so the runbook makes a new metadata.db too
+        resolve_identity(sqlite_uow_factory(meta), state, "west", "west")
+    meta.close()
+    meta = SqliteMetadataStore(root(tmp_path / "new").state_dir / "metadata.db")
+    found = resolve_identity(sqlite_uow_factory(meta), state, "west", "west")
+    assert (found.id, found.name, found.position) == (old, "west", "west")
+    meta.close()
+
+
 def test_unsafe_or_invalid_credentials_stop_the_start(tmp_path: Path) -> None:
     """SVC-T02, SEC-016: an unsafe or invalid credentials file fails the preflight, valueless.
 

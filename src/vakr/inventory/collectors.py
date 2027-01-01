@@ -7,15 +7,17 @@ words for one collector are no change. ``choices_of`` turns the names into
 the choices that a device stores, each with its time. A record of a
 collector that is not expected to poll (``Collector.enabled``) is left out on
 the way in and on the way out, and a choice for it stays as it is stored.
+What a file says of a collector that vakr does not know waits, and the device
+keeps the choices that it has until then.
 
 Dependencies:
     vakr.domain: The finder of a collector, and the choices of a device.
 
 Safety:
-    Pure, apart from the read of the collectors in ``choices_of``.
+    Pure: the caller reads the collectors, once for all its devices.
 
 Example:
-    >>> read_names(DeviceEntry("devices[0]", "edge1", "192.0.2.1"), ()).problems
+    >>> read_names(DeviceEntry("devices[0]", "edge1", "192.0.2.1"), (), None).problems
     ()
 """
 
@@ -29,9 +31,7 @@ from vakr.domain.collector_finder import find_collector
 from vakr.domain.errors import ValidationError
 from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.model import DeviceEntry
-from vakr.inventory.reads import expected_collectors
 from vakr.inventory.snapshot import StoredDevice
-from vakr.ports.metadata import MetadataUnitOfWork
 
 OFF, PING_ONLY = "collectors_off", "collectors_ping_only"
 COLLECTOR_LISTS = (OFF, PING_ONLY)
@@ -56,15 +56,18 @@ class ReadEntry:
 
 
 def read_names(
-    entry: DeviceEntry, collectors: Sequence[Collector], held: StoredDevice | None = None
-) -> ReadEntry:
+    entry: DeviceEntry, collectors: Sequence[Collector], stored: StoredDevice | None,
+    *, row: bool = False,
+) -> ReadEntry:  # fmt: skip
     """Read both lists of an entry.
 
     Args:
         entry: The entry.
         collectors: The collectors that are expected to poll.
-        held: The stored device, for a row that changes only what it gives: a list that the
-            row leaves out keeps its names, less those that the other list takes.
+        stored: The device as it is stored, if it is. While a text names no collector, each
+            collector that the entry does not name keeps its choice.
+        row: The entry is a row of an import, which changes only what it gives: a list that it
+            leaves out keeps its names, less those that the other list takes.
 
     Returns:
         ReadEntry: The entry with exact names, and what is wrong.
@@ -73,7 +76,7 @@ def read_names(
         None
     """
     given = entry.given.intersection(COLLECTOR_LISTS)
-    if not (entry.collectors_off or entry.collectors_ping_only or (held and given)):
+    if not (entry.collectors_off or entry.collectors_ping_only or (row and stored and given)):
         return ReadEntry(entry)
     names: dict[str, set[str]] = {}
     unknown: list[Issue] = []
@@ -84,10 +87,9 @@ def read_names(
                 names[key].add(find_collector(text, collectors).name)
             except ValidationError as exc:
                 unknown.append(Issue(f"{entry.at}.{key}", str(exc)))
-    if held is not None:
-        for key, other in (COLLECTOR_LISTS, COLLECTOR_LISTS[::-1]):
-            if key not in given:
-                names[key] = set(getattr(held, key)) - names[other]
+    if stored is not None and (row or unknown):
+        _keep(names, stored, COLLECTOR_LISTS if not row else
+              [key for key in COLLECTOR_LISTS if key not in given])  # fmt: skip
     problems = []
     if both := sorted(names[OFF] & names[PING_ONLY]):
         problems.append(Issue(f"{entry.at}.{PING_ONLY}", f"{', '.join(both)}: in {OFF} too"))
@@ -96,9 +98,28 @@ def read_names(
     read = replace(
         entry, collectors_off=tuple(sorted(names[OFF])),
         collectors_ping_only=tuple(sorted(names[PING_ONLY])),
-        given=entry.given.union(COLLECTOR_LISTS) if held is not None else entry.given,
+        given=entry.given.union(COLLECTOR_LISTS) if row and stored else entry.given,
     )  # fmt: skip
     return ReadEntry(read, tuple(problems), tuple(unknown))
+
+
+def _keep(names: dict[str, set[str]], stored: StoredDevice, keys: Sequence[str]) -> None:
+    """Keep the stored choice of each collector that an entry does not name.
+
+    Args:
+        names: The names of both lists as the entry has them; changed in place.
+        stored: The stored device.
+        keys: The lists that keep theirs.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    named = names[OFF] | names[PING_ONLY]
+    for key in keys:
+        names[key] |= set(getattr(stored, key)) - named
 
 
 def with_mode(
@@ -129,25 +150,24 @@ def with_mode(
 
 
 def choices_of(
-    uow: MetadataUnitOfWork, held: tuple[CollectorChoice, ...], entry: DeviceEntry, at: datetime
-) -> tuple[CollectorChoice, ...]:
+    held: tuple[CollectorChoice, ...], entry: DeviceEntry, collectors: Sequence[Collector],
+    at: datetime,
+) -> tuple[CollectorChoice, ...]:  # fmt: skip
     """Return the choices that a device stores, as its entry names them.
 
     Args:
-        uow: The open unit of work; it is read only where a choice is or was made.
         held: The choices that the device has.
         entry: The entry with exact names (``read_names``).
+        collectors: The collectors that are expected to poll.
         at: When the change is made (UTC).
 
     Returns:
         tuple[CollectorChoice, ...]: The choices; a mode that holds already keeps its time.
 
     Raises:
-        StorageError: If the store fails.
+        None
     """
-    if not (held or entry.collectors_off or entry.collectors_ping_only):
-        return held
-    for c in expected_collectors(uow):
+    for c in collectors:
         mode = CollectorMode.ON
         if c.name in entry.collectors_off:
             mode = CollectorMode.OFF

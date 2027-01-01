@@ -27,6 +27,7 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from uuid import UUID
 
+from vakr.domain.catalog import Collector
 from vakr.domain.hidden import same_form
 from vakr.domain.ids import RegionId, SiteId
 from vakr.domain.inventory import Site
@@ -62,6 +63,7 @@ class Placed:
         repeats: How many regions and sites there will be of each name.
         devices: Each device entry with the exact names of its collectors, by its location.
         waiting: Choices for a collector that vakr does not know; a file's wait for it.
+        collectors: The collectors that are expected to poll.
     """
 
     regions: dict[str, Spot[Region]]
@@ -76,6 +78,7 @@ class Placed:
     repeats: Counter[tuple[str, str]]
     devices: dict[str, DeviceEntry]
     waiting: tuple[Waiting, ...]
+    collectors: tuple[Collector, ...]
 
     def region_text(self, key: RegionId | None) -> str | None:
         """Name a region the way an export will.
@@ -189,8 +192,8 @@ def _read_collectors(
 ) -> tuple[dict[str, DeviceEntry], list[Waiting]]:
     """Read the collectors that each device entry names (E.88).
 
-    A file is applied again and again, so a choice for a collector that is not there yet waits.
-    An import is done once, so the same text is a problem there.
+    A file is applied again and again, so a choice for a collector that is not there yet waits,
+    and the device keeps its choices. An import is done once, so the same text is a problem there.
 
     Args:
         inv: The parsed file.
@@ -208,8 +211,8 @@ def _read_collectors(
     waiting: list[Waiting] = []
     for entry in inv.devices:
         row = owner == IMPORT_OWNER
-        held = locate_device(entry, snapshot.device_named)[0] if row else None
-        read = read_names(entry, snapshot.collectors, held)
+        stored = locate_device(entry, snapshot.device_named)[0]
+        read = read_names(entry, snapshot.collectors, stored, row=row)
         entries[entry.at] = read.entry
         problems += [*read.problems, *(read.unknown if row else ())]
         if not row:
@@ -263,4 +266,5 @@ def place(inv: InventoryFile, snapshot: Snapshot, owner: ManagedBy) -> Placed:
     return Placed(
         regions.spots, spots, device_sites, regions.tree, names, RegionNames(snapshot.tree),
         site_names, tuple(problems), tuple(warnings), repeats, devices, tuple(waiting),
+        snapshot.collectors,
     )  # fmt: skip

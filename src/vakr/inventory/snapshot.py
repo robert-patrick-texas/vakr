@@ -17,7 +17,7 @@ Example:
     True
 """
 
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -106,13 +106,15 @@ class StoredDevice:
         return self.device.managed_by == FILE_OWNER
 
 
-def stored_device(uow: MetadataUnitOfWork, device: Device, sites: SiteNames) -> StoredDevice:
+def stored_device(uow: MetadataUnitOfWork, device: Device, sites: SiteNames,
+                  collectors: Sequence[Collector]) -> StoredDevice:  # fmt: skip
     """Give a device the names of its site, tags, groups, and the collectors that are not On.
 
     Args:
         uow: The open unit of work.
         device: The device.
         sites: The names of the stored sites.
+        collectors: The collectors that are expected to poll.
 
     Returns:
         StoredDevice: The device with names.
@@ -122,8 +124,8 @@ def stored_device(uow: MetadataUnitOfWork, device: Device, sites: SiteNames) -> 
     """
     return StoredDevice(
         device, sites.write(device.site_id), tag_names(uow, device.tags),
-        group_names(uow, device.groups), collector_names(uow, device, CollectorMode.OFF),
-        collector_names(uow, device, CollectorMode.PING),
+        group_names(uow, device.groups), collector_names(collectors, device, CollectorMode.OFF),
+        collector_names(collectors, device, CollectorMode.PING),
     )  # fmt: skip
 
 
@@ -269,11 +271,12 @@ def load_snapshot(
     sites = all_sites(uow)
     tree = RegionTree(all_regions(uow))
     names = SiteNames(tree, sites)
-    devices = tuple(stored_device(uow, d, names) for d in all_devices(uow))
+    collectors = expected_collectors(uow)
+    devices = tuple(stored_device(uow, d, names, collectors) for d in all_devices(uow))
     annotated = {a.device for a in inventory.annotations} if inventory else set()
     interfaces = []
     for stored in devices:
         if stored.file_managed or stored.device.name in annotated or stored.id in also:
             for i in device_interfaces(uow, stored.device.id):
                 interfaces.append(StoredInterface(i, stored.device.name, tag_names(uow, i.tags)))
-    return Snapshot(sites, devices, tuple(interfaces), tree, expected_collectors(uow))
+    return Snapshot(sites, devices, tuple(interfaces), tree, collectors)

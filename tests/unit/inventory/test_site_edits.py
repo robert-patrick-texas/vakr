@@ -34,12 +34,12 @@ from vakr.inventory.edits.device_fields import device_table, parse_device
 from vakr.inventory.edits.device_writes import Author, store_change
 from vakr.inventory.edits.devices import DeviceEditor
 from vakr.inventory.edits.ownership import FileManagedError
+from vakr.inventory.edits.records import stored_places
 from vakr.inventory.edits.site_writes import SiteInUseError
 from vakr.inventory.edits.sites import SiteEditor
 from vakr.inventory.errors import InventoryError
 from vakr.inventory.export_data import load_export
 from vakr.inventory.model import FILE_OWNER, DeviceEntry, InventoryFile
-from vakr.inventory.places import load_site_names
 from vakr.inventory.service import InventoryService
 from vakr.inventory.snapshot import load_snapshot, stored_device
 from vakr.inventory.validate import Checks, validate
@@ -256,13 +256,13 @@ def test_e37_a_device_write_refuses_a_site_retired_meanwhile() -> None:
     site = fleet.site("dal1", "DAL1")
     device = fleet.device("edge1", poll_address="192.0.2.10")
     with fleet.uow() as uow:
-        sites = load_site_names(uow)
-        stored = stored_device(uow, device, sites)
+        places = stored_places(uow)
+        stored = stored_device(uow, device, places.site_names, places.collectors)
         entry = parse_device(device_table(stored) | {"site": "dal1"})
         uow.sites.update(replace(site, retired=True), writer=API_MANAGED)  # another admin
         with pytest.raises(InventoryError, match="retired while this change was made"):
             store_change(uow, stored, entry, ("site: none -> dal1",),
-                         Author("alice", None, fleet.clock.now_utc()), sites=sites,
+                         Author("alice", None, fleet.clock.now_utc()), places=places,
                          version=None)  # fmt: skip
 
 

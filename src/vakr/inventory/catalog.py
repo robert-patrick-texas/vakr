@@ -22,7 +22,7 @@ Example:
 
 from collections.abc import Iterable
 
-from vakr.domain.catalog import Group, Tag
+from vakr.domain.catalog import Collector, Group, Tag
 from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.ids import GroupId, TagId, new_id
 from vakr.domain.inventory import Device
@@ -121,21 +121,19 @@ def group_names(uow: MetadataUnitOfWork, ids: Iterable[GroupId]) -> tuple[str, .
 
 
 def collector_names(
-    uow: MetadataUnitOfWork, device: Device, mode: CollectorMode
+    collectors: Iterable[Collector], device: Device, mode: CollectorMode
 ) -> tuple[str, ...]:
     """Return the names of the collectors that a device has in one mode, sorted (MPOS-009).
 
     Args:
-        uow: The open unit of work.
+        collectors: The collectors that are expected to poll; any other one is left out.
         device: The device.
         mode: Ping only or Off; On is where nobody chose.
 
     Returns:
-        tuple[str, ...]: Names in code-point order. A collector that is not expected to
-        poll is left out.
+        tuple[str, ...]: Names in code-point order.
 
     Raises:
         None
     """
-    found = (uow.collectors.get(c.collector) for c in device.collector_choices if c.mode is mode)
-    return tuple(sorted(c.name for c in found if c is not None and c.enabled))
+    return tuple(sorted(c.name for c in collectors if device.mode_at(c.id) is mode))

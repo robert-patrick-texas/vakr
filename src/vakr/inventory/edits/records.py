@@ -39,7 +39,12 @@ from vakr.inventory.errors import Issue
 from vakr.inventory.interface_names import same_interface
 from vakr.inventory.model import FILE_OWNER, InventoryFile
 from vakr.inventory.placing import Placed, place
-from vakr.inventory.reads import all_regions, all_sites, device_interfaces
+from vakr.inventory.reads import (
+    all_regions,
+    all_sites,
+    device_interfaces,
+    expected_collectors,
+)
 from vakr.inventory.snapshot import Snapshot, StoredDevice
 from vakr.ports.metadata import MetadataUnitOfWork
 
@@ -83,7 +88,7 @@ class AnnotationRecord:
 
 
 def stored_places(uow: MetadataUnitOfWork) -> Placed:
-    """Read every region and site once, for the references of device edits.
+    """Read every region, site and collector once, for the references of device edits.
 
     Args:
         uow: The open unit of work.
@@ -94,7 +99,8 @@ def stored_places(uow: MetadataUnitOfWork) -> Placed:
     Raises:
         StorageError: If the store fails, or holds more than one list returns.
     """
-    snapshot = Snapshot(all_sites(uow), tree=RegionTree(all_regions(uow)))
+    snapshot = Snapshot(all_sites(uow), tree=RegionTree(all_regions(uow)),
+                        collectors=expected_collectors(uow))  # fmt: skip
     return place(InventoryFile("edit"), snapshot, FILE_OWNER)
 
 

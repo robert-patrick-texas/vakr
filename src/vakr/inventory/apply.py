@@ -113,8 +113,8 @@ def _device_record(run: _Run, entry: DeviceEntry, base: Device) -> Device:
         reachability=entry.reachability, credential_ref=entry.credential, comment=entry.comment,
         tags=ensure_tags(run.uow, entry.tags, FILE_OWNER, FROM_FILE),
         groups=ensure_groups(run.uow, entry.groups, FILE_OWNER, FROM_FILE),
-        collector_choices=choices_of(run.uow, base.collector_choices,
-                                     run.placed.devices[entry.at], run.now),
+        collector_choices=choices_of(base.collector_choices, run.placed.devices[entry.at],
+                                     run.placed.collectors, run.now),
         updated_at=max(run.now, base.updated_at),
     )  # fmt: skip
 

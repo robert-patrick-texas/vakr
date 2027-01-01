@@ -41,9 +41,6 @@ from vakr.logic.natural import natural_key
 from vakr.query.views import BucketCounts, DeviceRow, StatusView
 
 MAX_SEARCH_LENGTH = 256
-_NO_ANSWER = 4
-_ANSWERS = range(5, 11)
-"""Rows of E.2: the device gave this position no answer, or it gave one."""
 
 
 class DeviceSort(StrEnum):
@@ -173,8 +170,8 @@ def freshness_of(row: DeviceRow) -> FreshnessFilter:
 def reached_by_one(row: DeviceRow) -> bool:
     """Tell whether one collector alone reaches a device now (E.88).
 
-    Another one must have asked it and got no answer. A collector that is Off asks nothing, and
-    one that is stopped or has old readings says nothing, so neither counts.
+    That is the split state of MPOS-007, "Reachable from X only": the one state with no row of
+    E.2. A collector that is Off for the device asks nothing, so it is no proof.
 
     Args:
         row: A device row.
@@ -185,8 +182,7 @@ def reached_by_one(row: DeviceRow) -> bool:
     Raises:
         None
     """
-    rows = [p.status.row for p in row.positions if p.mode is not CollectorMode.OFF]
-    return _NO_ANSWER in rows and sum(r in _ANSWERS for r in rows) == 1
+    return row.status.row is None and all(p.mode is not CollectorMode.OFF for p in row.positions)
 
 
 def matches(row: DeviceRow, request: DeviceListRequest) -> bool:

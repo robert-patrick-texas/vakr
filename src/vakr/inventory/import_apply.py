@@ -145,12 +145,13 @@ def _device(run: _Run, change: Change, entry: DeviceEntry) -> UUID:
         base = Device(device_id, entry.name, entry.address, IMPORT_OWNER, run.now, run.now,
                       address_family=entry.address_family)  # fmt: skip
         values = {attr: _device_value(run, entry, n) for n, attr in _DEVICE_ATTR.items()}
-        values["collector_choices"] = choices_of(run.uow, (), read, run.now)
+        values["collector_choices"] = choices_of((), read, run.placed.collectors, run.now)
         return run.uow.devices.add(replace(base, **values)).id
     stored = found(run.uow.devices.get(DeviceId(change.record_id)), "device", change.record_id)
     values = {a: _device_value(run, entry, n) for n, a in _DEVICE_ATTR.items() if n in entry.given}
     if read.given.intersection(COLLECTOR_LISTS):
-        values["collector_choices"] = choices_of(run.uow, stored.collector_choices, read, run.now)
+        values["collector_choices"] = choices_of(stored.collector_choices, read,
+                                                 run.placed.collectors, run.now)  # fmt: skip
     changed = replace(stored, **values, updated_at=max(run.now, stored.updated_at))
     return run.uow.devices.update(changed, writer=IMPORT_OWNER).id
 

@@ -28,6 +28,8 @@ COLLECTOR = "/api/v1/devices/collector"
 def test_mpos009_an_operator_sets_it_and_a_viewer_does_not() -> None:
     """MPOS-009, ADR-042 #3, SEC-006: 200, 403 for a viewer, 409 for a file, 422 by field.
 
+    An operator changes no retired device, as for the state (ADR-040); an admin does.
+
     Args:
         None
 
@@ -41,6 +43,8 @@ def test_mpos009_an_operator_sets_it_and_a_viewer_does_not() -> None:
     kit.add_user("vera", Role.VIEWER)
     ours = kit.fleet.device("a1", poll_address="192.0.2.1", credential_ref="network-v2c")
     filed = kit.fleet.device("f1", poll_address="192.0.2.2", managed_by=FILE_OWNER)
+    gone = kit.fleet.device("g1", poll_address="192.0.2.3", credential_ref="network-v2c",
+                            own_admin_state=AdminState.RETIRED)  # fmt: skip
     viewer, operator = kit.client(), kit.client()
     for client, name in ((viewer, "vera"), (operator, "olivia")):
         assert kit.login(client, name).status_code == 200
@@ -55,12 +59,16 @@ def test_mpos009_an_operator_sets_it_and_a_viewer_does_not() -> None:
     assert (record["collectors_ping_only"], record["collectors_off"]) == (["east"], [])
     for change, status, field in (
         ({"devices": [str(filed.id)]}, 409, "body.devices[0]"),
+        ({"devices": [str(gone.id)]}, 422, "body.devices[0].admin_state"),
         ({"mode": "off"}, 422, "body.devices[0].collectors_off"),
         ({"collector": "north"}, 422, "collector"),
         ({"mode": "on again"}, 422, "body.mode"),
     ):
         refused = operator.post(COLLECTOR, json=body | change, headers=headers[1])
         assert (refused.status_code, fields_of(refused)) == (status, [field]), refused.text
+    admin = kit.socket_client(Role.ADMIN)
+    done = admin.post(COLLECTOR, json=body | {"devices": [str(gone.id)]})
+    assert (done.status_code, done.json()["changed"]) == (200, [str(gone.id)])
 
 
 def test_mpos009_the_two_filters_find_what_is_so_and_what_is_set() -> None:

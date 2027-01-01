@@ -11,7 +11,8 @@ state`` and ``vakr device collector`` use it: standalone-mode features (2026-11-
   Active (``enabled``), Maintenance, Ping or Disabled, with the checks of a
   move (E.44, ADR-040). Only an admin takes up a retired device again.
 - ``set_collector`` says how one collector polls 1 to 500 devices: On, Ping
-  only or Off (MPOS-009, E.88). The other collector's choice stays.
+  only or Off (MPOS-009, E.88). The other collector's choice stays. Only an
+  admin changes a retired device.
 - ``retire`` retires 1 to 500 devices: the soft delete (META-009).
 
 None carries a version, for the reason E.37 gives bulk tags: a move or a
@@ -54,8 +55,6 @@ from vakr.inventory.edits.device_writes import (
 )
 from vakr.inventory.edits.devices import ChecksSource
 from vakr.inventory.edits.records import stored_places
-from vakr.inventory.places import load_site_names
-from vakr.inventory.reads import expected_collectors
 from vakr.inventory.upstream import Upstream
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
@@ -115,7 +114,7 @@ class DeviceBulkEditor:
             target = {"site": sites.same(site)}
             moves, same = planned(uow, found, lambda _: target, self._checks(), places, "move")
             for stored, entry, details in moves:
-                store_change(uow, stored, entry, details, author, sites=sites, version=None)
+                store_change(uow, stored, entry, details, author, places=places, version=None)
             uow.commit()
         return BulkOutcome(tuple(m[0].device.id for m in moves), tuple(same))
 
@@ -149,13 +148,13 @@ class DeviceBulkEditor:
             target = {"admin_state": state.value}
             changes, same = planned(uow, found, lambda _: target, self._checks(), places, "state")
             for stored, entry, details in changes:
-                store_change(uow, stored, entry, details, author, sites=places.site_names,
-                             version=None)  # fmt: skip
+                store_change(uow, stored, entry, details, author, places=places, version=None)
             uow.commit()
         return BulkOutcome(tuple(c[0].device.id for c in changes), tuple(same))
 
     def set_collector(self, device_ids: Sequence[DeviceId], collector: str, mode: CollectorMode,
-                      *, actor: str, request_id: str | None = None) -> BulkOutcome:  # fmt: skip
+                      *, actor: str, request_id: str | None = None,
+                      restore: bool = True) -> BulkOutcome:  # fmt: skip
         """Say how one collector polls every named device; all or nothing (MPOS-009, E.88).
 
         The choice for each other collector stays as it is. ``inventory.toml`` decides it for
@@ -167,6 +166,7 @@ class DeviceBulkEditor:
             mode: On, Ping only or Off.
             actor: Who sets it.
             request_id: The API request, if any.
+            restore: Whether the caller may change a retired device: an admin.
 
         Returns:
             BulkOutcome: Which devices changed and which had it already.
@@ -175,22 +175,24 @@ class DeviceBulkEditor:
             ValidationError: No such collector, too few or too many devices, or a repeat (422).
             NotFoundError: A device does not exist (404).
             FileManagedError: ``inventory.toml`` manages some of them (409).
-            InventoryError: A device would be Off at every collector, or fails a check (422).
+            InventoryError: A device would be Off at every collector, fails a check, or is
+                retired without ``restore`` (422).
         """
         author = Author(actor, request_id, self._clock.now_utc())
         with self._metadata() as uow:
-            collectors = expected_collectors(uow)
+            places = stored_places(uow)
             try:
-                name = find_collector(collector, collectors).name
+                name = find_collector(collector, places.collectors).name
             except ValidationError as exc:
                 raise ValidationError(str(exc), field="collector") from None
             found = found_devices(uow, device_ids, self._upstream, *COLLECTOR_LISTS)
-            places = stored_places(uow)
-            changes, same = planned(uow, found, lambda d: with_mode(d, name, mode, collectors),
-                                    self._checks(), places, "collector")  # fmt: skip
+            if not restore:
+                require_not_retired(found)
+            changes, same = planned(
+                uow, found, lambda d: with_mode(d, name, mode, places.collectors),
+                self._checks(), places, "collector")  # fmt: skip
             for stored, entry, details in changes:
-                store_change(uow, stored, entry, details, author, sites=places.site_names,
-                             version=None)  # fmt: skip
+                store_change(uow, stored, entry, details, author, places=places, version=None)
             uow.commit()
         return BulkOutcome(tuple(c[0].device.id for c in changes), tuple(same))
 
@@ -215,9 +217,9 @@ class DeviceBulkEditor:
         with self._metadata() as uow:
             found = found_devices(uow, device_ids, self._upstream, "retired")
             changed = [d.id for d in found if d.admin_state is not AdminState.RETIRED]
-            sites = load_site_names(uow)
+            places = stored_places(uow)
             for device in found:
                 if device.admin_state is not AdminState.RETIRED:
-                    store_retire(uow, device, author, sites=sites, version=None)
+                    store_retire(uow, device, author, places=places, version=None)
             uow.commit()
         return BulkOutcome(tuple(changed), tuple(d.id for d in found if d.id not in changed))

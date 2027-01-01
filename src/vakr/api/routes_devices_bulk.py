@@ -143,7 +143,8 @@ async def set_collector(request: Request, body: DeviceCollectors, principal: Ope
     """
     done = await edit_call(_editor(context).set_collector, [DeviceId(i) for i in body.devices],
                            body.collector, body.mode, actor=principal_actor(principal),
-                           request_id=request_id_of(request))  # fmt: skip
+                           request_id=request_id_of(request),
+                           restore=allows(principal.role, Permission.ADMINISTER))  # fmt: skip
     return JSONResponse(bulk_json(done))
 
 

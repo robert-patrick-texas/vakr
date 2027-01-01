@@ -518,7 +518,7 @@ With [two collectors](two-positions.md), both poll every device at first. On man
 
 The [state of the device](#device-states) goes first: a disabled device is polled by no collector. vakr refuses Off at every collector: use Disabled for that.
 
-**Find the devices that need a choice.** On **Devices**, open **More filters** and tick **Reached by one collector only**. The list has each device that one collector reaches now while another one gets no answer. A device leaves the list when you turn the silent collector off. **Not On everywhere** lists the devices for which somebody made a choice.
+**Find the devices that need a choice.** On **Devices**, open **More filters** and tick **Reached by one collector only**. The list has each device that one collector reaches now while another one gets no answer. A device leaves the list when you turn the silent collector off. A device that answers the ping of both but SNMP of only one is not in this list. Filter by the state **Degraded** to find it: it says SNMP failing. Set that collector to Ping only. **Not On everywhere** lists the devices for which somebody made a choice.
 
 **Set it** in one of these ways. Each one changes the collector that you name, and leaves the other one as it is:
 
@@ -537,11 +537,11 @@ $ sudo vakr device show edge1.example.net | grep collectors
 - With the API: `POST /api/v1/devices/collector` ([API](api.md)).
 - In a CSV or TOML import, and in `inventory.toml`: `collectors_off` and `collectors_ping_only`, two lists of collectors.
 
-**Who may set it:** an operator or an admin. **For a device of `inventory.toml` the file decides.** The page shows the choice and names the file, and every other way is refused. A file without the two lists means On everywhere. For a device of hirdir you choose in vakr.
+**Who may set it:** an operator or an admin. Only an admin changes a retired device. **For a device of `inventory.toml` the file decides.** The page shows the choice and names the file, and every other way is refused. A file without the two lists means On everywhere. For a device of hirdir you choose in vakr.
 
-**A file may name a collector that vakr doesn't know yet.** `vakr inventory apply` then applies the rest of the device and lists the choice as waiting. Apply the file again when the other node runs: it is known after its first copy of observations. An import refuses such a name.
+**A file may name a collector that vakr doesn't know yet.** `vakr inventory apply` then applies the rest of the device and lists the choice as waiting. Until then the device keeps the choices that it has. Turn a collector off in the file only when the other one is known. Before that vakr refuses the file, because the device would be Off at every collector. Apply the file again when the other node runs: it is known after its first copy of observations. An import refuses such a name.
 
-**A choice belongs to the collector, not to its role.** It stays right when you rename the collector or [swap the roles](two-positions.md#swapping-the-roles-on-purpose). After you build a node again, see [Building a node again](two-positions.md#building-a-node-again).
+**A choice belongs to the collector, not to its role.** It stays right when you [swap the roles](two-positions.md#swapping-the-roles-on-purpose). After you build a node again, see [Building a node again](two-positions.md#building-a-node-again).
 
 ## Adding and changing sites by hand
 

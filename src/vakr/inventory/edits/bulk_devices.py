@@ -142,7 +142,7 @@ def planned(
     same: list[DeviceId] = []
     problems: list[Issue] = []
     for n, device in enumerate(found):
-        stored = stored_device(uow, device, places.site_names)
+        stored = stored_device(uow, device, places.site_names, places.collectors)
         table = device_table(stored)
         try:
             new = change(stored)

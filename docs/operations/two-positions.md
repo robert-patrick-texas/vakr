@@ -87,7 +87,7 @@ A peer's metadata is replaced at every pull, so local changes are refused, namin
 | Where | What is refused |
 |---|---|
 | API and web UI | Every change except sign-in, sign-out, kiosk display setup, and kiosk tokens: 409 `peer_read_only`, "this node is a peer; its primary is https://vakr-east.example.net: change metadata there (MPOS-003)". That covers sites, devices (one at a time or in bulk), interface annotations and tags, dashboards, identity-review decisions, and manual rediscovery. |
-| CLI | `vakr user add`, `passwd`, `disable`, `enable`, `role`; `vakr inventory apply`; `vakr inventory import --apply` (the dry run works); `vakr device add`, `set`, and `remove`; `vakr site add`, `set`, `rename`, `retire`, and `restore`; `vakr interface claim`, `annotate`, and `tag`; `vakr interface review map` and `new`; `vakr inventory rediscover` and `vakr device rediscover`. Each exits 1 with the same message. |
+| CLI | `vakr user add`, `passwd`, `disable`, `enable`, `role`; `vakr inventory apply`; `vakr inventory import --apply` (the dry run works); `vakr device add`, `set`, `state`, `collector`, and `remove`; `vakr site add`, `set`, `rename`, `retire`, and `restore`; `vakr interface claim`, `annotate`, and `tag`; `vakr interface review map` and `new`; `vakr inventory rediscover` and `vakr device rediscover`. Each exits 1 with the same message. |
 | Discovery | The peer's collector still walks its devices, but writes nothing to metadata: interface identity belongs to the primary, and the peer polls with the interfaces it copied. |
 
 Kiosk tokens and sessions are each node's own: create a kiosk token on the node the display points at.
@@ -259,18 +259,29 @@ This also removes the peer's own sessions and kiosk tokens: sign in again, and c
 
 ### Building a node again
 
-The choices of [which collector polls a device](inventory.md#which-collector-polls-a-device) belong to the collector's own ID. A node that you build again without that ID gets a new one. Its collector is then On for every device, and the choices for the old one do nothing.
+The choices of [which collector polls a device](inventory.md#which-collector-polls-a-device) belong to the collector's own ID, in `/var/lib/vakr/collector/identity.json`. So a node that you build again must keep that ID. With a new one its collector is On for every device, and the primary refuses its name: that name belongs to the old ID.
 
-1. Before you build it again, copy `/var/lib/vakr/collector/identity.json` from the node.
-2. Put the file back in the same place before vakr starts there for the first time. Owner and mode are those of a collector that runs: `sudo ls -l /var/lib/vakr/collector` on the other node shows them.
-3. Use the same `scheduler.collector_name` as before.
-4. Start vakr, and look at a device with a choice: **Collectors** on its page shows it.
+**If you have the old node,** copy `/var/lib/vakr/collector/identity.json` from it before you build it again. Put the file in the same place before vakr starts there for the first time. Then do steps 3 to 6 below.
 
-Without the file, the node gets a new ID, and the primary refuses the old name for it: its record stays with the history of the old one. Then do this:
+**If the file is lost,** write it again with the old ID. Here the node is `west`:
 
-1. Give the node another `scheduler.collector_name`, such as `west-2`, and start vakr.
-2. On the primary, list the devices that had a choice: **Not On everywhere** on the page **Devices**. It still shows the choices for the old collector.
-3. Set the choices for the new name: `sudo vakr device collector west-2 off DEVICE...`, up to 500 devices at once.
+1. On the primary, read the ID of each collector:
+
+   ```console
+   $ sudo curl -s --unix-socket /run/vakr/api.sock http://localhost/api/v1/collectors | jq -r '.items[] | .name + " " + .id'
+   ```
+
+2. On the node, stop vakr: `sudo systemctl stop vakr.target`. Then write the file, with the old ID in the place of `ID`:
+
+   ```console
+   $ sudo install -d -o vakr -g vakr -m 0750 /var/lib/vakr/collector
+   $ echo '{"format": "vakr-collector-identity", "version": 1, "collector_id": "ID", "name": "west"}' | sudo -u vakr tee /var/lib/vakr/collector/identity.json
+   ```
+
+3. Give the file to the service: `sudo chown -R vakr:vakr /var/lib/vakr/collector`.
+4. Use the same `scheduler.collector_name` and `node.position` as before.
+5. Start vakr: `sudo systemctl start vakr.target`. **If vakr has started on this node before without the file,** it registered the name under a new ID. Then do steps 3 to 5 of [Two collectors of one name](#two-collectors-of-one-name) in place of this step.
+6. Look at a device with a choice: **Collectors** on its page shows it. `vakr replication status` on the node shows its newest copy of the metadata.
 
 ## Troubleshooting
 

@@ -13,12 +13,16 @@ Example:
     $ uv run pytest tests/unit/inventory/test_collector_setting.py
 """
 
+import csv
+import io
 from dataclasses import replace
+from typing import Any
 
 import pytest
 
 from tests.unit.query.query_testkit import Fleet
 from vakr.domain.collector_choice import CollectorMode
+from vakr.domain.enums import AdminState
 from vakr.domain.errors import OwnershipError, ValidationError
 from vakr.domain.inventory import API_MANAGED, Device
 from vakr.domain.paging import PageRequest
@@ -153,6 +157,76 @@ def test_mpos009_a_change_for_west_leaves_east_alone() -> None:
     west = stored.choice_at(fleet.collectors["west"].id)
     assert west is not None  # the time of On after Off is kept, for the reports
     assert west.since == fleet.clock.now_utc()
+
+
+def test_e88_a_bulk_change_reads_the_collectors_once() -> None:
+    """E.88 #1: the reads of the collectors don't grow with the number of devices.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet(("east", "west"))
+    ids = [ours(fleet, f"d{n}", n).id for n in range(1, 21)]
+    reads: list[str] = []
+
+    class Counted:
+        """The repository of collectors, which notes each call."""
+
+        def __init__(self, table: object) -> None:
+            """Keep the repository.
+
+            Args:
+                table: The repository.
+
+            Returns:
+                None
+
+            Raises:
+                None
+            """
+            self._table = table
+
+        def __getattr__(self, name: str) -> object:
+            """Note a call, and give the repository's own method.
+
+            Args:
+                name: The method.
+
+            Returns:
+                object: The method.
+
+            Raises:
+                AttributeError: If there is no such method.
+            """
+            reads.append(name)
+            return getattr(self._table, name)
+
+    def opened() -> Any:
+        """Open a unit of work whose reads of collectors are counted.
+
+        Args:
+            None
+
+        Returns:
+            Any: The unit of work.
+
+        Raises:
+            None
+        """
+        uow: Any = fleet.uow()
+        uow.collectors = Counted(uow.collectors)
+        return uow
+
+    edit = DeviceBulkEditor(opened, fleet.clock, lambda: CHECKS)
+    assert len(edit.set_collector(ids, "west", OFF, actor="olivia").changed) == 20
+    edit.set_state(ids, AdminState.MAINTENANCE, actor="olivia")
+    assert reads == ["list_page", "list_page"]
 
 
 def test_mpos009_off_everywhere_and_an_unknown_collector_are_refused() -> None:
@@ -327,6 +401,59 @@ def test_mpos009_a_choice_for_a_collector_that_is_not_there_yet_waits() -> None:
     assert modes(fleet, "edge1") == {"east": ON, "west": OFF}
 
 
+@pytest.mark.parametrize("why", ["no collector 'wset'", "the position of 2 collectors"])
+def test_mpos009_while_a_choice_waits_the_device_keeps_the_ones_it_has(why: str) -> None:
+    """E.88 #5: a mistyped name, or a position that two collectors have now, turns nothing On.
+
+    Args:
+        why: Why the text names no collector.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet(("east", "west"))
+    first = 'collectors_off = ["west"]\ncollectors_ping_only = ["east"]\n'
+    apply(fleet, first)
+    west = fleet.collectors["west"]
+    if "wset" in why:
+        lines = apply(fleet, 'collectors_off = ["wset"]\n')
+    else:
+        with fleet.uow() as uow:  # no collector has the name "west" any more, and two its position
+            uow.collectors.update(replace(west, name="poller2"), writer=west.managed_by)
+            uow.commit()
+        fleet.add("collectors", replace(west, id=type(west.id)(int=west.id.int + 1), name="p3"))
+        lines = apply(fleet, first)
+    assert lines[:2] == [
+        "inventory.toml: no changes",
+        "waiting (1 collector choice not applied yet):",
+    ]
+    assert why in lines[2]
+    assert modes(fleet, "edge1") == {"east": PING, "west": OFF}
+
+
+def test_mpos009_a_collector_that_the_file_names_changes_while_another_waits() -> None:
+    """E.88 #5: what the file says of a known collector counts; only the rest stays.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet(("east", "west"))
+    apply(fleet, 'collectors_off = ["west"]\ncollectors_ping_only = ["east"]\n')
+    lines = apply(fleet, 'collectors_off = ["wset"]\ncollectors_ping_only = ["west"]\n')
+    assert lines[1] == ("  update device edge1: collectors_off: [west] -> none; "
+                        "collectors_ping_only: [east] -> [east, west]")  # fmt: skip
+    assert modes(fleet, "edge1") == {"east": PING, "west": PING}
+
+
 def imported(fleet: Fleet, text: str) -> str:
     """Import a CSV of devices.
 
@@ -393,7 +520,11 @@ def test_mpos009_an_export_with_choices_plans_as_no_changes(kind: str) -> None:
     with fleet.uow() as uow:
         found = load_export(uow, "all")
     text = export_toml(found, None) if kind == "toml" else export_csv(found, "devices")
-    assert ('collectors_off = ["west"]' in text) is (kind == "toml")
+    if kind == "toml":
+        assert 'collectors_off = ["west"]\ncollectors_ping_only = ["east"]\n' in text
+    else:
+        (row,) = csv.DictReader(io.StringIO(text))
+        assert (row["collectors_off"], row["collectors_ping_only"]) == ("west", "east")
     imp = parse_import(text.encode(), f"x.{kind}", kind, "devices" if kind == "csv" else None)
     plan, _ = apply_import(fleet.uow, imp, CHECKS, "cli:netops", fleet.clock)
     assert plan.summary == "no changes"

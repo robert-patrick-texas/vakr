@@ -26,7 +26,7 @@ $ make resilience-test DEB=... RESIL_SCENARIOS=restart,power   # some scenarios 
 | `DEB` | build one with `packaging/build-deb.sh`, for this run | The package to test |
 | `RESIL_DEVICES` | 8 | Simulated devices of each group (2 to 50), every one polled at 30 s |
 | `RESIL_OUTAGE` | 180 | Seconds the telemetry store stays unavailable in S3 |
-| `RESIL_SCENARIOS` | `update,restart,reboot,storage,power` | Which scenarios run. Each group runs its own, in this order, and a group with none of them does not run. A name with a mistake stops the run. Without `update`, the node installs the package under test directly. |
+| `RESIL_SCENARIOS` | `update,restart,reboot,storage,power` | Which scenarios run. Each group runs its own, in this order, and a group with none of them does not run. A name with a mistake, or a list without commas, stops the run. Without `update`, the node installs the package under test directly. |
 | `RESIL_FROM` | the newest published release before the package | The release S0 installs first and updates from |
 | `RESIL_KEEP` | 0 | 1 keeps the containers and networks afterwards, to look inside with `docker exec`, and the run's image tag `vakr-systemd-test:run-<run>`. The run prints their names: remove them by name when done |
 | `RESIL_NET_BASE` | `172.29.` | The first two octets of the device networks |
@@ -38,7 +38,7 @@ The two groups:
 | `stops` | S0 `update`, S1 `restart`, S2 `reboot` | Every stop is clean, so no incident may be recorded |
 | `faults` | S3 `storage`, S4 `power` | After a power loss `vakr check health` warns for 24 hours, so nothing that needs OK may follow it |
 
-Each group writes `dist/resilience-test/run-<run>/<group>.log`, where `<run>` is the process ID of the run. The run prints a log whole when its group ends, and then a summary with the time of each group. In the log, each check prints `PASS` or `FAIL`, as the package tests do, each section says how many seconds after the start it began, and the accounting prints its report. Any `FAIL` makes the run exit 1.
+Each group writes `dist/resilience-test/run-<run>/<group>.log`, where `<run>` is the process ID of the run. A run first empties a folder that an older run with the same ID left. The run prints a log whole when its group ends, and then a summary with the time of each group. In the log, each check prints `PASS` or `FAIL`, as the package tests do, each section says how many seconds after the start it began, and the accounting prints its report. Any `FAIL` makes the run exit 1.
 
 To stop a run, press Ctrl-C or send TERM to `run.sh`. Each group then removes its containers and its network at once.
 
@@ -96,9 +96,9 @@ The run also fails on:
 - an abrupt stop without an `unclean_stop` incident, or a clean stop with one;
 - any other incident outside an abrupt stop's recovery.
 
-`tests/system/resilience/test_accounting.py` checks these rules on every `make check`, `test_lib.py` checks the clock read behind every time in the run log, and `test_groups.py` the groups, their networks and their names.
+`tests/system/resilience/test_accounting.py` checks these rules on every `make check`, `test_lib.py` checks the clock read behind every time in the run log, and `test_groups.py` the groups, their networks and their names, and that one failed group fails the run.
 
-Then the harness asks the product. It runs [`vakr acceptance gaps`](../operations/acceptance.md#gaps-mvp-acc-10) on the node and requires it to pass: every gap of the run has a recorded cause. The report's window ends five minutes before now, so that records still in the spool are not called gaps (E.35). The harness has already waited for the newest records: its accounting reads the store 45 s after its own window ends. So it runs the report through `early_gaps.py`, which sets those five minutes to 45 s in that one process. vakr has no option for it. The rules and the evidence stay those of the package. A shorter time can only show more gaps, never fewer, because a record that is still on its way counts as missing. `test_early_gaps.py` runs the real report this way in `make check`: a gap of two minutes ago fails it. The window reaches back, in whole hours, to before the warm-up. Before, the harness kept only its own count, from its own stop times, and so it missed that a restart of seconds left the product's report with an unexplained gap (E.44 decisions 22 and 23).
+Then the harness asks the product. It runs [`vakr acceptance gaps`](../operations/acceptance.md#gaps-mvp-acc-10) on the node and requires it to pass: every gap of the run has a recorded cause. The report's window ends five minutes before now, so that records still in the spool are not called gaps (E.35). The harness has already waited for the newest records: its accounting reads the store 45 s after its own window ends. So it runs the report through `early_gaps.py`, which sets those five minutes to 45 s in that one process. vakr has no option for it. The rules and the evidence stay those of the package. A record that is still on its way counts as missing, so a shorter time shows at least the same gaps while the node's newest health reports are stored. When none is stored for the last 150 s of the window, the report takes the silence for a stopped collector, and that can explain a real gap. The accounting before it doesn't use health reports, and it fails on a lost poll. `test_early_gaps.py` runs the real report this way in `make check`: a gap of two minutes ago fails it. The window reaches back, in whole hours, to before the warm-up. Before, the harness kept only its own count, from its own stop times, and so it missed that a restart of seconds left the product's report with an unexplained gap (E.44 decisions 22 and 23).
 
 ## Decisions
 

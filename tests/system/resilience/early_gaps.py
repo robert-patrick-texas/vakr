@@ -7,8 +7,10 @@ after its own window ends. So it runs the report through this script, as a unit 
 times, and does not wait out the five minutes. The report, its rules and its evidence are those of
 the package under test.
 
-A shorter time can only show more gaps, never fewer: the window ends later, and a record that is
-still on its way counts as missing. So this can fail a good run and can't pass a bad one.
+A record that is still on its way counts as missing, so a shorter time shows at least the same gaps
+while the node's newest health reports are stored. When none is stored for the last 150 s of the
+window, the report takes the silence for a stopped collector, and that can explain a real gap. The
+accounting before it doesn't use health reports, and it fails on a lost poll.
 
 Dependencies:
     vakr.cli.main, vakr.query.acceptance: The command, and the time.

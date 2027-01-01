@@ -18,7 +18,8 @@
 #   RESIL_DEVICES      simulated devices of each group, 2 to 50 (default 8)
 #   RESIL_OUTAGE       seconds the telemetry store stays unavailable (default 180)
 #   RESIL_SCENARIOS    comma list of update, restart, reboot, storage, power
-#                      (default all); a group with none of them does not run
+#                      (default all); a group with none of them does not run, and a
+#                      name with a mistake stops the run
 #   RESIL_FROM         the release S0 updates from (default: the newest published
 #                      release before the package)
 #   RESIL_KEEP         1 keeps the containers and the run's image tag, for debugging
@@ -39,6 +40,7 @@ JOBS_BY=resilience JOBS_LOGS=$work
 image=vakr-systemd-test:run-$RUN
 
 scenarios=${RESIL_SCENARIOS:-update,restart,reboot,storage,power}
+scenarios=${scenarios//[[:space:]]/} # "update, storage" names two
 known_scenarios "$scenarios" || exit 2
 
 cleanup() {
@@ -55,6 +57,8 @@ trap cleanup EXIT
 trap 'echo "resilience: stopped; removing what the run made"; exit 130' INT
 trap 'echo "resilience: stopped; removing what the run made"; exit 143' TERM
 
+# Process IDs come round again, and an old run log would read as silent loss.
+rm -rf "dist/resilience-test/run-${RUN:?}"
 mkdir -p "$work"
 deb=${DEB:-}
 if [ -z "$deb" ]; then
@@ -75,6 +79,7 @@ for group in stops faults; do
     start_job "$group" "$group ($names)" \
         setsid tests/system/resilience/group.sh "$RUN" "$group" "$names" "$deb"
 done
+[ ${#groups[@]} -gt 0 ] || { echo "resilience: no group ran, so nothing was tested"; exit 2; }
 await_jobs "${groups[@]}"
 failed=$?
 

@@ -35,7 +35,8 @@ known_scenarios() {
     [[ "$1" == *[a-z]* ]] || { echo "resilience: RESIL_SCENARIOS names no scenario"; return 1; }
     for name in ${1//,/ }; do
         [[ " ${GROUP_SCENARIOS[*]} " == *" $name "* ]] ||
-            { echo "resilience: no scenario is named '$name' (there are: ${GROUP_SCENARIOS[*]})"; return 1; }
+            { echo "resilience: no scenario is named '$name' (a comma goes between the names:" \
+                "${GROUP_SCENARIOS[*]})"; return 1; }
     done
 }
 scenarios_of() {
@@ -191,7 +192,7 @@ all_name_refusal() {
     [ -n "$lines" ] && ! awk -F'\t' '$3 !~ /refusing writes$/' <<<"$lines" | grep -q .
 }
 # Both commands exit 1 on WARNING, which is an answer, not a failure: their output is
-# captured whatever the status, because run.sh's pipefail would fail any pipe from them.
+# captured whatever the status, because group.sh's pipefail would fail any pipe from them.
 health_line() { on vakr check health 2>/dev/null || true; }
 check_part() {
     # check_part NAME: that check's line of `vakr doctor`, "[STATUS  ] name: summary". The

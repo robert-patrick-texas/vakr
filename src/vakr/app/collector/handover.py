@@ -33,12 +33,17 @@ Example:
 
 import logging
 from collections.abc import Callable, Collection
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any, Protocol
 
 from vakr.app.collector.discovery_attempt import ReportingInventory
 from vakr.app.collector.discovery_sets import SetReadingInventory
-from vakr.app.collector.port_follower import PortFollower, PortInventory, walked_at
+from vakr.app.collector.port_follower import (
+    MAX_AHEAD,
+    PortFollower,
+    PortInventory,
+    walked_at,
+)
 from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.errors import (
     ConflictError,
@@ -60,9 +65,6 @@ from vakr.replication.walks import listed_walks, walk_from_json
 _LOG = logging.getLogger(__name__)
 WALKS_PER_PASS = 50
 """Walks that one pull takes at most, so the observations never wait long behind them (E.84)."""
-MAX_AHEAD = timedelta(minutes=5)
-"""How far the time of a walk may be ahead of this node's clock. A walk from further ahead would
-count as the newest one until that time has come (E.84)."""
 
 
 class HandoverInventory(SetReadingInventory, ReportingInventory, PortInventory, Protocol):
@@ -97,6 +99,7 @@ class Handover(PortFollower):
         super().__init__(inventory, uow_factory, changes, clock, unread)
         self._discoveries, self._own = inventory, own
         self._refused: dict[DeviceId, datetime] = {}
+        self._silent: set[DeviceId] = set()
 
     def walks(self, client: PartnerReader, state: Any) -> None:
         """Take the partner's walks that are newer than what this node holds.
@@ -123,6 +126,7 @@ class Handover(PortFollower):
             try:
                 if self.take(client, device_id) is None:
                     self._refused[device_id] = listed[device_id]
+                self._silent.discard(device_id)
             except (ValidationError, ResponseTooLargeError) as exc:
                 # asked for again only when the partner has a newer one
                 self._refused[device_id] = listed[device_id]
@@ -137,6 +141,7 @@ class Handover(PortFollower):
                 self._failed(device_id, exc)  # the next pull tries again
             except EgressError as exc:
                 self._failed(device_id, exc)
+                self._silent.add(device_id)
                 silent += 1
                 if silent > 1:  # one slow walk holds up no other; two say that nobody answers
                     return
@@ -188,6 +193,9 @@ class Handover(PortFollower):
     def _wanted(self, listed: dict[DeviceId, datetime]) -> list[DeviceId]:
         """Return the devices whose listed walk is new here, oldest walk first.
 
+        A device whose walk got no answer the last time comes after all others, so that two of
+        them don't end each pass before the others had their turn.
+
         Args:
             listed: When the partner's walk of each device began.
 
@@ -204,7 +212,7 @@ class Handover(PortFollower):
         with self._uow() as uow:
             held = walked_at(uow, new)
         return sorted((d for d in new if d not in held or held[d] < listed[d]),
-                      key=listed.__getitem__)  # fmt: skip
+                      key=lambda d: (d in self._silent, listed[d]))  # fmt: skip
 
     def _failed(self, device_id: DeviceId, exc: Exception) -> None:
         """Log a walk that could not be taken, as trouble of the node.

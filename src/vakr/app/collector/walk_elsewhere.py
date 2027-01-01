@@ -3,7 +3,7 @@
 Such a device has no discovery here, so its operation goes to the other node.
 That node walks the device, and keeps the walk. This node then takes the walk
 at once and applies it by its own rules of identity (ADR-024), instead of at
-the next pull. ``take_walk`` does that part.
+the next pull (``observation_loop.take_walk``).
 
 Dependencies:
     vakr.app.collector.partner_work: The talk with the other node, which ``CheckRunner`` stops.
@@ -20,9 +20,11 @@ Example:
 
 import asyncio
 from collections.abc import Awaitable, Callable, Sequence
+from enum import Enum, auto
 
 from vakr.app.collector.background import Background
 from vakr.app.collector.partner_work import PartnerWork
+from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.ids import CollectorId, DeviceId
 from vakr.domain.operations import Operation, OperationResult, clip
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
@@ -32,28 +34,37 @@ from vakr.replication.partner_operations import PartnerReply
 
 type Record = Callable[[Operation, OperationResult | None, str], Awaitable[None]]
 """Records how an operation ended: its counts, or the reason."""
+type TakeWalk = Callable[[DeviceId], Awaitable[OperationResult | None]]
+"""Takes the other node's walk of a device; ``None`` when it says nothing of the device."""
 _NOT_TAKEN = "the other node walked the device, but this node could not take the walk"
 
 
+class Walker(Enum):
+    """Who walks a device that a person asks to discover now."""
+
+    HERE = auto()
+    """This collector, which is On for it."""
+    THERE = auto()
+    """The other node, because this collector is not On for it and the other one is."""
+    NOBODY = auto()
+    """Nobody: no collector is On for it, or this node has no address of the other one."""
+
+
 class WalkElsewhere:
-    """Hands rediscoveries to the other node and waits for them.
-
-    Attributes:
-        take_walk: Takes the walk that the other node just made of a device, and gives the
-            counts of what it changed here; ``None`` keeps the counts of the other node.
-    """
-
-    take_walk: Callable[[DeviceId], Awaitable[OperationResult | None]] | None = None
+    """Hands rediscoveries to the other node and waits for them."""
 
     def __init__(
-        self, uow_factory: MetadataUnitOfWorkFactory, own: CollectorId, partner: PartnerWork
-    ) -> None:
+        self, uow_factory: MetadataUnitOfWorkFactory, own: CollectorId, partner: PartnerWork,
+        take_walk: TakeWalk,
+    ) -> None:  # fmt: skip
         """Bind to the other node.
 
         Args:
             uow_factory: Opens metadata units of work.
             own: This collector.
             partner: Asks the other node.
+            take_walk: Takes the walk that the other node just made of a device, and gives the
+                counts of what it changed here.
 
         Returns:
             None
@@ -62,30 +73,34 @@ class WalkElsewhere:
             None
         """
         self._factory, self._own, self._partner = uow_factory, own, partner
+        self._take_walk = take_walk
         self._waits = Background()
 
-    def takes(self, op: Operation) -> bool:
-        """Tell whether the other node shall walk a device, and not this collector (blocking).
+    def walker(self, op: Operation) -> Walker:
+        """Say who shall walk a device (blocking).
 
         The record decides, and not the plan: for up to one pass after a person turned this
-        collector off, its plan still has the device.
+        collector off, its plan still has the device. What the other node asks for stays here.
 
         Args:
             op: The queued rediscovery.
 
         Returns:
-            bool: True for a device that only another collector reads, by a person's choice.
+            Walker: Who does.
 
         Raises:
             StorageError: If the metadata store fails.
         """
-        if op.target_id is not None or not self._partner.configured:
-            return False
         with self._factory() as uow:
             device = uow.devices.get(op.device_id)
-            if device is None or not device.collector_choices:
-                return False
-            return reads_from(device, read_collectors(uow), self._own) not in (None, self._own)
+            if device is None:
+                return Walker.NOBODY
+            if device.mode_at(self._own) is CollectorMode.ON:
+                return Walker.HERE
+            if op.target_id is not None or not self._partner.configured:
+                return Walker.NOBODY
+            reads = reads_from(device, read_collectors(uow), self._own)
+            return Walker.NOBODY if reads is None else Walker.THERE
 
     def send(self, ops: Sequence[Operation], record: Record) -> None:
         """Hand claimed rediscoveries over, and record each one when its reply is there.
@@ -138,9 +153,9 @@ class WalkElsewhere:
         result, error = there.result, there.error or _NOT_TAKEN
         if there.said:  # its words are of its own collector, and this operation is of this one
             error = clip(f"the other node says: {error}")
-        if result is not None and self.take_walk is not None:
+        if result is not None:
             try:
-                result = await self.take_walk(op.device_id)
+                result = await self._take_walk(op.device_id)
             except Exception as exc:  # noqa: BLE001 - the operation ends with the reason
                 result, error = None, f"{_NOT_TAKEN} ({type(exc).__name__})"
         await record(op, result, error)

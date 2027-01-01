@@ -67,6 +67,9 @@ PICKUP = {OperationKind.REDISCOVERY: (PICKUP_LIMIT, EXPIRED_REASON),
 """How long an operation of each kind waits for a collector, and what its record then says."""
 RESTART_REASON = "the collector restarted during the {kind}"
 """Why a running operation failed; ``kind`` is the value of its ``OperationKind``."""
+PLAN_LAG = timedelta(seconds=15)
+"""How long a collector may need to have a device in its plan that it was just turned on for: three
+passes (E.85 #7). A rediscovery waits that long before it ends with ``NOT_HERE_REASON``."""
 NOT_HERE_REASON = (
     "this collector does not discover the device: it is disabled, retired, in the Ping state, "
     "icmp_only, has no SNMP credential, or is not On at this collector"

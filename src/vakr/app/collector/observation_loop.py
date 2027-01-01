@@ -20,8 +20,8 @@ its observations are pulled, so the views can name its position; a peer
 receives the primary's collector with the metadata it pulls.
 
 Dependencies:
-    vakr.replication: The client, token file, and puller.
-    vakr.cli.cmd_tls: The shared outbound HTTPS settings.
+    vakr.replication: The puller.
+    vakr.app.collector.replication_loop: The client of the other node.
 
 Safety:
     A failed pull is node health, logged and recorded; polling and the
@@ -39,6 +39,7 @@ from functools import partial
 from typing import Any
 
 from vakr.app.collector.handover import Handover
+from vakr.app.collector.replication_loop import partner_client
 from vakr.config.node import node_settings
 from vakr.domain.catalog import Collector
 from vakr.domain.enums import ManagedByKind
@@ -49,9 +50,8 @@ from vakr.domain.ownership import ManagedBy
 from vakr.domain.plurals import counted
 from vakr.ports.metadata.unit_of_work import MetadataUnitOfWorkFactory
 from vakr.replication import observation_status as rec
-from vakr.replication.client import PartnerClient
 from vakr.replication.observation_pull import ObservationPuller, ObservationPullError
-from vakr.replication.token_file import TokenFileError, read_token, token_path
+from vakr.replication.token_file import TokenFileError
 
 _LOG = logging.getLogger(__name__)
 PULL_INTERVAL_S = 30.0
@@ -143,26 +143,6 @@ def _handover(service: Any) -> Handover | None:
                     lambda: service.replanner.unread)  # fmt: skip
 
 
-def _client(service: Any) -> PartnerClient:
-    """Build the client of the partner from the files as they are now (blocking).
-
-    Args:
-        service: The running collector service.
-
-    Returns:
-        PartnerClient: The client.
-
-    Raises:
-        TokenFileError, OSError, ValueError: If the token, the trust files or the URL are unusable.
-    """
-    from vakr.cli.cmd_tls import build_egress_settings
-
-    parts = service.parts
-    token = read_token(token_path(parts.paths.secrets_dir))
-    return PartnerClient(node_settings(parts.config).partner_url, token,
-                         build_egress_settings(parts.paths, parts.config))  # fmt: skip
-
-
 async def take_walk(service: Any, device_id: DeviceId) -> OperationResult | None:
     """Take the partner's newest walk of one device now, and not at the next pull (MPOS-010).
 
@@ -196,7 +176,7 @@ async def take_walk(service: Any, device_id: DeviceId) -> OperationResult | None
         handover = _handover(service)
         if handover is None:
             return None
-        result = handover.take(_client(service), device_id)
+        result = handover.take(partner_client(service.parts), device_id)
         handover.flush()
         return result
 
@@ -223,7 +203,7 @@ def _pull(service: Any, pacer: _Pacer, handover: Handover | None) -> int:
     problem = None if hasattr(writer, "write_replicated") else "this telemetry backend cannot " \
         "store replicated observations"  # fmt: skip
     try:
-        client = _client(service)
+        client = partner_client(parts)
     except (TokenFileError, OSError, ValueError) as exc:
         problem = problem or str(exc)
     if problem is not None:
@@ -259,7 +239,10 @@ async def observation_pull_loop(service: Any) -> None:
     pacer, handover = _Pacer(), _handover(service)
     while not stop.is_set():
         try:
-            stored = await asyncio.to_thread(_pull, service, pacer, handover)
+            # Before the first plan a primary can't tell which ports it does not read itself, and
+            # the status of a port that the pull goes past would be lost (E.84 #6).
+            planned = handover is None or service.replanner.replans > 0
+            stored = await asyncio.to_thread(_pull, service, pacer, handover) if planned else 0
             if stored:
                 _LOG.info("stored %s from the other position", counted(stored, "observation"),
                           extra={"event_id": "replication.observations"})  # fmt: skip

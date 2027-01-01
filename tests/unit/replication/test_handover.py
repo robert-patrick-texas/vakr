@@ -293,6 +293,35 @@ def test_e84_a_status_older_than_the_walk_does_not_count(tmp_path: Path) -> None
     assert nodes.ports()["Gi1"].lifecycle is ACTIVE
 
 
+@pytest.mark.parametrize(("late", "then"), [(1, INACTIVE), (6, ACTIVE)])
+def test_e84_a_status_of_a_slow_clock_counts_after_a_walk_of_east(
+    tmp_path: Path, late: int, then: InterfaceLifecycle
+) -> None:
+    """E.84 #6: the walk may be East's own, and West's clock a little behind: 5 minutes at most.
+
+    Args:
+        tmp_path: West's state directory.
+        late: Minutes that the record is older than the walk.
+        then: The port's lifecycle after the pull.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    nodes = TwoNodes(tmp_path)
+    nodes.walk(Gi1=UP)
+    nodes.pull()
+    nodes.clock.advance(timedelta(hours=5))
+    nodes.primary.record_discovery(nodes.device.id, nodes.walk(Gi1=UP), nodes.clock.now_utc())
+    nodes.pull()
+    at = nodes.clock.now_utc() - late * MINUTE
+    fell = s.status(nodes.device.id, nodes.ports()["Gi1"].id, nodes.west.id, at)
+    nodes.pull([[fell]])
+    assert nodes.ports()["Gi1"].lifecycle is then
+
+
 def test_mpos010_the_peer_moves_no_port_that_the_primary_reads(tmp_path: Path) -> None:
     """ADR-024, E.84 #6: not after On at East, and not under the name of a device that is Off.
 
@@ -467,6 +496,51 @@ def test_mpos010_a_partner_that_is_gone_is_asked_twice(tmp_path: Path) -> None:
     nodes.partner.spoil = gone
     nodes.pull()
     assert len(nodes.partner.asked) == 2
+
+
+def test_mpos010_two_walks_that_never_come_hold_up_no_other(tmp_path: Path) -> None:
+    """E.84 #5: the two oldest give no answer, and go behind the third one in the next pass.
+
+    Args:
+        tmp_path: West's state directory.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    nodes = TwoNodes(tmp_path)
+    nodes.walk(Gi1=UP)
+    others = [nodes.another(f"edge{n}", poll_address=f"192.0.2.{n}") for n in (2, 3)]
+    for other in others:
+        nodes.clock.advance(MINUTE)
+        nodes.walk(other, Gi1=UP)
+    slow = {str(nodes.device.id), str(others[0].id)}
+
+    def spoil(doc: dict[str, Any]) -> None:
+        """Fail for the two devices that were walked first.
+
+        Args:
+            doc: The answer.
+
+        Returns:
+            None
+
+        Raises:
+            EgressError: For these two.
+        """
+        if doc["walk"]["device_id"] in slow:
+            raise EgressError("http", "timed out")
+
+    nodes.partner.spoil = spoil
+    nodes.pull()
+    assert nodes.ports(others[1]) == {}
+    nodes.pull()
+    assert set(nodes.ports(others[1])) == {"Gi1"}
+    slow.clear()
+    nodes.pull()
+    assert set(nodes.ports()) == set(nodes.ports(others[0])) == {"Gi1"}
 
 
 def test_mpos010_a_walk_from_the_future_is_refused(

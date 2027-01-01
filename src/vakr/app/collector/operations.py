@@ -45,11 +45,11 @@ from vakr.app.collector.checks import CheckRunner
 from vakr.app.collector.discovery_attempt import Attempt
 from vakr.app.collector.discovery_manual import ManualDiscoveryRunner
 from vakr.app.collector.recorder import Recorder
-from vakr.app.collector.walk_elsewhere import WalkElsewhere
+from vakr.app.collector.walk_elsewhere import WalkElsewhere, Walker
 from vakr.domain.ids import CollectorId, DeviceId
 from vakr.domain.operations import Operation, OperationKind, OperationResult
 from vakr.operations import CollectorOperations, result_of
-from vakr.operations.limits import COLLECTOR_PURGE_INTERVAL_S, NOT_HERE_REASON
+from vakr.operations.limits import COLLECTOR_PURGE_INTERVAL_S, NOT_HERE_REASON, PLAN_LAG
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 
@@ -186,14 +186,19 @@ class OperationWatcher:
                     continue
                 if not here and not self._runner.planned:
                     continue  # the first plan is not loaded yet: decide on a later pass
-                there = self.elsewhere is not None and await asyncio.to_thread(
-                    self.elsewhere.takes, op)  # fmt: skip
+                who = await self._walker(op, here)
+                if who is Walker.HERE and not here and self._just_asked(op):
+                    continue  # turned on a moment ago: the next plan has the device
                 claimed = await asyncio.to_thread(self._ops.claim, op)
                 if claimed is None:
                     continue
-                if there:
+                if who is Walker.THERE:
                     away.append(claimed)
-                elif here and self._runner.run_now(op.device_id, partial(self._done, claimed)):
+                elif (
+                    here
+                    and who is Walker.HERE
+                    and self._runner.run_now(op.device_id, partial(self._done, claimed))
+                ):
                     self._claimed.add(op.device_id)
                     started += 1
                     self.started += 1
@@ -206,6 +211,37 @@ class OperationWatcher:
             if self.elsewhere is not None:
                 self.elsewhere.send(away, self._record)
         return started + len(away)
+
+    async def _walker(self, op: Operation, here: bool) -> Walker:
+        """Say who shall walk a device.
+
+        Args:
+            op: The queued rediscovery.
+            here: Whether the plan of this collector has the device.
+
+        Returns:
+            Walker: By the stored choice; by the plan alone in tests of discovery alone.
+
+        Raises:
+            StorageError: If the metadata store fails.
+        """
+        if self.elsewhere is None:
+            return Walker.HERE if here else Walker.NOBODY
+        return await asyncio.to_thread(self.elsewhere.walker, op)
+
+    def _just_asked(self, op: Operation) -> bool:
+        """Tell whether the plan may not have the device yet that a person asks for.
+
+        Args:
+            op: The queued rediscovery.
+
+        Returns:
+            bool: True for one of a person here, for ``PLAN_LAG`` after they asked.
+
+        Raises:
+            None
+        """
+        return op.target_id is None and self._clock.now_utc() - op.requested_at < PLAN_LAG
 
     async def _done(self, op: Operation, done: Attempt) -> None:
         """Record a manual rediscovery's outcome.

@@ -125,3 +125,66 @@ def test_mpos006_the_observation_loop_survives_an_os_error(
     monkeypatch.setattr(observation_loop, "PULL_INTERVAL_S", 0.01)
     asyncio.run(asyncio.wait_for(observation_loop.observation_pull_loop(service), 5))
     assert len(calls) == 2
+
+
+def test_e84_a_primary_pulls_nothing_before_its_first_plan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """E.84 #6: the plan says which ports the other node reads; without it their status is lost.
+
+    Args:
+        tmp_path: The install root.
+        monkeypatch: Replaces one pass and the interval.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    config = EffectiveConfig({"node": {"role": "primary", "position": "east", "peer_url": WEST}})
+    parts = SimpleNamespace(paths=InstallPaths.under(tmp_path), config=config)
+    replanner = SimpleNamespace(replans=0)
+    service = SimpleNamespace(parts=parts, loops_stop=asyncio.Event(), replanner=replanner)
+    planned: list[int] = []
+
+    def one_pass(_service: Any, _pacer: Any, _handover: Any) -> int:
+        """Note the plans at the pass, and stop the loop.
+
+        Args:
+            _service: The service.
+            _pacer: The pacing state.
+            _handover: What takes walks.
+
+        Returns:
+            int: Nothing stored.
+
+        Raises:
+            None
+        """
+        planned.append(replanner.replans)
+        service.loops_stop.set()
+        return 0
+
+    async def scenario() -> None:
+        """Let some turns go by, and then make the first plan.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        loop = asyncio.create_task(observation_loop.observation_pull_loop(service))
+        await asyncio.sleep(0.1)
+        replanner.replans = 1
+        await asyncio.wait_for(loop, 5)
+
+    monkeypatch.setattr(observation_loop, "_pull", one_pass)
+    monkeypatch.setattr(observation_loop, "_handover", lambda _service: object())
+    monkeypatch.setattr(observation_loop, "PULL_INTERVAL_S", 0.01)
+    asyncio.run(scenario())
+    assert planned == [1]

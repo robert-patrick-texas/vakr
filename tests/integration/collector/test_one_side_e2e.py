@@ -14,10 +14,12 @@ Example:
 """
 
 import asyncio
-from collections.abc import Mapping
+import json
+from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 import pytest
 
@@ -33,15 +35,20 @@ from tests.simulators.snmp.simlab import Lab, lab
 from tests.simulators.snmp.snmprec import Record
 from tests.unit.replication.obs_testkit import FakePartner
 from tests.unit.replication.repl_testkit import FakePrimary
+from vakr.api.schemas_operations import OperationOut
 from vakr.app.api.replication_feed import observation_source
 from vakr.app.collector import observation_loop, replication_loop
+from vakr.cli import node_support
 from vakr.credentials.secret import Secret
 from vakr.discovery.mib import IF_COLUMNS
 from vakr.domain.collector_choice import CollectorMode, chosen
 from vakr.domain.enums import InterfaceLifecycle
-from vakr.domain.ids import DeviceId, InterfaceId
+from vakr.domain.ids import DeviceId, InterfaceId, OperationId
 from vakr.domain.interfaces import Interface
+from vakr.domain.operations import Operation, OperationKind
 from vakr.inventory.reads import device_interfaces
+from vakr.operations import OperationService
+from vakr.query import to_jsonable
 from vakr.replication.walk_store import FOLDER
 
 ICMP_SKIP = icmp_unavailable()
@@ -70,6 +77,8 @@ class _Node:
         parts = run.service.parts
         source, self.feed = observation_source(parts.paths, parts.uow_factory)
         self._metadata, self._observations = FakePrimary(parts.uow_factory), FakePartner(source)
+        self._operations = OperationService(parts.uow_factory, run.service.clock)
+        self._me = parts.collector.id
 
     def get_json(self, path: str, query: Mapping[str, Any] | None = None) -> Any:
         """Answer one call.
@@ -84,8 +93,45 @@ class _Node:
         Raises:
             KeyError: For a path that no node serves.
         """
+        if path == "operations" and query is not None:
+            ids = [OperationId(UUID(i)) for i in query["id"]]
+            return self._told(self._operations.get_many(ids).values())
         of = self._metadata if path.startswith("metadata") else self._observations
         return of.get_json(path, query)
+
+    def post_json(self, _path: str, body: Mapping[str, Any]) -> Any:
+        """Queue an operation for this node's collector, as its route does.
+
+        Args:
+            _path: ``operations``.
+            body: The kind and the devices.
+
+        Returns:
+            Any: The parsed answer.
+
+        Raises:
+            None
+        """
+        done = self._operations.request_many(
+            [DeviceId(UUID(d)) for d in body["devices"]], actor=body["requested_by"],
+            kind=OperationKind(body["kind"]), target_id=self._me)  # fmt: skip
+        return self._told([op for op, _name in done.queued])
+
+    @staticmethod
+    def _told(ops: Iterable[Operation]) -> Any:
+        """Describe operations as the API does.
+
+        Args:
+            ops: The operations.
+
+        Returns:
+            Any: The parsed answer.
+
+        Raises:
+            None
+        """
+        told = {"operations": [OperationOut.of(op, None) for op in ops], "refused": []}
+        return json.loads(json.dumps(to_jsonable(told)))
 
 
 async def _nodes(
@@ -106,13 +152,14 @@ async def _nodes(
     """
     served: dict[str, _Node] = {}
 
-    def client(url: str, _token: object, _settings: object) -> Any:
+    def client(url: str, _token: object, _settings: object, _timeout_s: float) -> Any:
         """Stand in for ``PartnerClient``.
 
         Args:
             url: The partner.
             _token: Unused.
             _settings: Unused.
+            _timeout_s: Unused.
 
         Returns:
             Any: The partner's answers.
@@ -126,10 +173,10 @@ async def _nodes(
         node.base_url = url
         return node
 
+    monkeypatch.setattr(node_support, "PartnerClient", client)
+    monkeypatch.setattr(node_support, "read_token", lambda _path: Secret("vkr_test"))
     for loop in (observation_loop, replication_loop):
-        monkeypatch.setattr(loop, "PartnerClient", client)
         monkeypatch.setattr(loop, "PULL_INTERVAL_S", 0.2)
-        monkeypatch.setattr(loop, "read_token", lambda _path: Secret("vkr_test"))
     runs = []
     for name, role in ROLES.items():
         paths = make_root(tmp_path / name, sim.port, role)
@@ -155,6 +202,40 @@ def _ports(run: Run, device_id: DeviceId) -> dict[InterfaceId, Interface]:
     """
     with run.service.parts.uow_factory() as uow:
         return {i.id: i for i in device_interfaces(uow, device_id)}
+
+
+async def _discover_now(run: Run, device_id: DeviceId) -> Operation:
+    """Ask a node's collector to discover a device now, as a person does, and wait for the end.
+
+    Args:
+        run: The node's collector.
+        device_id: The device.
+
+    Returns:
+        Operation: The operation as it ended.
+
+    Raises:
+        AssertionError: If it has not ended in 30 s.
+    """
+    people = OperationService(run.service.parts.uow_factory, run.service.clock)
+    asked = people.request_rediscovery(device_id, actor="olivia").operation
+
+    async def ended() -> bool:
+        """Tell whether the operation has ended.
+
+        Args:
+            None
+
+        Returns:
+            bool: True once it has.
+
+        Raises:
+            None
+        """
+        return not people.get_many([asked.id])[asked.id].active
+
+    assert await wait_until(ended, 30)
+    return people.get_many([asked.id])[asked.id]
 
 
 def test_mpos010_a_device_that_only_west_reads(
@@ -249,9 +330,10 @@ def test_mpos010_a_device_that_only_west_reads(
             assert InterfaceLifecycle.ACTIVE in {i.lifecycle for i in named.values()}
             assert polls(stored, own, device.id) == []  # East sent nothing
             assert len(list(walks.iterdir())) == 1
-            again = await observation_loop.take_walk(east.service, device.id)  # Discover now
-            assert again is not None
-            assert (again.interfaces, again.new) == (len(named), 0)
+            now = await _discover_now(east, device.id)  # West walks it, and East takes that
+            assert now.result is not None, now.error
+            assert (now.result.interfaces, now.result.new) == (len(named), 0)
+            assert polls(stored, own, device.id) == []
             assert await observation_loop.take_walk(west.service, device.id) is None
             port = next(i.id for i in named.values() if i.if_index == 2)
             assert named[port].lifecycle is InterfaceLifecycle.ACTIVE

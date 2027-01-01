@@ -8,8 +8,9 @@ installing or rotating the token needs no restart. On a primary the loop
 only waits for the stop.
 
 Dependencies:
-    vakr.replication: The client, token file, and puller.
-    vakr.cli.cmd_tls: The shared outbound HTTPS settings (proxy, private CAs).
+    vakr.replication: The puller.
+    vakr.cli.node_support: The client, with the token file and the shared outbound HTTPS settings
+        (proxy, private CAs).
     vakr.query: The master time zone, in which a resync's backup is named.
 
 Safety:
@@ -32,13 +33,34 @@ from vakr.config.node import node_settings
 from vakr.query.settings import zone_from_config
 from vakr.query.text import display_zone
 from vakr.replication import status
-from vakr.replication.client import PartnerClient
+from vakr.replication.client import TIMEOUT_S, PartnerClient
 from vakr.replication.metadata_pull import MetadataPuller, PullError
 from vakr.replication.resync import Resync
-from vakr.replication.token_file import TokenFileError, read_token, token_path
+from vakr.replication.token_file import TokenFileError
 
 _LOG = logging.getLogger(__name__)
 PULL_INTERVAL_S = 60.0
+
+
+def partner_client(parts: Any, timeout_s: float = TIMEOUT_S) -> PartnerClient:
+    """Build the client of the other node from the files as they are now (blocking).
+
+    Both pulls, a check, and Discover now at the other node use it.
+
+    Args:
+        parts: The collector's parts, with its paths and its configuration.
+        timeout_s: Socket timeout of each request; less where a person waits.
+
+    Returns:
+        PartnerClient: The client.
+
+    Raises:
+        TokenFileError, OSError, ValueError: If the token, the trust files or the URL are unusable.
+    """
+    from vakr.cli.node_support import partner_clients
+
+    build = partner_clients(parts.paths, parts.config, timeout_s)
+    return build(node_settings(parts.config).partner_url)
 
 
 def _pull(service: Any) -> str:
@@ -53,20 +75,15 @@ def _pull(service: Any) -> str:
     Raises:
         PullError: When the pull failed (recorded).
     """
-    from vakr.cli.cmd_tls import build_egress_settings
-
     parts = service.parts
-    node = node_settings(parts.config)
     record = parts.paths.state_dir / status.FILE
     try:
-        token = read_token(token_path(parts.paths.secrets_dir))
-        settings = build_egress_settings(parts.paths, parts.config)
+        client = partner_client(parts)
     except (TokenFileError, OSError, ValueError) as exc:
         # An unwritable record (a full disk) must not hide why the pull failed.
         with contextlib.suppress(OSError):
             status.record(record, "failed", service.clock.now_utc(), error=str(exc))
         raise PullError(str(exc)) from None
-    client = PartnerClient(node.primary_url, token, settings)
     return MetadataPuller(client, parts.uow_factory, record, service.clock,
                           _resync(service)).pull_once()  # fmt: skip
 

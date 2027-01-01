@@ -36,8 +36,8 @@ Example:
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from vakr.domain.collector_choice import CollectorMode
-from vakr.domain.enums import AdminState, ReachabilityStrategy, strategy_in_force
+from vakr.domain.collector_choice import CollectorMode, strategy_at
+from vakr.domain.enums import AdminState, ReachabilityStrategy
 from vakr.domain.ids import CollectorId, DeviceId
 from vakr.domain.inventory import Device
 from vakr.domain.source import POLLED
@@ -164,9 +164,7 @@ def target_for(
     if device.admin_state not in POLLED or mode is CollectorMode.OFF:
         return None
     configured = device.poll_interval_s or defaults.interval_s
-    strategy = strategy_in_force(device.admin_state, device.reachability or defaults.strategy)
-    if mode is CollectorMode.PING:
-        strategy = ReachabilityStrategy.ICMP_ONLY
+    strategy = strategy_at(mode, device.admin_state, device.reachability or defaults.strategy)
     return PollTarget(device, configured, clamp_interval(configured), strategy, mode)
 
 

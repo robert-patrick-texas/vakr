@@ -30,7 +30,7 @@ from vakr.config.node import NodeSettings
 from vakr.domain.check_answers import CheckAnswer, PingAnswer, SnmpAnswer
 from vakr.domain.ids import CollectorId, DeviceId, OperationId
 from vakr.domain.inventory import Device
-from vakr.domain.operations import Operation
+from vakr.domain.operations import Operation, OperationResult
 from vakr.ports.clock import SystemClock
 from vakr.query.catalog_index import read_collectors
 from vakr.replication.client import PartnerError
@@ -247,9 +247,12 @@ class Node:
 
     Attributes:
         addressed: Whether its configuration has the address of the other node.
+        taken: What it changes when it takes a walk of the other node; ``None``: it can't.
+        took: The devices whose walk it took.
     """
 
     addressed = True
+    taken: OperationResult | None = OperationResult(24)
     kit: ApiKit
     own: ScriptedCheck
     runner: ScriptedRunner
@@ -273,6 +276,22 @@ class Node:
         self.kit, self.me = kit, me
         kit.context.observations = ObservationSource(lambda: (me,), lambda: None, kit.fleet.uow)
         self.own, self.runner = ScriptedCheck(me, rtt_us), ScriptedRunner()
+        self.took: list[DeviceId] = []
+
+    async def take_walk(self, device_id: DeviceId) -> OperationResult | None:
+        """Take the other node's walk of a device, as ``observation_loop.take_walk`` does.
+
+        Args:
+            device_id: The device.
+
+        Returns:
+            OperationResult | None: ``taken``.
+
+        Raises:
+            None
+        """
+        self.took.append(device_id)
+        return self.taken
 
     def connect(self, other: Node, label: str) -> None:
         """Give this node its watcher, which asks the other node.
@@ -308,7 +327,7 @@ class Node:
 
         self.watcher = OperationWatcher(self.runner, uow, self.me, clock)  # ty: ignore[invalid-argument-type]
         self.watcher.checks = CheckRunner(uow, clock, self.own, work, known)  # ty: ignore[invalid-argument-type]
-        self.watcher.elsewhere = WalkElsewhere(uow, self.me, work)
+        self.watcher.elsewhere = WalkElsewhere(uow, self.me, work, self.take_walk)
 
     def operation(self, operation_id: OperationId) -> Operation:
         """Read one operation of this node.

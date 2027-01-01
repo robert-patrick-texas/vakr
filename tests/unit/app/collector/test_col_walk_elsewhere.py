@@ -23,7 +23,6 @@ from vakr.app.collector.discovery_attempt import OK, Attempt
 from vakr.discovery.model import DiscoveryResult, SystemFacts
 from vakr.domain.collector_choice import CollectorChoice, CollectorMode
 from vakr.domain.errors import StorageError
-from vakr.domain.ids import DeviceId
 from vakr.domain.inventory import Device
 from vakr.domain.operations import Operation, OperationKind, OperationResult, OperationState
 from vakr.inventory.discovery_report import DiscoveryReport
@@ -135,28 +134,10 @@ def test_mpos010_discover_now_goes_to_the_peer_and_its_walk_comes_back(mode: Col
         """
         pair, edge = read_by_west(mode)
         pair.west.runner.outcome = walked(None)
-        taken: list[DeviceId] = []
-
-        async def take(device_id: DeviceId) -> OperationResult | None:
-            """Take the walk.
-
-            Args:
-                device_id: The device.
-
-            Returns:
-                OperationResult | None: The counts.
-
-            Raises:
-                None
-            """
-            taken.append(device_id)
-            return TAKEN
-
-        assert pair.east.watcher.elsewhere is not None
-        pair.east.watcher.elsewhere.take_walk = take
+        pair.east.taken = TAKEN
         done = await pair.until_ended(pair.east, asked(pair, edge).id)
         assert (done.state, done.result) == (OperationState.SUCCEEDED, TAKEN)
-        assert taken == [edge.id]
+        assert pair.east.took == [edge.id]
         assert pair.west.runner.walked == [edge.id]
         assert pair.east.runner.walked == []
 
@@ -196,24 +177,8 @@ def test_mpos010_each_way_to_fail_ends_the_operation_with_the_reason() -> None:
         early = await pair.until_ended(pair.east, asked(pair, edge).id)
         assert early.error == f"the other node says: {limits.NOT_HERE_REASON}"
         pair.west.runner.mine = {edge.id}
-
-        async def nothing(_device: DeviceId) -> OperationResult | None:
-            """Find no walk.
-
-            Args:
-                _device: The device.
-
-            Returns:
-                OperationResult | None: ``None``.
-
-            Raises:
-                None
-            """
-            return None
-
         pair.west.runner.outcome = walked(None)
-        assert pair.east.watcher.elsewhere is not None
-        pair.east.watcher.elsewhere.take_walk = nothing
+        pair.east.taken = None
         lost = await pair.until_ended(pair.east, asked(pair, edge).id)
         assert lost.state is OperationState.FAILED
         assert lost.error is not None
@@ -226,7 +191,7 @@ def test_mpos010_each_way_to_fail_ends_the_operation_with_the_reason() -> None:
 
 
 def test_mpos010_the_record_decides_and_not_a_plan_that_is_old() -> None:
-    """MPOS-009, MPOS-010: East was turned off a moment ago, so its plan still has the device.
+    """MPOS-009, MPOS-010, E.85 #7: a plan can be one pass older than the choice, either way.
 
     Args:
         None
@@ -239,7 +204,7 @@ def test_mpos010_the_record_decides_and_not_a_plan_that_is_old() -> None:
     """
 
     async def scenario() -> None:
-        """Ask East while its plan is one pass old.
+        """Ask East just after it was turned off, without the other node's address too, and on.
 
         Args:
             None
@@ -256,7 +221,18 @@ def test_mpos010_the_record_decides_and_not_a_plan_that_is_old() -> None:
         done = await pair.until_ended(pair.east, asked(pair, edge).id)
         assert done.state is OperationState.SUCCEEDED
         assert pair.west.runner.walked == [edge.id]
+        pair.east.addressed = False  # nobody is left to ask, and Off still sends nothing
+        alone = await pair.until_ended(pair.east, asked(pair, edge).id)
+        assert alone.error == limits.NOT_HERE_REASON
         assert pair.east.runner.walked == []
+        core = s.device("core1", poll_address="192.0.2.78", credential_ref="lab")
+        pair.east.kit.fleet.add("devices", core)
+        queued = asked(pair, core)
+        await pair.east.watcher.pass_once()  # On, and the plan does not have it yet
+        assert pair.east.operation(queued.id).state is OperationState.QUEUED
+        pair.east.runner.mine.add(core.id)
+        await pair.until_ended(pair.east, queued.id)
+        assert pair.east.runner.walked == [core.id]
 
     asyncio.run(scenario())
 
@@ -353,7 +329,9 @@ def test_mpos010_a_device_that_east_reads_stays_here() -> None:
         """
         edge = s.device("edge1", credential_ref="lab")
         pair = Pair(edge)
-        done = await pair.until_ended(pair.east, asked(pair, edge).id)
+        queued = asked(pair, edge)
+        pair.east.kit.fleet.clock.advance(limits.PLAN_LAG)
+        done = await pair.until_ended(pair.east, queued.id)
         assert done.error == limits.NOT_HERE_REASON
         chosen, other = read_by_west()
         service = OperationService(chosen.east.kit.fleet.uow, chosen.east.kit.fleet.clock)

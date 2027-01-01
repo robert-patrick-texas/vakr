@@ -49,6 +49,9 @@ from vakr.query.interface_status import int_status
 from vakr.replication.walks import Walk
 
 _LOG = logging.getLogger(__name__)
+MAX_AHEAD = timedelta(minutes=5)
+"""How far the clocks of the two nodes may differ. A walk from further ahead would count as the
+newest one until that time has come (E.84)."""
 
 
 class PortInventory(Protocol):
@@ -163,8 +166,9 @@ class PortFollower:
         """Return the noted status without what says nothing of a port as it is now.
 
         A record from before the newest walk is older than the walk, which said how each port was.
-        The pull of a long backlog brings many. A record that names another device's port is the
-        partner's mistake.
+        The pull of a long backlog brings many. The walk may be this node's own, and the record has
+        the partner's clock, so one that is a little older counts too. A record that names another
+        device's port is the partner's mistake.
 
         Args:
             None
@@ -179,8 +183,9 @@ class PortFollower:
         with self._uow() as uow:
             walked = walked_at(uow, devices)
             owner = {i.id: d for d in devices for i in device_interfaces(uow, d)}
+        since = {d: at - MAX_AHEAD for d, at in walked.items()}
         return {i: (d, e) for i, (d, e) in self._waiting.items()
-                if owner.get(i) == d and (d not in walked or walked[d] <= e.at)}  # fmt: skip
+                if owner.get(i) == d and (d not in since or since[d] <= e.at)}  # fmt: skip
 
     def since(self, walk: Walk) -> None:
         """Note the newest stored status of each port since a walk began: it is newer than the walk.

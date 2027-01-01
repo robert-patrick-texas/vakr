@@ -35,6 +35,7 @@ from textual.widgets import DataTable, Footer, Static
 from vakr.query import DeviceDetailView, Reading, StatusSource
 from vakr.query.labels import health_line
 from vakr.query.link_text import ago
+from vakr.query.seen import position_text
 from vakr.tui.columns import COLOR_STYLES, interface_columns
 from vakr.tui.reading import READ_ERRORS, Reader, SupersededError, failure_text
 from vakr.tui.tables import fill
@@ -89,9 +90,7 @@ def summary_lines(view: DeviceDetailView) -> list[str]:
         f"· interval {e(f['Poll interval'])} · {e(f['Reachability strategy'])}",
     ]
     if len(r.positions) > 1:
-        each = (
-            f"{p.position}: {p.status.icon} {p.status.label} ({p.age.text})" for p in r.positions
-        )
+        each = (f"{p.position}: {position_text(p, ' ({})')}" for p in r.positions)
         lines.append("positions " + e(" · ".join(each)))
     if view.warnings:
         lines.append("[yellow]warnings: " + e("; ".join(view.warnings)) + "[/]")

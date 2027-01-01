@@ -429,6 +429,46 @@ def test_composite(
         assert c.status.row is None
 
 
+@pytest.mark.parametrize(
+    ("reads", "pings", "label", "color"),
+    [
+        pytest.param(UP, UP, "OK", GREEN, id="both answer, and SNMP does too"),
+        pytest.param(BLIND, UP, "Ping: OK", GREEN, id="the one that reads SNMP is stopped"),
+        pytest.param(BLIND, LOST, "Ping: Down", RED, id="stopped, and no ping answered"),
+        pytest.param(UP, LOSSY, "Packet loss", AMBER, id="the worse one, with SNMP behind it"),
+        pytest.param(UP, LOST, "Reachable from east only", AMBER, id="no ping from the west"),
+        pytest.param(LOST, UP, "Reachable from west only", AMBER, id="east lost it"),
+        pytest.param(BLIND, BLIND, "Unknown — collector unavailable", AMBER, id="nobody knows"),
+        pytest.param(None, UP, "Ping: OK", GREEN, id="nobody else polls it"),
+        pytest.param(None, LOSSY, "Ping: Packet loss", AMBER, id="alone, with loss"),
+        pytest.param(None, BLIND, "Ping: Unknown — collector unavailable", AMBER, id="blind"),
+        pytest.param(None, OFFLINE, "Disabled", GRAY, id="the device's own state goes first"),
+    ],
+)  # fmt: skip
+def test_mpos009_ping_stands_before_a_state_without_snmp(
+    reads: DeviceStatus | None, pings: DeviceStatus, label: str, color: StatusColor
+) -> None:
+    """MPOS-009, E.86 #3: "Ping:" while no collector that reads SNMP knows; a plain OK has SNMP.
+
+    Args:
+        reads: What East sees, which reads SNMP; ``None`` when it is Off.
+        pings: What West sees, which only pings.
+        label: Expected label.
+        color: Expected colour.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    given = [PositionStatus("west", pings, ping_only=True)]
+    if reads is not None:
+        given.append(PositionStatus("east", reads))
+    found = composite_status(given).status
+    assert (found.label, found.color) == (label, color)
+
+
 def test_device_list_order() -> None:
     """WEB-T01 logic (7.7): bucket, severity, most recent change, natural name.
 

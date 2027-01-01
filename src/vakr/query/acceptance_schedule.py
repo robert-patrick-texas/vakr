@@ -34,6 +34,7 @@ from itertools import pairwise
 from vakr.domain.enums import PollExecution
 from vakr.ports.telemetry.acceptance import PollMark
 from vakr.query.acceptance_drift import DayTally, phase_error
+from vakr.query.acceptance_evidence import NOTHING_UNASKED
 from vakr.query.acceptance_limits import (
     GAP_FACTOR,
     ON_TIME_TOLERANCE_US,
@@ -100,8 +101,9 @@ class ScheduleTally:
     days: DayTally = field(default_factory=DayTally)
 
     def add_device(
-        self, name: str, marks: Sequence[PollMark], window: tuple[int, int], reference_s: int
-    ) -> None:
+        self, name: str, marks: Sequence[PollMark], window: tuple[int, int], reference_s: int,
+        quiet: tuple[int, int] = NOTHING_UNASKED,
+    ) -> None:  # fmt: skip
         """Count one device's records, oldest first.
 
         Args:
@@ -109,6 +111,7 @@ class ScheduleTally:
             marks: The device's poll marks in the window, by scheduled time.
             window: ``(start_us, end_us)`` of the report.
             reference_s: The reference interval in seconds.
+            quiet: The stretch in which the collector was not to poll it (``unasked``).
 
         Returns:
             None
@@ -119,7 +122,7 @@ class ScheduleTally:
         if not marks:
             return
         self.devices += 1
-        self.unrecorded += unrecorded_slots(marks, window)
+        self.unrecorded += unrecorded_slots(marks, window, quiet)
         previous: PollMark | None = None
         last_slot: int | None = None
         anchor = (marks[0].scheduled_us, marks[0].interval_s)
@@ -191,12 +194,15 @@ class ScheduleTally:
         self.days.add(mark.scheduled_us, offset, phase)
 
 
-def unrecorded_slots(marks: Sequence[PollMark], window: tuple[int, int]) -> int:
+def unrecorded_slots(
+    marks: Sequence[PollMark], window: tuple[int, int], quiet: tuple[int, int] = NOTHING_UNASKED
+) -> int:
     """Count slots with no record before, between, and after a device's records.
 
     Args:
         marks: The device's marks, by scheduled time.
         window: ``(start_us, end_us)``.
+        quiet: The stretch in which no poll was due.
 
     Returns:
         int: Slots inferred from the interval in force.
@@ -210,6 +216,7 @@ def unrecorded_slots(marks: Sequence[PollMark], window: tuple[int, int]) -> int:
     edges.append((marks[-1].scheduled_us, window[1], marks[-1].interval_s))
     for low, high, interval_s in edges:
         period = interval_s * US
-        if high - low > GAP_FACTOR * period:
-            count += round((high - low) / period) - 1
+        span = high - low - max(0, min(high, quiet[1]) - max(low, quiet[0]))
+        if span > GAP_FACTOR * period:
+            count += round(span / period) - 1
     return count

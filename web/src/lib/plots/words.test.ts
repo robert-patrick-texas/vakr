@@ -49,6 +49,9 @@ describe('the counts in words (E.63 #16)', () => {
 				expect(noneWords(scatter({ look, counts }))).toBe('Nothing to draw.');
 		}
 		expect(noneWords(scatter({ counts: null }))).toBe('Nothing to draw.');
+		// The collector is Off for every device (E.86 #1).
+		const none = scatter({ look: 'usual', counts: { ...USUAL, devices: 0, as_usual: 0 } });
+		expect(noneWords(none)).toBe('Nothing to draw.');
 	});
 	it('says that the devices that stand for the sites are usual, and not that all are', () => {
 		const counts = { ...USUAL, as_usual: 5, no_answer: 4 };

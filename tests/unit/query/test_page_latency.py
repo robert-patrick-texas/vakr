@@ -10,6 +10,7 @@ Example:
     $ uv run pytest tests/unit/query/test_page_latency.py
 """
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -17,6 +18,7 @@ import pytest
 from tests.unit.query.page_testkit import PageFleet, page_fleet
 from tests.unit.query.test_delays import ping, usual
 from vakr.adapters.memory.telemetry_state import MemoryCurrentStateQuery
+from vakr.domain.collector_choice import CollectorChoice, CollectorMode
 from vakr.domain.dashboard_kinds import PerSite, SectionKind, Which
 from vakr.domain.dashboard_sections import make_section
 from vakr.domain.device_terms import DeviceTerm, TermBy
@@ -339,6 +341,34 @@ def test_e63_14_a_plot_counts_what_each_collector_sees() -> None:
         assert seen == {None: 1, kit.collector("east"): 1, kit.collector("west"): 0}
         assert [c.counts.devices for c in found.latency_each] == [5, 5, 5]
     assert plot(kit.view(make_section(K.DEVICES, "d", look="squares"))).latency_each == ()
+
+
+@pytest.mark.parametrize("who", ["both", "east"])
+def test_mpos009_a_collector_that_is_off_misses_no_reading(who: str) -> None:
+    """E.86 #1: three devices that West alone reaches are no "have no reading" of East.
+
+    Args:
+        who: The section's collector.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = page_fleet()
+    answered(kit)
+    off = (CollectorChoice(kit.collector("east"), CollectorMode.OFF, kit.fleet.clock.now_utc()),)
+    with kit.fleet.uow() as uow:
+        for name in ("mesa-rtr-01", "mesa-rtr-02", "oak-rtr-01"):
+            uow.devices.update(replace(kit.devices[name], collector_choices=off),
+                               writer=kit.devices[name].managed_by)  # fmt: skip
+        uow.commit()
+    found = plot(kit.view(make_section(K.DEVICES, "d", look="usual", collector=who)))
+    each = {c.collector_id: (c.counts.devices, c.counts.no_reading) for c in found.latency_each}
+    assert each == {None: (5, 0), kit.collector("east"): (2, 0), kit.collector("west"): (5, 0)}
+    assert found.latency is not None
+    assert (found.latency.devices, found.latency.no_reading) == (5 if who == "both" else 2, 0)
 
 
 def test_e63_9_a_selection_gives_each_term_in_words() -> None:

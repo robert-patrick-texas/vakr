@@ -31,6 +31,7 @@ from vakr.domain.enums import (
     IcmpState,
     IfAdminStatus,
     IfOperStatus,
+    ReachabilityStrategy,
     SnmpState,
     UptimeContinuity,
 )
@@ -124,6 +125,8 @@ def device_rows(
     rtts: tuple[int | None, ...],
     boot: datetime,
     marks: Quality = Quality.NONE,
+    *,
+    ping_only: bool = False,
 ) -> tuple[PollId, list[Observation]]:
     """Build the poll record, ICMP group, and (when ICMP allows it) SNMP reply of one poll.
 
@@ -134,6 +137,7 @@ def device_rows(
         rtts: The probe group.
         boot: When the device's agent started (for ``sysUpTime``).
         marks: Flags of the poll that its ping result carries too, such as ``MAINTENANCE``.
+        ping_only: The collector only pings the device (MPOS-009), so there is no SNMP.
 
     Returns:
         tuple: The poll ID and the observations.
@@ -143,13 +147,16 @@ def device_rows(
     """
     pid = new_id(PollId)
     state, quality = icmp_state(rtts)
+    asked = {"reachability": ReachabilityStrategy.ICMP_ONLY} if ping_only else {}
+    marks |= Quality.PING if ping_only else Quality.NONE
     rows: list[Observation] = [
-        samples.poll(device.id, collector.id, at, poll_id=pid, quality=marks),
+        samples.poll(device.id, collector.id, at, poll_id=pid, quality=marks, **asked),
         samples.icmp(device.id, collector.id, at, poll_id=pid, state=state,
                      quality=quality | marks, rtts_us=rtts, target_address=device.poll_address,
                      **rtt_summary(rtts)),
     ]  # fmt: skip
-    if state is not IcmpState.UNREACHABLE and quality is not Quality.SINGLE_REPLY:
+    answered = state is not IcmpState.UNREACHABLE and quality is not Quality.SINGLE_REPLY
+    if answered and not ping_only:
         ticks = int((at - boot).total_seconds() * 100)
         rows.append(samples.snmp(device.id, collector.id, at + timedelta(seconds=2), poll_id=pid,
                                  state=SnmpState.RESPONDING, sys_uptime_ticks=ticks,

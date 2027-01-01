@@ -190,7 +190,8 @@ def selection_of(
     each: tuple[CollectorCounts, ...] = ()
     if section.look not in PLACES:
         delays = seen_by(basis, drawn)
-        latency = counts([delays[r.device_id] for r in rows])
+        seen = [delays[r.device_id] for r in rows]
+        latency = counts(seen_alone(seen, drawn[0].collector_id) if len(drawn) == 1 else seen)
         each = counted(basis, rows)
         if per_site is PerSite.ALL:
             unusual = SORTS[DelaySort.UNUSUAL]

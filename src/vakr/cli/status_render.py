@@ -24,6 +24,7 @@ from vakr.domain.polls import TROUBLED
 from vakr.query import DeviceDetailView, DeviceListView, HealthView, InterfaceRow, Reading
 from vakr.query.labels import health_line
 from vakr.query.link_text import ago, link_words
+from vakr.query.seen import position_text
 from vakr.query.text import display_zone, local_time
 
 LEGEND = "✖ down  ▲ degraded  ? unknown  ✔ ok  ○ ◐ offline/maintenance  — not available"
@@ -173,8 +174,7 @@ def render_detail(view: DeviceDetailView, source: str = "") -> str:
     lines += [_fact(label, reading) for label, reading in view.facts]
     if r.positions and len(r.positions) > 1:
         lines += ["", "Positions:"]
-        lines += [_fact(p.position, Reading(f"{p.status.icon} {p.status.label}, {p.age.text}"))
-                  for p in r.positions]  # fmt: skip
+        lines += [_fact(p.position, Reading(position_text(p, ", {}"))) for p in r.positions]
     if view.warnings:
         lines += ["", "Warnings:", *(f"  - {w}" for w in view.warnings)]
     rows = [

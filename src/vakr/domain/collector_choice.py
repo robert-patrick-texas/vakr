@@ -10,6 +10,7 @@ collector gets another name and when the two nodes swap their roles.
 
 Dependencies:
     vakr.domain.checks, timestamps: Shared invariant checks.
+    vakr.domain.enums: The device's state, and how it is polled.
 
 Safety:
     Pure; frozen records.
@@ -29,6 +30,7 @@ from datetime import datetime
 from enum import StrEnum
 
 from vakr.domain.checks import require_enum, require_uuid
+from vakr.domain.enums import AdminState, ReachabilityStrategy, strategy_in_force
 from vakr.domain.ids import CollectorId
 from vakr.domain.timestamps import require_utc
 
@@ -73,6 +75,28 @@ class CollectorChoice:
         require_uuid(self.collector, "collector")
         require_enum(self.mode, CollectorMode, "mode")
         require_utc(self.since, "since")
+
+
+def strategy_at(
+    mode: CollectorMode, state: AdminState, strategy: ReachabilityStrategy
+) -> ReachabilityStrategy:
+    """Return the reachability strategy with which one collector polls a device.
+
+    Args:
+        mode: What a person chose for that collector.
+        state: The device's state that counts.
+        strategy: The device's own strategy, or the configured default.
+
+    Returns:
+        ReachabilityStrategy: ``icmp_only`` for Ping only, whatever the device's own; else the
+        one in force for the device (``strategy_in_force``).
+
+    Raises:
+        None
+    """
+    if mode is CollectorMode.PING:
+        return ReachabilityStrategy.ICMP_ONLY
+    return strategy_in_force(state, strategy)
 
 
 def chosen(

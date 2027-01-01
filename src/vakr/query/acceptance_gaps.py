@@ -41,7 +41,7 @@ from vakr.query.acceptance_causes import (
     runs,
 )
 from vakr.query.acceptance_collector import CollectorEvidence
-from vakr.query.acceptance_evidence import DeviceEvidence
+from vakr.query.acceptance_evidence import DeviceEvidence, unasked
 from vakr.query.acceptance_limits import US
 from vakr.query.acceptance_slots import (
     DEVICE_GAP_KINDS,
@@ -125,13 +125,15 @@ class GapScan:
         """
         window = TimeWindow(as_time(self.window[0]), as_time(self.window[1]))
         marks = self.backend.acceptance.poll_marks(d.id, self.collector, window)
-        if not marks.items and d.evidence.offline_since(self.window[0]):
+        quiet = unasked(d.evidence.choice, marks.items)
+        never = quiet[0] <= self.window[0] and self.window[1] <= quiet[1]
+        if not marks.items and (never or d.evidence.offline_since(self.window[0])):
             return  # not scheduled at any time in the window
         self.devices += 1
         self.truncated += marks.truncated
         slots = device_slots(marks.items, self.window)
         gaps = [i for i, s in enumerate(slots) if s.kind in DEVICE_GAP_KINDS]
-        found = runs(gaps, lambda i: device_cause(slots[i], self.evidence, d.evidence))
+        found = runs(gaps, lambda i: device_cause(slots[i], self.evidence, d.evidence, quiet))
         for run in found:
             self._row("device", d, (), slots, run)
         expected = expected_per_bucket(slots)

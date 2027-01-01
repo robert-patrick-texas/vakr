@@ -40,7 +40,7 @@ from vakr.query.detail import (
 )
 from vakr.query.detail_views import DeviceDetailView
 from vakr.query.device_order import ordered
-from vakr.query.device_rows import Seen, device_row, shown
+from vakr.query.device_rows import device_row
 from vakr.query.hardware_memory import HardwareMemory
 from vakr.query.hardware_rows import with_observed
 from vakr.query.header_health import health_view
@@ -57,6 +57,7 @@ from vakr.query.positions import (
     newest,
     settled,
 )
+from vakr.query.seen import Seen, read_ports_of, shown
 from vakr.query.settings import QuerySettings
 from vakr.query.snapshot import Inventory, TelemetrySnapshot, read_inventory, read_telemetry
 from vakr.query.status_since import with_since
@@ -156,11 +157,11 @@ class StatusQueries:
         row, seen = self._row(device, inv, snap, now)
         row = self._finished([row], inv, now)[0]
         best = shown(seen)
+        reader, unread = read_ports_of(device, inv.collectors, best)
         states, problem = {}, snap.detail
-        if best.collector is not None and snap.available:
-            states, problem = SeenPorts().read(self._telemetry, interfaces, best.collector.id, now,
-                                               cap)  # fmt: skip
-        page = PageRead(self._telemetry, best.collector, now, self._settings, problem,
+        if reader is not None and snap.available:
+            states, problem = SeenPorts().read(self._telemetry, interfaces, reader.id, now, cap)
+        page = PageRead(self._telemetry, reader, now, self._settings, problem or unread,
                         inv.collectors)  # fmt: skip
         table = page_rows(page, sorted(interfaces, key=order_key), {device.id: device}, states)
         state = best.judgement.state

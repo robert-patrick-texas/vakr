@@ -93,7 +93,8 @@ class CoverageScan:
             device: Device name.
             iface: The interface.
             name: Interface name.
-            created_us: When it was discovered.
+            created_us: When it was discovered, or when the collector was set to On for its
+                device, if that was later.
 
         Returns:
             None

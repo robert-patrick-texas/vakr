@@ -49,7 +49,8 @@ from vakr.query.text import age_text, bits_per_second, packets_per_second
 from vakr.query.views import DASH, Reading, missing
 
 PING_STATE = "Ping: SNMP not polled"
-"""An interface's state while its device is in the Ping state (E.44 #5)."""
+"""An interface's state while its device is in the Ping state (E.44 #5), and where no collector
+reads the device by SNMP (E.86 #5)."""
 
 
 def pinged(device: Device | None) -> bool:

@@ -18,7 +18,9 @@ Scenarios:
 - ``campus``: the fleet, one site of 47 devices, both collectors healthy, and three days
   of ping rollups with the usual delay (``tests.e2e.campus``, E.60).
 - ``groups``: the fleet, four east and four west routers, and four internet circuits, for
-  combined graphs; both collectors healthy (``tests.e2e.groups``, E.82).
+  combined graphs; both collectors healthy (``tests.e2e.groups``, E.82);
+- ``chosen``: the fleet, and three routers for which a person chose who polls them
+  (``tests.e2e.chosen``, E.86).
 - ``hirdir``: the fleet, with hirdir as the inventory source, which manages a
   few of its records (``tests.e2e.joined``, META-020), and the hardware of
   three devices (``tests.e2e.hardware``, ADR-038).
@@ -35,7 +37,7 @@ Safety:
 
 Example:
     >>> SCENARIOS
-    ('normal', 'no-telemetry', 'hirdir', 'campus', 'groups')
+    ('normal', 'no-telemetry', 'hirdir', 'campus', 'groups', 'chosen')
 """
 
 from dataclasses import dataclass
@@ -43,6 +45,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from tests.e2e.campus import CAMPUS_FLEET, CAMPUS_SITES, seed_usual
+from tests.e2e.chosen import CHOSEN_FLEET
 from tests.e2e.fleet import COLLECTORS, DEVICES, SITES
 from tests.e2e.groups import GROUP_FLEET, GROUP_SITES
 from tests.e2e.hardware import seed_hardware
@@ -66,8 +69,9 @@ from vakr.domain.users import Role
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
 
-SCENARIOS = ("normal", "no-telemetry", "hirdir", "campus", "groups")
-LARGER = {"campus": (CAMPUS_FLEET, CAMPUS_SITES), "groups": (GROUP_FLEET, GROUP_SITES)}
+SCENARIOS = ("normal", "no-telemetry", "hirdir", "campus", "groups", "chosen")
+LARGER = {"campus": (CAMPUS_FLEET, CAMPUS_SITES), "groups": (GROUP_FLEET, GROUP_SITES),
+          "chosen": (CHOSEN_FLEET, SITES)}  # fmt: skip
 """Devices and sites of the scenarios with more than the fleet; both collectors give data there."""
 ADMIN_USER, OPERATOR_USER = "e2e-admin", "e2e-operator"
 DISPLAY_ZONE = "America/Chicago"

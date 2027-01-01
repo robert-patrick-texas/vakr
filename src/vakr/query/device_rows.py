@@ -1,7 +1,7 @@
 """Build one device-list row from inventory and per-collector judgements (12.3, 13.2, TUI-002).
 
 The row shows the composite status across positions (MPOS-007) and the
-details of the position with the newest evidence, labelled with that
+details of one position (``vakr.query.seen.shown``), labelled with that
 position, so an operator always knows whose view they are reading
 (STATE-004). Every value is a ``Reading``: missing evidence becomes "—"
 with a reason, collector trouble becomes "unknown (collector)", and values
@@ -9,6 +9,7 @@ from stale evidence say "stale" (invariants 1-3, TIME-006).
 
 Dependencies:
     vakr.query.evidence, labels, text, views: Judgement, words, formats, models.
+    vakr.query.seen: The position that a row shows, and the list of them.
     vakr.domain: Records and state vocabularies.
 
 Safety:
@@ -19,33 +20,18 @@ Example:
     ('icmp_readings', 'snmp_reading')
 """
 
-from dataclasses import dataclass
 from datetime import datetime
 
-from vakr.domain.catalog import Collector
 from vakr.domain.enums import CollectorState, Freshness, IcmpState, SnmpState, UptimeContinuity
 from vakr.domain.inventory import Device
-from vakr.logic.natural import natural_key
 from vakr.logic.status import DeviceStatus
 from vakr.query.device_places import our_place, site_and_region
 from vakr.query.evidence import Judgement
 from vakr.query.labels import ICMP_WORDS, SNMP_NOT_POLLED, SNMP_WORDS, mark_stale, status_view
+from vakr.query.seen import Seen, in_position_order, position_views, shown
 from vakr.query.snapshot import Inventory
 from vakr.query.text import age_text, interval_text, milliseconds, percent, uptime_text
-from vakr.query.views import DeviceRow, PositionView, Reading, missing
-
-
-@dataclass(frozen=True, slots=True)
-class Seen:
-    """One collector's judgement of a device, with the collector record.
-
-    Attributes:
-        collector: The collector, or ``None`` when no collector is registered.
-        judgement: Its evidence and status.
-    """
-
-    collector: Collector | None
-    judgement: Judgement
+from vakr.query.views import DeviceRow, Reading, missing
 
 
 def _collector_unknown(j: Judgement) -> bool:
@@ -155,68 +141,6 @@ def _poll_reading(j: Judgement, now: datetime) -> Reading:
     return Reading(f"{age_text(age)} ago, {execution}", poll.execution.value)
 
 
-def _position_view(device: Device, seen: Seen) -> PositionView | None:
-    """Return one position's verdict for the comparison list.
-
-    Args:
-        device: The device, which has the choice for the collector.
-        seen: One collector's judgement.
-
-    Returns:
-        PositionView | None: ``None`` when no collector is registered.
-
-    Raises:
-        None
-    """
-    if seen.collector is None:
-        return None
-    state = seen.judgement.state
-    age = Reading(age_text(state.age.total_seconds()), state.age.total_seconds()) if state else None
-    choice = device.choice_at(seen.collector.id)
-    return PositionView(
-        seen.collector.id,
-        seen.collector.position,
-        status_view(seen.judgement.status),
-        age or missing("no observation from this position"),
-        device.mode_at(seen.collector.id),
-        None if choice is None else choice.since,
-    )
-
-
-def in_position_order(seen: list[Seen]) -> list[Seen]:
-    """Sort judgements by natural position order (``east`` before ``west2``).
-
-    Args:
-        seen: Judgements.
-
-    Returns:
-        list[Seen]: Sorted copy.
-
-    Raises:
-        None
-    """
-    return sorted(seen, key=lambda s: natural_key(s.collector.position if s.collector else ""))
-
-
-def shown(seen: list[Seen]) -> Seen:
-    """Pick the position whose details a row shows: the newest evidence wins.
-
-    Args:
-        seen: Every position's judgement, at least one, in position order.
-
-    Returns:
-        Seen: Newest ``observed_at``; ties and no evidence go to the first position.
-
-    Raises:
-        None
-    """
-    dated = [(s.judgement.state.observed_at, s) for s in seen if s.judgement.state is not None]
-    if not dated:
-        return seen[0]
-    # max() keeps the first of equal keys, so ties go to the earlier position.
-    return max(dated, key=lambda pair: pair[0])[1]
-
-
 def device_row(
     device: Device, inventory: Inventory, seen: list[Seen], status: DeviceStatus, now: datetime
 ) -> DeviceRow:
@@ -273,11 +197,13 @@ def device_row(
         uptime=mark_stale(uptime_reading(j), stale),
         collector=Reading(best.collector.position, best.collector.name)
         if best.collector
-        else missing("no collector registered"),
+        else missing(
+            "Off at every collector" if inventory.collectors else "no collector registered"
+        ),
         interfaces=interfaces,
         interval=Reading(interval_text(j.interval_s), j.interval_s),
         status_since=None,
-        positions=tuple(p for s in seen if (p := _position_view(device, s)) is not None),
+        positions=position_views(device, inventory.collectors, seen),
         hid=device.hid,
         operator=device.from_source.operator,
         source=device.managed_by.label if device.managed_by.is_source else None,

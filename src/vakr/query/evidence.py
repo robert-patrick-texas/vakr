@@ -29,9 +29,10 @@ Example:
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime
 
+from vakr.domain.collector_choice import CollectorMode, strategy_at
 from vakr.domain.enums import (
     CollectorState,
     Freshness,
@@ -39,7 +40,6 @@ from vakr.domain.enums import (
     PollExecution,
     ReachabilityStrategy,
     SnmpState,
-    strategy_in_force,
 )
 from vakr.domain.inventory import Device
 from vakr.domain.observations import (
@@ -57,16 +57,12 @@ from vakr.logic.status import (
     composite_status,
     device_status,
 )
-from vakr.logic.status_table import ROW_SEVERITY, StatusEvidence
+from vakr.logic.status_table import StatusEvidence
 from vakr.query.settings import QuerySettings
 
 STALE = Freshness.STALE
 _CUT_SHORT = frozenset({PollExecution.NOT_ATTEMPTED, PollExecution.CANCELLED})
 """Last polls that read as unknown: never started, or cut short by shutdown."""
-
-TELEMETRY_UNAVAILABLE = "Unknown — telemetry unavailable"
-TELEMETRY_REFUSES = "Unknown — telemetry refusing writes"
-"""Row 3's label while the telemetry database refuses the collector's writes (E.50)."""
 
 
 def collector_state(
@@ -125,8 +121,8 @@ class Judgement:
             None
 
         Returns:
-            bool: False for an ``icmp_only`` device and a Ping device, whose SNMP is
-            missing by intent.
+            bool: False for an ``icmp_only`` device, a Ping device and a collector that only
+            pings: their SNMP is missing by intent.
 
         Raises:
             None
@@ -194,6 +190,7 @@ def judge(
     last_reset: datetime | None,
     settings: QuerySettings,
     now: datetime,
+    mode: CollectorMode = CollectorMode.ON,
 ) -> Judgement:
     """Evaluate the E.2 table for one device as one collector sees it.
 
@@ -204,6 +201,8 @@ def judge(
         last_reset: When a recent agent restart was detected, if any.
         settings: Defaults for strategy, interval, and ICMP thresholds.
         now: Reference time (UTC).
+        mode: What a person chose for that collector. Ping only counts at once, and not from
+            its next poll on: the collector may hear of it a minute late (E.86 #2).
 
     Returns:
         Judgement: The evidence used and the status.
@@ -213,8 +212,8 @@ def judge(
     """
     poll = state.poll if state is not None else None
     icmp, snmp = _same_poll(state) if state is not None else (None, None)
-    strategy = strategy_in_force(device.admin_state, poll.reachability if poll
-                                 else device.reachability or settings.strategy)  # fmt: skip
+    strategy = poll.reachability if poll else device.reachability or settings.strategy
+    strategy = strategy_at(mode, device.admin_state, strategy)
     interval = poll.effective_interval_s if poll else device.poll_interval_s
     interval = interval or settings.default_interval_s
     collector = _collector_condition(state, icmp, snmp, reported)
@@ -238,44 +237,6 @@ def judge(
     status = device_status(evidence, now, settings.restart_window_s, settings.freshness)
     fresh = None if state is None else settings.freshness.judge(now - state.observed_at, interval)
     return Judgement(state, icmp, snmp, strategy, interval, collector, status, fresh)
-
-
-def telemetry_unavailable(status: DeviceStatus) -> DeviceStatus:
-    """Name storage trouble as the reason for an Unknown status (13.4, invariant 3).
-
-    Args:
-        status: The status computed without telemetry.
-
-    Returns:
-        DeviceStatus: Rows 1-2 unchanged; anything else "Unknown — telemetry unavailable".
-
-    Raises:
-        None
-    """
-    if status.row in (1, 2):
-        return status
-    return DeviceStatus(status.bucket, status.color, TELEMETRY_UNAVAILABLE, 3, ROW_SEVERITY[3])
-
-
-def telemetry_refuses(status: DeviceStatus) -> DeviceStatus:
-    """Name the refused writes as the reason for an Unknown status (invariant 3, E.50).
-
-    While the database refuses writes, no new reading and no health report of the
-    collector is stored, so an Unknown would name a stale reading or the collector.
-
-    Args:
-        status: The status computed from what is stored.
-
-    Returns:
-        DeviceStatus: Row 3 relabelled "Unknown — telemetry refusing writes"; any other
-        row unchanged, because a reading still fresh stays true.
-
-    Raises:
-        None
-    """
-    if status.row != 3:
-        return status
-    return replace(status, label=TELEMETRY_REFUSES)
 
 
 def combine(positions: Sequence[PositionStatus], fallback: DeviceStatus) -> CompositeStatus:

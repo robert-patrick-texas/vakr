@@ -45,7 +45,9 @@ CAUSE_TEXT = {
     GapCause.DEVICE_UNREACHABLE: "device unreachable (ICMP gate skipped SNMP, or no answer)",
     GapCause.SNMP_TIMEOUT: "SNMP timeout",
     GapCause.SNMP_ERROR: "SNMP error or partial answer",
-    GapCause.ADMIN_STATE: "device disabled, retired, in maintenance, or in the Ping state",
+    GapCause.ADMIN_STATE: (
+        "device disabled, retired, in maintenance, in the Ping state, or not polled by choice"
+    ),
     GapCause.NOT_YET_DISCOVERED: "interface not yet discovered, or identity unresolved",
     GapCause.INTERFACE_NOT_UP: "interface not up/up (lifecycle not active)",
     GapCause.INTERFACE_DOWN: "interface not up/up at Stage 1 (status record)",

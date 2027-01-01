@@ -1,7 +1,6 @@
 # MPOS-T08 of tests/system/mpos/run.sh: a check from both collectors (vakr device
-# check, MPOS-011, ADR-042, Appendix E.85). Sourced after lib.sh and phases.sh.
-# Runs only with MPOS_FEATURES naming roles and replication: one node asks the
-# other with the replication token.
+# check, MPOS-011, ADR-042, Appendix E.85), in the group add, between the parts of MPOS-T12.
+# Sourced after lib.sh and phases.sh. One node asks the other with the replication token.
 #
 #  1. Ask east, the primary: both answer, each with the time of its own path.
 #     Ask west, the peer, which refuses every change but takes a check.
@@ -14,13 +13,15 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2154  # names, CUT_IPS: from run.sh
 
-NEEDS_BOTH="needs MPOS_FEATURES=roles,replication"
-
 answers_of() {
     # answers_of NODE OPTION...: run vakr device check on NODE, and print each collector's answer as
     # position, ping (ms or the reason), SNMP (ms or the reason), and why the collector gave none.
+    # West polls nothing here, so its kernel drops the device's hardware address after a while. To
+    # ask for it takes one more round trip, 60 ms. A packet before each check does that.
     local node=$1
     shift
+    on_sh west "echo >/dev/udp/${CUT_IPS[0]}/9"
+    sleep 0.3
     on "$node" vakr device check "$@" --json 2>/dev/null | answer_lines
 }
 answer_lines() {
@@ -47,16 +48,8 @@ record_version() { on east vakr device show "$1" --json | grep -o '"version": *[
 
 mpos_t08() {
     section "MPOS-T08: a check from both collectors, asked on each node (MPOS-011)"
-    if ! { has_feature roles && has_feature replication; }; then
-        skip "a check from both collectors" "$NEEDS_BOTH"
-        return
-    fi
     local device=${names[0]} version found began
     version=$(record_version "$device")
-    # West polled nothing for a while, so it may have forgotten the device's hardware address. To ask
-    # for it takes one more round trip, 60 ms here. A packet before the check does that.
-    on_sh west "echo >/dev/udp/${CUT_IPS[0]}/9"
-    sleep 1
     for node in east west; do
         found=$(answers_of "$node" "$device")
         echo "      $device, asked on $node (collector, ping ms, SNMP ms, trouble):"

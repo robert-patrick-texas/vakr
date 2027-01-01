@@ -10,13 +10,7 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2034,SC2154  # mpos/lib.sh, run.sh and phases.sh use these; work: from run.sh
 
-INTER_PREFIX=172.29.74.
-DEV_PREFIX=172.29.75.
-EAST_INTER=${INTER_PREFIX}20
-WEST_INTER=${INTER_PREFIX}30
-EAST_DEV=${DEV_PREFIX}20
-WEST_DEV=${DEV_PREFIX}30
-SIM_DEV=${DEV_PREFIX}2
+set_addresses 172.29.74. 172.29.75.
 HIRDIR_IP=${INTER_PREFIX}10
 HIRDIR_NAME=hirdir.example.net
 HIRDIR_URL=https://$HIRDIR_NAME/inventory

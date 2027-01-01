@@ -1,10 +1,12 @@
-# The MPOS-T01..T04 phases of tests/system/mpos/run.sh (blueprint 27.5). Sourced
-# after lib.sh, with names, cut_names, kept_names, partition, and window set.
+# MPOS-T04, T01, T03 and T02 of tests/system/mpos/run.sh, the group cut, in this order
+# (blueprint 27.5). Sourced after lib.sh. T03 is checked during the cut of T01.
+#
+# docs/development/two-position-tests.md lists what each wait and each hold proves.
 # shellcheck shell=bash
-# shellcheck disable=SC2154  # names, cut_names, kept_names, partition, window: from run.sh
+# shellcheck disable=SC2154  # names, cut_names, kept_names, partition, quiet, limit: from run.sh
 
-NEEDS_A="needs node roles, M5 part A"
-NEEDS_B="needs observation replication, M5 part B"
+NEEDS_A="needs MPOS_FEATURES=roles"
+NEEDS_B="needs MPOS_FEATURES=replication"
 
 # --- small predicates ------------------------------------------------------------
 
@@ -21,6 +23,16 @@ one_series_each() {
 both_series() {
     # both_series LATENCY: east and west are separate series, each with its own RTT.
     one_series_each "$1" && ms_between "$1" east 0 15 && ms_between "$1" west 45 90
+}
+three_probes_each() {
+    # three_probes_each DEVICE: on each node, each position that it can know has three probes or
+    # more, so two whole poll intervals went into the medians and the series.
+    local node lines known=1
+    has_feature replication && known=2
+    for node in east west; do
+        lines=$(on "$node" "${PROBE[@]}" latency "$1") || return 1
+        [ "$(awk -F'\t' '$4 >= 3' <<<"$lines" | grep -c .)" -ge "$known" ] || return 1
+    done
 }
 missed=""
 every() {
@@ -100,13 +112,14 @@ peer_refuses_edit() {
     grep -qi primary <<<"$out" && grep -q "$EAST_INTER" <<<"$out"
 }
 
-# --- the phases ----------------------------------------------------------------
+# --- the tests -------------------------------------------------------------------
 
 mpos_t04() {
     section "MPOS-T04: 60 ms between positions; each position's latency stays its own (MPOS-008)"
-    local device=${names[0]} east_lat west_lat
-    # Each node pulls the other every 30 s; one window lets both copies arrive.
-    has_feature replication && hold "$window" "replication of each position's evidence"
+    local device=${names[0]} east_lat west_lat began=$SECONDS
+    # Each node pulls the other every 30 s. The checks below say what is missing if this ends early.
+    wait_until "$limit" three_probes_each "$device"
+    echo "      three probes of each position after $((SECONDS - began)) s"
     east_lat=$(on east "${PROBE[@]}" latency "$device")
     west_lat=$(on west "${PROBE[@]}" latency "$device")
     echo "      $device latency (position, collector, median ms, probes), on east:"
@@ -131,6 +144,7 @@ mpos_t01() {
     west_before=$(poll_rows west)
     check "east and west cut from each other" cut_nodes
     check "west cut from ${#cut_names[@]} devices" cut_west_devices
+    # A fixed time: nothing that a node still reaches may go down, and the backlog has to grow.
     hold "$partition" "the partition"
     check "east still shows every device Active" all_active east
     check_all "west sees each of the ${#cut_names[@]} cut devices down from west" \
@@ -139,26 +153,38 @@ mpos_t01() {
         west active - "${kept_names[@]}"
     check "east kept polling through the partition" grew east "$east_before"
     check "west kept polling through the partition" grew west "$west_before"
-    # E.13: the lag warns after 5 minutes and is critical after 30; both nodes pull.
+    # E.13: the lag warns after 5 minutes and is critical after 30; both nodes pull. The cut of a
+    # release ends when both warn, so a node gets two minutes more.
     if ! has_feature replication; then
         skip "each node's health is WARNING: $lag_what" "$NEEDS_B"
     elif [ "$partition" -lt 300 ] || [ "$partition" -gt 1500 ]; then
         skip "each node's health is WARNING: $lag_what" "the cut is not 300 to 1,500 s"
     else
-        check "east's health is WARNING: $lag_what" lag_warns east
-        check "west's health is WARNING: $lag_what" lag_warns west
+        check "east's health is WARNING: $lag_what" wait_until 120 lag_warns east
+        check "west's health is WARNING: $lag_what" wait_until 120 lag_warns west
     fi
+
+    mpos_t03
+
+    section "MPOS-T01: east-west healed, and what west then says of the devices it can't reach"
     # The composite needs east's evidence on west, which cannot cross a cut link,
-    # so heal east-west first and keep west's device cut for one window.
+    # so heal east-west first and keep west's device cut until west has it.
     check "east-west healed; west's device cut kept" heal_nodes
     if has_feature replication; then
-        hold "$window" "replication of east's evidence to west"
+        wait_until "$limit" every west composite "Reachable from east only" "${cut_names[@]}"
         check_all "west's composite for each cut device reads \"Reachable from east only\"" \
             west composite "Reachable from east only" "${cut_names[@]}"
     else
         skip "west's composite for the cut devices reads \"Reachable from east only\"" "$NEEDS_B"
     fi
     check "west's device paths healed" heal_west_devices
+}
+
+mpos_t03() {
+    section "MPOS-T03: the primary unreachable, in the same cut; the peer polls on and refuses metadata edits"
+    # West's pulls have failed for the whole cut. It still polls: a new poll comes now.
+    check "west kept polling with its last-known inventory" polls_on west
+    gated roles "$NEEDS_A" "west refuses an inventory edit, naming the primary" peer_refuses_edit
 }
 
 mpos_t02() {
@@ -169,33 +195,22 @@ mpos_t02() {
         west_c=$(own_collector west)
         east_snap=$(on east "${PROBE[@]}" rows)
         west_snap=$(on west "${PROBE[@]}" rows)
-        hold "$window" "the backfill"
-        check "west holds every observation east's collector had made" covers west "$east_snap" "$east_c"
-        check "east holds every observation west's collector had made" covers east "$west_snap" "$west_c"
-    else
-        skip "west holds every observation east's collector had made" "$NEEDS_B"
-        skip "east holds every observation west's collector had made" "$NEEDS_B"
-    fi
-    if has_feature replication; then
+        check "west holds every observation east's collector had made" \
+            wait_until "$limit" covers west "$east_snap" "$east_c"
+        check "east holds every observation west's collector had made" \
+            wait_until "$limit" covers east "$west_snap" "$west_c"
+        # A fixed time: two more pulls must store nothing twice, count no gap, and not fail.
+        hold "$quiet" "two more pulls"
         # Oldest first is the seq order of the source's log (test_e13_budget_paces_a_backfill_
         # oldest_first); a packaged node's 50,000-observation pass drains this backfill at once,
         # so here the end state is checked: caught up, no error, no gap.
         check "west's backfill of east finished: no error, no gap, caught up" replication_clean west
         check "east's backfill of west finished: no error, no gap, caught up" replication_clean east
     else
+        skip "west holds every observation east's collector had made" "$NEEDS_B"
+        skip "east holds every observation west's collector had made" "$NEEDS_B"
         skip "the backfill finished in both directions, oldest first" "$NEEDS_B"
     fi
     check "east holds no duplicate observation UUIDs" no_duplicates east
     check "west holds no duplicate observation UUIDs" no_duplicates west
-}
-
-mpos_t03() {
-    section "MPOS-T03: the primary unreachable; the peer polls on and refuses metadata edits"
-    local before
-    before=$(poll_rows west)
-    check "east (the primary) cut from west (the peer)" cut_nodes
-    hold "$window" "the primary's absence"
-    check "west kept polling with its last-known inventory" grew west "$before"
-    gated roles "$NEEDS_A" "west refuses an inventory edit, naming the primary" peer_refuses_edit
-    check "east-west healed" heal_nodes
 }

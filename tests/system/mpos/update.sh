@@ -1,10 +1,10 @@
 # MPOS-T06 of tests/system/mpos/run.sh: updating a pair, one node at a time (E.13
-# decision 6, E.42 decision 15). Sourced after lib.sh and promote.sh. Runs instead of
-# the other phases, only when MPOS_OLD_DEB names the package that both nodes start on.
+# decision 6, E.42 decision 15). Sourced after lib.sh and promote.sh. It is the groups
+# update-primary and update-peer: both nodes start on the package of MPOS_OLD_DEB.
 #
 #  1. On the old release, mark an interface High priority on east; before 0.10, give a
 #     second one a download rate alone. West copies them.
-#  2. Update one node (MPOS_UPDATE_FIRST: primary or peer). Its migration fills the blank
+#  2. Update one node, the group's. Its migration fills the blank
 #     upload rate (metadata migration 0014). Copying stops, and west says why; both nodes go
 #     on showing every device Active, and the other node keeps its copy. With the primary
 #     updated first, east sets a third device to Ping (metadata migration 0015), and the old
@@ -14,7 +14,7 @@
 #  3. Update the other node; with the peer updated first, east now sets the Ping state. The
 #     copies agree again: High priority, both rates, and the Ping state, on both.
 # shellcheck shell=bash
-# shellcheck disable=SC2154  # names, window: from run.sh
+# shellcheck disable=SC2154  # names, group: from run.sh
 
 # shellcheck disable=SC2016  # ${Version} is dpkg-query's field, not the shell's
 version_on() { on "$1" dpkg-query -W -f='${Version}' vakr; }
@@ -68,8 +68,8 @@ mpos_t06() {
     local first=east second=west device=${names[0]} pinged=${names[2]} port port2 old_high=high rates=1
     local schema_a schema_b
     local lone=$'100000000\tNone' filled=$'100000000\t100000000'
-    [ "${MPOS_UPDATE_FIRST:-primary}" = peer ] && first=west second=east
-    section "MPOS-T06: update ${MPOS_UPDATE_FIRST:-primary} first; the peer never reads another schema"
+    [ "$group" = update-peer ] && first=west second=east
+    section "MPOS-T06: update ${group#update-} first; the peer never reads another schema"
     old_version=$(version_on east)
     # Until 0.9.0, High priority was stored as primary (configuration migration 3 to 4).
     dpkg --compare-versions "$old_version" lt 0.9.0 && old_high=primary
@@ -119,6 +119,7 @@ mpos_t06() {
             check "west copies them on the same schema" wait_until 180 converged
             check "and has $pinged in Ping" equals "$(state_of west "$pinged")" ping
         else
+            # Must not happen, so a fixed time: the peer pulls each 60 s, and two polls take 60.
             hold 75 "one metadata pull of the old peer"
             check "west still holds the copy from before" has_tier west "$old_high" 1
             if_rates "and its blank upload rate" equals "$(rates_of west "${names[1]}" "$port2")" "$lone"

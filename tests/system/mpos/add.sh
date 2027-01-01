@@ -1,7 +1,7 @@
 # MPOS-T12 of tests/system/mpos/run.sh: add the second collector (MPOS-013, ADR-042,
-# Appendix E.90). Sourced after retire.sh, whose device and helpers it takes. Needs
-# MPOS_FEATURES naming roles and replication. It is in two parts, with MPOS-T08 between
-# them: the first traffic takes minutes, and a check from both collectors needs none.
+# Appendix E.90), the group add. Sourced after retire.sh, whose device's name and helpers it
+# takes. It is in two parts, with MPOS-T08 between them: the first traffic takes minutes, and
+# a check from both collectors needs none.
 #
 #  1. West is retired, and added again on east with --start off. Its node is built again
 #     with the steps that the command printed. Both nodes know one west, with the ID that
@@ -9,9 +9,9 @@
 #  2. West is turned on for one device, and east off. (MPOS-T08.) East shows its traffic;
 #     every other device is Off at west.
 #  3. Retired, west's token gets no metadata: west learns that, and polls nothing.
-#  4. Added again, On for every device: the pair is whole for MPOS-T05.
+#  4. Added again, On for every device: the pair is whole.
 # shellcheck shell=bash
-# shellcheck disable=SC2153,SC2154  # GONE_SIDE: from retire.sh; DEVICE_COUNT: from run.sh
+# shellcheck disable=SC2153,SC2154  # GONE_SIDE: from retire.sh; names, quiet: from run.sh
 
 printed=""
 add_west() {
@@ -75,11 +75,9 @@ retired_west() {
 
 mpos_t12_first() {
     section "MPOS-T12: west is added with --start off, and built with the printed steps (MPOS-013)"
-    if ! { has_feature roles && has_feature replication; }; then
-        skip "a collector is added" "needs MPOS_FEATURES=roles,replication"
-        return
-    fi
     local left="" id
+    check "an admin adds a device on east" on east vakr device add "$GONE_SIDE" "$ONE_SIDE_IP" \
+        --credential "${names[0]}" --interval 30s
     check "west is retired" retired_west
     indent <<<"$left"
     check "its token has another label, and east names it" grep -qF mpos-west <<<"$left"
@@ -92,7 +90,7 @@ mpos_t12_first() {
     check "west has the ID that was printed" test "$(own_collector west)" = "$id"
     check "west copies the fleet" wait_until 180 west_has_the_fleet
     check "both nodes know one west, with that ID" wait_until 90 one_west_with_id "$id"
-    hold 45 "what west polls now"
+    hold "$quiet" "what west polls now" # must not happen, so a fixed time: two polls
     check "west polled nothing" test "$(polls_of "$id")" -eq 0
     check "the admin turns west on for $GONE_SIDE, and east off" eval \
         "on east vakr device collector west on '$GONE_SIDE' && on east vakr device collector east off '$GONE_SIDE'"
@@ -100,10 +98,6 @@ mpos_t12_first() {
 
 mpos_t12_second() {
     section "MPOS-T12: its traffic on east, and retired with its token"
-    if ! { has_feature roles && has_feature replication; }; then
-        skip "a collector's token ends with it" "needs MPOS_FEATURES=roles,replication"
-        return
-    fi
     # shellcheck disable=SC2034  # one_side.sh's helpers look at this device
     local ONE_SIDE=$GONE_SIDE
     local left="" id

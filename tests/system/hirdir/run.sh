@@ -29,11 +29,13 @@ image=vakr-systemd-test:run-$$  # a tag of its own, as the two-position harness 
 exec 3>&1
 
 cleanup() {
+    local status=$?
+    trap '' INT TERM # a second signal must not cut this short
     if [ "$failures" -gt 0 ]; then collect_logs; fi
     if [ "${HIRDIR_KEEP:-0}" = 1 ]; then
         echo "hirdir-test: containers and image $image kept (HIRDIR_KEEP=1)"
     else
-        remove_all
+        remove_for_good "$status"
         docker image rm "$image" >/dev/null 2>&1 || true
     fi
 }
@@ -59,6 +61,8 @@ done <"$work/fleet/wheels.txt"
 mapfile -t ips <"$work/fleet/addresses.txt"
 
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 docker build --quiet --tag vakr-systemd-test --tag "$image" - <packaging/container/Dockerfile.systemd >/dev/null
 docker network create --subnet "${INTER_PREFIX}0/24" vakr-hirdir-inter >/dev/null
 docker network create --subnet "${DEV_PREFIX}0/24" vakr-hirdir-dev >/dev/null
@@ -88,8 +92,8 @@ boot() {
     local name
     name=$(container_of "$1")
     docker run --detach --name "$name" --hostname "$1" --privileged --cgroupns=private \
-        "${ICMP_RANGE_OPT[@]}" --tmpfs /run --tmpfs /run/lock --network vakr-hirdir-inter --ip "$2" \
-        --add-host "$HIRDIR_NAME:$HIRDIR_IP" "${mounts[@]}" "$image" >/dev/null &&
+        "${ICMP_RANGE_OPT[@]}" "${NO_KEYS_OPT[@]}" --tmpfs /run --tmpfs /run/lock \
+        --network vakr-hirdir-inter --ip "$2" --add-host "$HIRDIR_NAME:$HIRDIR_IP" "${mounts[@]}" "$image" >/dev/null &&
         wait_systemd "$1" &&
         on_sh "$1" "export DEBIAN_FRONTEND=noninteractive; $APT_UPDATE && \
             cp /work/vakr.deb /work/hirdir.deb /tmp/ && chmod 0644 /tmp/*.deb && \

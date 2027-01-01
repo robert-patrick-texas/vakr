@@ -1,7 +1,7 @@
 # Quality gates for every push and pull request (blueprint section 17.8).
 # `make check` is the same command developers run locally; it includes the
 # web UI's gates (ADR-035), both dependency audits, the licence checks and shellcheck, and the
-# web-e2e job runs its Playwright suite.
+# web-e2e jobs run its Playwright suite.
 name: CI
 
 on:
@@ -48,10 +48,17 @@ jobs:
         run: make check
 
   # The web UI end to end (WEB-T01..T12): Chromium against a real `vakr api
-  # serve` on seeded SQLite databases (tests/e2e), axe for WEB-T08/T09.
+  # serve` on seeded SQLite databases (tests/e2e), axe for WEB-T08/T09. Five
+  # jobs run a part each, side by side: one took 14 to 20 minutes (Appendix E.94).
+  # Playwright deals out the tests, so each test runs in exactly one shard. A
+  # failed shard stops no other one, so no failure hides another.
   web-e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -69,12 +76,12 @@ jobs:
         run: cd web && npx playwright install --with-deps chromium
       # On the runner itself, not in the test container: nothing else starts
       # containers here, and the image would be built from nothing each run.
-      - name: Build the web UI and run the Playwright suite
-        run: make web-e2e VAKR_E2E_CONTAINER=0
+      - name: Build the web UI and run a shard of the Playwright suite
+        run: make web-e2e VAKR_E2E_CONTAINER=0 E2E_ARGS="--shard=${{ matrix.shard }}/${{ strategy.job-total }}"
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report-${{ github.sha }}
+          name: playwright-report-${{ github.sha }}-${{ matrix.shard }}
           path: |
             web/playwright-report
             web/test-results

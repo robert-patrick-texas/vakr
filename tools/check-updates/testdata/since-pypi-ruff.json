@@ -1,0 +1,65 @@
+{
+ "info": {
+  "name": "ruff",
+  "version": "0.17.8",
+  "project_urls": {
+   "Changelog": "https://github.com/astral-sh/ruff/blob/main/CHANGELOG.md",
+   "Documentation": "https://docs.astral.sh/ruff/",
+   "Homepage": "https://docs.astral.sh/ruff",
+   "Repository": "https://github.com/astral-sh/ruff"
+  }
+ },
+ "releases": {
+  "0.17.6": [
+   {
+    "filename": "ruff-0.17.6-py3-none-linux_armv6l.whl",
+    "upload_time_iso_8601": "2026-11-19T15:55:52.414980Z",
+    "yanked": false
+   },
+   {
+    "filename": "ruff-0.17.6-py3-none-macosx_10_12_x86_64.whl",
+    "upload_time_iso_8601": "2026-11-19T15:55:54.962940Z",
+    "yanked": false
+   },
+   {
+    "filename": "ruff-0.17.6-py3-none-macosx_11_0_arm64.whl",
+    "upload_time_iso_8601": "2026-11-19T15:55:57.391135Z",
+    "yanked": false
+   }
+  ],
+  "0.17.7": [
+   {
+    "filename": "ruff-0.17.7-py3-none-linux_armv6l.whl",
+    "upload_time_iso_8601": "2026-12-10T16:21:38.636058Z",
+    "yanked": false
+   },
+   {
+    "filename": "ruff-0.17.7-py3-none-macosx_10_12_x86_64.whl",
+    "upload_time_iso_8601": "2026-12-10T16:21:40.816882Z",
+    "yanked": false
+   },
+   {
+    "filename": "ruff-0.17.7-py3-none-macosx_11_0_arm64.whl",
+    "upload_time_iso_8601": "2026-12-10T16:21:43.033294Z",
+    "yanked": false
+   }
+  ],
+  "0.17.8": [
+   {
+    "filename": "ruff-0.17.8-py3-none-linux_armv6l.whl",
+    "upload_time_iso_8601": "2026-12-17T17:06:41.509378Z",
+    "yanked": false
+   },
+   {
+    "filename": "ruff-0.17.8-py3-none-macosx_10_12_x86_64.whl",
+    "upload_time_iso_8601": "2026-12-17T17:06:44.581454Z",
+    "yanked": false
+   },
+   {
+    "filename": "ruff-0.17.8-py3-none-macosx_11_0_arm64.whl",
+    "upload_time_iso_8601": "2026-12-17T17:06:47.077620Z",
+    "yanked": false
+   }
+  ]
+ }
+}

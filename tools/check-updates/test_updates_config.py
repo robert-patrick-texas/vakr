@@ -29,7 +29,8 @@ from updates_actions import ActionPin, check_action, plan_actions
 from updates_checks import Context, Task, check_entry
 from updates_config import ConfigError, load_config
 from updates_fetch import CommandResult
-from updates_pypi import check_lockfile, plan_pypi
+from updates_lock import check_lockfile
+from updates_pypi import plan_pypi
 from updates_report import render_table
 from updates_upstream import Upstream
 

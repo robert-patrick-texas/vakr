@@ -1,0 +1,10 @@
+{
+ "name": "@sveltejs/kit",
+ "version": "3.7.1",
+ "repository": {
+  "url": "git+https://github.com/sveltejs/kit.git",
+  "type": "git",
+  "directory": "packages/kit"
+ },
+ "license": "MIT"
+}

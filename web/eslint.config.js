@@ -34,6 +34,7 @@ export default ts.config(
 	{
 		ignores: [
 			'build/',
+			'build-e2e/',
 			'.svelte-kit/',
 			'node_modules/',
 			'playwright-report/',

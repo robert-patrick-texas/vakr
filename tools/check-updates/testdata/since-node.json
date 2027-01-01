@@ -1,0 +1,30 @@
+[
+ {
+  "version": "v26.15.1",
+  "date": "2026-12-17",
+  "npm": "11.21.3",
+  "lts": "Lithium",
+  "security": false
+ },
+ {
+  "version": "v26.15.0",
+  "date": "2026-12-07",
+  "npm": "11.21.3",
+  "lts": "Lithium",
+  "security": true
+ },
+ {
+  "version": "v26.14.0",
+  "date": "2026-11-30",
+  "npm": "11.21.3",
+  "lts": "Lithium",
+  "security": false
+ },
+ {
+  "version": "v26.13.1",
+  "date": "2026-11-10",
+  "npm": "11.20.0",
+  "lts": "Lithium",
+  "security": true
+ }
+]

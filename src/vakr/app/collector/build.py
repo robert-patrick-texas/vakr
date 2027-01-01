@@ -51,6 +51,7 @@ from vakr.policy.errors import PolicyError
 from vakr.ports.clock import Clock, SystemClock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.snmp import SnmpSessionFactory
+from vakr.replication.walk_store import WalkStore
 from vakr.scheduler.settings import SchedulerSettings
 from vakr.scheduler.settings import settings_from_config as scheduler_settings
 
@@ -241,7 +242,7 @@ async def build_parts(
         path = checkpoint_path(paths.state_dir, collector.id)
         baselines = await asyncio.to_thread(load_baselines, path, collector.id)
         context = InventoryContext(config, uow_factory, collector, clock, paths.config_dir,
-                                   writes=True)  # fmt: skip
+                                   writes=True, walks=WalkStore(paths.state_dir))  # fmt: skip
         inventory = await _inventory(context)
         parts = CollectorParts(
             paths, config, sched, icmp, snmp, metadata, uow_factory, store,

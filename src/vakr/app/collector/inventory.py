@@ -43,6 +43,7 @@ from vakr.domain.ids import DeviceId
 from vakr.domain.inventory import Collector, Device
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
+from vakr.replication.walk_store import WalkStore
 
 
 class InventorySource(Protocol):
@@ -55,8 +56,8 @@ class InventorySource(Protocol):
             None
 
         Returns:
-            tuple[Device, ...]: Every device, including disabled ones, which
-            the scheduler then leaves out (9.2).
+            tuple[Device, ...]: Every device, also one that is disabled or Off for
+            this collector: the scheduler leaves those out (9.2, MPOS-009).
 
         Raises:
             StorageError: If the metadata database is unavailable.
@@ -124,6 +125,7 @@ class InventoryContext:
         writes: True only for the running collector: it audits a changed
             ``policies.toml`` (SEC-018) and stores the rules' tiers (E.52).
             ``vakr collector once`` leaves it False and writes nothing.
+        walks: Where a peer keeps walks for the primary (E.84), if it writes.
     """
 
     config: EffectiveConfig
@@ -132,6 +134,7 @@ class InventoryContext:
     clock: Clock
     config_dir: Path
     writes: bool = False
+    walks: WalkStore | None = None
 
 
 class EmptyInventory:
@@ -238,13 +241,13 @@ def open_inventory(context: InventoryContext) -> InventorySource:
     Raises:
         StorageError: If the implementation cannot reach the metadata database.
     """
-    from vakr.app.collector.replication_loop import PeerInventory
+    from vakr.app.collector.peer_inventory import PeerInventory
     from vakr.config.node import node_settings
 
     source = INVENTORY_FACTORY(context)
     # On a peer identity belongs to the primary: discovery must not write (ADR-024).
     if node_settings(context.config).is_peer:
-        wrapped: InventorySource = PeerInventory(source)
+        wrapped: InventorySource = PeerInventory(source, context.collector.id, context.walks)
         return wrapped
     return source
 

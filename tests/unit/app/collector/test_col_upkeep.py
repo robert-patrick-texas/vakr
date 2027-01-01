@@ -16,7 +16,7 @@ from typing import Any
 
 from tests.contract import contract_samples as samples
 from tests.integration.collector.collector_lab import LabInventory
-from tests.unit.app.collector.col_fakes import T0, make_device
+from tests.unit.app.collector.col_fakes import CID, T0, make_device
 from tests.unit.scheduler.sched_fakes import IDS, ScriptedSteps, settings
 from tests.unit.scheduler.sched_simloop import new_clock
 from vakr.adapters.sqlite.metadata import (
@@ -30,7 +30,8 @@ from vakr.app.collector.capacity import load_capacity
 from vakr.app.collector.discovery import DiscoveryRunner
 from vakr.app.collector.maintenance import NoRollups, TelemetryUpkeep
 from vakr.app.collector.plans import PlanBook
-from vakr.app.collector.replan import Replanner, build_targets, read_inventory
+from vakr.app.collector.replan import Replanner
+from vakr.app.collector.replan_reads import build_targets, read_inventory
 from vakr.app.collector.timings import ServiceTimings
 from vakr.collectors.snmp import InterfacePlan, PollPlan
 from vakr.domain.enums import AdminState
@@ -104,8 +105,9 @@ def test_build_targets_skips_disabled_and_applies_the_test_override() -> None:
         None
     """
     devices = [make_device(1), make_device(2, own_admin_state=AdminState.DISABLED)]
-    assert [t.effective_interval_s for t in build_targets(devices, PollDefaults(), None)] == [60]
-    fast = build_targets(devices, PollDefaults(), 2)
+    (only,) = build_targets(devices, PollDefaults(), CID, None)
+    assert only.effective_interval_s == 60
+    fast = build_targets(devices, PollDefaults(), CID, 2)
     assert [(t.configured_interval_s, t.effective_interval_s) for t in fast] == [(2, 2)]
 
 

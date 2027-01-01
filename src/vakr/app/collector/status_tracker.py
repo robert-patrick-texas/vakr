@@ -33,7 +33,7 @@ Example:
 import asyncio
 import contextlib
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 
 from vakr.collectors.snmp import Stage1Result
 from vakr.collectors.snmp.plan import PollPlan
@@ -128,6 +128,21 @@ class StatusTracker:
             ))  # fmt: skip
             self._waiting[iid] = StatusEvidence(iid, stage1.sampled_at, admin, oper)
         return tuple(found)
+
+    def forget(self, devices: Iterable[DeviceId]) -> None:
+        """Forget the last status of devices' interfaces: the next Stage 1 of each is a baseline.
+
+        Args:
+            devices: The devices.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        for device_id in devices:
+            self._last.pop(device_id, None)
 
     def take(self, limit: int = LIFECYCLE_BATCH) -> list[StatusEvidence]:
         """Hand over the oldest-queued lifecycle evidence, at most ``limit``.

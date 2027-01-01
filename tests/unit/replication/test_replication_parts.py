@@ -18,12 +18,12 @@ from typing import Any, cast
 import pytest
 
 from tests.unit.lifecycle.helpers import HttpsServer, Pki, Route
-from vakr.app.collector.replication_loop import PeerInventory
+from vakr.app.collector.peer_inventory import PeerInventory
 from vakr.config.loader import EffectiveConfig
 from vakr.config.node import node_problems, node_settings
 from vakr.credentials.policy import FilePolicy
 from vakr.credentials.secret import Secret
-from vakr.domain.ids import DeviceId, new_id
+from vakr.domain.ids import CollectorId, DeviceId, new_id
 from vakr.lifecycle.egress.client import EgressSettings
 from vakr.lifecycle.egress.errors import EgressError, ResponseTooLargeError
 from vakr.replication import client as client_module
@@ -197,7 +197,7 @@ def test_adr024_a_peer_inventory_never_writes_discovery() -> None:
     plan = object()
     inner = SimpleNamespace(poll_plan=lambda _d: plan, devices=lambda: ("core1",),
                             record_discovery_report=lambda *_a: pytest.fail("wrote"))  # fmt: skip
-    peer = PeerInventory(inner)
+    peer = PeerInventory(inner, new_id(CollectorId))
     assert (
         peer.record_discovery(DeviceId(new_id(DeviceId)), cast(Any, None), datetime.now(UTC))
         is plan

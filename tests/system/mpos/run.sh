@@ -9,8 +9,9 @@
 #     network and a device network; installs the package; applies the same
 #     inventory; starts vakr-collector and vakr-api.
 #  3. Adds 30 ms netem each way between the nodes (60 ms RTT) and 60 ms on
-#     west's path to the devices, then runs MPOS-T04, T01, T02, T03, and T05
-#     (losing the primary: promote, two primaries, demote; MPOS_FEATURES=promote).
+#     west's path to the devices, then runs MPOS-T04, T01, T02, T03, T07 (a device
+#     that only west reaches), and T05 (losing the primary: promote, two
+#     primaries, demote; MPOS_FEATURES=promote).
 #     With MPOS_OLD_DEB it runs MPOS-T06 instead: updating the pair, one node at a time.
 #
 # Checks that need M5 parts A (node roles, replication credential) or B
@@ -99,10 +100,11 @@ mounts=(--volume "$PWD/$work:/work:ro" --volume "$PWD/tests/system/mpos:/mpos:ro
 
 docker run --detach --name vakr-mpos-sim --privileged --network vakr-mpos-dev --ip "$SIM_DEV" \
     "${mounts[@]}" ubuntu:26.04 sleep infinity >/dev/null
-endpoints=$(printf -- '--agent-udpv4-endpoint=%s:161 ' "${ips[@]}")
+sim_ips=("${ips[@]}" "$ONE_SIDE_IP") # MPOS-T07's device is no part of the fleet
+endpoints=$(printf -- '--agent-udpv4-endpoint=%s:161 ' "${sim_ips[@]}")
 on_sh sim "export DEBIAN_FRONTEND=noninteractive; $APT_UPDATE && \
     apt-get -qq install -y --no-install-recommends iproute2 >/dev/null && \
-    for ip in ${ips[*]}; do ip addr add \$ip/24 dev eth0; done && \
+    for ip in ${sim_ips[*]}; do ip addr add \$ip/24 dev eth0; done && \
     dpkg-deb -x /work/vakr.deb / && mkdir -p /sim/lib /sim/cache && cp -r /work/fleet/sim/data /sim/ && \
     for w in /work/wheels/*.whl; do /opt/vakr/venv/bin/python -m zipfile -e \$w /sim/lib; done && \
     chown -R nobody:nogroup /sim" ||
@@ -113,8 +115,8 @@ docker exec --detach vakr-mpos-sim bash -c "cd /sim && PYTHONPATH=/sim/lib \
     --process-user=nobody --process-group=nogroup --log-level=error >/sim/snmpsim.log 2>&1"
 # The collectors back discovery off after a failure (60 s, doubling), so snmpsim
 # must listen on every address before they start.
-sim_listening() { [ "$(on sim ss -Hlun 'sport = :161' | grep -c .)" -ge "$DEVICE_COUNT" ]; }
-check "snmpsim listens on all $DEVICE_COUNT device addresses" wait_until 120 sim_listening
+sim_listening() { [ "$(on sim ss -Hlun 'sport = :161' | grep -c .)" -ge "${#sim_ips[@]}" ]; }
+check "snmpsim listens on all ${#sim_ips[@]} device addresses" wait_until 120 sim_listening
 
 start_node() {
     local node=$1 inter=$2 dev=$3 name
@@ -160,6 +162,8 @@ done
 
 # shellcheck source=tests/system/mpos/phases.sh
 . tests/system/mpos/phases.sh
+# shellcheck source=tests/system/mpos/one_side.sh
+. tests/system/mpos/one_side.sh
 # shellcheck source=tests/system/mpos/promote.sh
 . tests/system/mpos/promote.sh
 # shellcheck source=tests/system/mpos/update.sh
@@ -173,5 +177,6 @@ mpos_t04
 mpos_t01
 mpos_t02
 mpos_t03
+mpos_t07
 mpos_t05
 finish mpos-test

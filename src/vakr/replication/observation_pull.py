@@ -10,9 +10,13 @@ newer or the pacing budget is spent; the rest follows next pass. A partner
 that no longer holds what this node has not pulled yet is a gap: it is
 counted and reported, never hidden (MPOS-005).
 
+A primary also takes two things from the same answers, for the devices that it
+does not read itself (``Handover``, MPOS-010): the partner's walks, which the
+state lists, and the status records of the ports, which ride with the pages.
+
 Dependencies:
-    vakr.domain.envelope: Envelope verification.
-    vakr.replication.client, observation_status: The partner and the record.
+    vakr.replication.client, observation_answers, observation_status: The partner, the checks of
+        what it answers, and the record.
     vakr.ports.telemetry.replication: The writer.
 
 Safety:
@@ -25,21 +29,19 @@ Example:
     10000
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime
 from pathlib import Path
-from typing import Any
-from uuid import UUID
+from typing import Any, Protocol
 
-from vakr.domain.envelope import envelope_from_dict, open_envelope
 from vakr.domain.errors import StorageError, ValidationError
 from vakr.domain.ids import CollectorId
 from vakr.domain.observations import Observation
 from vakr.ports.clock import Clock
 from vakr.ports.telemetry.replication import ReplicaWriter
 from vakr.replication import observation_status as rec
-from vakr.replication.attachments import verified_attachments
 from vakr.replication.client import EgressError, PartnerError, PartnerReader
+from vakr.replication.observation_answers import checked_collectors, checked_page
 from vakr.replication.role_record import PARTNER_FILE, note_partner
 
 PARTNER = PARTNER_FILE.rsplit("/", 1)[-1]
@@ -53,6 +55,39 @@ class ObservationPullError(Exception):
     """A pull failed; the record says why, and the next pass tries again."""
 
 
+class Handover(Protocol):
+    """What a primary takes from its partner for the devices that it does not read (MPOS-010)."""
+
+    def walks(self, client: PartnerReader, state: Any) -> None:
+        """Take the walks that the partner's state lists; a failed one never ends the pull.
+
+        Args:
+            client: The partner.
+            state: Its parsed ``observations/state`` answer.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        ...
+
+    def follow(self, observations: Sequence[Observation]) -> None:
+        """Note the port status records of one stored page.
+
+        Args:
+            observations: The page's observations, oldest first.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        ...
+
+
 class ObservationPuller:
     """Pulls a partner's collectors into this node's telemetry."""
 
@@ -64,6 +99,7 @@ class ObservationPuller:
         clock: Clock,
         local: CollectorId | None,
         register: Callable[[dict[str, Any]], None] | None = None,
+        handover: Handover | None = None,
     ) -> None:
         """Bind the puller.
 
@@ -75,6 +111,7 @@ class ObservationPuller:
             local: This node's own collector, never pulled from a partner.
             register: Records a partner collector in metadata (the primary),
                 or ``None`` where metadata arrives by replication (the peer).
+            handover: Takes walks and port status (the primary), or ``None`` (the peer).
 
         Returns:
             None
@@ -84,6 +121,7 @@ class ObservationPuller:
         """
         self._client, self._writer, self._record = client, writer, record
         self._clock, self._local, self._register = clock, local, register
+        self._handover = handover
 
     def pull_once(self, budget: int) -> int:
         """Pull every partner collector until caught up or ``budget`` observations are stored.
@@ -102,7 +140,10 @@ class ObservationPuller:
         try:
             stored, state = 0, self._client.get_json("observations/state")
             note_partner(self._record.with_name(PARTNER), state, status.last_attempt_at)
-            for source in _collectors(state, self._local):
+            sources = checked_collectors(state, self._local)
+            if self._handover is not None:  # before the pages: a newer status follows a walk
+                self._handover.walks(self._client, state)
+            for source in sources:
                 if self._register is not None:
                     self._register(source)
                 stored += self._drain(source, status, budget - stored)
@@ -144,9 +185,11 @@ class ObservationPuller:
             query = {"collector": str(cid), "after": cursor,
                      "limit": min(PAGE_LIMIT, budget - stored),
                      "discards": source["discards"]}  # fmt: skip
-            page = _page(self._client.get_json("observations", query), cid, cursor)
+            page = checked_page(self._client.get_json("observations", query), cid, cursor)
             result = self._writer.write_replicated(cid, page.observations, page.next_after)
             stored += result.inserted
+            if self._handover is not None:
+                self._handover.follow(page.observations)
             entry.inserted, entry.duplicates = entry.inserted + result.inserted, \
                 entry.duplicates + result.duplicates  # fmt: skip
             entry.gaps += page.missing
@@ -174,127 +217,3 @@ class ObservationPuller:
             None
         """
         return rec.stamp(self._clock.now_utc())
-
-
-class _Page:
-    """A verified page of partner observations."""
-
-    __slots__ = ("has_more", "missing", "newest_seq", "next_after", "observations")
-
-    def __init__(self, data: dict[str, Any], observations: list[Observation]) -> None:
-        """Hold a page's fields.
-
-        Args:
-            data: The checked answer.
-            observations: Its verified observations.
-
-        Returns:
-            None
-
-        Raises:
-            None
-        """
-        self.observations, self.next_after = observations, int(data["next_after"])
-        self.has_more, self.missing = bool(data["has_more"]), int(data.get("missing") or 0)
-        self.newest_seq = data["newest_seq"]
-
-
-def _collectors(state: Any, local: CollectorId | None) -> list[dict[str, Any]]:
-    """Check the partner's state answer and list the collectors to pull.
-
-    Args:
-        state: The parsed ``observations/state`` answer.
-        local: This node's own collector.
-
-    Returns:
-        list[dict]: Each with a valid ``id``; never this node's own.
-
-    Raises:
-        ValidationError: If the answer is malformed, or names this node's collector
-            (the partner URL points back at this node).
-    """
-    collectors = state.get("collectors") if isinstance(state, dict) else None
-    if not isinstance(collectors, list) or len(collectors) > rec.MAX_SOURCES:
-        raise ValidationError("the partner's observation state is malformed")
-    found = []
-    for c in collectors:
-        if not isinstance(c, dict) or not _seq_or_none(c.get("oldest_seq")) \
-                or not _seq_or_none(c.get("newest_seq")):  # fmt: skip
-            raise ValidationError("the partner's observation state is malformed")
-        try:
-            cid = CollectorId(UUID(str(c.get("id"))))
-        except ValueError:
-            raise ValidationError("the partner's observation state is malformed") from None
-        if cid == local:
-            raise ValidationError("the partner serves this node's own collector; check "
-                                  "node.primary_url or node.peer_url")  # fmt: skip
-        found.append({"id": cid, "name": _text(c.get("name")),
-                      "position": _text(c.get("position")), "oldest_seq": c.get("oldest_seq"),
-                      "newest_seq": c.get("newest_seq"),
-                      # An older partner refuses the parameter (API-004, E.57); None sends none.
-                      "discards": "true" if state.get("discards") is True else None})  # fmt: skip
-    return found
-
-
-def _page(data: Any, source: CollectorId, after: int) -> _Page:
-    """Check one page and verify its observations.
-
-    Args:
-        data: The parsed ``observations`` answer.
-        source: The collector asked for.
-        after: The seq asked after.
-
-    Returns:
-        _Page: The verified page.
-
-    Raises:
-        ValidationError: If the page is malformed, out of order, has a bad
-            checksum, or holds another collector's observation.
-    """
-    ok = isinstance(data, dict) and isinstance(data.get("observations"), list)
-    ok = ok and _seq_or_none(data.get("next_after")) and data.get("next_after") is not None
-    ok = ok and _seq_or_none(data.get("missing")) and _seq_or_none(data.get("newest_seq"))
-    if not ok or data["next_after"] < after or not isinstance(data.get("has_more"), bool):
-        raise ValidationError("the partner's observation page is malformed")
-    observations, last = [], after
-    for item in data["observations"]:
-        seq = item.get("seq") if isinstance(item, dict) else None
-        if not isinstance(seq, int) or seq <= last or seq > data["next_after"]:
-            raise ValidationError("the partner's observation page is out of order")
-        observation = open_envelope(envelope_from_dict(item.get("envelope") or {}))
-        if observation.collector_id != source:
-            raise ValidationError("the partner's page holds another collector's observation")
-        observations.append(observation)
-        last = seq
-    observations.extend(verified_attachments(data, source, after))
-    return _Page(data, observations)
-
-
-def _seq_or_none(value: object) -> bool:
-    """Tell whether a value is a seq (a non-negative int) or ``None``.
-
-    Args:
-        value: The value.
-
-    Returns:
-        bool: ``True`` when acceptable.
-
-    Raises:
-        None
-    """
-    return value is None or (isinstance(value, int) and not isinstance(value, bool) and value >= 0)
-
-
-def _text(value: object) -> str | None:
-    """Return a short label from the partner, or ``None``.
-
-    Args:
-        value: The value.
-
-    Returns:
-        str | None: At most 64 characters.
-
-    Raises:
-        None
-    """
-    return value[:64] if isinstance(value, str) else None

@@ -25625,6 +25625,85 @@
         ]
       }
     },
+    "/api/v1/replication/walks/{device_id}": {
+      "get": {
+        "description": "Return the newest walk of one device (MPOS-010).",
+        "operationId": "walk_api_v1_replication_walks__device_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Device Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Walk Api V1 Replication Walks  Device Id  Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "security": [
+          {
+            "replicationToken": []
+          }
+        ],
+        "summary": "This node's discovery of a device that the primary does not read (replication token)",
+        "tags": [
+          "replication"
+        ]
+      }
+    },
     "/api/v1/search": {
       "get": {
         "description": "Search devices, interfaces, regions, sites, carriers, circuits, tags, and groups.",

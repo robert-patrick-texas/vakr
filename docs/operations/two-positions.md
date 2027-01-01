@@ -1,6 +1,6 @@
 # Two positions
 
-vakr can run as two complete nodes at two network vantage points, for example `east` and `west`. Each node polls every device from where it stands, stores what it sees, and serves the web UI, the TUI, and kiosk displays on its own. One node, the **primary**, owns inventory, accounts, and dashboards. The other, the **peer**, copies them from the primary every 60 seconds. During a partition both go on polling everything they can reach, and the peer works from its last-known copy (ADR-024, blueprint 27.5).
+vakr can run as two complete nodes at two network vantage points, for example `east` and `west`. Each node polls every device from where it stands, unless a person [chose otherwise for it](#a-device-that-one-collector-reads), stores what it sees, and serves the web UI, the TUI, and kiosk displays on its own. One node, the **primary**, owns inventory, accounts, and dashboards. The other, the **peer**, copies them from the primary every 60 seconds. During a partition both go on polling everything they can reach, and the peer works from its last-known copy (ADR-024, blueprint 27.5).
 
 Two things replicate:
 
@@ -14,6 +14,7 @@ Contents:
 - [Setting up the peer](#setting-up-the-peer)
 - [What a peer refuses](#what-a-peer-refuses)
 - [Observation replication](#observation-replication)
+- [A device that one collector reads](#a-device-that-one-collector-reads)
 - [During a partition](#during-a-partition)
 - [Losing the primary](#losing-the-primary)
 - [When the old primary comes back](#when-the-old-primary-comes-back)
@@ -88,7 +89,7 @@ A peer's metadata is replaced at every pull, so local changes are refused, namin
 |---|---|
 | API and web UI | Every change except sign-in, sign-out, kiosk display setup, and kiosk tokens: 409 `peer_read_only`, "this node is a peer; its primary is https://vakr-east.example.net: change metadata there (MPOS-003)". That covers sites, devices (one at a time or in bulk), interface annotations and tags, dashboards, identity-review decisions, and manual rediscovery. |
 | CLI | `vakr user add`, `passwd`, `disable`, `enable`, `role`; `vakr inventory apply`; `vakr inventory import --apply` (the dry run works); `vakr device add`, `set`, and `remove`; `vakr site add`, `set`, `rename`, `retire`, and `restore`; `vakr interface claim`, `annotate`, and `tag`; `vakr interface review map` and `new`; `vakr inventory rediscover` and `vakr device rediscover`. Each exits 1 with the same message. |
-| Discovery | The peer's collector still walks its devices, but writes nothing to metadata: interface identity belongs to the primary, and the peer polls with the interfaces it copied. |
+| Discovery | The peer's collector still walks its devices, but writes nothing to metadata: interface identity belongs to the primary, and the peer polls with the interfaces it copied. It keeps what it found only of a device that the primary does not read, for the primary to take ([below](#a-device-that-one-collector-reads)). |
 
 Kiosk tokens and sessions are each node's own: create a kiosk token on the node the display points at.
 
@@ -108,6 +109,27 @@ The log costs about 40 bytes per observation, about 3 GB per node over 30 days a
 A node rolled back onto schema 3 by a release that predates replication keeps polling, but it does not log what it ingests meanwhile, so the partner never receives those observations.
 
 While you update the two nodes one by one, a node on the release before dropped packets (telemetry schema 6, [E.57](../../tool-blueprint.md#e57-dropped-packets)) goes on copying from the updated one. The samples that it copies in that time have no dropped packets in its copy, and read "not measured" there. The node that polled them has them.
+
+## A device that one collector reads
+
+On many networks only one node can reach a device. That is no fault, so you choose for each device and each collector: **On** (ping and SNMP), **Ping only**, or **Off** (nothing is sent). Without a choice a collector is On. The device's own state goes first: a Disabled device is polled by nobody.
+
+Where the primary's collector is Ping only or Off and the peer's is On, the peer does the work that the primary does for every other device:
+
+1. The peer hears of the choice with its next copy of the metadata, within 60 seconds. It discovers the device within a minute after that, and then once a day. It reads the hardware too.
+2. It keeps what it found in `/var/lib/vakr/replication/walks/`, one file for each such device. It changes no metadata.
+3. The primary takes it at its next observation pull, within 30 seconds, and stores the interfaces by its own rules. So an interface keeps its identity when you change the choice later.
+4. The peer copies the interfaces back, and polls their traffic. The primary pulls the samples, as it does for every device.
+
+From the choice to the first traffic it takes about 3 to 6 minutes. After that, up and down of the ports follow the peer's polls.
+
+Keep the clocks of both nodes right. The primary refuses a discovery whose time is more than 5 minutes ahead of its own clock, and logs `replication.walk_failed`. Correct the peer's clock, then discover the device again. Without that, its next daily discovery counts.
+
+The primary needs `node.peer_url` for this ([setting up the primary](#setting-up-the-primary)). Without it the device has no interfaces on either node.
+
+Both nodes need a release that knows the choice. Update the primary first, then the peer. Until the peer is updated, it polls on by its old copy.
+
+`sudo -u vakr vakr collector once DEVICE` on a node whose collector is Off for the device sends nothing and says so.
 
 ## During a partition
 
@@ -154,7 +176,8 @@ A partition needs nothing from you: the peer polls on with its last-known metada
 
    Then it rewrites `[node]` for you, in whichever file sets it (`config.toml` or a `conf.d` drop-in). It sets `role = "primary"`, removes `primary_url`, and sets `peer_url` to the old primary, so observations keep replicating both ways. A timestamped backup goes to `/var/lib/vakr/config-backups/`, and the old values go to `/var/lib/vakr/replication/node-role.json`. The audit gets a `node.promote` record. Only `vakr-collector` and `vakr-api` restart; `--no-restart` leaves that to you, and `--yes` skips the question.
 4. **Point people at the new primary.** Metadata edits are now accepted here. Accounts and their passwords are the ones replicated from the old primary. Sessions are node-local, so people who used the old primary sign in again here; kiosk displays pointed at the old primary need a kiosk token from this node.
-5. **Check:** `sudo vakr check health` and `vakr node status`. The `replication` check reports the observation lag towards the old primary, which grows while it is gone. That is expected.
+5. **Turn this node on where only the old primary polled.** A device that is Off or Ping only for this node's collector stays so, and nobody reads it while the old primary is gone. If this node can reach it, turn it on: `sudo vakr device collector west on DEVICE`, with this node's own collector. The filter **Not On everywhere** of the Devices list finds these devices.
+6. **Check:** `sudo vakr check health` and `vakr node status`. The `replication` check reports the observation lag towards the old primary, which grows while it is gone. That is expected.
 
 ## When the old primary comes back
 
@@ -219,7 +242,7 @@ To move the primary role without a partition, demote first, then promote:
 | Self-metrics | `vakr_replication_metadata_age_seconds`, `vakr_replication_metadata_pulls_total{result}`, `vakr_replication_observation_lag_seconds`, `vakr_replication_backlog`, `vakr_replication_gaps_total`, `vakr_replication_observations_total{result}`, and `vakr_replication_observation_pulls_total{result}` ([self-metrics](metrics.md)). |
 | `vakr status`, the TUI header, the web UI health panel | A `replication` part of the health line: for example `replication east 42 s behind (backlog 0)`. |
 | Web UI and TUI headers | The position and role of the node you are looking at. |
-| Journal | `journalctl -u vakr-collector`: `replication.metadata_applied`, `replication.metadata_failed`, `replication.own_record_changed` (a site of the peer's own got another name or lost its code, or a region of its own was removed, because of the primary's records), `replication.observations`, `replication.observations_failed`, and, after a demotion, `replication.resync_done` events. |
+| Journal | `journalctl -u vakr-collector`: `replication.metadata_applied`, `replication.metadata_failed`, `replication.own_record_changed` (a site of the peer's own got another name or lost its code, or a region of its own was removed, because of the primary's records), `replication.observations`, `replication.observations_failed`, `replication.walk_taken` (the primary took the peer's discovery of a device), `replication.walk_failed`, `replication.walks_unavailable` (the folder of the discoveries or their list can't be read; `vakr-api` logs it too), `replication.lifecycle_unavailable`, and, after a demotion, `replication.resync_done` events. |
 
 The lag is the age of the newest partner observation held here. It grows during a partition, and also when the partner itself stops polling: both are node health. A lag never changes a device's state (MPOS-006).
 
@@ -267,6 +290,7 @@ This also removes the peer's own sessions and kiosk tokens: sign in again, and c
 | `the primary runs metadata schema N and this peer M` | The releases differ. | Update the other node to the same release. |
 | `node.primary_url names another peer` | The URL points at a peer. | Point it at the primary. |
 | `does not match the primary's digest` (once) | Metadata changed on the primary during the pull. | Nothing: the next pull copies it whole. |
+| Nothing, but the journal says `cannot take the discovery of device ... from the other node` | The peer discovered a device that the primary does not read, and the primary could not get or store it. The reason follows. | A busy or silent partner is asked again every 30 seconds. For another reason, look at the peer's journal: its next discovery of the device comes within a day, or at once with a new address. |
 | `two primaries: ...` (CRITICAL) | A promoted peer and a returning old primary are both primaries. | `sudo vakr node demote` on the node the message names ([when the old primary comes back](#when-the-old-primary-comes-back)). |
 | `partner ... was last seen as a primary at ...` (WARNING) | The old primary answered as a primary more than 5 minutes ago and has been silent since, for example it was switched off instead of demoted. | Demote it before it rejoins. If it is gone for good, remove `node.peer_url` here. |
 | `this node's own device with name ... already exists` (or `local_user with username`, `tag`, `device_group`, `collection_policy`) | The peer holds a record that the primary doesn't have, and the primary has another one of that name. It can be left from a time when this node was not a peer. The copy stops, and the peer works on with its last copy. | [Take the primary's records whole](#taking-the-primarys-records-whole). |

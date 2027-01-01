@@ -1,4 +1,4 @@
-"""Read what one node knows, inside its container (MPOS-T01, T02, T04 to T06).
+"""Read what one node knows, inside its container (MPOS-T01, T02, T04 to T07).
 
 The harness runs this with the package's own interpreter,
 ``/opt/vakr/venv/bin/python /mpos/probe.py WHAT``, so it needs nothing the
@@ -12,6 +12,8 @@ shell to compare:
   history, ``position collector median_ms points`` (the API over the
   socket). Medians are of the probe medians, so each position's own
   series is summarised alone (MPOS-008);
+- ``figures NAME``: whose figures the page of a device shows, and how many of its
+  interfaces have a rate, ``position interfaces`` (MPOS-T07);
 - ``rows``: per observation family and collector, ``family collector rows
   distinct``, over every partition and the staging tables of
   ``telemetry.db`` in one read transaction (MPOS-T02's counts and
@@ -127,6 +129,29 @@ def print_latency(name: str) -> int:
     return 0
 
 
+def print_figures(name: str) -> int:
+    """Print whose figures a device's page shows, and how many interfaces have a rate (MPOS-T07).
+
+    Args:
+        name: Device display name.
+
+    Returns:
+        int: 0, or 1 when the device cannot be read.
+
+    Raises:
+        None
+    """
+    ids = [r["device_id"] for r in status_rows() if r["name"] == name]
+    answer = get(SOCKET, f"/api/v1/devices/{ids[0]}") if ids else None
+    if answer is None or answer.status != 200:
+        print(f"probe: cannot read the device {name}", file=sys.stderr)
+        return 1
+    page = json.loads(answer.body)
+    measured = [i for i in page["interfaces"] if i["in_rate"]["value"] is not None]
+    print(f"{page['row']['collector']['text']}\t{len(measured)}")
+    return 0
+
+
 def family_counts(db: sqlite3.Connection, family: str) -> list[tuple[int, int, int]]:
     """Count rows and distinct observation UUIDs per collector in one family.
 
@@ -225,8 +250,8 @@ def main(argv: Sequence[str]) -> int:
     """Run one probe command.
 
     Args:
-        argv: ``status``, ``latency NAME``, ``rows``, ``digest``, ``tiers``, ``port NAME``,
-            ``rates NAME PORT``, or ``state NAME``.
+        argv: ``status``, ``latency NAME``, ``figures NAME``, ``rows``, ``digest``, ``tiers``,
+            ``port NAME``, ``rates NAME PORT``, or ``state NAME``.
 
     Returns:
         int: The command's status; 2 for a usage error.
@@ -237,16 +262,16 @@ def main(argv: Sequence[str]) -> int:
     match list(argv):
         case ["status"]:
             return print_status()
-        case ["latency", name]:
-            return print_latency(name)
+        case ["latency" | "figures" as what, name]:
+            return print_latency(name) if what == "latency" else print_figures(name)
         case ["rows"]:
             return print_rows()
         case ["digest"]:
             return print_digest()
         case ["tiers" | "port" | "rates" | "state" as what, *values]:
             return print_metadata(QUERIES[what], *values)
-    print("usage: probe.py status | latency NAME | rows | digest | tiers | port NAME"
-          " | rates NAME PORT | state NAME", file=sys.stderr)  # fmt: skip
+    print("usage: probe.py status | latency NAME | figures NAME | rows | digest | tiers"
+          " | port NAME | rates NAME PORT | state NAME", file=sys.stderr)  # fmt: skip
     return 2
 
 

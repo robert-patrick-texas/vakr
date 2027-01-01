@@ -67,6 +67,7 @@ class Scheduler:
     """Runs the poll plan on the event loop.
 
     Attributes:
+        ids: The collector and the worker that it schedules for.
         sink: Where records go; an ``Outbox`` unless one was supplied.
         stats: Counters and latency windows.
     """
@@ -99,6 +100,7 @@ class Scheduler:
         self.sink: PollSink = sink if sink is not None else Outbox(settings.queue_capacity, clock)
         self.stats = SchedulerStats(settings.late_after_us)
         self._lag = LoopLagMonitor(clock)
+        self.ids = ids
         self._dispatch = Dispatcher(clock, settings, ids, steps, self.sink, self.stats)
         if admits is not None:
             self._dispatch.admits = admits

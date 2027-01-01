@@ -25,13 +25,8 @@ from pathlib import Path
 import pytest
 import updates_local as local
 from updates_actions import action_pin, action_pins, parse_uses
-from updates_pypi import (
-    LockChange,
-    direct_dependencies,
-    locked_versions,
-    normalize_name,
-    parse_lock_changes,
-)
+from updates_lock import LockChange, parse_lock_changes
+from updates_pypi import direct_dependencies, locked_versions, normalize_name
 
 SHA = "1c37ad07a6a961277cf70c0d37d6f313000f5884"
 WORKFLOW = f"""\

@@ -4,8 +4,13 @@
  * The tests run on one worker for each CPU, at most 16. Each spec file gets fresh servers,
  * started by the worker that runs it (`e2e/servers.ts`): `python -m tests.e2e.serve` from
  * the repository root on a freshly seeded SQLite install, on a port the operating system
- * picks. Each server serves the production build in `web/build`, same origin, exactly as
- * the package does. A spec file's tests run in order, on one worker.
+ * picks. Each server serves the production build, same origin, exactly as the package does,
+ * from `web/build-e2e`, the copy that `make web-e2e` makes of `web/build`.
+ *
+ * A spec file's tests run in order, on one worker. Two long files whose tests need nothing
+ * of each other spread over the workers (`mode: 'parallel'` in the file): `laptop.spec.ts`
+ * and `pages-a11y.spec.ts`. CI runs the suite in five shards (`--shard`), and a shard is
+ * never shorter than its longest file (blueprint Appendix E.94).
  *
  * The two accounts' passwords are generated here, once per run, and passed to the workers
  * and the servers through the environment; they are never written to a file or printed.

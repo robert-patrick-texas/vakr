@@ -64,11 +64,11 @@ def node_latest(data: Any, lts: bool = True) -> Latest:
         FetchError: If the index lists no matching stable release.
     """
     # ``lts`` is false for Current releases and a codename ("Krypton") for LTS ones.
-    tags = [e["version"] for e in data if e.get("lts") or not lts]
-    best = latest_stable(tags)
+    days = {e["version"]: e.get("date") or "" for e in data if e.get("lts") or not lts}
+    best = latest_stable(days)
     if best is None:
         raise FetchError(f"nodejs.org: no {'LTS' if lts else 'stable'} release found")
-    return Latest(best, f"https://nodejs.org/en/blog/release/{best.text}")
+    return Latest(best, f"https://nodejs.org/en/blog/release/{best.text}", days)
 
 
 def engines_floor_text(spec: str) -> str | None:

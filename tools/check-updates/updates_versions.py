@@ -37,8 +37,10 @@ CURRENT = "current"
 UPDATE = "update available"
 UNKNOWN = "unknown"
 # Assigned outside ``status``: HELD by a recorded exception (updates_exceptions),
-# REFERENCE to a row whose item the repository does not pin.
+# LATER to an update that came out after ``--since`` (updates_since), REFERENCE
+# to a row whose item the repository does not pin.
 HELD = "held"
+LATER = "published later"
 REFERENCE = "reference"
 
 _VERSION_RE = re.compile(

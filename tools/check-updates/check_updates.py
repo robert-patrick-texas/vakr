@@ -22,6 +22,8 @@ for example because a release API is unreachable, is reported as unknown
 with the reason and never stops the run. ``--gate``, the release gate, exits
 1 for an available update, an unknown row, or an exception that no longer
 matches (TOOLS-005); items held by a recorded exception pass it (TOOLS-004).
+``--since TIME`` looks back to a moment, such as the time of the release
+commit: an update that came out after it is "published later" and passes too.
 Configuration errors exit 2.
 
 Dependencies:
@@ -46,6 +48,7 @@ Example:
 """
 
 import argparse
+import datetime
 import functools
 import sys
 from collections.abc import Mapping
@@ -59,11 +62,13 @@ from updates_config import ConfigError, load_config
 from updates_exceptions import Hold, apply_exceptions, load_exceptions
 from updates_fetch import Fetcher
 from updates_go import check_go
+from updates_lock import check_lockfile
 from updates_node import check_node
 from updates_npm import plan_npm
-from updates_pypi import check_lockfile, plan_pypi
+from updates_pypi import plan_pypi
 from updates_report import Result, exit_code, render_json, render_table
 from updates_requirements import plan_requirements
+from updates_since import parse_moment
 from updates_upstream import GO_RELEASES_URL, NODE_RELEASES_URL, PYTHON_RELEASES_URL, Upstream
 from updates_versions import UNKNOWN
 
@@ -147,6 +152,24 @@ def run_tasks(tasks: list[Task], workers: int) -> list[Result]:
         return [row for future in futures for row in future.result()]
 
 
+def _moment(text: str) -> datetime.datetime:
+    """Read the value of ``--since``.
+
+    Args:
+        text: ISO 8601 time with its UTC offset.
+
+    Returns:
+        datetime.datetime: The moment in UTC.
+
+    Raises:
+        argparse.ArgumentTypeError: If it is not such a time.
+    """
+    try:
+        return parse_moment(text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"give an ISO 8601 time with its offset: {exc}") from None
+
+
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     """Parse the command line.
 
@@ -155,7 +178,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
     Returns:
         argparse.Namespace: ``config``, ``root``, ``json``,
-        ``fail_on_outdated``, ``gate``, and ``timeout``.
+        ``fail_on_outdated``, ``gate``, ``since``, and ``timeout``.
 
     Raises:
         SystemExit: With status 2 on invalid arguments (argparse behaviour).
@@ -173,6 +196,12 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         "--gate",
         action="store_true",
         help="release gate: exit 1 for any update, unknown row, or stale exception",
+    )
+    parser.add_argument(
+        "--since",
+        type=_moment,
+        metavar="TIME",
+        help="let an update pass that came out after TIME, such as the release commit's",
     )
     parser.add_argument("--timeout", type=float, help="seconds per request or command")
     return parser.parse_args(argv)
@@ -206,7 +235,7 @@ def main(argv: list[str] | None = None, fetcher: Fetcher | None = None) -> int:
     python_url = config.get("python", {}).get("releases_url", PYTHON_RELEASES_URL)
     go_url = config.get("go", {}).get("releases_url", GO_RELEASES_URL)
     node_url = config.get("node", {}).get("releases_url", NODE_RELEASES_URL)
-    upstream = Upstream(fetcher, python_url, go_url, node_url)
+    upstream = Upstream(fetcher, python_url, go_url, node_url, args.since)
     ctx = Context(args.root.resolve(), fetcher, upstream)
     found = run_tasks(plan(ctx, config), int(settings.get("max_workers", 8)))
     results, problems = apply_exceptions(found, holds)

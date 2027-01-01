@@ -1,0 +1,34 @@
+[
+ {
+  "name": "Python 3.15.3",
+  "is_published": true,
+  "is_latest": true,
+  "release_date": "2026-12-08T15:34:24Z",
+  "pre_release": false,
+  "release_notes_url": "https://docs.python.org/release/3.15.3/whatsnew/changelog.html"
+ },
+ {
+  "name": "Python 3.15.2",
+  "is_published": true,
+  "is_latest": false,
+  "release_date": "2026-10-25T04:15:38Z",
+  "pre_release": false,
+  "release_notes_url": "https://docs.python.org/release/3.15.2/whatsnew/changelog.html"
+ },
+ {
+  "name": "Python 3.15.1",
+  "is_published": true,
+  "is_latest": false,
+  "release_date": "2026-10-21T09:59:50Z",
+  "pre_release": false,
+  "release_notes_url": "https://docs.python.org/release/3.15.1/whatsnew/changelog.html"
+ },
+ {
+  "name": "Python 3.15.0",
+  "is_published": true,
+  "is_latest": false,
+  "release_date": "2026-10-09T13:54:59Z",
+  "pre_release": false,
+  "release_notes_url": "https://docs.python.org/release/3.15.0/whatsnew/changelog.html"
+ }
+]

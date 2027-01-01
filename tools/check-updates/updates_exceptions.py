@@ -9,8 +9,10 @@ report ITEM, the release that failed, what failed, and when. While that
 release is still the newest, its row is "held" and passes the release gate.
 As soon as a newer release is published, the row is "update available"
 again, so every hold is revisited with the dependency's next release
-instead of being forgotten. The exceptions file is named by the
-``[exceptions]`` section of ``check-updates.toml``.
+instead of being forgotten. With ``--since``, a newer release that came out
+after that moment is "published later": the item was held then. The
+exceptions file is named by the ``[exceptions]`` section of
+``check-updates.toml``.
 
 Dependencies:
     tomllib, datetime: Standard library, to read the TOML file and its dates.
@@ -37,7 +39,7 @@ from typing import Any
 
 from updates_config import ConfigError
 from updates_report import Result
-from updates_versions import HELD, UNKNOWN, UPDATE, Version, parse_version
+from updates_versions import HELD, LATER, UNKNOWN, UPDATE, Version, parse_version
 
 _KEYS = frozenset({"item", "version", "reason", "recorded"})
 
@@ -137,16 +139,22 @@ def _judge(row: Result, hold: Hold) -> tuple[Result, str]:
     latest = parse_version(row.latest)
     if row.status == UNKNOWN or latest is None:
         return row, ""
-    if row.status != UPDATE:
+    newest, held = latest.sort_key(), hold.version.sort_key()
+    if row.status != UPDATE and not (row.status == LATER and newest == held):
         return row, (
             f"{row.item}: no update is pending, so the exception for "
             f"{hold.version.text} no longer applies; remove it"
         )
-    newest, held = latest.sort_key(), hold.version.sort_key()
     if newest == held:
         detail = f"{failed}; staying on {row.current} until a newer release is published"
         return dataclasses.replace(row, status=HELD, detail=detail), ""
     if newest > held:
+        out = parse_version(row.out_at_since)
+        if out is not None and out.sort_key() <= held:
+            detail = (
+                f"{row.latest} came out later than --since; {failed}, so test the newer one next"
+            )
+            return dataclasses.replace(row, status=LATER, detail=detail), ""
         detail = f"{row.latest} is newer than {failed}: test it, then update or move the exception"
         return dataclasses.replace(row, detail=detail), ""
     return row, (

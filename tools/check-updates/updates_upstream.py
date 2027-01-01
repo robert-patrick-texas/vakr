@@ -9,10 +9,14 @@ compare with the latest CPython; the ``.node-version`` pin, the
 index; the installed nfpm and a pinned nfpm compare with the same GitHub
 release. ``Upstream`` fetches each source at
 most once per run, even when checks run concurrently, and caches failures
-too, so an unreachable API costs one timeout rather than one per row.
+too, so an unreachable API costs one timeout rather than one per row. With
+a moment to look back to (``--since``), each release also answers what was
+out then; the documents that only this question needs are fetched when a row
+asks it, which is when its update is pending.
 
 Dependencies:
     updates_fetch: Network access, replaced by a fake in tests.
+    updates_since: Publish times, and what was out at a moment.
     updates_sources: Parsers for each release listing.
     threading: One lock per cache key, so concurrent checks share a fetch.
 
@@ -27,12 +31,16 @@ Example:
     '0.97.1'
 """
 
+import dataclasses
+import datetime
+import functools
 import threading
 from collections.abc import Callable
 from typing import Any, cast
 from urllib.parse import quote
 
 from updates_fetch import Fetcher, FetchError
+from updates_since import Times, Timing, go_times, newest_out, npm_times
 from updates_sources import (
     SOURCES,
     Latest,
@@ -66,14 +74,16 @@ class Upstream:
         python_url: str = PYTHON_RELEASES_URL,
         go_url: str = GO_RELEASES_URL,
         node_url: str = NODE_RELEASES_URL,
+        since: datetime.datetime | None = None,
     ) -> None:
-        """Bind the fetcher and the configurable release-list URLs.
+        """Bind the fetcher, the configurable release-list URLs, and ``--since``.
 
         Args:
             fetcher: Network access, real or fake.
             python_url: python.org release API URL.
             go_url: go.dev download list URL.
             node_url: nodejs.org release index URL.
+            since: The moment to look back to, in UTC; None asks nothing.
 
         Returns:
             None
@@ -85,6 +95,7 @@ class Upstream:
         self.python_url = python_url
         self.go_url = go_url
         self.node_url = node_url
+        self.since = since
         self._guard = threading.Lock()
         self._locks: dict[str, threading.Lock] = {}
         self._cache: dict[str, object] = {}
@@ -118,6 +129,44 @@ class Upstream:
             raise found
         return cast(T, found)
 
+    def _dated(self, key: str, latest: Latest, times: Times | None = None) -> Latest:
+        """Let a release answer what was out at ``since``, when one was given.
+
+        Args:
+            key: The release's cache key.
+            latest: The release.
+            times: Fetches the publish times when ``latest`` does not have them.
+
+        Returns:
+            Latest: The release, with ``timing`` set when there is a moment.
+
+        Raises:
+            None
+        """
+        if self.since is None:
+            return latest
+        ask = functools.partial(self._timing, latest, times, self.since)
+        return dataclasses.replace(
+            latest, timing=functools.partial(self._memo, f"{key} at --since", ask)
+        )
+
+    @staticmethod
+    def _timing(latest: Latest, times: Times | None, since: datetime.datetime) -> Timing:
+        """Answer what was out at ``since``; the cache keeps the answer.
+
+        Args:
+            latest: The release.
+            times: Fetches the publish times, or None to use the release's own.
+            since: The moment, in UTC.
+
+        Returns:
+            Timing: The newest release that was out, and when ``latest`` came out.
+
+        Raises:
+            FetchError: If the times cannot be fetched or reach not far enough back.
+        """
+        return newest_out(times() if times else latest.times, latest.version, since)
+
     def python(self) -> Latest:
         """Return the latest stable CPython release.
 
@@ -130,7 +179,8 @@ class Upstream:
         Raises:
             FetchError: If python.org cannot be reached or parsed.
         """
-        return self._memo("python", lambda: python_latest(self.fetcher.get_json(self.python_url)))
+        found = self._memo("python", lambda: python_latest(self.fetcher.get_json(self.python_url)))
+        return self._dated("python", found)
 
     def go(self) -> Latest:
         """Return the latest stable Go release.
@@ -144,7 +194,11 @@ class Upstream:
         Raises:
             FetchError: If go.dev cannot be reached or parsed.
         """
-        return self._memo("go", lambda: go_latest(self.fetcher.get_json(self.go_url)))
+        found = self._memo("go", lambda: go_latest(self.fetcher.get_json(self.go_url)))
+        if self.since is None:
+            return found
+        times = functools.partial(go_times, self.fetcher, self.go_url, self.since)
+        return self._dated("go", found, times)
 
     def node(self, parse: Callable[[Any], Latest], key: str) -> Latest:
         """Return a Node release chosen by ``parse`` from the nodejs.org index.
@@ -162,7 +216,7 @@ class Upstream:
             FetchError: If nodejs.org cannot be reached or parsed.
         """
         index = self._memo("node:index", lambda: self.fetcher.get_json(self.node_url))
-        return self._memo(key, lambda: parse(index))
+        return self._dated(key, self._memo(key, lambda: parse(index)))
 
     def npm_line(self, name: str, major: int) -> Latest:
         """Return the newest release of ``name`` on one major line.
@@ -195,7 +249,9 @@ class Upstream:
             document = self.fetcher.get_json(url, accept=NPM_ABBREVIATED)
             return npm_line_latest(document, name, major)
 
-        return self._memo(f"npm:{name}@{major}", parse)
+        key = f"npm:{name}@{major}"
+        times = functools.partial(npm_times, self.fetcher, name, major)
+        return self._dated(key, self._memo(key, parse), times)
 
     def lookup(self, source: str, name: str, per_page: int = 10) -> Latest:
         """Return the latest release of ``name`` from ``source``.
@@ -213,17 +269,18 @@ class Upstream:
             FetchError: If the source cannot be reached or parsed.
             ValueError: If ``source`` is not supported.
         """
-        safe = quote(name, safe="/@")
+        safe, key = quote(name, safe="/@"), f"{source}:{name}"
         if source == "pypi":
             url = f"https://pypi.org/pypi/{safe}/json"
-            return self._memo(f"pypi:{name}", lambda: pypi_latest(self.fetcher.get_json(url), name))
+            found = self._memo(key, lambda: pypi_latest(self.fetcher.get_json(url), name))
+            return self._dated(key, found)
         if source == "github":
             path = f"repos/{safe}/releases?per_page={per_page}"
-            return self._memo(
-                f"github:{name}", lambda: github_latest(self.fetcher.github_json(path), name)
-            )
+            found = self._memo(key, lambda: github_latest(self.fetcher.github_json(path), name))
+            return self._dated(key, found)
         if source == "npm":
             # A scoped name's slash is encoded, as the registry documents: @scope%2fname.
             url = f"https://registry.npmjs.org/{quote(name, safe='@')}/latest"
-            return self._memo(f"npm:{name}", lambda: npm_latest(self.fetcher.get_json(url), name))
+            found = self._memo(key, lambda: npm_latest(self.fetcher.get_json(url), name))
+            return self._dated(key, found, functools.partial(npm_times, self.fetcher, name))
         raise ValueError(f"unsupported source {source!r}; use one of {', '.join(SOURCES)}")

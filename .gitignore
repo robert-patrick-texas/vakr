@@ -19,6 +19,7 @@ build/
 web/node_modules/
 web/.svelte-kit/
 web/build/
+web/build-e2e/
 web/test-results/
 web/playwright-report/
 web/blob-report/

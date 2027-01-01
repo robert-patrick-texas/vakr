@@ -113,7 +113,7 @@ snmp-load:
 # Generated web output (builds and test reports) is never published, nor is the copy of
 # another project in contract/netops. Each page's footer names the release in VERSION
 # (VER-001). .github/workflows/pages.yml runs `make docs-check`, so it builds the same site.
-DOCS_EXCLUDE := --exclude .claude --exclude web/build --exclude web/.svelte-kit \
+DOCS_EXCLUDE := --exclude .claude --exclude web/build --exclude web/build-e2e --exclude web/.svelte-kit \
 	--exclude web/test-results --exclude web/playwright-report --exclude contract/netops
 DOCS_ARGS = . $(SITE) --title vakr --repo-url https://github.com/robert-patrick-texas/vakr \
 	--branch main --release "$$(cat VERSION)" $(DOCS_EXCLUDE)
@@ -151,9 +151,21 @@ web-build: $(WEB_STAMP)
 # on this host cannot break them. VAKR_E2E_CONTAINER=0 runs them on the host,
 # as CI does: install the browser once with `cd web && npx playwright install
 # chromium`. E2E_ARGS goes to `playwright test`, for example a spec file.
+#
+# The servers serve web/build-e2e, a copy of web/build: `make check` builds web/build
+# again, and a page then answered 404 while the tests read it (Appendix E.94). So only
+# web-e2e-build must not run beside `make check`; web-e2e-run may.
 VAKR_E2E_CONTAINER ?= 1
 E2E_ARGS ?=
-web-e2e: web-build
+.PHONY: web-e2e-build web-e2e-run
+web-e2e: web-e2e-build
+	@$(MAKE) --no-print-directory web-e2e-run
+
+web-e2e-build: web-build
+	rm -rf web/build-e2e
+	cp -R web/build web/build-e2e
+
+web-e2e-run:
 ifeq ($(VAKR_E2E_CONTAINER),0)
 	cd web && npx playwright test $(E2E_ARGS)
 else
@@ -238,6 +250,16 @@ deb:
 # Static packaging checks, then install/remove/upgrade/purge tests in containers.
 package-test:
 	packaging/package-test.sh
+
+# The checks before a push (Appendix E.94): every gate, the browser tests, and the package
+# with its tests, side by side; one line for each, with its time. package-test builds the
+# package itself, with lintian, under dist/package-test, so the release copies in dist/ stay.
+# The web UI is built first, once for the browser tests: a build beside `make check`'s own
+# would break both. `exec`: a stop of make then reaches the script, and not only the shell
+# before it. See docs/development/testing.md.
+.PHONY: push-check
+push-check: web-e2e-build
+	@export MAKE='$(MAKE)'; exec tests/push-check.sh check web-e2e-run package-test
 
 # Every release step except tag, push, and publish; signs with a throwaway key
 # when the release key is absent.

@@ -24,7 +24,7 @@ from tests.unit.inventory.test_collector_retire import OFF, ON, editor, living, 
 from tests.unit.query.query_testkit import NOW, Fleet
 from vakr.app.collector.identity import retire_here
 from vakr.app.collector.observation_loop import register_partner
-from vakr.auth.collector_tokens import KEPT, retired_holder
+from vakr.auth.collector_tokens import KEPT, ended_of, retired_holder
 from vakr.credentials.secret import Secret
 from vakr.domain.collector_choice import chosen
 from vakr.domain.errors import ValidationError
@@ -313,13 +313,19 @@ def test_mpos013_a_start_mode_never_makes_the_file_unusable() -> None:
     east = fleet.collectors["east"].id
     text = ['collectors_off = ["west"]\n']
     apply_inventory(fleet.uow, toml(text[0]), CHECKS, "root", fleet.clock)
-    edit = editor(fleet, filed=lambda: toml(text[0]).devices)
+    usable = [True]
+    edit = editor(fleet, filed=lambda: toml(text[0]).devices if usable[0] else None)
     with pytest.raises(CollectorRefusedError) as refused:
         edit.start(east, OFF, version=1, actor="olga")
     assert str(refused.value) == ("nobody would poll 1 device of inventory.toml: b; first name "
                                   "east in `collectors_on` of each")  # fmt: skip
-    text[0] += 'collectors_on = ["east"]\n'
-    edit.start(east, OFF, version=1, actor="olga")
+    usable[0] = False  # it has another mistake, so nobody can tell what it says of East
+    done = edit.start(east, OFF, version=1, actor="olga")
+    assert "inventory.toml can't be used now, so vakr did not check it" in done.notes[1]
+    edit.start(east, ON, version=2, actor="olga")
+    usable[0], text[0] = True, text[0] + 'collectors_on = ["east"]\n'
+    done = edit.start(east, OFF, version=3, actor="olga")
+    assert "can't be used" not in " ".join(done.notes)
     apply_inventory(fleet.uow, toml(text[0]), CHECKS, "root", fleet.clock)
     assert modes(fleet, "east") == {"r1": ON, "a": OFF, "b": ON}
     with pytest.raises(InventoryError) as stopped:
@@ -401,3 +407,58 @@ def test_mpos013_one_that_never_reports_is_named_after_a_day() -> None:
     fleet.clock.advance(timedelta(hours=2))
     (row,) = [r for r in editor(fleet).rows() if r.collector.id == west.id]
     assert (row.standing, row.since) == (CollectorStanding.LATE, made)
+
+
+@pytest.mark.parametrize("name", ["w" * 43, "w" * 44, "w" * 63])
+def test_mpos012_a_collector_with_a_long_name_is_retired_twice_on_a_day(name: str) -> None:
+    """MPOS-012, E.90 #8: its token's label holds the ID, and not the longer name.
+
+    Args:
+        name: The name.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet, held = alone(), list[tuple[Secret, CollectorId]]()
+    for _ in range(2):
+        done = added(fleet, name, position="west")
+        fleet.clock.advance(timedelta(seconds=1))
+        editor(fleet).retire(done.collector.id, version=1, actor="olga")
+        held.append((done.token.token, done.collector.id))
+    assert [retired_holder(fleet.uow, *one) for one in held] == [name, name]
+    assert all(ended_of(t) for t in tokens(fleet).tokens())
+
+
+def test_mpos012_retired_again_without_a_new_token_the_node_still_hears_it() -> None:
+    """MPOS-012, E.90 #8: retired, restored and retired; also with a new token between.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = network()
+    done, edit = added(fleet), editor(fleet)
+    west, version = done.collector.id, done.collector.version
+    fleet.clock.advance(timedelta(seconds=1))
+    for _ in range(2):
+        gone = edit.retire(west, version=version, actor="olga").collector
+        assert retired_holder(fleet.uow, done.token.token, west) == "west"
+        back = edit.restore(west, version=gone.version, actor="olga")
+        assert "`sudo vakr collector add west` on this node makes a new one" in back.notes[0]
+        assert retired_holder(fleet.uow, done.token.token, west) is None
+        version = back.collector.version
+    newer = added(fleet)
+    fleet.clock.advance(timedelta(seconds=1))
+    gone = edit.retire(west, version=version, actor="olga").collector
+    assert retired_holder(fleet.uow, newer.token.token, west) == "west"
+    assert len(tokens(fleet).tokens()) == 1
+    tokens(fleet).create("west", actor="root")
+    assert edit.restore(west, version=gone.version, actor="olga").notes == ()  # it has one in force

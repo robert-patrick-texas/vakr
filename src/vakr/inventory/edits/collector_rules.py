@@ -12,6 +12,7 @@ Example:
     'its replication token is revoked, so its node gets nothing from here any more'
 """
 
+import shlex
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -22,14 +23,18 @@ from vakr.domain.errors import DomainError, StorageError
 from vakr.domain.ids import CollectorId
 from vakr.domain.plurals import counted
 from vakr.inventory.collector_list import REPORTS_WITHIN, Reported, still_reports
-from vakr.inventory.collectors import read_names
+from vakr.inventory.collectors import off_everywhere, read_names
 from vakr.inventory.model import FILE_OWNER, DeviceEntry
-from vakr.inventory.reads import expected_collectors
+from vakr.inventory.reads import all_devices, expected_collectors
 from vakr.ports.metadata import MetadataUnitOfWork
 
 AGAIN = ("its replication token was revoked: `sudo vakr collector add {}` on this node makes a new "
          "one and prints what to do on its node")  # fmt: skip
+NONE_OF_IT = ("no replication token has its name; if its node has no other one in force, "
+              "`sudo vakr collector add {}` on this node makes one")  # fmt: skip
 STAYS = "the devices of today keep what they have"
+UNREAD = (f"{FILE_OWNER.label} can't be used now, so vakr did not check it: once it is right, "
+          "look at `sudo vakr inventory plan`")  # fmt: skip
 NAMED = 10
 """Devices that a refusal names (E.89); it counts the others."""
 IN_USE = 2
@@ -154,6 +159,39 @@ def require_filed(uow: MetadataUnitOfWork, off: Collector, filed: Sequence[Devic
             f"{names_of(left)}; first name {off.name} in `collectors_on` of each")  # fmt: skip
 
 
+def require_others_poll(uow: MetadataUnitOfWork, gone: Collector) -> None:
+    """Refuse to leave a device that no collector polls.
+
+    Args:
+        uow: The unit of work in which the collector is retired already.
+        gone: The collector, under its old name.
+
+    Returns:
+        None
+
+    Raises:
+        CollectorRefusedError: With the number of devices, up to ``NAMED`` names, and the command
+            that turns another collector on for them.
+    """
+    others = expected_collectors(uow)
+    left = [d for d in all_devices(uow, include_retired=False) if off_everywhere(d, others)]
+    if not left:
+        return
+    say = [f"without {gone.name} no collector would poll {counted(len(left), 'device')}: "
+           f"{names_of([d.name for d in left])}"]  # fmt: skip
+    ours = [d.name for d in left if d.managed_by != FILE_OWNER]
+    if not others:
+        say.append("vakr has no other collector")
+    elif ours:
+        command = shlex.join(["vakr", "device", "collector", others[0].name, "on", *ours[:NAMED]])
+        say.append(f"first turn another collector on for them, such as `sudo {command}`")
+    if others and len(ours) < len(left):
+        say.append(
+            f"{FILE_OWNER.label} decides for {len(left) - len(ours)} of them: change it there"
+        )
+    raise CollectorRefusedError("; ".join(say))
+
+
 def names_of(names: Sequence[str]) -> str:
     """Name some devices, and count the others.
 
@@ -191,8 +229,9 @@ def left_to_do(name: str, *, ended: bool, tokens: Sequence[str], peer_url: str) 
                      "more")  # fmt: skip
     elif tokens:
         found.append(
-            f"no replication token has its name; if its node uses one of these, revoke "
-            f"it: {', '.join(tokens)} (`sudo vakr replication token revoke LABEL`)"
+            f"no replication token has its name; if its node uses one of these, revoke it after "
+            f"that node has stopped: {', '.join(tokens)} (`sudo vakr replication token revoke "
+            "LABEL`)"
         )
     found.append("if its node still runs, stop it there: `sudo systemctl disable --now vakr.target "
                  "vakr-collector vakr-api`")  # fmt: skip

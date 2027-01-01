@@ -390,14 +390,16 @@ def test_mpos009_a_choice_for_a_collector_that_is_not_there_yet_waits() -> None:
     assert lines == [
         "inventory.toml: 1 create", "  create device edge1: 192.0.2.1",
         "waiting (1 collector choice not applied yet):",
-        "  edge1: collectors_off: no collector 'west'; vakr knows east",
+        "  edge1: collectors_off: no collector 'west'; vakr knows east; give its name, because a "
+        "position can change",
     ]  # fmt: skip
     inv = parse_inventory((FILE + extra).encode(), "inventory.toml")
     plan, _ = apply_inventory(fleet.uow, inv, CHECKS, "cli:netops", fleet.clock)
     assert plan.summary == "no changes"
     assert plan_dict(plan)["waiting"] == [
         {"device": "edge1", "ifname": None, "interface_id": None,
-         "reason": "collectors_off: no collector 'west'; vakr knows east"}]  # fmt: skip
+         "reason": "collectors_off: no collector 'west'; vakr knows east; give its name, because "
+                   "a position can change"}]  # fmt: skip
     west = Fleet(("west",)).collectors["west"]
     fleet.collectors["west"] = fleet.add("collectors", west)
     assert apply(fleet, extra)[1] == "  update device edge1: collectors_off: none -> [west]"

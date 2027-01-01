@@ -47,8 +47,9 @@ _DOES = {
 }
 _SECRET = f"/etc/vakr/secrets/{TOKEN_FILE}"
 _ONE_STEP = ("If its node still has its files, do step 2 alone, and step 4 if vakr is stopped "
-             "there. If it is built again, do every step, and never start the old node again: both "
-             "would have one ID.")  # fmt: skip
+             "there. Do steps 7 and 8 too if you removed `node.peer_url` here. If it is built "
+             "again, do every step, and never start the old node again: both would have one ID."
+             )  # fmt: skip
 _INSTALL = f"sudo install -m 0640 -o root -g vakr /dev/stdin {_SECRET}"
 
 

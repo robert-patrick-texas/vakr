@@ -22,12 +22,11 @@ Example:
     10
 """
 
-import shlex
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import replace
 from datetime import UTC, tzinfo
 
-from vakr.auth.collector_tokens import end, forget
+from vakr.auth.collector_tokens import end, ended_of, token_of
 from vakr.auth.replication_tokens import all_tokens
 from vakr.domain.catalog import Collector
 from vakr.domain.collector_choice import CollectorMode
@@ -36,23 +35,23 @@ from vakr.domain.errors import NotFoundError, StorageError
 from vakr.domain.ids import CollectorId
 from vakr.domain.plurals import counted
 from vakr.inventory.collector_list import CollectorRow, Reported, list_collectors
-from vakr.inventory.collectors import off_everywhere
 from vakr.inventory.edits.collector_rules import (
     AGAIN,
-    NAMED,
+    NONE_OF_IT,
     STAYS,
+    UNREAD,
     CollectorChange,
     CollectorRefusedError,
     left_to_do,
-    names_of,
     require_filed,
+    require_others_poll,
     require_room,
     require_silent,
     require_start,
 )
 from vakr.inventory.edits.records import audit
 from vakr.inventory.model import FILE_OWNER, DeviceEntry
-from vakr.inventory.reads import all_collectors, all_devices, expected_collectors
+from vakr.inventory.reads import all_collectors, all_devices
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWork, MetadataUnitOfWorkFactory
 
@@ -63,7 +62,7 @@ class CollectorEditor:
     def __init__(
         self, metadata: MetadataUnitOfWorkFactory, clock: Clock, reported: Reported,
         own: Callable[[], Collection[CollectorId]], zone: tzinfo = UTC, peer_url: str = "",
-        filed: Callable[[], Sequence[DeviceEntry]] = tuple,
+        filed: Callable[[], Sequence[DeviceEntry] | None] = tuple,
     ) -> None:  # fmt: skip
         """Bind the editor.
 
@@ -74,7 +73,8 @@ class CollectorEditor:
             own: Reads this node's own collector; empty before it first ran.
             zone: The time zone of the day in a retired collector's name.
             peer_url: ``node.peer_url``, which outlives a retired collector.
-            filed: Reads the devices of ``inventory.toml`` as the file is now.
+            filed: Reads the devices of ``inventory.toml`` as the file is now; ``None`` while it
+                can't be used.
 
         Returns:
             None
@@ -153,7 +153,7 @@ class CollectorEditor:
             stored = uow.collectors.update(replace(gone, version=version),
                                            writer=found.managed_by)  # fmt: skip
             require_start(uow, found)
-            _require_polled(uow, found)
+            require_others_poll(uow, found)
             audit(uow, now, actor, "collector.retire", ("collector", found.id),
                   f"{found.name} is now {stored.name}", request_id)  # fmt: skip
             ended = end(uow, stored, actor=actor, now=now)
@@ -196,9 +196,12 @@ class CollectorEditor:
             require_room(uow, self._own(), stored.id)
             audit(uow, now, actor, "collector.restore", ("collector", found.id),
                   f"{found.name} is {stored.name} again", request_id)  # fmt: skip
-            ended = forget(uow, found, now)
+            held = token_of(uow, name)
+            ended = any(ended_of(t) == found.id for t in all_tokens(uow))
             uow.commit()
-        return CollectorChange(stored, (AGAIN.format(name),) if ended else ())
+        if held is not None and held.is_live(now):
+            return CollectorChange(stored)
+        return CollectorChange(stored, ((AGAIN if ended else NONE_OF_IT).format(name),))
 
     def start(self, collector_id: CollectorId, mode: CollectorMode, *, version: int, actor: str,
               request_id: str | None = None) -> CollectorChange:  # fmt: skip
@@ -222,6 +225,8 @@ class CollectorEditor:
             StorageError: If the metadata store fails.
         """
         now = self._clock.now_utc()
+        # Before the unit of work, because reading a large file takes time.
+        devices = self._filed() if mode is CollectorMode.OFF else ()
         with self._metadata() as uow:
             found = _found(uow, collector_id)
             if found.retired_at is not None:
@@ -230,13 +235,13 @@ class CollectorEditor:
                                            writer=found.managed_by)  # fmt: skip
             if mode is CollectorMode.OFF:
                 require_start(uow, stored)
-                require_filed(uow, stored, self._filed())
+                require_filed(uow, stored, devices or ())
             audit(uow, now, actor, "collector.start", ("collector", found.id),
                   f"{found.name}: {found.starts.value} -> {mode.value}", request_id)  # fmt: skip
             filed = sum(d.managed_by == FILE_OWNER and d.mode_at(found.id) is not mode
                         for d in all_devices(uow, include_retired=False))  # fmt: skip
             uow.commit()
-        notes = [STAYS]
+        notes = [STAYS, *([UNREAD] if devices is None else [])]
         if filed:
             notes.append(f"{FILE_OWNER.label} decides for its own devices: the next apply changes "
                          f"up to {counted(filed, 'device')}, those that name {found.name} in no "
@@ -260,36 +265,3 @@ def _found(uow: MetadataUnitOfWork, collector_id: CollectorId) -> Collector:
     if (found := uow.collectors.get(collector_id)) is None:
         raise NotFoundError("collector", collector_id)
     return found
-
-
-def _require_polled(uow: MetadataUnitOfWork, gone: Collector) -> None:
-    """Refuse to leave a device that no collector polls.
-
-    Args:
-        uow: The unit of work in which the collector is retired already.
-        gone: The collector, under its old name.
-
-    Returns:
-        None
-
-    Raises:
-        CollectorRefusedError: With the number of devices, up to ``NAMED`` names, and the command
-            that turns another collector on for them.
-    """
-    others = expected_collectors(uow)
-    left = [d for d in all_devices(uow, include_retired=False) if off_everywhere(d, others)]
-    if not left:
-        return
-    say = [f"without {gone.name} no collector would poll {counted(len(left), 'device')}: "
-           f"{names_of([d.name for d in left])}"]  # fmt: skip
-    ours = [d.name for d in left if d.managed_by != FILE_OWNER]
-    if not others:
-        say.append("vakr has no other collector")
-    elif ours:
-        command = shlex.join(["vakr", "device", "collector", others[0].name, "on", *ours[:NAMED]])
-        say.append(f"first turn another collector on for them, such as `sudo {command}`")
-    if others and len(ours) < len(left):
-        say.append(
-            f"{FILE_OWNER.label} decides for {len(left) - len(ours)} of them: change it there"
-        )
-    raise CollectorRefusedError("; ".join(say))

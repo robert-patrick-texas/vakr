@@ -147,8 +147,9 @@ def test_mpos012_the_commands_list_retire_and_restore(
     assert "retired since" in run(capsys, "collector", "list")[1]
     code, text = run(capsys, "device", "collector", "west", "off", "a", "--dev")
     assert (code, "no collector 'west'; vakr knows east" in text) == (1, True), text
-    assert run(capsys, "collector", "restore", "west") == (
-        0, "restored west; the choices made for it count again\n")  # fmt: skip
+    code, text = run(capsys, "collector", "restore", "west")
+    assert (code, text.splitlines()[0]) == (
+        0, "restored west; the choices made for it count again")  # fmt: skip
     assert ids(root) == found
 
 

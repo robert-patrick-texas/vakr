@@ -29,7 +29,7 @@ export function standingText(
 	if (c.standing === 'silent') {
 		return when ? `Silent since ${when}` : 'Silent. Its last report is not kept';
 	}
-	if (c.standing === 'late') return `Added ${when}. It has not reported yet`;
+	if (c.standing === 'late') return `No report. Added ${when}`;
 	if (c.standing === 'waits') return 'Waits for its first report';
 	return c.standing === 'polls' ? 'Polls' : 'Unknown: no telemetry';
 }

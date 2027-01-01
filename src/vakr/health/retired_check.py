@@ -104,7 +104,7 @@ def late_trouble(name: str, paths: InstallPaths) -> CheckResult | None:
     except MigrationError, StorageError, OSError, ValueError:
         return None
     zone = display_zone(zone_from_config(config))
-    late = [f"{c.name} was added on {shown(c.made_at, zone)} and has not reported yet"
+    late = [f"vakr has no report of {c.name}, which was added on {shown(c.made_at, zone)}"
             for c in new if c.id not in last]  # fmt: skip
     if not late:
         return None

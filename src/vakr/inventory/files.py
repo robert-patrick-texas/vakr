@@ -91,15 +91,15 @@ def read_raw(path: Path) -> bytes | None:
         raise InventoryError(path.name, [Issue(exc.key, exc.reason)]) from None
 
 
-def filed_devices(path: Path) -> tuple[DeviceEntry, ...]:
+def filed_devices(path: Path) -> tuple[DeviceEntry, ...] | None:
     """Return the devices of an inventory file as it is now (E.90 #3).
 
     Args:
         path: The file.
 
     Returns:
-        tuple[DeviceEntry, ...]: Them; empty where there is no file, or where it can't be used:
-        then no apply of it works either, and its own message says why.
+        tuple[DeviceEntry, ...] | None: Them; empty where there is no file, and ``None`` where it
+        can't be used: then no apply of it works either, and its own message says why.
 
     Raises:
         None
@@ -107,7 +107,7 @@ def filed_devices(path: Path) -> tuple[DeviceEntry, ...]:
     try:
         found = read_inventory(path)
     except InventoryError:
-        return ()
+        return None
     return () if found is None else found.devices
 
 

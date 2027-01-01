@@ -172,7 +172,7 @@ def standing_text(row: CollectorRow, zone: tzinfo) -> str:
     if row.standing is CollectorStanding.SILENT:
         return f"silent since {when}" if row.since else "silent; its last report is not kept"
     if row.standing is CollectorStanding.LATE:
-        return f"added {when}, has not reported yet"
+        return f"no report; added {when}"
     return {
         CollectorStanding.UNKNOWN: "unknown: no telemetry",
         CollectorStanding.WAITS: "waits for its first report",

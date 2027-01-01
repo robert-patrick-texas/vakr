@@ -536,7 +536,7 @@ $ sudo vakr device show edge1.example.net | grep collectors
 ```
 
 - With the API: `POST /api/v1/devices/collector` ([API](api.md)).
-- In a CSV or TOML import, and in `inventory.toml`: `collectors_off` and `collectors_ping_only`, two lists of collectors, and `collectors_on` (below).
+- In a CSV or TOML import, and in `inventory.toml`: `collectors_off` and `collectors_ping_only`, two lists of collectors, and `collectors_on` (below). Give the name of a collector, as `vakr collector list` shows it. Its position works too, but a position can change, and then the entry names nobody: the stored choice stays, and the apply says so.
 
 **Who may set it:** an operator or an admin. Only an admin changes a retired device. **For a device of `inventory.toml` the file decides.** The page shows the choice and names the file, and every other way is refused. A file without the lists means On everywhere, or what the collector starts with. For a device of hirdir you choose in vakr.
 

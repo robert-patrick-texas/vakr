@@ -399,10 +399,11 @@ def test_mpos013_retiring_takes_the_token_and_says_what_is_left() -> None:
     other = service.create("site-b", actor="root")
     edit = editor(fleet, peer_url="https://vakr-west.example.net")
     first = edit.retire(west.id, version=1, actor="olga").notes
-    assert "no replication token has its name; if its node uses one of these" in first[0]
+    assert "if its node uses one of these, revoke it after that node has stopped: " in first[0]
     assert "site-b" in first[0]
     assert "vakr setup --peer-url ''" in first[-1]
-    assert edit.restore(west.id, version=2, actor="olga").notes == ()
+    (note,) = edit.restore(west.id, version=2, actor="olga").notes
+    assert "if its node has no other one in force, `sudo vakr collector add west`" in note
 
     own = service.create("west", actor="root")
     fleet.clock.advance(timedelta(seconds=1))

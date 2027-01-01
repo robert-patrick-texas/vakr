@@ -4,8 +4,10 @@ A node that ran alone has a collector with the name of the host as its position.
 second one, a person gives it a position, such as ``east``. Its record takes that at the next start
 of the collector, and the peer copies the record.
 
-Only custom pages name a collector by its position. A section that names the old one gets the new
-one in the same change. Graphs, tokens and choices go by the collector's ID or its name.
+Two things can name a collector by its position. A section of a custom page that names the old one
+gets the new one in the same change. ``inventory.toml`` is a person's: an entry that names the old
+one finds no collector then, keeps the stored choice, and the next apply says so. Graphs, tokens and
+choices go by the collector's ID or its name.
 
 Dependencies:
     vakr.app.collector.identity: The collector of this node.
@@ -14,8 +16,8 @@ Dependencies:
 
 Safety:
     Blocking: call from a worker thread. One unit of work. For a primary alone: the metadata of a
-    peer is a copy. A position that another collector has is refused with a log line, and polling
-    goes on.
+    peer is a copy. A position that another collector has, and the word that custom pages use for
+    every collector, are refused with a log line, and polling goes on.
 
 Example:
     >>> follow_position.__name__
@@ -29,7 +31,7 @@ from pathlib import Path
 from vakr.app.collector.identity import resolve_identity
 from vakr.config.node import NodeSettings
 from vakr.domain.catalog import Collector
-from vakr.domain.dashboard_sections import Section
+from vakr.domain.dashboard_sections import BOTH, Section
 from vakr.domain.dashboards import MAX_DASHBOARDS, Dashboard
 from vakr.domain.regions import fold_case
 from vakr.inventory.reads import expected_collectors
@@ -77,14 +79,19 @@ def follow_position(
         StorageError: If the metadata database is unavailable.
         ValidationError: If the position is not acceptable.
     """
-    if not position or position == own.position or own.retired_at is not None:
+    if not position or position == own.position:
         return own
     with uow_factory() as uow:
-        taken = [c.name for c in expected_collectors(uow)
+        own = uow.collectors.get(own.id) or own  # a person may have changed it since it was read
+        if position == own.position or own.retired_at is not None:
+            return own
+        taken = [f"the position of {c.name}" for c in expected_collectors(uow)
                  if c.id != own.id and fold_case(c.position) == fold_case(position)]  # fmt: skip
+        if fold_case(position) == BOTH:
+            taken = ["the word of custom pages for every collector"]
         if taken:
-            _LOG.warning("node.position is %s, which is the position of %s; this collector stays "
-                         "at %s", position, taken[0], own.position,
+            _LOG.warning("node.position is %s, which is %s; this collector stays at %s", position,
+                         taken[0], own.position,
                          extra={"event_id": "collector.position_taken"})  # fmt: skip
             return own
         stored = uow.collectors.update(replace(own, position=position), writer=own.managed_by)

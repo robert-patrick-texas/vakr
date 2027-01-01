@@ -8,8 +8,8 @@
 --   nothing changes and the database stays at schema 24. Fix the cause and rerun
 --   `vakr db migrate`, or restore the backup `vakr db migrate` took first. Self-update's rollback
 --   restores the metadata.db it backed up before the update (E.14). Choices made since are then
---   lost, a collector retired since is in use again, and one added since is gone with its token. A
---   token revoked since is in force again: revoke it anew.
+--   lost, a collector retired since is in use again, and one added since is gone. Tokens made since
+--   are gone, and those revoked since are in force again: revoke them anew.
 -- data-volume: Adds a column to the device table and two to the collector table; no row of them is
 --   rewritten. Copies the operation table aside and back: at most 11,000 rows (E.32). Takes well
 --   under a second.

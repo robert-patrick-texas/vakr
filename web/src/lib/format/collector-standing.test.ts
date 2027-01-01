@@ -16,7 +16,7 @@ describe('standingText', () => {
 		[{ standing: 'silent', since, reports: false }, `Silent since ${when}`],
 		[{ standing: 'silent', since: null, reports: false }, 'Silent. Its last report is not kept'],
 		[{ standing: 'waits', since, reports: false }, 'Waits for its first report'],
-		[{ standing: 'late', since, reports: false }, `Added ${when}. It has not reported yet`],
+		[{ standing: 'late', since, reports: false }, `No report. Added ${when}`],
 		[{ standing: 'unknown', since: null, reports: false }, 'Unknown: no telemetry'],
 		[{ standing: 'retired', since, reports: false }, `Retired since ${when}`],
 		[{ standing: 'retired', since, reports: true }, `Retired since ${when}. It still runs: stop it`]

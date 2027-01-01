@@ -134,7 +134,7 @@ def configured_path(config: EffectiveConfig, config_dir: Path) -> Path:
     return inventory_path(config_dir, config.get(FILE_KEY) or "")
 
 
-def devices_in_file(config: EffectiveConfig, config_dir: Path) -> tuple[DeviceEntry, ...]:
+def devices_in_file(config: EffectiveConfig, config_dir: Path) -> tuple[DeviceEntry, ...] | None:
     """Return the devices of the inventory file as it is now; see ``filed_devices``.
 
     Args:
@@ -142,7 +142,7 @@ def devices_in_file(config: EffectiveConfig, config_dir: Path) -> tuple[DeviceEn
         config_dir: The configuration directory.
 
     Returns:
-        tuple[DeviceEntry, ...]: The devices.
+        tuple[DeviceEntry, ...] | None: The devices; ``None`` while the file can't be used.
 
     Raises:
         None

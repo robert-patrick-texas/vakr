@@ -180,7 +180,7 @@ class ApiContext:
     inventory_checks: Callable[[], Checks] = field(default=lambda: NO_CHECKS)
     promotion: Callable[[], dict[str, str | None] | None] = lambda: None
     upstream: Upstream | None = None
-    filed: Callable[[], Sequence[DeviceEntry]] = tuple
+    filed: Callable[[], Sequence[DeviceEntry] | None] = tuple
     keywords: Callable[[], KeywordSet] = packaged_keywords
 
 

@@ -67,6 +67,9 @@ test('MPOS-012, UI-011: with the keyboard alone, West is retired and restored', 
 		/Retired west\. It is now “west \(retired \d{4}-\d\d-\d\d\)”\./
 	);
 	await expect(status.getByRole('listitem').first()).toContainText('systemctl disable --now');
+	const spoken = page.getByTestId('announcer');
+	await expect(spoken).toContainText(/sudo systemctl disable --now vakr\.target .*\.$/); // a full stop
+	await expect(spoken).not.toContainText('`');
 	await expect(status).toBeFocused();
 	await expect(west).toContainText('Retired since');
 	await expect(west).toContainText('–');
@@ -78,7 +81,8 @@ test('MPOS-012, UI-011: with the keyboard alone, West is retired and restored', 
 	expect(found.violations).toEqual([]);
 	await west.getByRole('button', { name: /^Restore west/ }).focus();
 	await page.keyboard.press('Enter');
-	await expect(status).toHaveText('Restored west. The choices made for it count again.');
+	await expect(status).toContainText('Restored west. The choices made for it count again.');
+	await expect(status.getByRole('listitem')).toContainText('sudo vakr collector add west');
 	await expect(status).toBeFocused();
 	await expect(west.getByRole('button', { name: 'Retire west' })).toBeVisible();
 });
@@ -167,6 +171,28 @@ test('MPOS-012, MPOS-007: no list and no device names a retired collector', asyn
 	await expect(page.locator('main')).toContainText('east (east)');
 	await expect(page.locator('main')).not.toContainText(/\bwest\b/); // "Slowest" has it inside
 	await send('restore', version);
+});
+
+test('MPOS-013, UI-011: a collector that waits for its first report has no age', async ({
+	page
+}) => {
+	await signIn(page);
+	const device = fixtures().devices['core1'];
+	await page.route(`**/api/v1/devices/${device}*`, async (route) => {
+		const answer = await route.fetch();
+		const body = await answer.json();
+		const west = body.row.positions.find((p: { position: string }) => p.position === 'west');
+		west.status = { ...west.status, row: null, icon: '○', label: 'Waits for its first report' };
+		west.age = { ...west.age, text: '—', value: null, reason: 'it has not reported yet' };
+		await route.fulfill({ response: answer, json: body });
+	});
+	await page.goto(`/devices/${device}`);
+	await settled(page);
+	const rows = (await openPart(page, 'Collectors')).getByTestId('collector-row');
+	const west = rows.filter({ has: page.getByRole('rowheader', { name: 'west' }) });
+	await expect(west).toContainText('Waits for its first report');
+	await expect(west).not.toContainText('(—');
+	await expect(rows.filter({ hasNot: west }).first()).toContainText('(');
 });
 
 test('MPOS-012, UI-011: a refusal says what to do first, and keeps its room at 420 px', async ({

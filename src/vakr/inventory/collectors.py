@@ -107,21 +107,11 @@ def read_names(
     some = any(getattr(entry, key) for key in COLLECTOR_LISTS)
     if not (some or (row and stored) or any(c.starts is not CollectorMode.ON for c in collectors)):
         return ReadEntry(entry)
-    names: dict[str, set[str]] = {}
-    unknown: list[Issue] = []
-    for key in COLLECTOR_LISTS:
-        names[key] = set()
-        for text in getattr(entry, key):
-            try:
-                names[key].add(find_collector(text, collectors).name)
-            except ValidationError as exc:
-                unknown.append(Issue(f"{entry.at}.{key}", str(exc)))
+    names, unknown = _named(entry, collectors)
     if stored is not None and (row or unknown):
         _keep(names, stored, COLLECTOR_LISTS if not row else
               [key for key in COLLECTOR_LISTS if key not in given])  # fmt: skip
-    problems = [Issue(f"{entry.at}.{key}", f"{', '.join(sorted(both))}: in {other} too")
-                for key, other in ((PING_ONLY, OFF), (ON, OFF), (ON, PING_ONLY))
-                if (both := names[key] & names[other])]  # fmt: skip
+    problems = _twice(entry, names)
     said = set(names[OFF])
     _start(names, collectors)
     nobody = bool(collectors) and names[OFF] >= {c.name for c in collectors}
@@ -138,6 +128,51 @@ def read_names(
         given=entry.given.union(COLLECTOR_LISTS) if row and stored else entry.given,
     )  # fmt: skip
     return ReadEntry(read, tuple(problems), tuple(unknown), stopped)
+
+
+def _named(
+    entry: DeviceEntry, collectors: Sequence[Collector]
+) -> tuple[dict[str, set[str]], list[Issue]]:
+    """Find the collector that each text of the lists names.
+
+    Args:
+        entry: The entry.
+        collectors: The collectors that are expected to poll.
+
+    Returns:
+        tuple[dict[str, set[str]], list[Issue]]: The exact names by list, and each text that
+        names no collector, or several.
+
+    Raises:
+        None
+    """
+    names: dict[str, set[str]] = {key: set() for key in COLLECTOR_LISTS}
+    unknown: list[Issue] = []
+    for key in COLLECTOR_LISTS:
+        for text in getattr(entry, key):
+            try:
+                names[key].add(find_collector(text, collectors).name)
+            except ValidationError as exc:
+                unknown.append(Issue(f"{entry.at}.{key}", str(exc)))
+    return names, unknown
+
+
+def _twice(entry: DeviceEntry, names: dict[str, set[str]]) -> list[Issue]:
+    """Refuse a collector that two lists name.
+
+    Args:
+        entry: The entry.
+        names: The names of the lists.
+
+    Returns:
+        list[Issue]: One for each such pair of lists.
+
+    Raises:
+        None
+    """
+    return [Issue(f"{entry.at}.{key}", f"{', '.join(sorted(both))}: in {other} too")
+            for key, other in ((PING_ONLY, OFF), (ON, OFF), (ON, PING_ONLY))
+            if (both := names[key] & names[other])]  # fmt: skip
 
 
 def _start(names: dict[str, set[str]], collectors: Sequence[Collector]) -> None:

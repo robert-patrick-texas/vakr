@@ -8,6 +8,7 @@ Example:
 """
 
 import io
+import json
 import os
 import re
 import shlex
@@ -323,6 +324,7 @@ def test_mpos013_a_lost_node_may_have_another_token_and_the_answer_names_it(
     assert "Other tokens are in force: west-2026. If the lost node used one, revoke it" in text
     assert "If its node still has its files, do step 2 alone" in text
     assert "never start the old node again" in text
+    assert "Do steps 7 and 8 too if you removed `node.peer_url` here" in text
 
 
 @pytest.mark.parametrize(
@@ -443,7 +445,76 @@ def test_mpos013_check_health_names_a_collector_that_never_came(
     report(root, ids(root)["east"], timedelta(seconds=5))
     said = check_collector()
     assert said.status is Status.WARNING
-    assert re.match(r"west was added on \d{4}-.* and has not reported yet: do", said.summary)
-    assert ", has not reported yet" in run(capsys, "collector", "list")[1]
+    assert re.match(r"vakr has no report of west, which was added on \d{4}-.*: do", said.summary)
+    assert "no report; added 2" in run(capsys, "collector", "list")[1]
+    config = root / "etc/vakr/config.toml"
+    text = config.read_text()
+    config.write_text(f'config_version = 3\n[node]\nrole = "peer"\nposition = "x"\n'
+                      f'primary_url = "{PRIMARY}"\n')  # fmt: skip
+    assert check_collector().status is Status.OK  # the primary says it, where a person can act
+    config.write_text(text)
     report(root, west, timedelta(days=1))
     assert check_collector().status is Status.OK
+
+
+def test_mpos013_the_commands_read_the_file_and_the_address_of_the_other_node(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """MPOS-013, E.90 #3, #8: a start mode looks at ``inventory.toml``, and retire at ``peer_url``.
+
+    Args:
+        root: Install root.
+        capsys: Captures output.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    primary(root)
+    assert run(capsys, "collector", "add", "west")[0] == 0
+    assert run(capsys, "setup", "--peer-url", "https://vakr-west.example.net")[0] == 0
+    file = root / "etc/vakr/inventory.toml"
+    file.write_text('config_version = 1\n[[devices]]\nname = "b"\naddress = "192.0.2.22"\n'
+                    'collectors_off = ["west"]\n')  # fmt: skip
+    code, text = run(capsys, "collector", "start", "east", "off")
+    assert (code, "nobody would poll 1 device of inventory.toml: b" in text) == (1, True), text
+    file.write_text(file.read_text() + '[[devices]]\nname = "c"\n')  # another mistake
+    code, text = run(capsys, "collector", "start", "east", "off")
+    assert (code, "inventory.toml can't be used now, so vakr did not" in text) == (0, True), text
+    file.write_text("config_version = 1\n")
+    assert run(capsys, "collector", "start", "east", "on")[0] == 0
+    report(root, ids(root)["west"], timedelta(hours=2))
+    code, text = run(capsys, "collector", "retire", "west")
+    assert (code, "still asks https://vakr-west.example.net" in text) == (0, True), text
+
+
+def test_mpos013_the_list_of_tokens_says_whose_an_ended_one_was(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """MPOS-013, SEC-018, E.90 #8: its label holds an ID, and a person reads the name.
+
+    Args:
+        root: Install root.
+        capsys: Captures output.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    primary(root)
+    assert run(capsys, "collector", "add", "west")[0] == 0
+    assert run(capsys, "replication", "token", "create", "spare")[0] == 0
+    report(root, west := ids(root)["west"], timedelta(hours=2))
+    assert run(capsys, "collector", "retire", "west")[0] == 0
+    lines = sorted(run(capsys, "replication", "token", "list")[1].splitlines())
+    assert [line.partition("  ")[0] for line in lines] == [
+        "ended, was of the collector west", "spare"]  # fmt: skip
+    assert str(west) not in lines[0]
+    rows = json.loads(run(capsys, "replication", "token", "list", "--json")[1])[
+        "replication_tokens"
+    ]
+    assert {(r["ended_of"], r["live"]) for r in rows} == {("west", False), (None, True)}

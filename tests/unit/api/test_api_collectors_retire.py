@@ -59,8 +59,10 @@ def test_mpos012_an_admin_retires_a_collector_and_brings_it_back() -> None:
     body = {"devices": [str(device.id)], "collector": "east", "mode": "on"}
     assert admin.post("/api/v1/devices/collector", json=body).status_code == 200
 
+    kit.context.node = NodeSettings(peer_url="https://vakr-west.example.net")
     gone = admin.post(f"{URL}/{west.id}/retire", json={"version": 1})
     assert gone.status_code == 200, gone.text
+    assert "still asks https://vakr-west.example.net" in gone.json()["notes"][-1]
     assert gone.json()["name"].startswith("west (retired 2026-10-20")
     assert [c["name"] for c in admin.get(URL).json()["items"]] == ["east"]
     assert admin.get(URL).json()["page"]["total"] == 1

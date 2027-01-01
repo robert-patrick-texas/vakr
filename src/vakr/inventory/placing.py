@@ -216,7 +216,8 @@ def _read_collectors(
         entries[entry.at] = read.entry
         problems += [*read.problems, *(read.unknown if row else ())]
         if not row:
-            waiting += [Waiting(entry, f"{i.path.rsplit('.', 1)[1]}: {i.reason}")
+            waiting += [Waiting(entry, f"{i.path.rsplit('.', 1)[1]}: {i.reason}; give its name, "
+                                "because a position can change")
                         for i in read.unknown]  # fmt: skip
     return entries, waiting
 

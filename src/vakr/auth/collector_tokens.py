@@ -3,12 +3,13 @@
 ``vakr collector add`` makes the token under the collector's name, so the label says whose it is.
 A token with another label is never touched: nobody can say which node uses it.
 
-The token of a retired collector ends. Its record stays, under the name of the retired collector, so
+The token of a retired collector ends. Its record stays, labelled by the ID of the collector, so
 that this node can tell the old one why it is refused. That node then retires its own copy of the
 record and polls nothing (E.89 #7), although it gets no metadata any more. A collector in use must
 never hear it, because it would stop all its polling. So two things must fit: the token is the ended
 one of a retired collector, and the caller says that it is that collector. Else the answer is the
-one for every other token that is not in force.
+one for every other token that is not in force. A restore leaves the record: the ID says whose it
+is, and while the collector is in use nobody hears it.
 
 Dependencies:
     vakr.auth.replication_tokens: The service that makes a token.
@@ -26,6 +27,7 @@ Example:
 
 from dataclasses import replace
 from datetime import datetime, timedelta
+from uuid import UUID
 
 from vakr.auth.audit import record
 from vakr.auth.replication_tokens import (
@@ -36,15 +38,18 @@ from vakr.auth.replication_tokens import (
 from vakr.auth.tokens import token_digest, token_kind
 from vakr.credentials.secret import Secret
 from vakr.domain.catalog import Collector
-from vakr.domain.collector_retirement import is_retired_name, name_before
+from vakr.domain.collector_retirement import name_before
 from vakr.domain.ids import CollectorId
 from vakr.domain.replication import ReplicationToken
+from vakr.domain.sessions import KioskToken
 from vakr.ports.metadata import MetadataUnitOfWork, MetadataUnitOfWorkFactory
 
 RETIRED_CODE = "collector_retired"
 """The code of the refusal that says so; the other node acts on it."""
 KEPT = 3
 """Ended tokens that stay, the newest ones; they count among the 10 that may exist (E.13)."""
+_ENDED, _CLOSE = "(retired ", ")"
+"""Around the ID in the label of an ended token; no person can give such a label."""
 
 
 def renew(
@@ -79,7 +84,7 @@ def renew(
 
 
 def end(uow: MetadataUnitOfWork, gone: Collector, *, actor: str, now: datetime) -> bool:
-    """End the token of a collector that is retired, at once; its record takes the new name.
+    """End the token of a collector that is retired, at once; its record gets the collector's ID.
 
     Args:
         uow: The unit of work that retires the collector.
@@ -96,35 +101,35 @@ def end(uow: MetadataUnitOfWork, gone: Collector, *, actor: str, now: datetime) 
     found = token_of(uow, name_before(gone))
     if found is None:
         return False
-    live = found.is_live(now)
-    uow.replication_tokens.delete(found.id)
+    live, label = found.is_live(now), f"{_ENDED}{gone.id}{_CLOSE}"
+    for old in (found, token_of(uow, label)):  # the second one is of an earlier time
+        if old is not None:
+            uow.replication_tokens.delete(old.id)
     ends = max(now, found.created_at + timedelta(microseconds=1)) if live else found.expires_at
-    uow.replication_tokens.add(replace(found, label=gone.name, expires_at=ends))
+    uow.replication_tokens.add(replace(found, label=label, expires_at=ends))
     if live:
         _revoked(uow, found, actor, now)
-    for old in sorted(_ended(uow, now), key=lambda t: t.expires_at, reverse=True)[KEPT:]:
+    ended = [t for t in all_tokens(uow) if ended_of(t) is not None]
+    for old in sorted(ended, key=lambda t: t.expires_at, reverse=True)[KEPT:]:
         uow.replication_tokens.delete(old.id)
     return live
 
 
-def forget(uow: MetadataUnitOfWork, gone: Collector, now: datetime) -> bool:
-    """Take the record of an ended token away, as its collector is restored.
+def ended_of(token: KioskToken) -> CollectorId | None:
+    """Say which collector an ended token had.
 
     Args:
-        uow: The unit of work that restores the collector.
-        gone: The collector as it was while it was retired.
-        now: The time (UTC).
+        token: A token.
 
     Returns:
-        bool: Whether there was one, so that its node needs a new token.
+        CollectorId | None: The collector; ``None`` for a token that no retiring ended.
 
     Raises:
-        StorageError: If the store fails.
+        None
     """
-    found = token_of(uow, gone.name)
-    if found is None or found.is_live(now):
-        return False
-    return uow.replication_tokens.delete(found.id)
+    if not (token.label.startswith(_ENDED) and token.label.endswith(_CLOSE)):
+        return None
+    return CollectorId(UUID(token.label.removeprefix(_ENDED).removesuffix(_CLOSE)))
 
 
 def retired_holder(
@@ -150,24 +155,8 @@ def retired_holder(
         found = uow.replication_tokens.get_by_token_hash(digest)
         gone = uow.collectors.get(caller)
     sure = found is not None and gone is not None and gone.retired_at is not None \
-        and found.label == gone.name  # fmt: skip
+        and ended_of(found) == gone.id  # fmt: skip
     return name_before(gone) if sure and gone is not None else None
-
-
-def _ended(uow: MetadataUnitOfWork, now: datetime) -> list[ReplicationToken]:
-    """Return the ended tokens of retired collectors.
-
-    Args:
-        uow: The open unit of work.
-        now: The time (UTC).
-
-    Returns:
-        list[ReplicationToken]: Them; a name of this form is no label that a person can give.
-
-    Raises:
-        StorageError: If the store cannot be read.
-    """
-    return [t for t in all_tokens(uow) if not t.is_live(now) and is_retired_name(t.label)]
 
 
 def token_of(uow: MetadataUnitOfWork, name: str) -> ReplicationToken | None:

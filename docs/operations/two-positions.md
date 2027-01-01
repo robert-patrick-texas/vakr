@@ -47,7 +47,7 @@ Configuration files stay node-local. Copy `/etc/vakr/policies.toml` and any `[in
 
 ## Setting up the primary
 
-The primary needs nothing new beyond `vakr-api` and its reverse proxy. Give it a position, and start it. Its own collector must have run once before you add the other one. A node that ran alone had the name of its host as its position. Its collector takes the new one when it starts, and so does each section of a custom page that names it:
+The primary needs nothing new beyond `vakr-api` and its reverse proxy. Give it a position, and start it. Its own collector must have run once before you add the other one. A node that ran alone had the name of its host as its position. Its collector takes the new one when it starts, and so does each section of a custom page that names it. `inventory.toml` stays yours: name a collector there by its name, not by its position, because a position can change:
 
 ```console
 $ sudo vakr setup --role primary --position east
@@ -83,7 +83,7 @@ The choice is the collector's own for each device, and your other collector's st
 
 **What a new device gets.** A device that you add later gets the same start mode, also one from an import, from `inventory.toml` or from hirdir. Change that with `sudo vakr collector start west on`, or under **Collectors** on the Admin page. The devices of today keep what they have. vakr refuses Off while nobody would then poll a new device, or a device of `inventory.toml`. The message names what to write in the file.
 
-**Until the new node runs,** `vakr collector list` says that the collector waits for its first report. No device is judged by it. You can set it for your devices now: on the page of a device, for ticked rows, or in the file. If it has not reported after a day, the list and `vakr check health` say since when it is missing.
+**Until the new node runs,** `vakr collector list` says that the collector waits for its first report. No device is judged by it. You can set it for your devices now: on the page of a device, for ticked rows, or in the file. If vakr has no report of it after a day, the list and `vakr check health` say so, with the time at which it was added.
 
 ## Setting up the peer
 
@@ -304,7 +304,7 @@ The lag is the age of the newest partner observation held here. It grows during 
 2. On the peer, replace `/etc/vakr/secrets/replication.token` with the new token. It is read at every pull, so no restart is needed.
 3. On the primary, `sudo vakr replication token revoke west` once `vakr replication status` on the peer shows a recent success.
 
-`sudo vakr replication token list` shows labels, expiry, and last use, never the tokens. A revoked or expired token is refused at the peer's next pull.
+`sudo vakr replication token list` shows labels, expiry, and last use, never the tokens. The ended token of a retired collector stands there with the name of the collector. You need do nothing with it. A revoked or expired token is refused at the peer's next pull.
 
 With the token, the other node reads the metadata and the observations. It can also make this node [check a device](inventory.md#checking-a-device-now) that this node knows, and make a peer discover one: nothing else, and never another address.
 
@@ -351,7 +351,7 @@ On the primary, as an admin:
 
 2. If the node still runs, stop its collector there: `sudo systemctl disable --now vakr-collector`. Then wait 10 minutes.
 3. Retire it: `sudo vakr collector retire west`. Or press **Retire** under **Collectors** on the Admin page.
-4. Read what the command says is left to do. vakr revokes the replication token with the collector's name, so its node gets no metadata any more. A token with another label stays: revoke it with `sudo vakr replication token revoke LABEL` if that node uses it.
+4. Read what the command says is left to do. vakr revokes the replication token with the collector's name, so its node gets no metadata any more. A token with another label stays. If that node uses it, revoke it with `sudo vakr replication token revoke LABEL` after the node has stopped. A node whose token you revoke so never hears that it is retired, and polls on.
 5. If no other node takes its place, run `sudo vakr setup --peer-url ''` here, and restart vakr: `sudo systemctl restart vakr.target`. Else `vakr check health` goes on reporting that the partner does not answer.
 
 vakr refuses, and says what to do first, when:
@@ -362,9 +362,9 @@ vakr refuses, and says what to do first, when:
 
 **Look at the devices that only it polled.** vakr refuses to leave one in use without a collector. A retired device is not counted. When you take it up again, turn another collector on for it first: vakr refuses it otherwise, and says so. hirdir can bring such a device back by itself. The list of devices then shows it under **Attention** as "Unknown — Off at every collector".
 
-**To bring it back,** run `sudo vakr collector restore west`, or press **Restore**. It has its old name, and the choices that were made for it count again. When another collector has that name now, or the second position, retire that one first. Its token was revoked, so make a new one for its node: `sudo vakr collector add west`. Its node may run meanwhile. It has its files, so do step 2 of the printed ones alone.
+**To bring it back,** run `sudo vakr collector restore west`, or press **Restore**. It has its old name, and the choices that were made for it count again. When another collector has that name now, or the second position, retire that one first. Its token was revoked, so make a new one for its node: `sudo vakr collector add west`. Its node may run meanwhile. It has its files, so do step 2 of the printed ones alone. Do steps 7 and 8 too if you removed `node.peer_url` here.
 
-**If a retired collector still runs,** it polls nothing once it hears of it from the primary, within about a minute. Its log says so once, and `vakr check health` warns on its node. On the primary `vakr check health` warns while its reports come. Stop the service on that node, or restore the collector.
+**If a retired collector still runs,** it polls nothing once it hears of it from the primary, within about a minute. It hears it by the token with its name, or by its next copy of the metadata with another one. Its log says so once, and `vakr check health` warns on its node. On the primary `vakr check health` warns while its reports come. Stop the service on that node, or restore the collector.
 
 ### Building a node again
 

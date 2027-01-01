@@ -28,6 +28,7 @@ Example:
     ['off']
 """
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -144,6 +145,24 @@ def strategy_at(
     if mode is CollectorMode.PING:
         return ReachabilityStrategy.ICMP_ONLY
     return strategy_in_force(state, strategy)
+
+
+def without(
+    choices: tuple[CollectorChoice, ...], collectors: Collection[CollectorId]
+) -> tuple[CollectorChoice, ...]:
+    """Return a device's choices without those for some collectors.
+
+    Args:
+        choices: The choices.
+        collectors: The collectors, such as the retired ones, whose choices wait (MPOS-012).
+
+    Returns:
+        tuple[CollectorChoice, ...]: The others.
+
+    Raises:
+        None
+    """
+    return tuple(c for c in choices if c.collector not in collectors)
 
 
 def chosen(

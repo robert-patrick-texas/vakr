@@ -50,6 +50,7 @@ from vakr.inventory.edits.bulk_devices import (
 from vakr.inventory.edits.device_writes import (
     Author,
     require_not_retired,
+    require_polled,
     store_change,
     store_retire,
 )
@@ -191,8 +192,9 @@ class DeviceBulkEditor:
             changes, same = planned(
                 uow, found, lambda d: with_mode(d, name, mode, places.collectors),
                 self._checks(), places, "collector")  # fmt: skip
-            for stored, entry, details in changes:
-                store_change(uow, stored, entry, details, author, places=places, version=None)
+            new = [store_change(uow, stored, entry, details, author, places=places, version=None)
+                   for stored, entry, details in changes]  # fmt: skip
+            require_polled(uow, [record.stored.device for record in new])
             uow.commit()
         return BulkOutcome(tuple(c[0].device.id for c in changes), tuple(same))
 

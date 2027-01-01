@@ -17,6 +17,10 @@ exists, else a new UUID is made. A metadata record of the same name with a
 different UUID is a conflict the operator must resolve; the collector
 refuses to start rather than split its history.
 
+A retired collector (MPOS-012) is found by its UUID, under its new name, and
+is never registered anew. Its old name is free, so a node that was built
+again without its identity file gets a record of its own.
+
 Dependencies:
     vakr.ports.metadata: The collector repository, through a unit of work.
     vakr.app.collector.checkpoint: The atomic JSON write.

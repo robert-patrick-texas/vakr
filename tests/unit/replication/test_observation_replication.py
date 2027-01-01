@@ -313,3 +313,31 @@ def test_mpos005_a_partner_whose_log_restarted_is_read_again(tmp_path: Path) -> 
     assert writer.cursor(east) == 5
     src.close()
     dst.close()
+
+
+def test_mpos012_a_collector_that_the_partner_has_no_more_leaves_the_record(tmp_path: Path) -> None:
+    """MPOS-006, E.89: a node that was built again is no lag of its old collector, for good.
+
+    Args:
+        tmp_path: Directory for the stores.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    old, new = new_id(CollectorId), new_id(CollectorId)
+    dst, record = k.store_at(tmp_path / "east"), tmp_path / rec.FILE
+    clock = ManualClock(k.T0)
+    for name, collector in (("west", old), ("west-again", new)):
+        src = k.store_at(tmp_path / name)
+        k.backend(src).writer.write_batch(new_id(BatchId), k.minutes(collector, 1))
+        partner = k.FakePartner(k.source_for(src, collector))
+        ObservationPuller(partner, k.backend(dst).writer, record, clock, None).pull_once(100)
+        src.close()
+    status = rec.read_status(record)
+    assert status is not None
+    assert list(status.sources) == [str(new)]
+    assert k.backend(dst).writer.cursor(old) == 5  # what was pulled stays, and its cursor
+    dst.close()

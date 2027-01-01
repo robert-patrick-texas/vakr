@@ -55,13 +55,15 @@ def port_timeline(
     assert subject.interface is not None  # noqa: S101 - the caller looked
     base = TimelineView(subject.interface.id, subject.name, shown, None, "", (), False, False,
                         "no collector", now, (TIMELINE_NOTE,))  # fmt: skip
-    usual = pick_collector(subject.collectors, asked, settings.local_collector)
+    window = TimeWindow(shown.start, shown.end)
+    there = subject.collectors if asked is None else subject.counted_in(window)
+    usual = pick_collector(there, asked, settings.local_collector)
     if usual is None:
         return base
     try:
         backend = opened()
         parts = read_parts(
-            subject, asked, usual.name, TimeWindow(shown.start, shown.end),
+            subject, asked, usual.name, window,
             lambda c, part: read_timeline(backend, base, subject, c, part, interval_of(
                 backend, subject.device, c, settings, now)),
             lambda t: any(s.samples for s in t.segments),

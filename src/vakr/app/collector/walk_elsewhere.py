@@ -28,6 +28,7 @@ from vakr.app.collector.partner_work import PartnerWork
 from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.ids import CollectorId, DeviceId
 from vakr.domain.operations import Operation, OperationResult, clip
+from vakr.inventory.reads import retired_collectors
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.query.catalog_index import read_collectors
 from vakr.query.reads_from import reads_from
@@ -100,11 +101,12 @@ class WalkElsewhere:
             device = uow.devices.get(op.device_id)
             if device is None:
                 return Walker.NOBODY
-            if device.mode_at(self._own) is CollectorMode.ON:
+            own = None if self._own in retired_collectors(uow) else self._own
+            if own is not None and device.mode_at(own) is CollectorMode.ON:
                 return Walker.HERE
             if op.target_id is not None or not self._partner.configured:
                 return Walker.NOBODY
-            reads = reads_from(device, read_collectors(uow), self._own)
+            reads = reads_from(device, read_collectors(uow), own)
             return Walker.NOBODY if reads is None else Walker.THERE
 
     def send(self, ops: Sequence[Operation], record: Record) -> None:

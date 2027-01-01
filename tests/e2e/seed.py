@@ -60,6 +60,8 @@ from vakr.adapters.sqlite.metadata import (
     sqlite_uow_factory,
 )
 from vakr.adapters.sqlite.telemetry import TELEMETRY_FILE, telemetry_migrations
+from vakr.app.collector.checkpoint import save_checkpoint
+from vakr.app.collector.identity import FORMAT, identity_path
 from vakr.auth.accounts import UserAdmin
 from vakr.auth.passwords import Passwords
 from vakr.auth.settings import auth_settings_from_config
@@ -207,6 +209,8 @@ def build_install(
     devices, sites = LARGER.get(scenario, (DEVICES, SITES))
     seeded = seed_metadata(paths.state_dir, anchor, devices=devices, sites=sites)
     seeded.healthy = COLLECTORS if scenario in LARGER else seeded.healthy
+    node = {"format": FORMAT, "version": 1, "collector_id": str(seeded.collectors["east"].id)}
+    save_checkpoint(node, identity_path(paths.state_dir))
     if scenario == "hirdir":
         join_hirdir(paths.state_dir, seeded)
         seed_hardware(paths.state_dir, seeded)

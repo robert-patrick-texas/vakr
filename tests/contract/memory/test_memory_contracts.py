@@ -13,6 +13,7 @@ from tests.contract.contract_auth_sessions import AuthSessionsContract
 from tests.contract.contract_auth_users import AuthUsersContract
 from tests.contract.contract_changes import ChangesContract
 from tests.contract.contract_collector_choice import CollectorChoiceContract
+from tests.contract.contract_collector_retirement import CollectorRetirementContract
 from tests.contract.contract_dashboards import DashboardsContract
 from tests.contract.contract_interface_status import InterfaceStatusContract
 from tests.contract.contract_inventory_copy import InventoryCopyContract
@@ -156,3 +157,7 @@ class TestMemoryVolumes(VolumesContract):
 
 class TestMemoryCollectorChoice(CollectorChoiceContract):
     """MPOS-009, MPOS-T09: the choice of a collector on the memory adapter."""
+
+
+class TestMemoryCollectorRetirement(CollectorRetirementContract):
+    """MPOS-012: a retired collector on the memory adapter."""

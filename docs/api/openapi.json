@@ -1062,6 +1062,31 @@
         "title": "CircuitType",
         "type": "string"
       },
+      "CollectorChanged": {
+        "description": "A collector after it was retired or restored.\n\nAttributes:\n    id: Its UUID.\n    name: Its name now.\n    version: Its version now.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version"
+        ],
+        "title": "CollectorChanged",
+        "type": "object"
+      },
       "CollectorCounts": {
         "description": "The counts of what one collector sees, or all of them together (E.63 #14).\n\nAttributes:\n    collector_id: The collector; ``None`` for all of them.\n    counts: The counts.",
         "properties": {
@@ -1192,6 +1217,127 @@
         "title": "CollectorPage",
         "type": "object"
       },
+      "CollectorRecord": {
+        "description": "One collector, in use or retired.\n\nAttributes:\n    id: Its UUID; every observation carries it.\n    name: Its name. A retired one has the day in it.\n    position: Its position, such as ``east``.\n    version: Its version; a change carries it.\n    own: Whether it is the collector of the node that answers.\n    standing: ``polls``, ``silent``, ``retired``, or ``unknown`` when vakr can't read the\n        reports.\n    since: When it last reported, or when it was retired (UTC); ``null`` when it never did.\n    reports: Whether it still runs: a retired one must be stopped.\n    devices_on: Devices that it polls with ping and SNMP; ``null`` for a retired one.\n    devices_ping: Devices that it only pings.\n    devices_off: Devices that it leaves alone.",
+        "properties": {
+          "devices_off": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Devices Off"
+          },
+          "devices_on": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Devices On"
+          },
+          "devices_ping": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Devices Ping"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "own": {
+            "title": "Own",
+            "type": "boolean"
+          },
+          "position": {
+            "title": "Position",
+            "type": "string"
+          },
+          "reports": {
+            "title": "Reports",
+            "type": "boolean"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "standing": {
+            "$ref": "#/components/schemas/CollectorStanding"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "position",
+          "version",
+          "own",
+          "standing",
+          "since",
+          "reports",
+          "devices_on",
+          "devices_ping",
+          "devices_off"
+        ],
+        "title": "CollectorRecord",
+        "type": "object"
+      },
+      "CollectorRecords": {
+        "description": "Every collector.\n\nAttributes:\n    rows: By name, the retired ones last.",
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/CollectorRecord"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "title": "CollectorRecords",
+        "type": "object"
+      },
+      "CollectorStanding": {
+        "description": "What a collector does now, as its last report says.",
+        "enum": [
+          "polls",
+          "silent",
+          "retired",
+          "unknown"
+        ],
+        "title": "CollectorStanding",
+        "type": "string"
+      },
       "CollectorTrouble": {
         "description": "One collector's own account of its state.\n\nAttributes:\n    collector_id: The collector.\n    state: ``healthy``, ``degraded``, ``overloaded``, or ``unavailable``.\n    reasons: Why it is not healthy, with counts; empty when healthy.\n    reported_at: When the collector wrote it.",
         "properties": {
@@ -1224,6 +1370,22 @@
           "reported_at"
         ],
         "title": "CollectorTrouble",
+        "type": "object"
+      },
+      "CollectorVersion": {
+        "additionalProperties": false,
+        "description": "The body of a change: the version that the person saw (DB-003).\n\nAttributes:\n    version: The collector's version.",
+        "properties": {
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "CollectorVersion",
         "type": "object"
       },
       "CombinedIn": {
@@ -15347,6 +15509,68 @@
         ]
       }
     },
+    "/api/v1/collectors/records": {
+      "get": {
+        "description": "List every collector with what it does now and how many devices it polls.",
+        "operationId": "records_api_v1_collectors_records_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectorRecords"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Every collector, the retired ones too (admin)",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
     "/api/v1/collectors/{collector_uuid}/health": {
       "get": {
         "description": "Return one collector with its latest self-report.",
@@ -15426,6 +15650,214 @@
           }
         },
         "summary": "One collector's health",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/collectors/{collector_uuid}/restore": {
+      "post": {
+        "description": "Bring a retired collector back, with its old name and its choices.",
+        "operationId": "restore_api_v1_collectors__collector_uuid__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collector_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Collector Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectorVersion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectorChanged"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "no such collector"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a stale version, or refused with the reason"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Restore a collector (admin; carries its version)",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/collectors/{collector_uuid}/retire": {
+      "post": {
+        "description": "Retire a collector that is gone for good; its history stays.",
+        "operationId": "retire_api_v1_collectors__collector_uuid__retire_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collector_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Collector Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectorVersion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectorChanged"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "no such collector"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a stale version, or refused with the reason"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Retire a collector (admin; carries its version)",
         "tags": [
           "catalog"
         ]

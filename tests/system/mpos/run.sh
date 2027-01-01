@@ -1,5 +1,5 @@
 #!/bin/bash
-# `make mpos-test`: the two-position system tests MPOS-T01..T08 (blueprint 27.5,
+# `make mpos-test`: the two-position system tests MPOS-T01..T08 and T11 (blueprint 27.5,
 # ADR-024). Opt-in, never part of `make check`. Needs docker with privileged
 # containers, uv, curl, and outbound HTTPS (Ubuntu archive, PyPI for snmpsim).
 #
@@ -10,8 +10,9 @@
 #     inventory; starts vakr-collector and vakr-api.
 #  3. Adds 30 ms netem each way between the nodes (60 ms RTT) and 60 ms on
 #     west's path to the devices, then runs MPOS-T04, T01, T02, T03, T07 (a device
-#     that only west reaches) and T08 (a check from both collectors), both with
-#     MPOS_FEATURES=roles,replication, and T05 (losing the primary: promote, two
+#     that only west reaches), T08 (a check from both collectors) and T11 (a collector
+#     is retired and restored), these three with MPOS_FEATURES=roles,replication, and
+#     T05 (losing the primary: promote, two
 #     primaries, demote; MPOS_FEATURES=promote).
 #     With MPOS_OLD_DEB it runs MPOS-T06 instead: updating the pair, one node at a time.
 #
@@ -167,6 +168,8 @@ done
 . tests/system/mpos/one_side.sh
 # shellcheck source=tests/system/mpos/check.sh
 . tests/system/mpos/check.sh
+# shellcheck source=tests/system/mpos/retire.sh
+. tests/system/mpos/retire.sh
 # shellcheck source=tests/system/mpos/promote.sh
 . tests/system/mpos/promote.sh
 # shellcheck source=tests/system/mpos/update.sh
@@ -182,5 +185,6 @@ mpos_t02
 mpos_t03
 mpos_t07
 mpos_t08
+mpos_t11
 mpos_t05
 finish mpos-test

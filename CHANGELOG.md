@@ -17,6 +17,7 @@ With two collectors, a person now says for each device what each collector does:
 - **The API for a check** (API-011, Appendix E.85): `POST /api/v1/devices/check`, and the filters `kind` and `id` of `GET /api/v1/operations`. An operation has two new fields, `target_id` and `answer`.
 - **Lists, rankings, graphs, sums, custom pages and wall displays show a device with the figures of the collector that reads it** (MPOS-008, UI-008, DASH-001, Appendix E.87), on both nodes. A small mark such as "West" names that collector.
 - **A graph over the time of a change has a line of each collector** (UI-010, MPOS-008, Appendix E.87), each with its name. They are never joined. The volume and the state timeline go on over the change.
+- **Retire a collector that is gone for good** (MPOS-012, ADR-042, Appendix E.89): `vakr collector list`, `vakr collector retire NAME` and `vakr collector restore NAME`, the part **Collectors** on the Admin page, and the API (`/api/v1/collectors/records`, `.../retire`, `.../restore`). Admins only. Its history stays, and a graph keeps its line until that moment. No state, list, check, choice or report has it any more, and its name is free. So a node that you built again without its identity file registers by itself under the old name. vakr refuses this node's own collector, one that reported in the last 10 minutes, and one without which a device would have no collector.
 - **Two filters of the list of devices** (UI-009, Appendix E.88): **Reached by one collector only**, which is what is so now, and **Not On everywhere**, which is what is set.
 
 ### Changed
@@ -31,12 +32,14 @@ With two collectors, a person now says for each device what each collector does:
 - **An exported ranking names the collector of each row, and a CSV export of devices has two more columns** (META-010, Appendix E.87, E.88): `collectors_off` and `collectors_ping_only`, before `tags`.
 - **In the API description, `RediscoveryBatch` is now `OperationBatch`** (API-008, Appendix E.85). Its fields are the same.
 - **`vakr collector once` on a device that is Off for this node's collector** sends nothing and says so (MPOS-009, Appendix E.84).
+- **`vakr check health` warns of a retired collector that still runs** (MPOS-012, OPS-001, Appendix E.89), in its `collector` part: on that node, and on the other one while its reports come.
 
 ### Fixed
 
 - **The small graphs of the WAN list follow the collector that you choose for the list** (DASH-001, Appendix E.87).
 - **A change of the state of many devices is no longer refused when a device of hirdir is at a retired site** (META-020, Appendix E.88).
 - **Two groups of devices side by side stay at one height when a device has been down since yesterday** (UI-011, Appendix E.79). The words "no answer since 12-31 23:40" took a row more in the key, and that graph stood lower. The key now gives the day alone, and the words over the strips give the day and the time.
+- **`vakr check health` no longer reports old observations for good after the other node was built again** under a new collector ID (MPOS-006, Appendix E.89). The record of the pull kept the collector that is gone, so the `replication` check stayed CRITICAL.
 - **Discover now on the page of a device keeps the focus of the keyboard** (UI-011, Appendix E.85). The focus went to the top of the page.
 - **The times under the state timeline of an interface no longer lie over each other on a narrow screen** (UI-011).
 - **A long state, such as "Unknown — no fresh observation", no longer makes the page of a device scroll sideways on a narrow screen** (UI-011, Appendix E.88).

@@ -2,7 +2,8 @@
 @component
 Admin tasks available in the web UI (12.1 "Admin", admin only).
 
-The page links to the identity reviews and the keywords, lists the newest
+The page links to the identity reviews and the keywords, lists the collectors, where one that is
+gone for good is retired (E.89), and the newest
 rediscoveries (asked for on a device's page, DISC-003), has the two settings of the
 plots of latency (E.60 #19), and manages kiosk tokens for wall displays (UI-013). The collectors' trouble and the health
 checks are on the Health page (E.45 #44). Devices, sites, regions and
@@ -16,6 +17,7 @@ refuses admin changes from operators anyway.
 	import DisplaySettings from '#lib/components/DisplaySettings.svelte';
 	import KioskTokens from '#lib/components/KioskTokens.svelte';
 	import OperationsTable from '#lib/components/OperationsTable.svelte';
+	import CollectorList from '#lib/inventory/CollectorList.svelte';
 </script>
 
 <svelte:head><title>Admin · vakr</title></svelte:head>
@@ -44,6 +46,7 @@ refuses admin changes from operators anyway.
 		pages are made on the <a href="/dashboards">Dashboards</a> page, by operators too.
 	</p>
 	<p>Trouble and the health checks are on the <a href="/health">Health</a> page.</p>
+	<CollectorList />
 	<DisplaySettings />
 	<OperationsTable />
 	<KioskTokens />

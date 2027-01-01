@@ -124,6 +124,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/collectors/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every collector, the retired ones too (admin)
+         * @description List every collector with what it does now and how many devices it polls.
+         */
+        get: operations["records_api_v1_collectors_records_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/collectors/{collector_uuid}/health": {
         parameters: {
             query?: never;
@@ -138,6 +158,46 @@ export interface paths {
         get: operations["collector_health_api_v1_collectors__collector_uuid__health_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collectors/{collector_uuid}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a collector (admin; carries its version)
+         * @description Bring a retired collector back, with its old name and its choices.
+         */
+        post: operations["restore_api_v1_collectors__collector_uuid__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collectors/{collector_uuid}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retire a collector (admin; carries its version)
+         * @description Retire a collector that is gone for good; its history stays.
+         */
+        post: operations["retire_api_v1_collectors__collector_uuid__retire_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2380,6 +2440,26 @@ export interface components {
          */
         CircuitType: "internet" | "mpls" | "point_to_point" | "dark_fiber" | "wavelength" | "voice" | "other";
         /**
+         * CollectorChanged
+         * @description A collector after it was retired or restored.
+         *
+         *     Attributes:
+         *         id: Its UUID.
+         *         name: Its name now.
+         *         version: Its version now.
+         */
+        CollectorChanged: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version: number;
+        };
+        /**
          * CollectorCounts
          * @description The counts of what one collector sees, or all of them together (E.63 #14).
          *
@@ -2460,6 +2540,67 @@ export interface components {
             page: components["schemas"]["PageInfo"];
         };
         /**
+         * CollectorRecord
+         * @description One collector, in use or retired.
+         *
+         *     Attributes:
+         *         id: Its UUID; every observation carries it.
+         *         name: Its name. A retired one has the day in it.
+         *         position: Its position, such as ``east``.
+         *         version: Its version; a change carries it.
+         *         own: Whether it is the collector of the node that answers.
+         *         standing: ``polls``, ``silent``, ``retired``, or ``unknown`` when vakr can't read the
+         *             reports.
+         *         since: When it last reported, or when it was retired (UTC); ``null`` when it never did.
+         *         reports: Whether it still runs: a retired one must be stopped.
+         *         devices_on: Devices that it polls with ping and SNMP; ``null`` for a retired one.
+         *         devices_ping: Devices that it only pings.
+         *         devices_off: Devices that it leaves alone.
+         */
+        CollectorRecord: {
+            /** Devices Off */
+            devices_off: number | null;
+            /** Devices On */
+            devices_on: number | null;
+            /** Devices Ping */
+            devices_ping: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Own */
+            own: boolean;
+            /** Position */
+            position: string;
+            /** Reports */
+            reports: boolean;
+            /** Since */
+            since: string | null;
+            standing: components["schemas"]["CollectorStanding"];
+            /** Version */
+            version: number;
+        };
+        /**
+         * CollectorRecords
+         * @description Every collector.
+         *
+         *     Attributes:
+         *         rows: By name, the retired ones last.
+         */
+        CollectorRecords: {
+            /** Rows */
+            rows: components["schemas"]["CollectorRecord"][];
+        };
+        /**
+         * CollectorStanding
+         * @description What a collector does now, as its last report says.
+         * @enum {string}
+         */
+        CollectorStanding: "polls" | "silent" | "retired" | "unknown";
+        /**
          * CollectorTrouble
          * @description One collector's own account of its state.
          *
@@ -2484,6 +2625,17 @@ export interface components {
             reported_at: string;
             /** State */
             state: string;
+        };
+        /**
+         * CollectorVersion
+         * @description The body of a change: the version that the person saw (DB-003).
+         *
+         *     Attributes:
+         *         version: The collector's version.
+         */
+        CollectorVersion: {
+            /** Version */
+            version: number;
         };
         /**
          * CombinedIn
@@ -9439,6 +9591,62 @@ export interface operations {
             };
         };
     };
+    records_api_v1_collectors_records_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectorRecords"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     collector_health_api_v1_collectors__collector_uuid__health_get: {
         parameters: {
             query?: never;
@@ -9479,6 +9687,166 @@ export interface operations {
             };
             /** @description no such collector */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    restore_api_v1_collectors__collector_uuid__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collector_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectorVersion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectorChanged"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such collector */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a stale version, or refused with the reason */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    retire_api_v1_collectors__collector_uuid__retire_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collector_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectorVersion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectorChanged"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such collector */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a stale version, or refused with the reason */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

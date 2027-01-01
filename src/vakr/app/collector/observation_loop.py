@@ -81,7 +81,9 @@ def register_partner(uow_factory: MetadataUnitOfWorkFactory, source: dict[str, A
             return
         name = source["name"] or f"partner-{str(source['id'])[:8]}"
         if uow.collectors.get_by_name(name) is not None:
-            raise ValidationError(f"the partner's collector name {name!r} is taken here")
+            raise ValidationError(f"the partner's collector name {name!r} is taken here; if its "
+                                  "node was built again, retire the old one: `vakr collector "
+                                  f"retire {name}`")  # fmt: skip
         uow.collectors.add(Collector(source["id"], name, source["position"] or "peer",
                                      PARTNER_OWNER))  # fmt: skip
         uow.commit()

@@ -7,8 +7,9 @@ request), and not the claim: a check that waits for the other node holds
 nothing that the other node's own request needs here. Otherwise two people who
 ask both nodes at once could stop each other.
 
-A check without a target asks both collectors. One with a target asks that one
-alone: this node's own for a request of the other node, or of a person.
+A check without a target asks both collectors, less a retired one (MPOS-012).
+One with a target asks that one alone: this node's own for a request of the
+other node, or of a person.
 
 Dependencies:
     vakr.app.collector.own_check, partner_work: The two parts.
@@ -37,6 +38,7 @@ from vakr.domain.errors import StorageError
 from vakr.domain.ids import CollectorId
 from vakr.domain.inventory import Device
 from vakr.domain.operations import Operation
+from vakr.inventory.reads import retired_collectors
 from vakr.operations import CollectorOperations
 from vakr.operations.rules import check_refusal
 from vakr.ports.clock import Clock
@@ -45,6 +47,7 @@ from vakr.replication.partner_operations import PartnerReply
 
 _LOG = logging.getLogger(__name__)
 NO_PARTNER = "this node has no other node to ask"
+RETIRED = "this collector is retired, so it asks nothing"
 WRONG_ID = "the other node answered under the ID of another collector"
 
 
@@ -74,6 +77,7 @@ class CheckRunner:
         self._partner, self._other, self._me = partner, other, own.collector_id
         self._ops = CollectorOperations(uow_factory, clock, self._me)
         self._recorder, self._running = Recorder(self._ops), Background()
+        self._gone: frozenset[CollectorId] = frozenset()
 
     async def start(self, waiting: Sequence[Operation]) -> int:
         """Claim the checks and answer them in the background.
@@ -94,7 +98,9 @@ class CheckRunner:
         found = await asyncio.to_thread(self._claim, waiting)
         asked = [op for op, device in found
                  if device is not None and op.target_id != self._me]  # fmt: skip
-        theirs = self._partner.ask(asked) if self._partner.configured else {}
+        # Before the first pull nobody is known there, and it is asked; a retired one is not.
+        there = self._partner.configured and (other is not None or not self._gone)
+        theirs = self._partner.ask(asked) if there else {}
         for op, device in found:
             self._running.start(self._run(op, device, theirs.get(op.id), other))
         return len(found)
@@ -130,6 +136,7 @@ class CheckRunner:
         mine: list[tuple[Operation, Device | None]] = []
         with self._factory() as uow:
             devices = {op.device_id: uow.devices.get(op.device_id) for op in waiting}
+            self._gone = retired_collectors(uow)
         for op in waiting:
             try:
                 claimed = self._ops.claim(op)
@@ -190,7 +197,10 @@ class CheckRunner:
             None
         """
         asked_at, out = self._clock.now_utc(), []
-        if op.target_id in (None, self._me):
+        retired = self._me in self._gone
+        if op.target_id == self._me and retired:
+            return (CheckAnswer(self._me, asked_at, error=RETIRED),)
+        if op.target_id in (None, self._me) and not retired:
             out.append(await self._own.check(device))  # the other node works meanwhile
         if theirs is None:  # nobody was asked: a check of every collector says whom it lacks
             if op.target_id is None and other is not None:

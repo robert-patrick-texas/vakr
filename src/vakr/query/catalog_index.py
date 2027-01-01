@@ -39,13 +39,13 @@ from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device, Site
 from vakr.domain.paging import MAX_PAGE_LIMIT
 from vakr.domain.region_tree import RegionRef, RegionTree
-from vakr.logic.natural import natural_key
 from vakr.ports.metadata import (
     DeviceFilter,
     InventoryStamp,
     MetadataUnitOfWork,
     MetadataUnitOfWorkFactory,
 )
+from vakr.query.reads_from import in_order
 from vakr.query.settings import QuerySettings
 from vakr.query.snapshot import Inventory, pages
 
@@ -162,7 +162,7 @@ class CatalogIndex:
 
 
 def read_collectors(uow: MetadataUnitOfWork) -> tuple[Collector, ...]:
-    """Read every collector in natural position order.
+    """Read every collector in use, in natural position order; no list shows a retired one.
 
     Args:
         uow: An open unit of work.
@@ -174,7 +174,7 @@ def read_collectors(uow: MetadataUnitOfWork) -> tuple[Collector, ...]:
         StorageError: If the store cannot be read.
     """
     found, _ = pages(uow.collectors.list_page, MAX_PAGE_LIMIT)
-    return tuple(sorted(found, key=lambda c: (natural_key(c.position), c.name, str(c.id))))
+    return in_order(found)
 
 
 def read_index(uow: MetadataUnitOfWork, settings: QuerySettings,

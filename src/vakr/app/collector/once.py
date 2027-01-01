@@ -199,6 +199,10 @@ async def _load(paths: InstallPaths, query: str, clock: Clock) -> _Loaded:
         except OSError, ValueError:
             known = None
         found = await asyncio.to_thread(_collector, uow, known, name)
+        if found is not None and found.retired_at is not None:
+            raise preflight.PreflightError("collector", f"{found.name} is retired, so it polls "
+                                           "nothing; `vakr collector restore` on the primary "
+                                           "brings it back")  # fmt: skip
         collector = found or Collector(new_id(CollectorId), name, name, COLLECTOR_OWNER)
         context = InventoryContext(config, uow, collector, clock, paths.config_dir)
         try:

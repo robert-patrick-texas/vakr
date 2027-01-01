@@ -45,6 +45,7 @@ from vakr.inventory.edits.device_writes import (
     record_of,
     require_not_retired,
     require_open_site,
+    require_polled,
     store_change,
     store_retire,
 )
@@ -214,6 +215,8 @@ class DeviceEditor:
                                site_decided=device.managed_by.is_source)  # fmt: skip
             record = store_change(uow, stored, entry, details, author, places=places,
                                   version=version, warnings=tuple(warnings))  # fmt: skip
+            if record.stored.device.collector_choices != stored.device.collector_choices:
+                require_polled(uow, [record.stored.device])
             uow.commit()
         return record
 

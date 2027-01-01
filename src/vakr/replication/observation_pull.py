@@ -147,6 +147,9 @@ class ObservationPuller:
                 if self._register is not None:
                     self._register(source)
                 stored += self._drain(source, status, budget - stored)
+            if sources:  # a node that was built again has no more of its old collector (E.89)
+                here = {str(source["id"]) for source in sources}
+                status.sources = {k: v for k, v in status.sources.items() if k in here}
             status.last_success_at, status.last_error = status.last_attempt_at, None
             status.pulls["ok"] += 1
             rec.write_status(self._record, status)

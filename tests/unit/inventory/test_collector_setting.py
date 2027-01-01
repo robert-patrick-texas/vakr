@@ -162,6 +162,8 @@ def test_mpos009_a_change_for_west_leaves_east_alone() -> None:
 def test_e88_a_bulk_change_reads_the_collectors_once() -> None:
     """E.88 #1: the reads of the collectors don't grow with the number of devices.
 
+    The choice reads them once more after its writes: one may be retired meanwhile (E.89).
+
     Args:
         None
 
@@ -225,8 +227,9 @@ def test_e88_a_bulk_change_reads_the_collectors_once() -> None:
 
     edit = DeviceBulkEditor(opened, fleet.clock, lambda: CHECKS)
     assert len(edit.set_collector(ids, "west", OFF, actor="olivia").changed) == 20
-    edit.set_state(ids, AdminState.MAINTENANCE, actor="olivia")
     assert reads == ["list_page", "list_page"]
+    edit.set_state(ids, AdminState.MAINTENANCE, actor="olivia")
+    assert reads == ["list_page", "list_page", "list_page"]
 
 
 def test_mpos009_off_everywhere_and_an_unknown_collector_are_refused() -> None:

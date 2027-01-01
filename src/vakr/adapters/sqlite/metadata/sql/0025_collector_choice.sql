@@ -1,26 +1,34 @@
 -- description: Metadata schema 25: for each device what a person chose for each collector, On, Ping
---   only or Off, and a second kind of admin operation, the check on demand, with the collector that
---   shall run it and the answers (MPOS-009, MPOS-011, ADR-042, Appendix E.83).
+--   only or Off; a second kind of admin operation, the check on demand, with the collector that
+--   shall run it and the answers; and when a person retired a collector (MPOS-009, MPOS-011,
+--   MPOS-012, ADR-042, Appendix E.83, E.89).
 -- destructive: false
 -- transactional: true
--- recovery: Adds one empty column and rebuilds the operation table in one transaction; on failure
+-- recovery: Adds two empty columns and rebuilds the operation table in one transaction; on failure
 --   nothing changes and the database stays at schema 24. Fix the cause and rerun
 --   `vakr db migrate`, or restore the backup `vakr db migrate` took first. Self-update's rollback
 --   restores the metadata.db it backed up before the update (E.14); choices made since are lost.
--- data-volume: Adds an empty column to the device table; no device is rewritten. Copies the
---   operation table aside and back: at most 11,000 rows (E.32). Takes well under a second.
--- test-impact: MIG-002 (every device and every operation keeps its values and its version; a second
---   run changes nothing; a finished operation stays final); the contract suites of devices and of
---   operations; MPOS-003 for the copy of the column to the peer.
+-- data-volume: Adds an empty column to the device and the collector table; no row of them is
+--   rewritten. Copies the operation table aside and back: at most 11,000 rows (E.32). Takes well
+--   under a second.
+-- test-impact: MIG-002 (every device, collector and operation keeps its values and its version; a
+--   second run changes nothing; a finished operation stays final); the contract suites of devices,
+--   of collectors and of operations; MPOS-003 for the copy of both columns to the peer.
 
--- A JSON list of {collector, mode, since, before}; `before` has the modes before this one, each with
--- its time. NULL for none, which is On at every collector. It is a column and no table of its own:
--- no query reads inside it, a list of devices costs no read more, and it moves the device's version
--- and travels to the peer with its device, as declared_members (0018) does. `collector` is the
--- collector's own ID, so a change of the roles swaps nothing.
+-- A JSON list of {collector, mode, since, before}; `before` has the modes before this one, each
+-- with its time. NULL for none, which is On at every collector. It is a column and no table of its
+-- own: no query reads inside it, a list of devices costs no read more, and it moves the device's
+-- version and travels to the peer with its device, as declared_members (0018) does. `collector` is
+-- the collector's own ID, so a change of the roles swaps nothing.
 -- `version` is not bumped here: no device changed for a collector.
 ALTER TABLE device ADD COLUMN collector_choices TEXT
     CHECK (collector_choices IS NULL OR json_type(collector_choices) = 'array');
+
+-- When a person retired the collector, in microseconds since 1970 (UTC); NULL for one in use. A
+-- retired collector keeps its row, its ID and its history, and `enabled` is 0, so every list leaves
+-- it out.
+ALTER TABLE collector ADD COLUMN retired_at INTEGER
+    CHECK (retired_at IS NULL OR enabled = 0);
 
 -- SQLite cannot change a CHECK, so the table is made again, as 0021 did: the rows go aside and come
 -- back unchanged. Dropping the table drops its indexes and its trigger; all come back below.

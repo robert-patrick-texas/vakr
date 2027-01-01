@@ -4,8 +4,12 @@ With two collectors a device may be read by one of them alone. Every graph,
 list, ranking and page then shows the figures of the collector that reads
 it, on both nodes. They all ask this rule, so no two pages disagree.
 
+A retired collector has no part in this from then on (MPOS-012). A graph still shows
+what it read before, so the functions that take a window know it (``stretches``).
+
 Dependencies:
     vakr.domain: The device with its choices, and the collectors.
+    vakr.logic.natural: The order of the positions.
 
 Safety:
     Pure. It uses what a person chose, never what was seen last: the other
@@ -17,8 +21,8 @@ Example:
 """
 
 import itertools
-from collections.abc import Callable, Sequence
-from datetime import datetime
+from collections.abc import Callable, Iterable, Sequence
+from datetime import UTC, datetime
 from functools import partial
 
 from vakr.domain.catalog import Collector
@@ -26,9 +30,25 @@ from vakr.domain.collector_choice import CollectorChoice, CollectorMode
 from vakr.domain.ids import CollectorId
 from vakr.domain.inventory import Device
 from vakr.domain.series import TimeWindow
+from vakr.logic.natural import natural_key
 
 _BY_SNMP = frozenset({CollectorMode.ON})
 _BY_PING = frozenset({CollectorMode.ON, CollectorMode.PING})
+
+
+def in_order(collectors: Iterable[Collector]) -> tuple[Collector, ...]:
+    """Put collectors in the order in which every page names them.
+
+    Args:
+        collectors: The collectors.
+
+    Returns:
+        tuple[Collector, ...]: By position, naturally (``west2`` before ``west10``).
+
+    Raises:
+        None
+    """
+    return tuple(sorted(collectors, key=lambda c: (natural_key(c.position), c.name, str(c.id))))
 
 
 def own_collector(collectors: Sequence[Collector], local: str) -> CollectorId | None:
@@ -78,7 +98,8 @@ def reads_from(
     """
     if asked is not None:
         return asked
-    return _first(device.mode_at, collectors, own, _BY_PING if ping else _BY_SNMP)
+    living = [c for c in collectors if c.enabled]
+    return _first(device.mode_at, living, own, _BY_PING if ping else _BY_SNMP)
 
 
 def is_off(device: Device, collector: CollectorId, window: TimeWindow) -> bool:
@@ -109,7 +130,7 @@ def _first(
 
     Args:
         mode: The mode of a collector.
-        collectors: Every collector, in position order.
+        collectors: The collectors whose figures count, in position order.
         own: This node's own collector, if known.
         reading: The modes that give the figures.
 
@@ -121,7 +142,7 @@ def _first(
     """
     if own is not None and mode(own) in reading:
         return own
-    return next((c.id for c in collectors if c.enabled and mode(c.id) in reading), None)
+    return next((c.id for c in collectors if mode(c.id) in reading), None)
 
 
 def _mode_then(device: Device, collector: CollectorId, at: datetime) -> CollectorMode:
@@ -142,12 +163,15 @@ def _mode_then(device: Device, collector: CollectorId, at: datetime) -> Collecto
     return CollectorMode.ON if choice is None else choice.mode_then(at)
 
 
-def _edges(choices: Sequence[CollectorChoice], window: TimeWindow) -> list[datetime]:
+def _edges(
+    choices: Sequence[CollectorChoice], window: TimeWindow, more: Iterable[datetime] = ()
+) -> list[datetime]:
     """Cut a window where one of some choices changed.
 
     Args:
         choices: The choices.
         window: The window.
+        more: Other times at which to cut it.
 
     Returns:
         list[datetime]: Its start, each change inside it, and its end.
@@ -155,8 +179,47 @@ def _edges(choices: Sequence[CollectorChoice], window: TimeWindow) -> list[datet
     Raises:
         None
     """
-    changes = {at for c in choices for _, at in c.modes if window.start < at < window.end}
+    changes = {at for at in (*(at for c in choices for _, at in c.modes), *more)
+               if window.start < at < window.end}  # fmt: skip
     return [window.start, *sorted(changes), window.end]
+
+
+def counted_part(collector: Collector, window: TimeWindow) -> TimeWindow:
+    """Cut a window where a collector was retired: what it reported after that does not count.
+
+    Args:
+        collector: The collector, in use at the start of the window.
+        window: The window.
+
+    Returns:
+        TimeWindow: The window itself for one in use.
+
+    Raises:
+        None
+    """
+    end = collector.retired_at
+    return window if end is None or end >= window.end else TimeWindow(window.start, end)
+
+
+def _beginnings(collectors: Sequence[Collector]) -> dict[CollectorId, datetime]:
+    """Say since when each collector was there, where one was retired and another took its place.
+
+    A node that is built again has the position of the old one and is On for every device, also at
+    a time at which it did not exist. Its ID (UUIDv7) has the time at which it was made.
+
+    Args:
+        collectors: The collectors that counted at some time of a window.
+
+    Returns:
+        dict[CollectorId, datetime]: Those that came after a retired one of the same position.
+
+    Raises:
+        None
+    """
+    gone = [c for c in collectors if not c.enabled]
+    return {c.id: datetime.fromtimestamp((c.id.int >> 80) / 1000, UTC) for c in collectors
+            if c.id.version == 7
+            and any(c.position == g.position and g.id.int < c.id.int for g in gone)}  # fmt: skip
 
 
 def stretches(
@@ -166,7 +229,8 @@ def stretches(
 
     Args:
         device: The device.
-        collectors: Every collector, in position order.
+        collectors: Every collector that counted at some time of the window, in position order
+            (``Subject.counted_in``). The part of a retired one ends when it was retired.
         own: This node's own collector, if known.
         window: The window.
 
@@ -179,9 +243,17 @@ def stretches(
     Raises:
         None
     """
+    began, place = _beginnings(collectors), {c.position for c in collectors if c.id == own}
+    ends = [c.retired_at for c in collectors if c.retired_at is not None]
     found: list[tuple[CollectorId, TimeWindow]] = []
-    for start, end in itertools.pairwise(_edges(device.collector_choices, window)):
-        reader = _first(partial(_mode_then, device, at=start), collectors, own, _BY_SNMP)
+    edges = _edges(device.collector_choices, window, (*ends, *began.values()))
+    for start, end in itertools.pairwise(edges):
+        there = [c for c in collectors if c.counted_at(start) and began.get(c.id, start) <= start]
+        if began:  # the own collector, the one before it at its position, then the others
+            there.sort(key=lambda c: (c.id != own, c.position not in place,
+                                      natural_key(c.position), -c.id.int))  # fmt: skip
+        mine = own if any(c.id == own for c in there) else None
+        reader = _first(partial(_mode_then, device, at=start), there, mine, _BY_SNMP)
         if reader is None:
             continue
         joins = found and found[-1][0] == reader

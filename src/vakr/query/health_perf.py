@@ -25,7 +25,7 @@ Example:
 """
 
 import heapq
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -33,7 +33,7 @@ from vakr.domain.catalog import Collector
 from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.enums import ObservationType
 from vakr.domain.errors import StorageError
-from vakr.domain.ids import DeviceId
+from vakr.domain.ids import CollectorId, DeviceId
 from vakr.domain.observations import CollectorHealthObservation
 from vakr.domain.series import TimeWindow
 from vakr.domain.source import POLLED
@@ -146,6 +146,20 @@ class HealthQueries:
         self._metadata, self._telemetry = metadata, telemetry
         self._settings, self._clock = settings, clock
 
+    def last_reports(self, collectors: Collection[CollectorId]) -> dict[CollectorId, datetime]:
+        """Say when collectors last reported; see ``last_reports``.
+
+        Args:
+            collectors: The collectors.
+
+        Returns:
+            dict[CollectorId, datetime]: The times.
+
+        Raises:
+            StorageError: If the store cannot be read, or there is none yet.
+        """
+        return last_reports(self._telemetry, collectors)
+
     def perf(self, range_key: str) -> HealthPerfView:
         """Build the graphs over one range, and the slowest devices now.
 
@@ -171,6 +185,28 @@ class HealthQueries:
         snapshot = read_telemetry(self._telemetry, inventory.collectors, now, self._settings)
         return HealthPerfView(window, health_graphs(found, window, now),
                               slowest_devices(inventory, snapshot))  # fmt: skip
+
+
+def last_reports(
+    telemetry: Callable[[], TelemetryBackend] | None, collectors: Collection[CollectorId]
+) -> dict[CollectorId, datetime]:
+    """Say when collectors last reported, retired ones too (MPOS-012).
+
+    Args:
+        telemetry: Opens a telemetry view; ``None`` when no store exists yet.
+        collectors: The collectors.
+
+    Returns:
+        dict[CollectorId, datetime]: The time of each one's newest health report (UTC), without
+        those that never reported.
+
+    Raises:
+        StorageError: If the store cannot be read, or there is none yet.
+    """
+    if telemetry is None:
+        raise StorageError("no telemetry database yet", retryable=False)
+    latest = telemetry().collector_health.latest
+    return {i: report.timestamp for i in collectors if (report := latest(i)) is not None}
 
 
 def _reports(backend: TelemetryBackend, collector: Collector, window: TimeWindow

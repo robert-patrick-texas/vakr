@@ -21,10 +21,13 @@ Example:
 """
 
 from dataclasses import dataclass
+from datetime import datetime
 
 from vakr.domain.checks import require_bool, require_name, require_text, require_uuid
+from vakr.domain.errors import ValidationError
 from vakr.domain.ids import CollectorId, GroupId, TagId
 from vakr.domain.ownership import ManagedBy, require_record
+from vakr.domain.timestamps import require_utc
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,8 +111,9 @@ class Collector:
         name: Unique collector name; the natural key.
         position: Position label, such as ``east``, shown beside its data.
         managed_by: Owning source.
-        enabled: Whether the collector is expected to poll.
+        enabled: Whether the collector is expected to poll; a retired one is not.
         version: Optimistic-concurrency version.
+        retired_at: When a person retired it (UTC); ``None`` for one in use (MPOS-012).
     """
 
     id: CollectorId
@@ -118,6 +122,7 @@ class Collector:
     managed_by: ManagedBy
     enabled: bool = True
     version: int = 1
+    retired_at: datetime | None = None
 
     def __post_init__(self) -> None:
         """Validate the collector.
@@ -136,3 +141,21 @@ class Collector:
         require_name(self.position, "position")
         require_bool(self.enabled, "enabled")
         require_record(self.version, self.managed_by)
+        if self.retired_at is not None:
+            require_utc(self.retired_at, "retired_at")
+            if self.enabled:
+                raise ValidationError("a retired collector is not enabled", field="enabled")
+
+    def counted_at(self, at: datetime) -> bool:
+        """Tell whether what the collector read at a time counts (MPOS-012).
+
+        Args:
+            at: The time (UTC).
+
+        Returns:
+            bool: True for one in use, and for a retired one before it was retired.
+
+        Raises:
+            None
+        """
+        return self.enabled or (self.retired_at is not None and at < self.retired_at)

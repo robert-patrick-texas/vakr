@@ -34,7 +34,7 @@ from vakr.domain.ids import CollectorId
 from vakr.domain.series import TimeWindow
 from vakr.query.history_context import Subject, choose_collectors
 from vakr.query.read_by import NOBODY
-from vakr.query.reads_from import own_collector, reads_from, stretches
+from vakr.query.reads_from import counted_part, own_collector, reads_from, stretches
 
 
 def _over_changes[T](
@@ -82,18 +82,18 @@ def parts_of(
 
     Returns:
         list[tuple[Collector, TimeWindow]]: The parts, earliest first. Where the node's own
-        collector is not known, each collector has the whole window.
+        collector is not known, each collector has the whole window; ``read_parts`` ends that of
+        one that was retired in it.
 
     Raises:
         None
     """
-    own = own_collector(subject.collectors, local)
-    if asked is not None or own is None or not subject.device.collector_choices:
-        chosen = choose_collectors(subject.collectors, asked, local, every=False)
-        return [(c, window) for c in chosen]
-    by_id = {c.id: c for c in subject.collectors}
-    return [(by_id[c], part)
-            for c, part in stretches(subject.device, subject.collectors, own, window)]  # fmt: skip
+    own, every = own_collector(subject.collectors, local), subject.counted_in(window)
+    alone = not subject.device.collector_choices and every is subject.collectors
+    if asked is not None or own is None or alone:
+        return [(c, window) for c in choose_collectors(every, asked, local, every=False)]
+    by_id = {c.id: c for c in every}
+    return [(by_id[c], part) for c, part in stretches(subject.device, every, own, window)]
 
 
 def read_parts[T](
@@ -119,7 +119,7 @@ def read_parts[T](
     """
     parts = parts_of(subject, asked, local, window)
     if all(part == window for _, part in parts):  # one collector, or each beside the other
-        found = [read(c, part) for c, part in parts]
+        found = [read(c, counted_part(c, part)) for c, part in parts]
     else:
         found = _over_changes(parts, read, has)
     own = own_collector(subject.collectors, local)

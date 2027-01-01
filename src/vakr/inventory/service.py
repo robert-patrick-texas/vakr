@@ -52,11 +52,10 @@ from vakr.domain.errors import ConflictError, DuplicateError, NotFoundError
 from vakr.domain.ids import CollectorId, DeviceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device
-from vakr.domain.source import POLLED
 from vakr.inventory.catalog_watch import CatalogWatch
 from vakr.inventory.discovery_report import CapabilityMemory, DiscoveryReport, audit_discovery
 from vakr.inventory.planning import PlanInputs, build_plan
-from vakr.inventory.reads import all_devices
+from vakr.inventory.retired_watch import PolledDevices
 from vakr.inventory.rule_tiers import record_rule_tiers
 from vakr.inventory.stage1_lifecycle import StatusEvidence, apply_stage1_status
 from vakr.logic.lifecycle_model import STALE_AFTER
@@ -114,6 +113,7 @@ class InventoryService:
         self._epoch = 0
         self._caps = CapabilityMemory()
         self._catalog = CatalogWatch()
+        self._polled = PolledDevices(collector_id)
 
     def devices(self) -> tuple[Device, ...]:
         """Return the devices that may be polled, ordered by ``(name, id)``.
@@ -123,14 +123,13 @@ class InventoryService:
 
         Returns:
             tuple[Device, ...]: Enabled, maintenance and Ping devices, those among them that
-            are Off for this collector too.
+            are Off for this collector too; none once this collector is retired (MPOS-012).
 
         Raises:
             StorageError: If the store cannot be read.
         """
         with self._factory() as uow:
-            stored = all_devices(uow, include_retired=False)
-        return tuple(d for d in stored if d.admin_state in POLLED)
+            return self._polled.read(uow)
 
     def change_counter(self) -> int:
         """Return a number that grows when devices, interfaces, reviews, policy or models change.

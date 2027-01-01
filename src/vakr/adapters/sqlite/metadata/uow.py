@@ -50,7 +50,7 @@ from vakr.domain.control import CollectionPolicy
 from vakr.domain.ids import CollectorId, GroupId, PolicyId, RegionId, SiteId, TagId
 from vakr.domain.inventory import Site
 from vakr.domain.regions import Region
-from vakr.ports.metadata.filters import NoFilter
+from vakr.ports.metadata.filters import CollectorFilter, NoFilter
 
 
 class SqliteUnitOfWork:
@@ -108,7 +108,7 @@ class SqliteUnitOfWork:
         self.policies: SqliteTable[CollectionPolicy, PolicyId, NoFilter] = SqliteTable(
             self._tx, catalog.POLICY
         )
-        self.collectors: SqliteTable[Collector, CollectorId, NoFilter] = SqliteTable(
+        self.collectors: SqliteTable[Collector, CollectorId, CollectorFilter] = SqliteTable(
             self._tx, catalog.COLLECTOR
         )
         self.audit = SqliteAuditRepository(self._tx)

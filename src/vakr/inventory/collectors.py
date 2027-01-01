@@ -29,6 +29,7 @@ from vakr.domain.catalog import Collector
 from vakr.domain.collector_choice import CollectorChoice, CollectorMode, chosen
 from vakr.domain.collector_finder import find_collector
 from vakr.domain.errors import ValidationError
+from vakr.domain.inventory import Device
 from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.model import DeviceEntry
 from vakr.inventory.snapshot import StoredDevice
@@ -38,6 +39,22 @@ COLLECTOR_LISTS = (OFF, PING_ONLY)
 """The two lists of an entry; they are also the fields of an edit."""
 
 OFF_EVERYWHERE = "Off at every collector; use Disabled to stop polling"
+
+
+def off_everywhere(device: Device, collectors: Sequence[Collector]) -> bool:
+    """Tell whether no collector polls a device, by what people chose.
+
+    Args:
+        device: The device.
+        collectors: The collectors that are expected to poll.
+
+    Returns:
+        bool: True also where there are none.
+
+    Raises:
+        None
+    """
+    return all(device.mode_at(c.id) is CollectorMode.OFF for c in collectors)
 
 
 @dataclass(frozen=True, slots=True)

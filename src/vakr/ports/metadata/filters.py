@@ -35,6 +35,17 @@ class NoFilter:
 
 
 @dataclass(frozen=True, slots=True)
+class CollectorFilter:
+    """Which collectors to list (MPOS-012).
+
+    Attributes:
+        include_retired: Include those that are not expected to poll: the retired ones.
+    """
+
+    include_retired: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class DeviceFilter:
     """Which devices to list.
 

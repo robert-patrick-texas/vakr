@@ -284,9 +284,40 @@ Each node's collector record stays when a peer takes the primary's records, so t
 
 This also removes the peer's own sessions and kiosk tokens: sign in again, and create the kiosk tokens again.
 
+### Retiring a collector
+
+Retire a collector that is gone for good: a position that ends, or a node that you built again under a new ID. Nothing is deleted. Its history stays under its position, and its graphs keep their line until the moment you retire it. From then on no state, list, check, choice or report has it, and its name is free (MPOS-012, [E.89](../../tool-blueprint.md#e89-retiring-a-collector-and-bringing-it-back)).
+
+On the primary, as an admin:
+
+1. Look at the collectors:
+
+   ```console
+   $ sudo vakr collector list
+   NAME              POSITION  STATE                                 ON   PING ONLY  OFF  ID
+   east (this node)  east      polls                                 118  2          0    0190a5d2-7b31-7c11-8c5e-2f6f0c9d1a22
+   west              west      silent since 2027-01-01 09:12:04 EST  97   0          23   0190a5d3-11c4-7e02-9a7f-6b1d2c3e4f50
+   ```
+
+2. If the node still runs, stop its collector there: `sudo systemctl disable --now vakr-collector`. Then wait 10 minutes.
+3. Retire it: `sudo vakr collector retire west`. Or press **Retire** under **Collectors** on the Admin page.
+4. If no other node takes its place, remove `node.peer_url` from `/etc/vakr/config.toml` here, and restart vakr: `sudo systemctl restart vakr.target`. Else `vakr check health` goes on reporting that the partner does not answer.
+
+vakr refuses, and says what to do first, when:
+
+- it is the collector of this node;
+- it reported in the last 10 minutes;
+- a device would be left that no collector polls. The message has the number, up to ten names, and the command that turns another collector on for them. For a device of `inventory.toml`, change `collectors_off` in the file.
+
+**To bring it back,** run `sudo vakr collector restore west`, or press **Restore**. It has its old name, and the choices that were made for it count again. When another collector has that name now, retire that one first.
+
+**If a retired collector still runs,** it polls nothing once its node has the primary's copy, within about a minute. Its log says so once, and `vakr check health` warns on its node. On the primary `vakr check health` warns while its reports come. Stop the service on that node, or restore the collector.
+
 ### Building a node again
 
-The choices of [which collector polls a device](inventory.md#which-collector-polls-a-device) belong to the collector's own ID, in `/var/lib/vakr/collector/identity.json`. So a node that you build again must keep that ID. With a new one its collector is On for every device, and the primary refuses its name: that name belongs to the old ID.
+The choices of [which collector polls a device](inventory.md#which-collector-polls-a-device) belong to the collector's own ID, in `/var/lib/vakr/collector/identity.json`. So a node that you build again should keep that ID. With a new one its collector is On for every device, and the primary refuses its name: that name belongs to the old ID.
+
+**If you don't need the old choices,** build the node without the file, and [retire the old collector](#retiring-a-collector) on the primary. Within about a minute the new one registers by itself under the old name. It is On for every device. The graphs then have two lines for the position, one for each collector.
 
 **If you have the old node,** copy `/var/lib/vakr/collector/identity.json` from it before you build it again. Put the file in the same place before vakr starts there for the first time. Then do steps 3 to 6 below.
 
@@ -295,7 +326,7 @@ The choices of [which collector polls a device](inventory.md#which-collector-pol
 1. On the primary, read the ID of each collector:
 
    ```console
-   $ sudo curl -s --unix-socket /run/vakr/api.sock http://localhost/api/v1/collectors | jq -r '.items[] | .name + " " + .id'
+   $ sudo vakr collector list
    ```
 
 2. On the node, stop vakr: `sudo systemctl stop vakr.target`. Then write the file, with the old ID in the place of `ID`:
@@ -324,4 +355,5 @@ The choices of [which collector polls a device](inventory.md#which-collector-pol
 | `two primaries: ...` (CRITICAL) | A promoted peer and a returning old primary are both primaries. | `sudo vakr node demote` on the node the message names ([when the old primary comes back](#when-the-old-primary-comes-back)). |
 | `partner ... was last seen as a primary at ...` (WARNING) | The old primary answered as a primary more than 5 minutes ago and has been silent since, for example it was switched off instead of demoted. | Demote it before it rejoins. If it is gone for good, remove `node.peer_url` here. |
 | `this node's own device with name ... already exists` (or `local_user with username`, `tag`, `device_group`, `collection_policy`) | The peer holds a record that the primary doesn't have, and the primary has another one of that name. It can be left from a time when this node was not a peer. The copy stops, and the peer works on with its last copy. | [Take the primary's records whole](#taking-the-primarys-records-whole). |
-| `this node's own collector with name ... already exists` | The two nodes use one collector name. | Give the peer [another collector name](#two-collectors-of-one-name). |
+| `this node's own collector with name ... already exists` | The two nodes use one collector name, or this node was built again and the primary still has its old collector. | Give the peer [another collector name](#two-collectors-of-one-name), or [retire the old collector](#retiring-a-collector). |
+| `the partner's collector name ... is taken here` | The same, as the primary sees it. | As above. |

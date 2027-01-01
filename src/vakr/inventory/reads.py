@@ -23,13 +23,14 @@ from collections.abc import Callable
 
 from vakr.domain.catalog import Collector
 from vakr.domain.errors import StorageError
-from vakr.domain.ids import DeviceId
+from vakr.domain.ids import CollectorId, DeviceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device, Site
 from vakr.domain.paging import Page, PageRequest
 from vakr.domain.regions import Region
 from vakr.domain.reviews import IdentityReview, ReviewState
 from vakr.ports.metadata import (
+    CollectorFilter,
     DeviceFilter,
     InterfaceFilter,
     MetadataUnitOfWork,
@@ -133,13 +134,43 @@ def expected_collectors(uow: MetadataUnitOfWork) -> tuple[Collector, ...]:
         uow: The open unit of work.
 
     Returns:
-        tuple[Collector, ...]: Those with ``enabled``.
+        tuple[Collector, ...]: All but the retired ones.
 
     Raises:
         StorageError: If there are more than ``PAGE``.
     """
-    found = all_pages(uow.collectors.list_page, PAGE, "collectors")
-    return tuple(c for c in found if c.enabled)
+    return all_pages(uow.collectors.list_page, PAGE, "collectors")
+
+
+def all_collectors(uow: MetadataUnitOfWork) -> tuple[Collector, ...]:
+    """Return every collector, the retired ones too, by name (MPOS-012).
+
+    Args:
+        uow: The open unit of work.
+
+    Returns:
+        tuple[Collector, ...]: The collectors.
+
+    Raises:
+        StorageError: If there are more than ``PAGE``.
+    """
+    where = CollectorFilter(include_retired=True)
+    return all_pages(lambda p: uow.collectors.list_page(p, where), PAGE, "collectors")
+
+
+def retired_collectors(uow: MetadataUnitOfWork) -> frozenset[CollectorId]:
+    """Return the collectors that poll nothing any more (MPOS-012).
+
+    Args:
+        uow: The open unit of work.
+
+    Returns:
+        frozenset[CollectorId]: Their IDs.
+
+    Raises:
+        StorageError: If there are more than ``PAGE`` collectors.
+    """
+    return frozenset(c.id for c in all_collectors(uow) if not c.enabled)
 
 
 def device_interfaces(uow: MetadataUnitOfWork, device_id: DeviceId) -> tuple[Interface, ...]:

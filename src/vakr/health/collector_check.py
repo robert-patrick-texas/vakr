@@ -7,7 +7,8 @@ it, so ``vakr check health`` says what the Health page says:
 - OK: not an installed node, no report yet, a healthy collector, one that
   stopped cleanly, or a report older than ``STALE_S`` (the spool check
   warns about a collector that stopped without a clean stop);
-- WARNING: a degraded or overloaded collector, with its reasons;
+- WARNING: a degraded or overloaded collector, with its reasons; and a retired
+  collector that still runs (``vakr.health.retired_check``, MPOS-012);
 - UNKNOWN: this account may not read the spool folder (E.73 #4).
 
 Collector trouble is the collector's condition, never a device's (invariant 2).
@@ -34,6 +35,7 @@ from vakr.domain.polls import TROUBLED
 from vakr.domain.timestamps import to_epoch_us
 from vakr.health.access import unread
 from vakr.health.model import CheckResult, Status
+from vakr.health.retired_check import retired_trouble
 from vakr.ingest.settings import SpoolSettings
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
@@ -122,6 +124,8 @@ def check_collector() -> CheckResult:
         return CheckResult(NAME, Status.OK, f"no {paths.state_dir}; not an installed vakr node")
     if (closed := unread(NAME, _spools(paths))) is not None:
         return closed
+    if (retired := retired_trouble(NAME, paths)) is not None:
+        return retired
     reports = read_reports(paths)
     if not reports:
         return CheckResult(NAME, Status.OK, "no report yet")

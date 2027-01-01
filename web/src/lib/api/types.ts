@@ -23,6 +23,7 @@ export type AnnotationPatch = Schemas['AnnotationPatch'];
 export type BucketCounts = Schemas['BucketCounts'];
 export type BulkOut = Schemas['BulkOut'];
 export type CollectorMode = Schemas['CollectorMode'];
+export type CollectorRecord = Schemas['CollectorRecord'];
 export type CriteriaView = Schemas['CriteriaView'];
 export type DashboardCreate = Schemas['DashboardCreate'];
 export type DashboardOut = Schemas['DashboardOut'];

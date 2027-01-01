@@ -15,6 +15,7 @@ from tests.contract.contract_arrangement import ArrangementContract
 from tests.contract.contract_auth_sessions import AuthSessionsContract
 from tests.contract.contract_auth_users import AuthUsersContract
 from tests.contract.contract_collector_choice import CollectorChoiceContract
+from tests.contract.contract_collector_retirement import CollectorRetirementContract
 from tests.contract.contract_dashboards import DashboardsContract
 from tests.contract.contract_inventory_copy import InventoryCopyContract
 from tests.contract.contract_inventory_drop import InventoryDropContract
@@ -101,3 +102,7 @@ class TestSqliteArrangement(ArrangementContract):
 
 class TestSqliteCollectorChoice(CollectorChoiceContract):
     """MPOS-009, MPOS-T09: the choice of a collector on a SQLite metadata file (schema 25)."""
+
+
+class TestSqliteCollectorRetirement(CollectorRetirementContract):
+    """MPOS-012: a retired collector on a SQLite metadata file (schema 25)."""

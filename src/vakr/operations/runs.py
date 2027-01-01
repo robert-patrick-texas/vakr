@@ -115,7 +115,9 @@ class CollectorOperations:
                 left = uow.operations.running_on(self.collector_id, limit=limits.RECOVER_READ)
                 now = self._clock.now_utc()
                 for op in left:
-                    uow.operations.update(op.failed(now, limits.RESTART_REASON))
+                    uow.operations.update(
+                        op.failed(now, limits.RESTART_REASON.format(kind=op.kind.value))
+                    )
                 uow.commit()
             failed += len(left)
             if len(left) < limits.RECOVER_READ:

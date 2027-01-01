@@ -1,9 +1,9 @@
 """Find the collector that a person means by a name or a position (MPOS-009, E.83).
 
 The command line, `inventory.toml` and a CSV file name a collector in text.
-Its name is its key, so a name wins. A position, such as ``east``, is the
-word that every page shows, but two collectors may share one. So it counts
-only where one collector has it, in capitals or not.
+Its name is its key, so the exact name wins. A position, such as ``east``, is
+the word that every page shows, but two collectors may share one. So a
+position, or a name in other capitals, counts only where one collector fits.
 
 Dependencies:
     vakr.domain.regions: How texts compare without regard to case.
@@ -35,27 +35,28 @@ def find_collector(text: str, collectors: Sequence[Collector]) -> Collector:
     """Return the collector that a text names.
 
     Args:
-        text: Its name, or its position where no other collector has that one.
+        text: Its name, or a name or position in any capitals that fits no other collector.
         collectors: Every collector that this node knows.
 
     Returns:
         Collector: The collector.
 
     Raises:
-        ValidationError: If no collector has the name or the position, or several have the
-            position. The message says which ones there are.
+        ValidationError: If no collector has the name or the position, or several have it.
+            The message says which ones there are.
     """
     text = text.strip()
     shown = repr(text)[:_MAX_ECHO]
     for c in collectors:
         if c.name == text:
             return c
-    found = [c for c in collectors if fold_case(c.position) == fold_case(text)]
+    plain = fold_case(text)
+    found = [c for c in collectors if plain in (fold_case(c.name), fold_case(c.position))]
     if len(found) == 1:
         return found[0]
     if found:
-        raise ValidationError(f"{shown} is the position of {len(found)} collectors: "
-                              f"{_listed(found)}; give a name")  # fmt: skip
+        raise ValidationError(f"{shown} is the name or the position of {len(found)} collectors: "
+                              f"{_listed(found)}; give the exact name")  # fmt: skip
     known = f"vakr knows {_listed(collectors)}" if collectors else "vakr knows none yet"
     raise ValidationError(f"no collector {shown}; {known}")
 

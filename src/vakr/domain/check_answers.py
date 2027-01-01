@@ -11,7 +11,10 @@ Dependencies:
 
 Safety:
     An answer may come from the other node, so every text and number has a
-    limit. ``error`` holds operator words; no field holds a secret.
+    limit, and text that the store can't keep is refused here. Control
+    characters stay, because ``sysDescr`` has line ends: whoever prints an
+    answer on a terminal replaces them. ``error`` holds operator words; no
+    field holds a secret.
 
 Example:
     >>> PingAnswer(1, rtt_us=850).error is None, PingAnswer(3, error="no answer").rtt_us
@@ -51,27 +54,34 @@ def _require_outcome(rtt_us: int | None, error: str | None, what: str) -> None:
     require_int(rtt_us, f"{what}.rtt_us", minimum=0, maximum=_MAX_RTT_US, optional=True)
     if (rtt_us is None) == (error is None):
         raise ValidationError(f"{what} needs a time or an error, not both", field=what)
-    _require_error(error, f"{what}.error")
+    _require_storable(error, f"{what}.error", 1, MAX_ERROR_LENGTH)
 
 
-def _require_error(error: str | None, field: str) -> None:
-    """Require a reason of 1 to ``MAX_ERROR_LENGTH`` characters, if there is one.
+def _require_storable(text: str | None, field: str, least: int, most: int) -> None:
+    """Require text of a bounded length that the store can keep, if there is any.
 
     Args:
-        error: The reason.
+        text: A reason, or what a device says of itself.
         field: Field name for the message.
+        least: Fewest characters.
+        most: Most characters.
 
     Returns:
         None
 
     Raises:
-        ValidationError: If it is empty, too long, or no text.
+        ValidationError: If it is no text, too short, too long, or has a lone surrogate, which
+            JSON of the other node can hold and UTF-8 can't.
     """
-    if error is None:
+    if text is None:
         return
-    require_text(error, field)
-    if not 0 < len(error) <= MAX_ERROR_LENGTH:
-        raise ValidationError(f"{field} must be 1 to {MAX_ERROR_LENGTH} characters", field=field)
+    require_text(text, field)
+    if not least <= len(text) <= most:
+        raise ValidationError(f"{field} must be {least} to {most} characters", field=field)
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValidationError(f"{field} is not valid Unicode", field=field) from None
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,13 +152,7 @@ class SnmpAnswer:
         require_int(self.uptime_ticks, "snmp.uptime_ticks", minimum=0, maximum=_MAX_TICKS,
                     optional=True)  # fmt: skip
         for field in ("name", "description", "object_id"):
-            text = getattr(self, field)
-            if text is None:
-                continue
-            require_text(text, f"snmp.{field}")
-            if len(text) > MAX_VALUE_CHARS:
-                raise ValidationError(f"snmp.{field} holds at most {MAX_VALUE_CHARS} characters",
-                                      field=f"snmp.{field}")  # fmt: skip
+            _require_storable(getattr(self, field), f"snmp.{field}", 0, MAX_VALUE_CHARS)
         values = (self.name, self.description, self.uptime_ticks, self.object_id)
         if self.error is not None and any(v is not None for v in values):
             raise ValidationError("a read without an answer has no values", field="snmp")
@@ -190,7 +194,7 @@ class CheckAnswer:
         require_utc(self.asked_at, "asked_at")
         require_instance(self.ping, PingAnswer, "ping", optional=True)
         require_instance(self.snmp, SnmpAnswer, "snmp", optional=True)
-        _require_error(self.error, "error")
+        _require_storable(self.error, "error", 1, MAX_ERROR_LENGTH)
         missing = self.error is not None
         if (self.ping is None) != missing or (self.snmp is None) != missing:
             raise ValidationError("a collector gives a ping and an SNMP read, or an error",

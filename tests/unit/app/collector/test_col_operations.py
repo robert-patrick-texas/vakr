@@ -40,7 +40,7 @@ from vakr.app.collector.timings import ServiceTimings
 from vakr.collectors.snmp.config import SnmpConfig
 from vakr.domain.enums import ReachabilityStrategy
 from vakr.domain.ids import OperationId
-from vakr.domain.operations import Operation, OperationState
+from vakr.domain.operations import Operation, OperationKind, OperationState
 from vakr.inventory.service import InventoryService
 from vakr.operations import OperationService, limits
 from vakr.policy.rules import Policy
@@ -170,20 +170,23 @@ def test_restart_recovery_and_devices_this_collector_does_not_discover() -> None
         east = s.collector()
         left, quiet = make_device(1), make_device(2, reachability=ReachabilityStrategy.ICMP_ONLY)
         stuck = operation(left.id, requested_at=clock.now_utc()).claimed(east.id, clock.now_utc())
+        check = operation(left.id, 1, kind=OperationKind.CHECK, requested_at=clock.now_utc()
+                          ).claimed(east.id, clock.now_utc())  # fmt: skip
         pending = operation(quiet.id, requested_at=clock.now_utc())
         with uow() as tx:
             tx.collectors.add(east)
             for record in (left, quiet):
                 tx.devices.add(record)
-            tx.operations.add(stuck)
-            tx.operations.add(pending)
+            for op in (stuck, check, pending):
+                tx.operations.add(op)
             tx.commit()
         runner = ManualDiscoveryRunner(EmptyInventory(), _NoSnmp(), PlanBook(), clock, QUIET, "lab")
         watcher = OperationWatcher(runner, uow, east.id, clock)
         stop = asyncio.Event()
         task = asyncio.create_task(watcher.watch(stop, 0.05))
-        failed = await until(uow, stuck.id, OperationState.FAILED)
-        assert failed.error == limits.RESTART_REASON
+        for op, what in ((stuck, "rediscovery"), (check, "check")):
+            failed = await until(uow, op.id, OperationState.FAILED)
+            assert failed.error == f"the collector restarted during the {what}"
         await asyncio.sleep(0.2)  # not planned yet: the icmp_only request waits
         with uow() as tx:
             waiting = tx.operations.get(pending.id)

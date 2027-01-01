@@ -121,7 +121,7 @@ class OperationWatcher:
         """
         failed = await asyncio.to_thread(self._ops.recover)
         if failed:
-            _LOG.warning("%d manual rediscoveries were running when the collector stopped; "
+            _LOG.warning("%d admin operations were running when the collector stopped; "
                          "marked failed", failed,
                          extra={"event_id": "operations.recovered"})  # fmt: skip
 

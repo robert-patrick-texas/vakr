@@ -82,7 +82,7 @@ class Operation:
         version: Optimistic-concurrency version; every change adds one.
         target_id: The collector that shall do the work; ``None`` for every one (a check), or
             for the one that claims it (a rediscovery).
-        answer: What each collector found in a succeeded check.
+        answer: What each collector found in a succeeded check; with a target, that one alone.
     """
 
     id: OperationId
@@ -148,12 +148,14 @@ class Operation:
         """
         started = self.state not in NEVER_STARTED
         done, check = self.state is OperationState.SUCCEEDED, self.kind is OperationKind.CHECK
+        found_by = {a.collector_id for a in self.answer}
         checks = (
             ("started_at", (self.started_at is not None) == started),
             ("collector_id", (self.collector_id is not None) == started),
             ("finished_at", (self.finished_at is not None) == (self.state in FINISHED_STATES)),
             ("result", (self.result is not None) == (done and not check)),
             ("answer", bool(self.answer) == (done and check)),
+            ("answer", self.target_id is None or found_by <= {self.target_id}),
             ("error", (self.error is not None) == (self.state in ERROR_STATES)),
         )
         for name, fits in checks:

@@ -27,6 +27,23 @@ _BY_SNMP = frozenset({CollectorMode.ON})
 _BY_PING = frozenset({CollectorMode.ON, CollectorMode.PING})
 
 
+def own_collector(collectors: Sequence[Collector], local: str) -> CollectorId | None:
+    """Return the ID of this node's own collector.
+
+    Args:
+        collectors: Every collector.
+        local: Its name (``QuerySettings.local_collector``); empty when it is not known.
+
+    Returns:
+        CollectorId | None: The ID; ``None`` when no collector has the name, and never another
+        collector's ID in its place.
+
+    Raises:
+        None
+    """
+    return next((c.id for c in collectors if c.name == local), None)
+
+
 def reads_from(
     device: Device,
     collectors: Sequence[Collector],
@@ -38,12 +55,13 @@ def reads_from(
     """Return the collector whose figures of a device count.
 
     It is the one that the person asked for. Else it is this node's own, where that one reads
-    the device. Else it is the first one that does.
+    the device. Else it is the first one that does. A collector that is not expected to poll
+    (``Collector.enabled``) is passed over there: it would give no figures.
 
     Args:
         device: The device.
         collectors: Every collector, in position order (``catalog_index.read_collectors``).
-        own: This node's own collector; ``None`` when it is not known.
+        own: This node's own collector (``own_collector``); ``None`` when it is not known.
         asked: The collector that the person asked for, whatever was chosen for it: what it
             read before stays readable.
         ping: The figures are those of a ping, so a collector that only pings counts too.
@@ -59,4 +77,4 @@ def reads_from(
     reading = _BY_PING if ping else _BY_SNMP
     if own is not None and device.mode_at(own) in reading:
         return own
-    return next((c.id for c in collectors if device.mode_at(c.id) in reading), None)
+    return next((c.id for c in collectors if c.enabled and device.mode_at(c.id) in reading), None)

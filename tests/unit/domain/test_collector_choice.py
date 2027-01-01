@@ -86,7 +86,7 @@ def test_mpos009_a_device_refuses_two_choices_for_one_collector() -> None:
 
 
 def test_mpos009_a_collector_is_found_by_its_name_or_its_own_position() -> None:
-    """E.83 #5: a name wins; a position counts where one collector has it, in capitals or not.
+    """E.83 #5: the exact name wins; else one collector has the word, in capitals or not.
 
     Args:
         None
@@ -100,7 +100,7 @@ def test_mpos009_a_collector_is_found_by_its_name_or_its_own_position() -> None:
     one, two = s.collector("poller1", position="east"), s.collector("poller2", position="west")
     three = s.collector("west", position="lab")
     assert find_collector(" poller2 ", [one, two]) == two
-    assert find_collector("West", [one, two]) == two
+    assert find_collector("West", [one, two]) == find_collector("POLLER2", [one, two]) == two
     assert find_collector("west", [one, two, three]) == three  # its name, not poller2's position
 
 
@@ -118,11 +118,14 @@ def test_mpos009_the_finder_says_what_is_wrong() -> None:
     """
     one, two = s.collector("poller1", position="east"), s.collector("poller2", position="east")
     plain = s.collector("west")
+    lab, west = s.collector("west", position="lab"), s.collector("poller2", position="west")
     for text, known, words in (
         ("south", [two, plain, one], "no collector 'south'; vakr knows poller1 (east), "
                                      "poller2 (east), west"),
-        ("east", [one, two], "'east' is the position of 2 collectors: poller1 (east), "
-                             "poller2 (east); give a name"),
+        ("east", [one, two], "'east' is the name or the position of 2 collectors: "
+                             "poller1 (east), poller2 (east); give the exact name"),
+        ("West", [one, west, lab], "'West' is the name or the position of 2 collectors: "
+                                   "poller2 (west), west (lab); give the exact name"),
         ("east", [], "no collector 'east'; vakr knows none yet"),
     ):  # fmt: skip
         with pytest.raises(ValidationError) as caught:
@@ -145,6 +148,8 @@ def test_mpos009_the_finder_says_what_is_wrong() -> None:
         lambda: SnmpAnswer(error="wrong passphrase", name="core1"),
         lambda: SnmpAnswer(900, description="x" * 1025),
         lambda: SnmpAnswer(900, uptime_ticks=-1),
+        lambda: SnmpAnswer(900, name="a\ud800"),
+        lambda: PingAnswer(1, error="a\ud800"),
         lambda: CheckAnswer(EAST, T0),
         lambda: CheckAnswer(EAST, T0, PingAnswer(1, 900)),
         lambda: CheckAnswer(EAST, T0, PingAnswer(1, 900), SnmpAnswer(900), "west is silent"),
@@ -182,8 +187,12 @@ def test_mpos011_each_kind_of_operation_ends_with_what_fits_it() -> None:
     answer = CheckAnswer(WEST, LATER, error="west does not answer")
     check = operation(new_id(DeviceId), kind=OperationKind.CHECK).claimed(EAST, LATER)
     walk = operation(new_id(DeviceId)).claimed(EAST, LATER)
-    assert check.succeeded(LATER, (answer,)).answer == (answer,)
+    of_west = operation(new_id(DeviceId), kind=OperationKind.CHECK, target_id=WEST)
+    asked_west, east = of_west.claimed(EAST, LATER), CheckAnswer(EAST, LATER, error="no answer")
+    for op in (check, asked_west):
+        assert op.succeeded(LATER, (answer,)).answer == (answer,)
     assert walk.succeeded(LATER, RESULT).answer == ()
-    for op, found in ((check, RESULT), (check, ()), (check, (answer, answer)), (walk, (answer,))):
+    for op, found in ((check, RESULT), (check, ()), (check, (answer, answer)), (walk, (answer,)),
+                      (asked_west, (east,)), (asked_west, (answer, east))):  # fmt: skip
         with pytest.raises(ValidationError):
             op.succeeded(LATER, found)

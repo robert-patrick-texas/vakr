@@ -151,23 +151,27 @@ class OperationsContract:
         one, _, east = _seed(metadata_uow_factory)
         west, later = s.collector("west"), T0 + timedelta(seconds=4)
         queued = operation(one.id, kind=OperationKind.CHECK, target_id=west.id)
+        both = operation(one.id, 1, kind=OperationKind.CHECK)
         answer = (
             CheckAnswer(east.id, later, PingAnswer(1, 850), SnmpAnswer(
                 4200, name="core1", description="IOS XE\nsecond line", uptime_ticks=0,
                 object_id="1.3.6.1.4.1.9.1.1")),
             CheckAnswer(west.id, later, error="west does not answer"),
         )  # fmt: skip
-        done = queued.claimed(east.id, later).succeeded(later, answer)
+        done = queued.claimed(east.id, later).succeeded(later, answer[1:])
+        all_done = both.claimed(east.id, later).succeeded(later, answer)
         with metadata_uow_factory() as uow, pytest.raises(NotFoundError):
             uow.operations.add(queued)  # nobody knows west yet
         with metadata_uow_factory() as uow:
             uow.collectors.add(west)
-            uow.operations.add(queued)
-            uow.operations.update(queued.claimed(east.id, later))
-            uow.operations.update(done)
+            for asked, ended in ((queued, done), (both, all_done)):
+                uow.operations.add(asked)
+                uow.operations.update(asked.claimed(east.id, later))
+                uow.operations.update(ended)
             uow.commit()
         with metadata_uow_factory() as uow:
             assert uow.operations.get(queued.id) == done
+            assert uow.operations.get(both.id) == all_done
             assert uow.operations.queued(limit=5) == ()
 
     def test_mpos011_two_targets_never_wait_for_each_other(

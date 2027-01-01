@@ -61,5 +61,5 @@ Appendix E.83 to E.88 of the blueprint hold the details.
 
 - A person decides, not vakr. vakr never turns a collector off by itself, because a wrong access list would then say nothing.
 - The Devices list finds what needs a choice: the filter for devices that one collector alone reaches now.
-- A node that was built again has a new ID. It is On for every device until a person chooses again.
+- A node that was built again has a new ID. It is On for every device until a person chooses again. Keep the node's `collector/identity.json`, and it has its old ID and its choices.
 - Both nodes must run one release, as before (ADR-024). Update the primary first, then the peer.

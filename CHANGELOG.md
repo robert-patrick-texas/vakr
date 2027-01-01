@@ -4,9 +4,9 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
-## Unreleased
+## 0.26.0 - 2027-01-01
 
-With two collectors, a person now says for each device what each collector does: On, Ping only or Off. A device that only one of them can reach is then no longer "Reachable from west only", and its lists, graphs and sums are complete on both nodes. A check on demand shows what each collector gets from a device before you turn it on.
+With two collectors, a person now says for each device what each collector does: On, Ping only or Off, and a device that only one of them can reach has complete lists, graphs and sums on both nodes. A check on demand shows what each collector gets from a device before you turn it on. An admin adds the second collector with the mode that each device starts with, and retires one that is gone for good.
 
 ### New
 
@@ -40,6 +40,7 @@ With two collectors, a person now says for each device what each collector does:
 - **A third collector no longer registers itself** (MPOS-013, Appendix E.90). vakr has two positions. The primary refuses a node that comes under an unknown ID while two collectors are in use, stores nothing of it, and says what to do.
 - **The collector of a node that ran alone takes `node.position`** when it starts (MPOS-013, Appendix E.90). It kept the name of the host as its position for good.
 - **`vakr check health` warns of a retired collector that still runs** (MPOS-012, OPS-001, Appendix E.89), in its `collector` part: on that node, and on the other one while its reports come.
+- **Updates** (TOOLS-002): eslint-plugin-jsdoc 65.12.2 (65.12.1), for the lint of the web UI.
 
 ### Fixed
 
@@ -57,6 +58,7 @@ With two collectors, a person now says for each device what each collector does:
 - **On two positions, update the primary, then the peer right after it.** Until both nodes run this release, the peer keeps its copy of the metadata without new changes (E.13 decision 6), and polls on by it. Set a choice, ask for a check, and add or retire a collector only when both are updated.
 - **A rollback restores the backup from before the update.** `vakr self-update` first backs up `/etc/vakr` and `metadata.db`, and a rollback restores them. Every change of the inventory since the update is then lost, the choices too, and every collector polls every device again. A collector retired since is in use again, and one added since is gone. Replication tokens made since are gone, and those revoked since are in force again: revoke them anew.
 - **The choices belong to the ID of a collector** (MPOS-009, MPOS-013, Appendix E.88, E.90). A node that you build again gets its ID back with `vakr collector add`, or starts new after you retired the old one. [Building a node again](docs/operations/two-positions.md#building-a-node-again) has the steps.
+- **TypeScript 7.1.2 is held back; the web UI stays on TypeScript 6.0.3** (TOOLS-004, first recorded 2026-10-27, last tested 2026-12-22). With 7.1.2, vakr's lint and the generation of its API types fail. It is tested again when TypeScript publishes its next release, or when one of the tools behind them moves.
 
 ## 0.25.0 - 2027-01-01
 

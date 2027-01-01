@@ -2286,6 +2286,12 @@ export interface components {
             state: components["schemas"]["Reading"];
         };
         /**
+         * CollectorMode
+         * @description What one collector asks of one device.
+         * @enum {string}
+         */
+        CollectorMode: "on" | "ping" | "off";
+        /**
          * CollectorOut
          * @description A collector (polling position) with its latest health (MPOL-006, OBS-002).
          *
@@ -6153,7 +6159,7 @@ export interface components {
         };
         /**
          * OperationState
-         * @description Where an operation is; see the module docstring for the transitions.
+         * @description Where an operation is.
          * @enum {string}
          */
         OperationState: "queued" | "running" | "succeeded" | "failed" | "expired" | "cancelled";
@@ -6590,6 +6596,8 @@ export interface components {
          *         position: Its position label, such as ``east``.
          *         status: That collector's E.2 result.
          *         age: Age of its newest evidence.
+         *         mode: What a person chose for it: On, Ping only or Off (MPOS-009).
+         *         since: When that was chosen (UTC); ``None`` when nobody chose, so it is On.
          */
         PositionView: {
             age: components["schemas"]["Reading"];
@@ -6598,8 +6606,11 @@ export interface components {
              * Format: uuid
              */
             collector_id: string;
+            mode: components["schemas"]["CollectorMode"];
             /** Position */
             position: string;
+            /** Since */
+            since: string | null;
             status: components["schemas"]["StatusView"];
         };
         /**

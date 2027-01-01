@@ -1,8 +1,8 @@
 """SQLite admin-operation repository (API-011, Appendix E.32).
 
-Operations live in ``operation`` (migration ``0004``). The partial unique
-index ``operation_one_active`` allows one queued or running operation of a
-kind per device, and every update is a compare-and-set on ``version``
+Operations live in ``operation`` (migrations ``0004`` and ``0025``). The
+partial unique index ``operation_one_active`` allows one queued or running
+operation of a kind per device and target, and every update is a compare-and-set on ``version``
 inside the store's single write path, so two collectors can never both
 claim one operation. Purges are bounded by a ``LIMIT`` subquery.
 
@@ -20,7 +20,7 @@ Example:
 
 from datetime import datetime
 
-from vakr.adapters.sqlite.encoding import decode_time, encode_time
+from vakr.adapters.sqlite.encoding import decode_time, encode_time, optional_blob
 from vakr.adapters.sqlite.errors import ErrorContext
 from vakr.adapters.sqlite.metadata.operation_rows import (
     ACTIVE,
@@ -69,8 +69,9 @@ class SqliteOperationRepository:
             None
 
         Raises:
-            DuplicateError: If the ID is taken or the device has an active one of this kind.
-            NotFoundError: If the device does not exist.
+            DuplicateError: If the ID is taken, or the device has an active one of this kind
+                and target.
+            NotFoundError: If the device or the target does not exist.
             StorageError: If the write fails.
         """
         self._tx.begin_write()
@@ -79,11 +80,12 @@ class SqliteOperationRepository:
             raise DuplicateError("operation", "id", op.id)
         if not self._tx.query("SELECT 1 FROM device WHERE id = ?", (op.device_id.bytes,)):
             raise NotFoundError("device", op.device_id)
-        if op.active and self.active_for_device(op.device_id, op.kind) is not None:
+        if op.active and self.active_for_device(op.device_id, op.kind, op.target_id):
             raise DuplicateError("operation", "active device", op.device_id)
         state, started, finished, collector, *rest = changing(op)
-        values = (op.id.bytes, op.kind.value, op.device_id.bytes, state, op.requested_by,
-                  encode_time(op.requested_at), started, finished, collector, *rest)  # fmt: skip
+        values = (op.id.bytes, op.kind.value, op.device_id.bytes, optional_blob(op.target_id),
+                  state, op.requested_by, encode_time(op.requested_at), started, finished,
+                  collector, *rest)  # fmt: skip
         self._tx.execute(INSERT, values, ErrorContext("operation", op.id))
 
     def get(self, operation_id: OperationId) -> Operation | None:
@@ -101,12 +103,15 @@ class SqliteOperationRepository:
         rows = self._tx.query(f"{SELECT} WHERE id = ?", (operation_id.bytes,))
         return decode(rows[0]) if rows else None
 
-    def active_for_device(self, device_id: DeviceId, kind: OperationKind) -> Operation | None:
-        """Return the device's queued or running operation of one kind.
+    def active_for_device(
+        self, device_id: DeviceId, kind: OperationKind, target_id: CollectorId | None = None
+    ) -> Operation | None:
+        """Return the device's queued or running operation of one kind and target.
 
         Args:
             device_id: The device.
             kind: The kind.
+            target_id: The collector that shall run it; ``None`` for one without a target.
 
         Returns:
             Operation | None: The operation, or ``None``.
@@ -114,8 +119,9 @@ class SqliteOperationRepository:
         Raises:
             StorageError: If the row cannot be read or decoded.
         """
-        rows = self._tx.query(f"{SELECT} WHERE device_id = ? AND kind = ? AND state IN (?, ?)",
-                              (device_id.bytes, kind.value, *ACTIVE))  # fmt: skip
+        where = "device_id = ? AND kind = ? AND target_id IS ? AND state IN (?, ?)"
+        values = (device_id.bytes, kind.value, optional_blob(target_id), *ACTIVE)
+        rows = self._tx.query(f"{SELECT} WHERE {where}", values)
         return decode(rows[0]) if rows else None
 
     def update(self, operation: Operation) -> Operation:

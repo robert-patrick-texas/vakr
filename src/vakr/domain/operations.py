@@ -1,21 +1,22 @@
 """Admin operations: work an administrator asks for and then watches (API-011, DISC-010).
 
-A manual rediscovery never runs inside the web request or the CLI command
-that asks for it. The request stores an ``Operation`` in ``queued`` state
-and answers at once with its ID; a collector claims it, runs it beside the
-scheduled discoveries, and records the outcome. The record is the progress
-and the result the requester follows (API-T06). States move one way only:
+A manual rediscovery or a check never runs inside the web request or the CLI
+command that asks for it. The request stores an ``Operation`` in ``queued``
+state and answers at once with its ID; a collector claims it, runs it, and
+records the outcome. The record is the progress and the result the requester
+follows (API-T06). States move one way only:
 
 - ``queued`` → ``running`` (a collector claimed it) → ``succeeded`` or ``failed``;
 - ``queued`` → ``expired`` (no collector picked it up in time);
 - ``queued`` → ``cancelled`` (an operator or an admin took it back, E.49).
 
-Only ``rediscovery`` exists in this release; ``kind`` keeps the record
-generic for imports, projection rebuilds, and maintenance (API-011).
+A rediscovery ends with an ``OperationResult``, a check with a ``CheckAnswer``
+of each collector that was asked (MPOS-011).
 
 Dependencies:
-    dataclasses, enum: Frozen records and their vocabularies.
     vakr.domain.checks, timestamps: Shared invariant checks.
+    vakr.domain.operation_states: Kinds and states, re-exported here.
+    vakr.domain.check_answers: What a check found.
     vakr.domain.operation_results: ``OperationResult`` and ``clip``, re-exported here.
 
 Safety:
@@ -35,38 +36,31 @@ Example:
 
 from dataclasses import dataclass, replace
 from datetime import datetime
-from enum import StrEnum
 
-from vakr.domain.checks import require_enum, require_int, require_name, require_order, require_uuid
+from vakr.domain.check_answers import CheckAnswer
+from vakr.domain.checks import (
+    require_enum,
+    require_int,
+    require_name,
+    require_one_each,
+    require_order,
+    require_uuid,
+)
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import CollectorId, DeviceId, OperationId
 from vakr.domain.operation_results import MAX_ERROR_LENGTH, OperationResult, clip
+from vakr.domain.operation_states import (
+    ACTIVE_STATES,
+    ERROR_STATES,
+    FINISHED_STATES,
+    NEVER_STARTED,
+    OperationKind,
+    OperationState,
+)
 from vakr.domain.timestamps import require_optional_utc, require_utc
 
 MAX_ACTOR_LENGTH = 128
 """Longest stored requester name, such as ``cli:alice (sudo)`` or ``local:root``."""
-
-
-class OperationKind(StrEnum):
-    """What an operation does."""
-
-    REDISCOVERY = "rediscovery"
-
-
-class OperationState(StrEnum):
-    """Where an operation is; see the module docstring for the transitions."""
-
-    QUEUED = "queued"
-    RUNNING = "running"
-    SUCCEEDED = "succeeded"
-    FAILED = "failed"
-    EXPIRED = "expired"
-    CANCELLED = "cancelled"
-
-
-ACTIVE_STATES = frozenset({OperationState.QUEUED, OperationState.RUNNING})
-"""States of an operation that has not finished."""
-FINISHED_STATES = frozenset(OperationState) - ACTIVE_STATES
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,9 +77,12 @@ class Operation:
         started_at: When a collector claimed it.
         finished_at: When it ended.
         collector_id: The collector that ran it.
-        result: What a succeeded operation found.
+        result: What a succeeded rediscovery found.
         error: Why a failed or expired operation did not succeed; who cancelled a cancelled one.
         version: Optimistic-concurrency version; every change adds one.
+        target_id: The collector that shall do the work; ``None`` for every one (a check), or
+            for the one that claims it (a rediscovery).
+        answer: What each collector found in a succeeded check.
     """
 
     id: OperationId
@@ -100,6 +97,8 @@ class Operation:
     result: OperationResult | None = None
     error: str | None = None
     version: int = 1
+    target_id: CollectorId | None = None
+    answer: tuple[CheckAnswer, ...] = ()
 
     def __post_init__(self) -> None:
         """Validate fields and that they fit the state.
@@ -116,6 +115,8 @@ class Operation:
         require_uuid(self.id, "id")
         require_uuid(self.device_id, "device_id")
         require_uuid(self.collector_id, "collector_id", optional=True)
+        require_uuid(self.target_id, "target_id", optional=True)
+        require_one_each(self.answer, CheckAnswer, "collector_id", "answer")
         require_enum(self.kind, OperationKind, "kind")
         require_enum(self.state, OperationState, "state")
         require_name(self.requested_by, "requested_by")
@@ -145,13 +146,15 @@ class Operation:
         Raises:
             ValidationError: If a field is missing or present against the state.
         """
-        started = self.state not in _NEVER_STARTED
+        started = self.state not in NEVER_STARTED
+        done, check = self.state is OperationState.SUCCEEDED, self.kind is OperationKind.CHECK
         checks = (
             ("started_at", (self.started_at is not None) == started),
             ("collector_id", (self.collector_id is not None) == started),
             ("finished_at", (self.finished_at is not None) == (self.state in FINISHED_STATES)),
-            ("result", (self.result is not None) == (self.state is OperationState.SUCCEEDED)),
-            ("error", (self.error is not None) == (self.state in _ERROR_STATES)),
+            ("result", (self.result is not None) == (done and not check)),
+            ("answer", bool(self.answer) == (done and check)),
+            ("error", (self.error is not None) == (self.state in ERROR_STATES)),
         )
         for name, fits in checks:
             if not fits:
@@ -189,22 +192,25 @@ class Operation:
         return replace(self, state=OperationState.RUNNING, started_at=at,
                        collector_id=collector_id, version=self.version + 1)  # fmt: skip
 
-    def succeeded(self, at: datetime, result: OperationResult) -> Operation:
-        """Return the operation finished with a result.
+    def succeeded(
+        self, at: datetime, found: OperationResult | tuple[CheckAnswer, ...]
+    ) -> Operation:
+        """Return the operation finished with what it found.
 
         Args:
             at: When it ended (UTC).
-            result: What it found.
+            found: The result of a rediscovery, or the answers of a check.
 
         Returns:
             Operation: ``succeeded``, one version later.
 
         Raises:
-            ValidationError: If it is not ``running``.
+            ValidationError: If it is not ``running``, or ``found`` does not fit its kind.
         """
         self._require(OperationState.RUNNING)
+        result, answer = (found, ()) if isinstance(found, OperationResult) else (None, found)
         return replace(self, state=OperationState.SUCCEEDED, finished_at=at, result=result,
-                       version=self.version + 1)  # fmt: skip
+                       answer=answer, version=self.version + 1)  # fmt: skip
 
     def failed(self, at: datetime, error: str) -> Operation:
         """Return the operation finished without a result.
@@ -274,16 +280,12 @@ class Operation:
                                   field="state")  # fmt: skip
 
 
-_GIVEN_UP = frozenset({OperationState.EXPIRED, OperationState.CANCELLED})
-_ERROR_STATES = _GIVEN_UP | {OperationState.FAILED}
-_NEVER_STARTED = _GIVEN_UP | {OperationState.QUEUED}
-
-
 __all__ = [
     "ACTIVE_STATES",
     "FINISHED_STATES",
     "MAX_ACTOR_LENGTH",
     "MAX_ERROR_LENGTH",
+    "CheckAnswer",
     "Operation",
     "OperationKind",
     "OperationResult",

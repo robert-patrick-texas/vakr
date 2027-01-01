@@ -2,7 +2,7 @@
 
 Subclass ``OperationsContract`` in an adapter's test module; the adapter's
 ``conftest.py`` supplies ``metadata_uow_factory``. Covers the round trip,
-one active operation per device, the compare-and-set claim that lets only
+one active operation per device and target, the compare-and-set claim that lets only
 one of two collectors win, final states, the bounded lists in both orders,
 bounded purges, and that operations never move the change counter.
 
@@ -22,6 +22,7 @@ import pytest
 from tests.contract import contract_samples as s
 from tests.contract.contract_samples import T0
 from vakr.domain.catalog import Collector
+from vakr.domain.check_answers import CheckAnswer, PingAnswer, SnmpAnswer
 from vakr.domain.errors import ConflictError, DuplicateError, NotFoundError, ValidationError
 from vakr.domain.ids import CollectorId, DeviceId, OperationId, new_id
 from vakr.domain.inventory import Device
@@ -132,6 +133,73 @@ class OperationsContract:
                 uow.operations.add(operation(two.id, 5, id=first.id))
             with pytest.raises(NotFoundError):
                 uow.operations.add(operation(new_id(DeviceId)))
+
+    def test_mpos011_a_check_keeps_its_target_and_every_answer(
+        self, metadata_uow_factory: MetadataUnitOfWorkFactory
+    ) -> None:
+        """MPOS-011, E.83: a check from both, with an answer and with a node that gave none.
+
+        Args:
+            metadata_uow_factory: Opens units of work on one store.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        one, _, east = _seed(metadata_uow_factory)
+        west, later = s.collector("west"), T0 + timedelta(seconds=4)
+        queued = operation(one.id, kind=OperationKind.CHECK, target_id=west.id)
+        answer = (
+            CheckAnswer(east.id, later, PingAnswer(1, 850), SnmpAnswer(
+                4200, name="core1", description="IOS XE\nsecond line", uptime_ticks=0,
+                object_id="1.3.6.1.4.1.9.1.1")),
+            CheckAnswer(west.id, later, error="west does not answer"),
+        )  # fmt: skip
+        done = queued.claimed(east.id, later).succeeded(later, answer)
+        with metadata_uow_factory() as uow, pytest.raises(NotFoundError):
+            uow.operations.add(queued)  # nobody knows west yet
+        with metadata_uow_factory() as uow:
+            uow.collectors.add(west)
+            uow.operations.add(queued)
+            uow.operations.update(queued.claimed(east.id, later))
+            uow.operations.update(done)
+            uow.commit()
+        with metadata_uow_factory() as uow:
+            assert uow.operations.get(queued.id) == done
+            assert uow.operations.queued(limit=5) == ()
+
+    def test_mpos011_two_targets_never_wait_for_each_other(
+        self, metadata_uow_factory: MetadataUnitOfWorkFactory
+    ) -> None:
+        """MPOS-011, E.83: one active operation for each kind and target of a device.
+
+        Args:
+            metadata_uow_factory: Opens units of work on one store.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        one, _, east = _seed(metadata_uow_factory)
+        check = OperationKind.CHECK
+        both = operation(one.id, kind=check)
+        mine = operation(one.id, 1, kind=check, target_id=east.id)
+        with metadata_uow_factory() as uow:
+            for op in (operation(one.id), both, mine):
+                uow.operations.add(op)
+            uow.commit()
+        with metadata_uow_factory() as uow:
+            assert uow.operations.active_for_device(one.id, check) == both
+            assert uow.operations.active_for_device(one.id, check, east.id) == mine
+            assert uow.operations.count_active() == 3
+            for again in (operation(one.id, 2, kind=check),
+                          operation(one.id, 2, kind=check, target_id=east.id)):  # fmt: skip
+                with pytest.raises(DuplicateError):
+                    uow.operations.add(again)
 
     def test_disc_t03_claim_is_compare_and_set(
         self, metadata_uow_factory: MetadataUnitOfWorkFactory

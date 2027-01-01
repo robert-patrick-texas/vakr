@@ -30,6 +30,7 @@ when, and when it last answered.
 	import { keepSteps } from '#lib/state/trail.ts';
 	import { query as qs } from '#lib/links.ts';
 	import DevicePages from '#lib/dashboards/DevicePages.svelte';
+	import DeviceCollectors from '#lib/inventory/DeviceCollectors.svelte';
 	import DelayNumbers from '#lib/components/DelayNumbers.svelte';
 	import DeviceFacts from '#lib/components/DeviceFacts.svelte';
 	import DeviceFigures from '#lib/components/DeviceFigures.svelte';
@@ -162,6 +163,7 @@ when, and when it last answered.
 				<OpenPart title="All facts" note="{d.facts.length} facts, and each collector's verdict">
 					<DeviceFacts detail={d} />
 				</OpenPart>
+				<DeviceCollectors deviceId={id} positions={d.row.positions} />
 				<DeviceHardware deviceId={id} {zone} />
 				{#if canSetState()}<RediscoverPanel {rediscovery} />{/if}
 				<IdentityReviewsPart deviceId={id} />

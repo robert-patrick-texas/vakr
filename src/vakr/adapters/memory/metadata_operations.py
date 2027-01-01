@@ -92,15 +92,18 @@ class MemoryOperationRepository:
             None
 
         Raises:
-            DuplicateError: If the ID is taken or the device has an active one of this kind.
-            NotFoundError: If the device does not exist.
+            DuplicateError: If the ID is taken, or the device has an active one of this kind
+                and target.
+            NotFoundError: If the device or the target does not exist.
         """
         op = operation
         if self.get(op.id) is not None:
             raise DuplicateError("operation", "id", op.id)
         if self._tx.get("device", op.device_id) is None:
             raise NotFoundError("device", op.device_id)
-        if op.active and self.active_for_device(op.device_id, op.kind) is not None:
+        if op.target_id is not None and self._tx.get("collector", op.target_id) is None:
+            raise NotFoundError("collector", op.target_id)
+        if op.active and self.active_for_device(op.device_id, op.kind, op.target_id):
             raise DuplicateError("operation", "active device", op.device_id)
         self._tx.put(_TABLE, op, None)
 
@@ -118,12 +121,15 @@ class MemoryOperationRepository:
         """
         return self._tx.get(_TABLE, operation_id)
 
-    def active_for_device(self, device_id: DeviceId, kind: OperationKind) -> Operation | None:
-        """Return the device's queued or running operation of one kind.
+    def active_for_device(
+        self, device_id: DeviceId, kind: OperationKind, target_id: CollectorId | None = None
+    ) -> Operation | None:
+        """Return the device's queued or running operation of one kind and target.
 
         Args:
             device_id: The device.
             kind: The kind.
+            target_id: The collector that shall run it; ``None`` for one without a target.
 
         Returns:
             Operation | None: The operation, or ``None``.
@@ -132,7 +138,7 @@ class MemoryOperationRepository:
             None
         """
         found = (o for o in self._all() if o.device_id == device_id and o.kind is kind)
-        return next((o for o in found if o.active), None)
+        return next((o for o in found if o.active and o.target_id == target_id), None)
 
     def update(self, operation: Operation) -> Operation:
         """Stage a changed operation, checking the version now and again at commit.

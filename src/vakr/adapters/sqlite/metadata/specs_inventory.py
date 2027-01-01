@@ -5,7 +5,7 @@ Devices keep tags and group memberships in ``device_tag`` and
 (7.5, LIFE-002). Interfaces are in ``specs_interface``.
 
 Dependencies:
-    vakr.adapters.sqlite.connection, metadata.paging, metadata.specs.
+    vakr.adapters.sqlite.connection, metadata.device_json, metadata.paging, metadata.specs.
     vakr.domain: Device and interface records and enums.
     vakr.ports.metadata.filters: The filters.
 
@@ -17,10 +17,8 @@ Example:
     ('(admin_state <> ?)', ('retired',))
 """
 
-import json
 import sqlite3
 from collections.abc import Iterable
-from uuid import UUID
 
 from vakr.adapters.sqlite.encoding import (
     blob_to_uuid,
@@ -28,6 +26,12 @@ from vakr.adapters.sqlite.encoding import (
     encode_time,
     optional_blob,
     optional_uuid,
+)
+from vakr.adapters.sqlite.metadata.device_json import (
+    decode_choices,
+    decode_declared,
+    encode_choices,
+    encode_declared,
 )
 from vakr.adapters.sqlite.metadata.paging import Clause, every
 from vakr.adapters.sqlite.metadata.specs import (
@@ -45,10 +49,8 @@ from vakr.adapters.sqlite.metadata.specs import (
     tag_ids,
 )
 from vakr.domain.enums import AddressFamily, AdminState, DeviceForm, ReachabilityStrategy
-from vakr.domain.hardware import DeclaredHardware, DeclaredMember
 from vakr.domain.ids import DeviceId, GroupId
 from vakr.domain.inventory import DEVICE_FIXED_FIELDS, Device
-from vakr.domain.json_values import canonical_json
 from vakr.domain.source import FromSource
 from vakr.ports.metadata.filters import DeviceFilter
 
@@ -59,69 +61,8 @@ _DEVICE_COLUMNS = (
     "form", "own_admin_state", "source_admin_state", "declared_vendor", "declared_pid",
     "declared_model_name", "catalog_entry_hid", "declared_kind", "declared_type",
     "declared_function", "declared_serial_number", "expected_members", "declared_members",
+    "collector_choices",
 )  # fmt: skip
-_MEMBER_KEYS = ("position", "role", "serial_number", "pid", "name")
-
-
-def _uuid_text(text: str | None) -> UUID | None:
-    """Read a UUID kept as text in a JSON column.
-
-    Args:
-        text: Canonical UUID text, or ``None``.
-
-    Returns:
-        UUID | None: The UUID.
-
-    Raises:
-        ValueError: If the text is no UUID.
-    """
-    return None if text is None else UUID(text)
-
-
-def _encode_declared(h: DeclaredHardware) -> tuple[object, ...]:
-    """Encode what hirdir declares of the hardware (ADR-038).
-
-    Args:
-        h: The declared hardware.
-
-    Returns:
-        tuple[object, ...]: Values in the order of the ``declared_*`` columns;
-        the members as canonical JSON, or ``NULL`` for none.
-
-    Raises:
-        None
-    """
-    members = [{"hid": None if m.hid is None else str(m.hid),
-                **{k: getattr(m, k) for k in _MEMBER_KEYS}} for m in h.members]  # fmt: skip
-    return (
-        h.vendor, h.pid, h.model_name, optional_blob(h.catalog_entry_hid), h.kind, h.type,
-        h.function, h.serial_number, h.expected_members,
-        canonical_json(members).decode() if members else None,
-    )  # fmt: skip
-
-
-def _decode_declared(r: sqlite3.Row) -> DeclaredHardware:
-    """Decode what hirdir declares of the hardware.
-
-    Args:
-        r: The device row.
-
-    Returns:
-        DeclaredHardware: The declared fields.
-
-    Raises:
-        ValueError: If a stored value breaks a domain rule.
-    """
-    text = r["declared_members"]
-    members = tuple(
-        DeclaredMember(_uuid_text(m["hid"]), **{k: m[k] for k in _MEMBER_KEYS})
-        for m in (json.loads(text) if text else ())
-    )
-    return DeclaredHardware(
-        r["declared_vendor"], r["declared_pid"], r["declared_model_name"],
-        optional_uuid(r["catalog_entry_hid"]), r["declared_kind"], r["declared_type"],
-        r["declared_function"], r["declared_serial_number"], r["expected_members"], members,
-    )  # fmt: skip
 
 
 def _encode_device(d: Device) -> tuple[object, ...]:
@@ -143,7 +84,8 @@ def _encode_device(d: Device) -> tuple[object, ...]:
         d.credential_ref, d.comment, *owner_values(d.managed_by), encode_time(d.created_at),
         encode_time(d.updated_at), d.version, optional_blob(d.hid), said.hostname, said.fqdn,
         optional_blob(said.operator_hid), said.operator, enum_value(said.form),
-        d.own_admin_state.value, enum_value(said.admin_state), *_encode_declared(said.hardware),
+        d.own_admin_state.value, enum_value(said.admin_state), *encode_declared(said.hardware),
+        encode_choices(d.collector_choices),
     )  # fmt: skip
 
 
@@ -177,7 +119,8 @@ def _decode_device(r: sqlite3.Row, links: Links) -> Device:
         from_source=FromSource(
             r["hostname"], r["fqdn"], optional_uuid(r["operator_hid"]), r["operator"],
             None if form is None else DeviceForm(form),
-            None if state is None else AdminState(state), _decode_declared(r)),
+            None if state is None else AdminState(state), decode_declared(r)),
+        collector_choices=decode_choices(r["collector_choices"]),
     )  # fmt: skip
 
 
@@ -197,7 +140,7 @@ def _hid_in_use(d: Device) -> tuple[bytes] | None:
 
 
 def _device_refs(d: Device) -> Iterable[Ref]:
-    """Return a device's site, tag, and group references.
+    """Return a device's site, tag, and group references, and the collectors of its choices.
 
     Args:
         d: The device.
@@ -209,7 +152,8 @@ def _device_refs(d: Device) -> Iterable[Ref]:
         None
     """
     site: list[Ref] = [] if d.site_id is None else [("site", d.site_id)]
-    return [*site, *(("tag", t) for t in d.tags), *(("group", g) for g in d.groups)]
+    return [*site, *(("tag", t) for t in d.tags), *(("group", g) for g in d.groups),
+            *(("collector", c.collector) for c in d.collector_choices)]  # fmt: skip
 
 
 def device_where(where: DeviceFilter | None) -> Clause:

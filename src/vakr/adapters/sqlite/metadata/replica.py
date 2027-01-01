@@ -33,7 +33,7 @@ Safety:
 
 Example:
     >>> TABLES[0], len(TABLES)
-    (('tag', 'upsert'), 22)
+    (('tag', 'upsert'), 24)
 """
 
 import hashlib

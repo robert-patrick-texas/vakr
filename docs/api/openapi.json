@@ -1024,6 +1024,16 @@
         "title": "CollectorHealthView",
         "type": "object"
       },
+      "CollectorMode": {
+        "description": "What one collector asks of one device.",
+        "enum": [
+          "on",
+          "ping",
+          "off"
+        ],
+        "title": "CollectorMode",
+        "type": "string"
+      },
       "CollectorOut": {
         "description": "A collector (polling position) with its latest health (MPOL-006, OBS-002).\n\nAttributes:\n    id: Collector UUID; every observation carries it.\n    name: ``scheduler.collector_name``.\n    position: Position label, such as ``east``.\n    enabled: Whether it is an active position.\n    health: Its latest self-report, or ``None`` when it never reported.",
         "properties": {
@@ -9522,7 +9532,7 @@
         "type": "object"
       },
       "OperationState": {
-        "description": "Where an operation is; see the module docstring for the transitions.",
+        "description": "Where an operation is.",
         "enum": [
           "queued",
           "running",
@@ -10294,7 +10304,7 @@
         "type": "object"
       },
       "PositionView": {
-        "description": "One collector's own verdict on a device (STATE-004, MPOS-007).\n\nAttributes:\n    collector_id: The collector.\n    position: Its position label, such as ``east``.\n    status: That collector's E.2 result.\n    age: Age of its newest evidence.",
+        "description": "One collector's own verdict on a device (STATE-004, MPOS-007).\n\nAttributes:\n    collector_id: The collector.\n    position: Its position label, such as ``east``.\n    status: That collector's E.2 result.\n    age: Age of its newest evidence.\n    mode: What a person chose for it: On, Ping only or Off (MPOS-009).\n    since: When that was chosen (UTC); ``None`` when nobody chose, so it is On.",
         "properties": {
           "age": {
             "$ref": "#/components/schemas/Reading"
@@ -10304,9 +10314,24 @@
             "title": "Collector Id",
             "type": "string"
           },
+          "mode": {
+            "$ref": "#/components/schemas/CollectorMode"
+          },
           "position": {
             "title": "Position",
             "type": "string"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
           },
           "status": {
             "$ref": "#/components/schemas/StatusView"
@@ -10316,7 +10341,9 @@
           "collector_id",
           "position",
           "status",
-          "age"
+          "age",
+          "mode",
+          "since"
         ],
         "title": "PositionView",
         "type": "object"

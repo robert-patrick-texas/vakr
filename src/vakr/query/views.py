@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
+from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.enums import AdminState, DeviceForm, StatusBucket, StatusColor
 from vakr.domain.ids import CollectorId, DeviceId
 
@@ -100,12 +101,16 @@ class PositionView:
         position: Its position label, such as ``east``.
         status: That collector's E.2 result.
         age: Age of its newest evidence.
+        mode: What a person chose for it: On, Ping only or Off (MPOS-009).
+        since: When that was chosen (UTC); ``None`` when nobody chose, so it is On.
     """
 
     collector_id: CollectorId
     position: str
     status: StatusView
     age: Reading
+    mode: CollectorMode
+    since: datetime | None
 
 
 @dataclass(frozen=True, slots=True)

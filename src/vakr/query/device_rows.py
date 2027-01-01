@@ -155,10 +155,11 @@ def _poll_reading(j: Judgement, now: datetime) -> Reading:
     return Reading(f"{age_text(age)} ago, {execution}", poll.execution.value)
 
 
-def _position_view(seen: Seen) -> PositionView | None:
+def _position_view(device: Device, seen: Seen) -> PositionView | None:
     """Return one position's verdict for the comparison list.
 
     Args:
+        device: The device, which has the choice for the collector.
         seen: One collector's judgement.
 
     Returns:
@@ -171,11 +172,14 @@ def _position_view(seen: Seen) -> PositionView | None:
         return None
     state = seen.judgement.state
     age = Reading(age_text(state.age.total_seconds()), state.age.total_seconds()) if state else None
+    choice = device.choice_at(seen.collector.id)
     return PositionView(
         seen.collector.id,
         seen.collector.position,
         status_view(seen.judgement.status),
         age or missing("no observation from this position"),
+        device.mode_at(seen.collector.id),
+        None if choice is None else choice.since,
     )
 
 
@@ -273,7 +277,7 @@ def device_row(
         interfaces=interfaces,
         interval=Reading(interval_text(j.interval_s), j.interval_s),
         status_since=None,
-        positions=tuple(p for s in seen if (p := _position_view(s)) is not None),
+        positions=tuple(p for s in seen if (p := _position_view(device, s)) is not None),
         hid=device.hid,
         operator=device.from_source.operator,
         source=device.managed_by.label if device.managed_by.is_source else None,

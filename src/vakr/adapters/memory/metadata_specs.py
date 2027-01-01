@@ -154,7 +154,7 @@ def _interface_matches(interface: Interface, where: InterfaceFilter | None) -> b
 
 
 def _device_refs(device: Device) -> Iterable[Ref]:
-    """Return a device's site, tag, and group references.
+    """Return a device's site, tag, and group references, and the collectors of its choices.
 
     Args:
         device: The device.
@@ -166,7 +166,10 @@ def _device_refs(device: Device) -> Iterable[Ref]:
         None
     """
     site = [("site", device.site_id)] if device.site_id is not None else []
-    return [*site, *(("tag", t) for t in device.tags), *(("group", g) for g in device.groups)]
+    chosen = (("collector", c.collector) for c in device.collector_choices)
+    return [
+        *site, *(("tag", t) for t in device.tags), *(("group", g) for g in device.groups), *chosen,
+    ]  # fmt: skip
 
 
 def _interface_refs(interface: Interface) -> Iterable[Ref]:

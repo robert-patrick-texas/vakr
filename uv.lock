@@ -591,11 +591,11 @@ wheels = [
 
 [[package]]
 name = "pycparser"
-version = "3.12"
+version = "3.13"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/cb/27/eeb9f307bf07060f3d9f9aa0fb8c15b01bdfded0a941e4b2719c7f94cacd/pycparser-3.12.tar.gz", hash = "sha256:f03387877eab82ce01bbdfd0ba7252ee55a90b1c708d5129e2ce915475cf1db6", size = 158785, upload-time = "2026-10-22T13:40:03.56Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e5/45/6c67c3414e4eab7d2ddb4f426084b57526e9f9795130afedd06ee6f3a316/pycparser-3.13.tar.gz", hash = "sha256:6a1b2214c736bc4a3b63775f12e9294dff7ce84665c25aa1110841aeba0515c3", size = 165199, upload-time = "2027-01-01T12:20:33.306Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl", hash = "sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e", size = 62600, upload-time = "2026-10-22T13:40:02.021Z" },
+    { url = "https://files.pythonhosted.org/packages/cc/88/e9432f1d81b57f103f0e83fe3885d095a3aea1ca4fc361f2411bbf0e3b58/pycparser-3.13-py3-none-any.whl", hash = "sha256:45f3f62c019d9db141bffdf06f487b8c9407ba655e03e2718ef4e7f9b53b71d0", size = 64215, upload-time = "2027-01-01T12:20:32.235Z" },
 ]
 
 [[package]]
@@ -665,16 +665,16 @@ wheels = [
 
 [[package]]
 name = "pysmi"
-version = "2.0.1"
+version = "2.0.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jinja2" },
     { name = "lark" },
     { name = "requests" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/12/63/f9a0a86e8778194a60a174637c399f03a7917634e88c7b8dcee243d6f6f6/pysmi-2.0.1.tar.gz", hash = "sha256:4bed6a7fa128cf09feea28d9b42ef40c78df3cf9c1088bf5a22ea401afdf7a15", size = 61173, upload-time = "2026-12-06T22:45:00.916Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f2/d9/e6f204f11a5aa9e87e7f85b5ff81ab97ec46f667b50c914151114b932593/pysmi-2.0.2.tar.gz", hash = "sha256:a1cafb45a883b09ae56a908138b46851b2ce70eb839d47d022799998f05e0f3c", size = 61682, upload-time = "2027-01-01T09:09:23.017Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/06/4a/b172b3d6b6511dc0cbe9c03ac9c982105f489a1264bd52c262b8087f6ebb/pysmi-2.0.1-py3-none-any.whl", hash = "sha256:82a4b8de43ba81bce77a69f4ee7ce10de9b230f247e7f5acbb4d42a6c47ae1a2", size = 86458, upload-time = "2026-12-06T22:44:59.912Z" },
+    { url = "https://files.pythonhosted.org/packages/34/dc/1a9cbe4b2078535f3845d9e3405faf171793cddd4789efc86e0f17650461/pysmi-2.0.2-py3-none-any.whl", hash = "sha256:afff35e4e2b529544cba9a36b84ac936be62f1fdc03e8bd134b847cf7887ae0e", size = 86960, upload-time = "2027-01-01T09:09:21.932Z" },
 ]
 
 [[package]]

@@ -98,7 +98,12 @@ ALONE, MOVED = "west-rtr-02", "east-rtr-02"
 """The router that West alone reads, and the one that it took over from East."""
 MOVED_MIN = 30
 """Minutes before the anchor at which it did."""
+TRIED_MIN = (50, 40)
+"""When West had it for ten minutes once before, in minutes before the anchor."""
 CHOICE_FLEET = tuple(
-    replace(d, east_off={ALONE: 7 * 24 * 60, MOVED: MOVED_MIN}.get(d.name, 0)) for d in GROUP_FLEET
+    replace(
+        d, east_off={ALONE: ((7 * 24 * 60, 0),), MOVED: (TRIED_MIN, (MOVED_MIN, 0))}.get(d.name, ())
+    )
+    for d in GROUP_FLEET
 )
 """The same routers, with a choice of the collector for two of them (MPOS-009, E.87)."""

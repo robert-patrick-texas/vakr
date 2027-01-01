@@ -122,8 +122,8 @@ class DeviceSpec:
         kind: The type of its model that hirdir gives, or ``None`` (E.60 #17).
         delay_us: Added to each reply, so that the lines of several devices differ.
         history_h: Hours of polls of a device that answers.
-        east_off: Minutes before the anchor at which a person turned East off, so that West
-            alone reads the device from then on (E.87); 0 for a device of both.
+        east_off: When a person had turned East off, so that West alone read the device (E.87):
+            the first and the last minute before the anchor of each time, 0 for until now.
     """
 
     name: str
@@ -136,7 +136,7 @@ class DeviceSpec:
     kind: str | None = None
     delay_us: int = 0
     history_h: int = 1
-    east_off: int = 0
+    east_off: tuple[tuple[int, int], ...] = ()
 
 
 REGIONS = (

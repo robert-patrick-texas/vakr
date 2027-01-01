@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+import type { OverviewView } from '#lib/api/types.ts';
 import { asEnterprise } from './enterprise.ts';
 import { newToken, setUp, shown } from './kiosk-support.ts';
 import { sideways } from './laptop-support.ts';
@@ -125,6 +126,41 @@ test('E.62 #26, S-5: with long names and ports down, the names give way and no s
 	const stem = LONGER.replace('.example.net', '');
 	expect(stem.startsWith(name.slice(0, 3))).toBe(true);
 	expect(name.endsWith(stem.slice(-8))).toBe(true);
+});
+
+test('E.87 #2: on the wall a row of the other collector names it, and a long name gives way to it', async ({
+	page,
+	request
+}) => {
+	const { token } = await newToken(request);
+	await setUp(page, token);
+	await page.route(/\/api\/v1\/overview(\?|$)/, async (route) => {
+		const answer = await route.fetch();
+		const body = (await answer.json()) as Pick<OverviewView, 'wan' | 'high_priority'>;
+		for (const row of [...body.wan.rows, ...body.high_priority.rows]) {
+			row.position = 'west';
+			row.ref.device = LONGER;
+		}
+		await route.fulfill({ response: answer, json: body });
+	});
+	for (const screen of SCREENS) {
+		await page.setViewportSize(screen);
+		await page.goto('/kiosk/overview');
+		await shown(page);
+		for (const title of ['WAN circuits, fullest first', 'High-priority interfaces']) {
+			const block = page.locator('section', { has: page.getByRole('heading', { name: title }) });
+			const marks = block.locator('tbody tr:visible').getByTestId('from-collector');
+			await expect(marks.first(), `${title} at ${screen.width}`).toContainText('West');
+			const cut = await marks.evaluateAll(
+				(all) =>
+					all.filter((mark) => {
+						const edge = mark.closest('td')?.getBoundingClientRect().right ?? 0;
+						return mark.getBoundingClientRect().right > edge + 0.5;
+					}).length
+			);
+			expect(cut, `${title} at ${screen.width}`).toBe(0);
+		}
+	}
 });
 
 test('E.62 #26, S-9: the heading counts the devices that did not fit, not the lines', async ({

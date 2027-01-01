@@ -6983,7 +6983,7 @@
         "type": "object"
       },
       "InterfaceDetail": {
-        "description": "``GET /api/v1/interfaces/{uuid}``: identity plus current values from one position.\n\nAttributes:\n    interface: Identity and metadata.\n    current: The list row with current values, or ``None`` when not found in the index.\n    position: Position whose values are shown.\n    telemetry: ``ok``, or why current values are unavailable.\n    generated_at: When the answer was computed.\n    links_lost: How often the port lost its link in the last 24 hours, seen from any\n        position; ``None`` when nobody can tell (E.62 #28).",
+        "description": "``GET /api/v1/interfaces/{uuid}``: identity plus current values from one position.\n\nAttributes:\n    interface: Identity and metadata.\n    current: The list row with current values, or ``None`` when not found in the index.\n    position: Position whose values are shown; empty when nobody reads the device by SNMP.\n    telemetry: ``ok``, or why current values are unavailable.\n    generated_at: When the answer was computed.\n    links_lost: How often the port lost its link in the last 24 hours, seen from any\n        position; ``None`` when nobody can tell (E.62 #28).",
         "properties": {
           "current": {
             "anyOf": [

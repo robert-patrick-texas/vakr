@@ -31,7 +31,7 @@ class CollectorChoiceContract:
     def test_mpos_t09_a_choice_is_kept_and_moves_the_change_counter(
         self, metadata_uow_factory: MetadataUnitOfWorkFactory
     ) -> None:
-        """MPOS-T09: every mode with its time comes back, and a collector hears of each change.
+        """MPOS-T09: each mode and the one before it come back, and a collector hears of a change.
 
         Args:
             metadata_uow_factory: Opens units of work on one store.
@@ -55,7 +55,8 @@ class CollectorChoiceContract:
             assert stored.collector_choices == ()
             before = uow.change_counter()
         later = T0 + timedelta(microseconds=1)
-        picked = chosen(stored.collector_choices, west.id, CollectorMode.PING, T0)
+        picked = chosen(stored.collector_choices, west.id, CollectorMode.OFF, T0)
+        picked = chosen(picked, west.id, CollectorMode.PING, later)
         picked = chosen(picked, east.id, CollectorMode.OFF, later)
         with metadata_uow_factory() as uow:
             uow.devices.update(replace(stored, collector_choices=picked), writer=API_MANAGED)
@@ -64,7 +65,8 @@ class CollectorChoiceContract:
             found = uow.devices.get(plain.id)
             assert found is not None
             assert (found.version, uow.change_counter()) == (stored.version + 1, before + 1)
-            assert found.choice_at(west.id) == CollectorChoice(west.id, CollectorMode.PING, T0)
+            assert found.choice_at(west.id) == CollectorChoice(
+                west.id, CollectorMode.PING, later, ((CollectorMode.OFF, T0),))  # fmt: skip
             assert found.choice_at(east.id) == CollectorChoice(east.id, CollectorMode.OFF, later)
             uow.devices.update(replace(found, collector_choices=()), writer=API_MANAGED)
             uow.commit()

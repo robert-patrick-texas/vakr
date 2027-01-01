@@ -46,6 +46,7 @@ from vakr.query.health_perf import HealthQueries
 from vakr.query.history_context import (
     Subject,
     read_subject,
+    telemetry_trouble,
     window_view,
 )
 from vakr.query.history_limits import TIMELINE_MAX_SPAN
@@ -158,7 +159,7 @@ class HistoryQueries:
                 backend, subject, kind, request, shown, self._settings, now, intervals
             )
         except StorageError as exc:
-            return unavailable_graph(subject, kind, request, shown, now, _trouble(exc))
+            return unavailable_graph(subject, kind, request, shown, now, telemetry_trouble(exc))
 
     def device_latency(
         self, device_id: DeviceId, request: GraphRequest | None = None
@@ -201,7 +202,7 @@ class HistoryQueries:
                 self._backend(), subject, request, window, self._settings, now
             )
         except StorageError as exc:
-            return replace(base, available=False, reason=_trouble(exc))
+            return replace(base, available=False, reason=telemetry_trouble(exc))
         if not found:
             return replace(base, available=False, reason="no such collector")
         cut = any(p.median.truncated or p.loss.truncated for p in found)
@@ -255,18 +256,3 @@ class HistoryQueries:
             return links_lost(changes, collectors, interface_id, self._clock.now_utc())
         except StorageError:
             return None
-
-
-def _trouble(exc: StorageError) -> str:
-    """Name storage trouble for the reader; never a statement about the target.
-
-    Args:
-        exc: The storage error.
-
-    Returns:
-        str: Such as ``"telemetry unavailable: no telemetry database yet"``.
-
-    Raises:
-        None
-    """
-    return f"telemetry unavailable: {exc}"

@@ -53,6 +53,7 @@ from vakr.ports.telemetry import TelemetryBackend
 from vakr.ports.telemetry.rankings import DropTotals, RankingScan
 from vakr.query.catalog_index import CatalogIndex, IndexCache
 from vakr.query.catalog_scope import InterfaceScope
+from vakr.query.history_context import telemetry_trouble
 from vakr.query.history_fetch import history_of
 from vakr.query.history_limits import (
     RANKING_ALIGN,
@@ -244,7 +245,7 @@ class RankingQueries:
                 scan = self._mixed.get(key, lambda: with_others(
                     self._telemetry, index, by, window, scan))  # fmt: skip
         except StorageError as exc:
-            reason = f"telemetry unavailable: {exc}"
+            reason = telemetry_trouble(exc)
             return _Context(
                 index, by, window, None, None, replace(base, available=False, reason=reason)
             )

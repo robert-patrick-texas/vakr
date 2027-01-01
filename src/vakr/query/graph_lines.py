@@ -2,7 +2,8 @@
 
 The metrics of each graph, the base unit, and the read. Each part of a window that two
 collectors share is read with the step of the whole window, so the lines and a sum of several
-interfaces keep one time grid.
+interfaces keep one time grid. The store may give a part that is shorter than a step a finer
+one, and a sum puts that into the step of the others.
 
 Dependencies:
     vakr.query.history_*: The requests, the plan, and the reads.
@@ -15,13 +16,12 @@ Example:
     ['in_pps', 'out_pps']
 """
 
-import math
 from dataclasses import dataclass, field
 from datetime import datetime
 from functools import cache, partial
 
 from vakr.domain.catalog import Collector
-from vakr.domain.downsampling import ladder_width
+from vakr.domain.downsampling import cap_for, ladder_width
 from vakr.domain.series import Metric, TimeWindow
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.history_context import Subject, interval_of
@@ -125,7 +125,7 @@ class GraphLines:
         how = plan_of(request, self.window, interval, horizon=horizon, rollups=rollups)
         cap = request.max_points
         if part != self.window and not how.raw:  # the store takes the step from the cap
-            cap = min(cap, math.ceil(part.duration.total_seconds() / self.step_s) + 2)
+            cap = min(cap, cap_for(part.duration.total_seconds(), self.step_s))
         every = cache(partial(self.intervals, backend, device.id, collector.id, part, interval))
         wanted = request.percentiles and self.kind in WITH_P95
         p95 = PercentileAsk(self.now, BASE[self.kind]) if wanted else None

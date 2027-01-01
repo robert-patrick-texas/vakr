@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from vakr.domain.catalog import Collector
+from vakr.domain.errors import StorageError
 from vakr.domain.ids import CollectorId, DeviceId, InterfaceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device, Site
@@ -213,3 +214,18 @@ def pick_collector(
     if requested is not None:
         return next((c for c in collectors if c.id == requested), None)
     return next((c for c in collectors if c.name == local), collectors[0] if collectors else None)
+
+
+def telemetry_trouble(exc: StorageError) -> str:
+    """Name storage trouble for the reader; never a statement about the target.
+
+    Args:
+        exc: The storage error.
+
+    Returns:
+        str: Such as ``"telemetry unavailable: no telemetry database yet"``.
+
+    Raises:
+        None
+    """
+    return f"telemetry unavailable: {exc}"

@@ -15,9 +15,9 @@ from typing import Any
 
 import pytest
 
-from tests.unit.query.choice_testkit import EAST, choices, seen
+from tests.unit.query.choice_testkit import EAST, Counted, choices, seen
 from tests.unit.query.query_testkit import NOW, Fleet
-from vakr.domain.collector_choice import CollectorMode
+from vakr.domain.collector_choice import CollectorChoice, CollectorMode, chosen
 from vakr.domain.interfaces import Interface
 from vakr.domain.series import TimeWindow
 from vakr.query.history import HistoryQueries
@@ -355,6 +355,122 @@ def test_mpos006_a_collector_that_is_off_has_no_ping_graph() -> None:
     hour = GraphRequest(TimeRange(None, NOW + timedelta(hours=1), NOW + timedelta(hours=2)))
     views = [history.device_latency(port.device_id, r) for r in (_hours(1), hour)]
     assert [[p.position for p in v.positions] for v in views if v] == [["east", "west"], ["west"]]
+
+
+@pytest.mark.parametrize(
+    ("modes", "east", "west", "lines"),
+    [
+        # To West for 10 minutes, and back to East.
+        ([("east", OFF, 70), ("east", ON, 60)], [range(360, 70, -1), range(60, 0, -1)],
+         [range(70, 60, -1)], [("east", 60, 60), ("west", 70, 10), ("east", 360, 290)]),
+        # Ping only, and Off later. West reads all the time.
+        ([("east", PING, 120), ("east", OFF, 30)], [range(360, 120, -1)], [range(360, 0, -1)],
+         [("west", 120, 120), ("east", 360, 240)]),
+    ],
+)  # fmt: skip
+def test_e87_a_second_change_hides_no_reading(
+    modes: list[tuple[str, CollectorMode, int]], east: list[range], west: list[range],
+    lines: list[tuple[str, int, int]],
+) -> None:  # fmt: skip
+    """E.87 #4, MPOS-T10: with two changes in the window each measured minute shows and counts once.
+
+    Args:
+        modes: What was chosen, and how many minutes ago.
+        east: When East read the device.
+        west: When West did.
+        lines: The collector of each line, newest first, its first minute, and its minutes.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet(("east", "west"))
+    held: tuple[CollectorChoice, ...] = ()
+    for who, mode, ago in modes:
+        at = NOW - timedelta(minutes=ago)
+        held = chosen(held, fleet.collectors[who].id, mode, at)
+    port = fleet.interface(fleet.device("sw", collector_choices=held), "Gi1", if_type=6,
+                           if_high_speed=1000)  # fmt: skip
+    for position, bps, parts in (("east", 100e6, east), ("west", 200e6, west)):
+        for minutes in parts:
+            seen(fleet, port, position, bps, minutes)
+    history = HistoryQueries(fleet.uow, fleet.telemetry, EAST, fleet.clock)
+    asked = _hours(6)
+
+    view = history.interface_graph(port.id, request=asked)
+    found = _inbound(view)
+    assert [(label, first) for label, first, _, _ in found] == [
+        (f"Inbound ({who})", first) for who, first, _ in lines]  # fmt: skip
+    assert view is not None
+    inbound = [s for s in view.series if s.metric == "in_bps"]
+    assert [sum(p.value is not None for p in s.points) for s in inbound] == [n for _, _, n in lines]
+    assert [m for s in inbound for m in s.markers if m.kind == "gap"] == []
+    (volume,) = history.sets.volumes([port.id], asked).interfaces
+    assert [p.position for p in volume.positions] == [who for who, _, _ in lines]
+    # The first sample of a collector has no pair before it: one interval of each is not measured.
+    missing = sum(p.inbound.unmeasured_minutes for p in volume.positions)
+    assert missing <= len(lines)
+    strip = history.interface_timeline(port.id, asked)
+    assert strip is not None
+    assert {s.oper for s in strip.segments} == {"up"}
+    names = ", then ".join(who for who, _, _ in reversed(lines))
+    assert strip.notes[-1] == f"The collector was changed in this time: {names}."
+
+
+@pytest.mark.parametrize(("ago", "step"), [(4, 300), (20, 1800), (45, 3600), (180, 3600)])
+def test_e87_a_part_has_the_step_of_the_window_or_a_finer_one(ago: int, step: int) -> None:
+    """E.87 #4: a part that is shorter than a step may have finer steps, and never wider ones.
+
+    Args:
+        ago: Minutes since the change.
+        step: The step of the newer line, in seconds.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet(("east", "west"))
+    change = NOW - timedelta(minutes=ago)
+    device = fleet.device("sw", collector_choices=choices(fleet, change, east=OFF))
+    port = fleet.interface(device, "Gi1", if_type=6, if_high_speed=1000)
+    for position in ("east", "west"):
+        seen(fleet, port, position, 100e6, range(300, 0, -1))
+    history = HistoryQueries(fleet.uow, fleet.telemetry, EAST, fleet.clock)
+    view = history.sets.graphs([port.id], GraphKind.TRAFFIC, _hours(7 * 24), grid=True)
+    west, east = [s for s in view.graphs[0].series if s.metric == "in_bps"]
+    assert view.grid is not None
+    assert view.grid.step_seconds == 3600
+    assert [{r.bucket_seconds for r in s.resolutions} for s in (west, east)] == [{step}, {3600}]
+
+
+def test_e87_volumes_over_a_change_are_read_once_for_each_collector_and_part() -> None:
+    """E.87, the limits: 12 interfaces whose devices changed together make 2 reads, and not 24.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet, ids = Fleet(("east", "west")), []
+    for n in range(12):
+        device = fleet.device(f"sw{n}", collector_choices=choices(fleet, CHANGE, east=OFF))
+        port = fleet.interface(device, "Gi1", if_type=6, if_high_speed=1000)
+        seen(fleet, port, "east", 100e6, BEFORE)
+        seen(fleet, port, "west", 200e6, AFTER)
+        ids.append(port.id)
+    store = Counted(fleet.telemetry)
+    found = HistoryQueries(fleet.uow, store, EAST, fleet.clock).sets.volumes(ids, _hours(1))
+    assert [v.interface_id for v in found.interfaces] == ids
+    assert {tuple(p.position for p in v.positions) for v in found.interfaces} == {("west", "east")}
+    assert store.asked["volumes.volumes"] == 2
 
 
 def test_e87_the_parts_of_a_window_cover_it_once() -> None:

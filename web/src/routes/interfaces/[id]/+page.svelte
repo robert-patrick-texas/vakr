@@ -143,7 +143,7 @@ came from a list.
 			{ name: 'Errors in / out', reading: c?.errors ?? none, note: 'since last sample' },
 			{ name: 'Drops in / out', reading: c?.discards ?? none, note: 'since last sample' },
 			{ name: 'Packets in / out', reading: pair(c?.in_pps, c?.out_pps), note: '' },
-			{ name: 'Age', reading: c?.age ?? none, note: `read from ${d.position}` }
+			{ name: 'Age', reading: c?.age ?? none, note: d.position && `read from ${d.position}` }
 		];
 	}
 

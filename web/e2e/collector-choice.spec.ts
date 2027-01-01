@@ -64,10 +64,26 @@ test('MPOS-008, E.87 #4: a graph over the change has both lines, each with its c
 	await page.goto(`${choice.url}/interfaces/${interfaces[`${MOVED}/Gi0/0/0`]}?range=1h`);
 	const key = page.locator('.u-legend').first();
 	for (const label of ['Inbound (west)', 'Inbound (east)']) await expect(key).toContainText(label);
+	// West had it for ten minutes before, so each of the two has two parts, and no minute is missing.
+	await page.getByText('Numbers of these graphs').click();
+	const traffic = page.locator('tr[data-numbers="traffic"]');
+	await expect(traffic.filter({ hasText: 'Inbound (west)' })).toHaveCount(2);
+	await expect(traffic.filter({ hasText: 'Inbound (east)' })).toHaveCount(2);
+	await expect(page.getByText(/^Quality markers/)).toHaveCount(0);
 	await page.goto(`${choice.url}/interfaces/${interfaces[`${ALONE}/Gi0/0/0`]}?range=1h`);
 	await expect(key).toContainText('Inbound (west)');
 	await expect(key).not.toContainText('(east)');
 	await expect(page.getByText('read from west')).toBeVisible();
+	await expect(page.getByText('from west', { exact: true })).toBeVisible();
+	// Where nobody reads the device by SNMP the page names no collector.
+	await page.route(/\/api\/v1\/interfaces\/[0-9a-f-]+(\?|$)/, async (route) => {
+		const answer = await route.fetch();
+		await route.fulfill({ response: answer, json: { ...(await answer.json()), position: '' } });
+	});
+	await page.reload();
+	await expect(key).toContainText('Inbound (west)');
+	await expect(page.getByRole('heading', { name: 'Current values' })).toBeVisible();
+	await expect(page.getByText(/^(read )?from\b/)).toHaveCount(0);
 });
 
 test('MPOS-T10, E.87 #5, #6: a sum has the circuits of both collectors, and a switch to one of them', async ({

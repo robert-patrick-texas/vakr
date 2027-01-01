@@ -4856,7 +4856,7 @@ export interface components {
          *     Attributes:
          *         interface: Identity and metadata.
          *         current: The list row with current values, or ``None`` when not found in the index.
-         *         position: Position whose values are shown.
+         *         position: Position whose values are shown; empty when nobody reads the device by SNMP.
          *         telemetry: ``ok``, or why current values are unavailable.
          *         generated_at: When the answer was computed.
          *         links_lost: How often the port lost its link in the last 24 hours, seen from any

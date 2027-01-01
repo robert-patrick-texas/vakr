@@ -151,7 +151,8 @@ Example: `<GraphDetails graphs={[{ key: 'traffic', title: 'Traffic', series, uni
 					</tr>
 				</thead>
 				<tbody>
-					{#each rows as s (`${s.key} ${s.label}`)}
+					<!-- A collector that got a device back has two series of one name (E.87 #4). -->
+					{#each rows as s, i (i)}
 						<tr data-numbers={s.key}>
 							{#if several}<td>{s.title}</td>{/if}
 							<th scope="row">{s.label}</th>

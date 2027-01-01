@@ -91,7 +91,7 @@ def test_mpos009_lists_and_rankings_name_the_collector_of_a_row(
 
 
 def test_mpos_t10_graphs_over_the_change_have_both_lines(choice: tuple[Install, Any]) -> None:
-    """MPOS-T10, E.87 #4: the router that West took over has two lines, and the others have one.
+    """MPOS-T10, E.87 #4: the router that West had twice has each part of both, the others one line.
 
     Args:
         choice: The install and client.
@@ -109,9 +109,9 @@ def test_mpos_t10_graphs_over_the_change_have_both_lines(choice: tuple[Install, 
     lines = {g["subject"].split()[0]: [s["position"] for s in g["series"]
                                        if s["metric"] == "in_bps"]
              for g in answer["graphs"]}  # fmt: skip
-    assert lines == {"east-rtr-01": ["east"], MOVED: ["west", "east"], "west-rtr-01": ["east"],
-                     ALONE: ["west"]}  # fmt: skip
-    after, before = [s for s in answer["graphs"][1]["series"] if s["metric"] == "in_bps"]
+    assert lines == {"east-rtr-01": ["east"], MOVED: ["west", "east", "west", "east"],
+                     "west-rtr-01": ["east"], ALONE: ["west"]}  # fmt: skip
+    after, before, *_ = [s for s in answer["graphs"][1]["series"] if s["metric"] == "in_bps"]
     change = install.anchor - timedelta(minutes=MOVED_MIN)
     first = datetime.fromisoformat(after["points"][0]["t"])
     last = datetime.fromisoformat(before["points"][-1]["t"])

@@ -33,6 +33,7 @@ from vakr.domain.paging import MAX_PAGE_LIMIT
 from vakr.query import InterfaceListRequest, InterfaceScope, InterfaceSort
 from vakr.query.catalog_views import InterfaceListRow, InterfaceListView
 from vakr.query.history_limits import SEARCH_TEXT_MAX
+from vakr.query.reads_from import reads_from
 from vakr.query.views import Reading
 
 MAX_SCAN = 2000
@@ -46,7 +47,7 @@ class InterfaceDetail:
     Attributes:
         interface: Identity and metadata.
         current: The list row with current values, or ``None`` when not found in the index.
-        position: Position whose values are shown.
+        position: Position whose values are shown; empty when nobody reads the device by SNMP.
         telemetry: ``ok``, or why current values are unavailable.
         generated_at: When the answer was computed.
         links_lost: How often the port lost its link in the last 24 hours, seen from any
@@ -121,6 +122,31 @@ def _find_row(
         offset = view.next_offset
 
 
+def _position(
+    context: ApiContext, iface: Interface, view: InterfaceListView, asked: CollectorId | None
+) -> str:
+    """Name the collector whose values an interface's page shows (E.83 #4).
+
+    Args:
+        context: The services.
+        iface: The interface.
+        view: The list that held its row; its collector is the usual one.
+        asked: The collector that a person asked for, if any.
+
+    Returns:
+        str: The position; empty when no collector reads the device by SNMP.
+
+    Raises:
+        StorageError: If the metadata store cannot be read.
+    """
+    index = context.overview.catalog.inventory()
+    device = index.devices.get(iface.device_id)
+    if device is None:  # not in the bounded index, so it has no row either
+        return view.position
+    reader = reads_from(device, index.collectors, view.collector_id, asked)
+    return next((c.position for c in index.collectors if c.id == reader), "")
+
+
 def interface_detail(
     context: ApiContext, interface_id: InterfaceId, collector: CollectorId | None
 ) -> InterfaceDetail | None:
@@ -142,6 +168,6 @@ def interface_detail(
     if iface is None:
         return None
     row, view = _find_row(context, iface, collector)
-    position = row.position if row is not None and row.position else view.position
+    position = _position(context, iface, view, collector)
     return InterfaceDetail(interface_out(iface), row, position, view.telemetry,
                            view.generated_at, context.history.links_lost(interface_id))  # fmt: skip

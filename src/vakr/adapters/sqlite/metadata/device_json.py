@@ -44,7 +44,8 @@ def encode_choices(choices: tuple[CollectorChoice, ...]) -> str | None:
     Raises:
         None
     """
-    found = [{"collector": str(c.collector), "mode": c.mode.value, "since": encode_time(c.since)}
+    found = [{"collector": str(c.collector), "mode": c.mode.value, "since": encode_time(c.since),
+              "before": [[mode.value, encode_time(since)] for mode, since in c.before]}
              for c in choices]  # fmt: skip
     return canonical_json(found).decode() if found else None
 
@@ -63,8 +64,13 @@ def decode_choices(text: str | None) -> tuple[CollectorChoice, ...]:
     """
     if text is None:
         return ()
-    return tuple(CollectorChoice(CollectorId(UUID(c["collector"])), CollectorMode(c["mode"]),
-                                 decode_time(c["since"])) for c in json.loads(text))  # fmt: skip
+    return tuple(
+        CollectorChoice(
+            CollectorId(UUID(c["collector"])), CollectorMode(c["mode"]), decode_time(c["since"]),
+            tuple((CollectorMode(mode), decode_time(at)) for mode, at in c.get("before", ())),
+        )
+        for c in json.loads(text)
+    )  # fmt: skip
 
 
 def _uuid_text(text: str | None) -> UUID | None:

@@ -123,11 +123,7 @@ def _first(
 
 
 def _mode_then(device: Device, collector: CollectorId, at: datetime) -> CollectorMode:
-    """Return what a collector was at a time, as far as its newest choice tells.
-
-    vakr keeps the newest choice alone. Before one of Ping only or Off the collector is taken
-    to have read the device, and before one of On it did not. Where that is wrong it has no
-    samples, and a graph then shows who has (``graph_build``).
+    """Return what a collector was at a time.
 
     Args:
         device: The device.
@@ -141,9 +137,7 @@ def _mode_then(device: Device, collector: CollectorId, at: datetime) -> Collecto
         None
     """
     choice = device.choice_at(collector)
-    if choice is None or choice.since <= at:
-        return device.mode_at(collector)
-    return CollectorMode.OFF if choice.mode is CollectorMode.ON else CollectorMode.ON
+    return CollectorMode.ON if choice is None else choice.mode_then(at)
 
 
 def stretches(
@@ -159,13 +153,15 @@ def stretches(
 
     Returns:
         list[tuple[CollectorId, TimeWindow]]: The parts, earliest first; one alone without a
-        change inside the window. A time in which nobody read the device is in none of them.
+        change inside the window. A collector has two parts where another one read the device
+        between them. A time in which nobody read it is in none of them.
 
     Raises:
         None
     """
-    inside = {c.since for c in device.collector_choices if window.start < c.since < window.end}
-    edges = [window.start, *sorted(inside), window.end]
+    changes = {at for c in device.collector_choices for _, at in c.modes}
+    edges = [window.start, *sorted(at for at in changes if window.start < at < window.end),
+             window.end]  # fmt: skip
     found: list[tuple[CollectorId, TimeWindow]] = []
     for start, end in itertools.pairwise(edges):
         reader = _first(partial(_mode_then, device, at=start), collectors, own, _BY_SNMP)

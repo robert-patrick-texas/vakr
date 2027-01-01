@@ -18,13 +18,12 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import datetime
 
-from vakr.domain.catalog import Collector
 from vakr.domain.errors import StorageError
 from vakr.domain.ids import CollectorId
 from vakr.domain.series import TimeWindow
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.graph_parts import read_parts, why_none
-from vakr.query.history_context import Subject, interval_of, pick_collector
+from vakr.query.history_context import Subject, interval_of, pick_collector, telemetry_trouble
 from vakr.query.history_views import WindowView
 from vakr.query.latency_views import TimelineView
 from vakr.query.settings import QuerySettings
@@ -61,28 +60,15 @@ def port_timeline(
         return base
     try:
         backend = opened()
-
-        def read(collector: Collector, part: TimeWindow) -> TimelineView:
-            """Read what one collector saw in a part of the window.
-
-            Args:
-                collector: The collector.
-                part: The part.
-
-            Returns:
-                TimelineView: The view of that part.
-
-            Raises:
-                StorageError: If the store cannot be read.
-            """
-            interval = interval_of(backend, subject.device, collector, settings, now)
-            return read_timeline(backend, base, subject, collector, part, interval)
-
-        parts = read_parts(subject, asked, usual.name, TimeWindow(shown.start, shown.end), read,
-                           lambda t: any(s.samples for s in t.segments))  # fmt: skip
+        parts = read_parts(
+            subject, asked, usual.name, TimeWindow(shown.start, shown.end),
+            lambda c, part: read_timeline(backend, base, subject, c, part, interval_of(
+                backend, subject.device, c, settings, now)),
+            lambda t: any(s.samples for s in t.segments),
+        )  # fmt: skip
     except StorageError as exc:
         return replace(base, collector_id=usual.id, position=usual.position,
-                       reason=f"telemetry unavailable: {exc}")  # fmt: skip
+                       reason=telemetry_trouble(exc))  # fmt: skip
     return joined_timeline(parts) if parts else replace(base, reason=why_none(subject, asked))
 
 

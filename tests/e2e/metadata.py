@@ -39,7 +39,7 @@ from tests.e2e.fleet import (
 )
 from vakr.adapters.sqlite.metadata import METADATA_FILE, SqliteMetadataStore, sqlite_uow_factory
 from vakr.domain.catalog import Collector
-from vakr.domain.collector_choice import CollectorChoice, CollectorMode
+from vakr.domain.collector_choice import CollectorChoice, CollectorMode, chosen
 from vakr.domain.enums import AdminState, DeviceForm, InterfaceLifecycle
 from vakr.domain.hardware import DeclaredHardware
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
@@ -250,6 +250,28 @@ def _source(spec: DeviceSpec) -> dict[str, Any]:
     return {"from_source": FromSource(hardware=DeclaredHardware(type=spec.kind))}
 
 
+def _choices(seeded: Seeded, spec: DeviceSpec, now: datetime) -> tuple[CollectorChoice, ...]:
+    """Return what a person chose for East, one change after the other (MPOS-009, E.87).
+
+    Args:
+        seeded: The records, with the collectors.
+        spec: The device.
+        now: The seed's "now" (UTC).
+
+    Returns:
+        tuple[CollectorChoice, ...]: Empty for a device of both collectors.
+
+    Raises:
+        None
+    """
+    east, held = seeded.collectors["east"].id, ()
+    for first, last in spec.east_off:
+        held = chosen(held, east, CollectorMode.OFF, now - timedelta(minutes=first))
+        if last:
+            held = chosen(held, east, CollectorMode.ON, now - timedelta(minutes=last))
+    return held
+
+
 def _devices(uow: Any, seeded: Seeded, labels: dict[str, dict[str, Any]],
              planned: tuple[DeviceSpec, ...], now: datetime) -> None:  # fmt: skip
     """Store every planned device and its interfaces.
@@ -276,9 +298,7 @@ def _devices(uow: Any, seeded: Seeded, labels: dict[str, dict[str, Any]],
             groups=frozenset(labels["groups"][g].id for g in spec.groups),
             comment=f"e2e fixture: {spec.behavior}",
             managed_by=FILE_OWNER if spec.name in FILE_MANAGED else API_MANAGED,
-            collector_choices=(CollectorChoice(
-                seeded.collectors["east"].id, CollectorMode.OFF,
-                now - timedelta(minutes=spec.east_off)),) if spec.east_off else (),
+            collector_choices=_choices(seeded, spec, now),
             **_source(spec),
         ))  # fmt: skip
         seeded.devices[spec.name] = device

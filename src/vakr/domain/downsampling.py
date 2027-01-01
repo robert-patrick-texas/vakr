@@ -56,11 +56,29 @@ LADDER_S = (60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 14400, 21600, 28800
 _US = 1_000_000
 
 
-def ladder_width(duration_s: float, max_points: int) -> int:
-    """Return the narrowest ladder width keeping a window within ``max_points``.
+def cap_for(duration_s: float, step: int) -> int:
+    """Return the fewest points that hold a window in steps of one width.
 
     Two points are reserved for the partial buckets at the window's ends
     and at a native/rollup boundary.
+
+    ``ladder_width`` of this cap is the step, or a finer one where the window is too short for it.
+
+    Args:
+        duration_s: Window length in seconds.
+        step: Seconds of a step.
+
+    Returns:
+        int: The points.
+
+    Raises:
+        None
+    """
+    return int(-(-duration_s // step)) + 2
+
+
+def ladder_width(duration_s: float, max_points: int) -> int:
+    """Return the narrowest ladder width keeping a window within ``max_points`` (``cap_for``).
 
     Args:
         duration_s: Window length in seconds.
@@ -72,7 +90,7 @@ def ladder_width(duration_s: float, max_points: int) -> int:
     Raises:
         None
     """
-    return next((w for w in LADDER_S if -(-duration_s // w) + 2 <= max_points), LADDER_S[-1])
+    return next((w for w in LADDER_S if cap_for(duration_s, w) <= max_points), LADDER_S[-1])
 
 
 def downsample_spans(

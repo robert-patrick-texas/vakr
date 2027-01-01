@@ -221,7 +221,7 @@ def _poll(
     rtts = tuple(None if r is None else r + spec.delay_us for r in probes)
     planned = name == "dist1" and offset in MAINTENANCE_MINUTES
     marks = Quality.MAINTENANCE if planned else Quality.NONE
-    off = offset < spec.east_off
+    off = any(last <= offset < first for first, last in spec.east_off)
     for position in seeded.healthy:
         if off and position == "east":
             continue

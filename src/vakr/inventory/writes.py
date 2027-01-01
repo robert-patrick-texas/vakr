@@ -21,6 +21,7 @@ Example:
     1
 """
 
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import datetime
 from uuid import UUID
@@ -28,14 +29,18 @@ from uuid import UUID
 from vakr.domain.errors import NotFoundError
 from vakr.domain.ids import InterfaceId, SiteId
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
-from vakr.domain.inventory import Site
+from vakr.domain.inventory import Device, Site
+from vakr.domain.source import POLLED
 from vakr.inventory.catalog import ensure_tags
+from vakr.inventory.collectors import off_everywhere
 from vakr.inventory.decided import keep_circuit
+from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.model import (
     FILE_OWNER,
     AnnotationEntry,
 )
 from vakr.inventory.plan_interfaces import wanted_annotation
+from vakr.inventory.reads import expected_collectors
 from vakr.inventory.tier_events import note_tier_move
 from vakr.ports.metadata import MetadataUnitOfWork
 
@@ -91,6 +96,9 @@ def annotate(uow: MetadataUnitOfWork, key: InterfaceId, entry: AnnotationEntry |
     return uow.interfaces.update(changed, writer=FILE_OWNER)
 
 
+NOBODY_POLLS = "Off at every collector, so nobody would poll it; turn a collector on for it first"
+
+
 def retired_meanwhile(uow: MetadataUnitOfWork, site_id: SiteId | None) -> str | None:
     """Say why a device may not stay at a site that was retired after the checks read it.
 
@@ -134,3 +142,37 @@ def retired_region(uow: MetadataUnitOfWork, site: Site | None) -> str | None:
     if region is None or not region.retired:
         return None
     return f"region {region.name!r} is retired: restore it first, or choose another region"
+
+
+type Written = tuple[Device | None, Device]
+"""A device before a write, ``None`` for a new one, and after it."""
+
+
+def require_polled(uow: MetadataUnitOfWork, written: Sequence[Written]) -> None:
+    """Refuse a write that leaves a device to be polled by nobody (MPOS-009, MPOS-012).
+
+    Every way that a person changes a device comes here before it commits: its page, ticked rows,
+    the API, an import, and ``inventory.toml``. A collector may have been retired after the checks
+    read them, or while the device was retired itself. A device that was so before is not refused:
+    another field of it may change.
+
+    Args:
+        uow: The unit of work, after its writes.
+        written: The devices that it wrote.
+
+    Returns:
+        None
+
+    Raises:
+        InventoryError: At ``admin_state`` where the write took the device up again, else at
+            ``collectors_off``; nothing is committed.
+    """
+    new = [(was, now) for was, now in written if now.admin_state in POLLED and now.collector_choices
+           and (was is None or was.admin_state not in POLLED
+                or was.collector_choices != now.collector_choices)]  # fmt: skip
+    living = expected_collectors(uow) if new else ()
+    problems = [Issue("collectors_off" if was is None or was.admin_state in POLLED
+                      else "admin_state", f"{now.name}: {NOBODY_POLLS}")
+                for was, now in new if living and off_everywhere(now, living)]  # fmt: skip
+    if problems:
+        raise InventoryError("device", problems)

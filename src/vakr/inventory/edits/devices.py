@@ -46,7 +46,6 @@ from vakr.inventory.edits.device_writes import (
     record_of,
     require_not_retired,
     require_open_site,
-    require_polled,
     store_change,
     store_retire,
 )
@@ -61,6 +60,7 @@ from vakr.inventory.reads import expected_collectors
 from vakr.inventory.snapshot import stored_device
 from vakr.inventory.upstream import Upstream, require_own_add
 from vakr.inventory.validate import Checks
+from vakr.inventory.writes import require_polled
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 
@@ -165,6 +165,7 @@ class DeviceEditor:
                           now, now, address_family=entry.address_family)  # fmt: skip
             device = uow.devices.add(record_of(uow, base, entry, now, places))
             require_open_site(uow, device)
+            require_polled(uow, [(None, device)])
             changes = ("created", *_created(entry))
             audit(uow, now, actor, "device.create", ("device", device.id),
                   f"{device.name}: {'; '.join(changes)}", request_id)  # fmt: skip
@@ -218,8 +219,7 @@ class DeviceEditor:
                                site_decided=device.managed_by.is_source)  # fmt: skip
             record = store_change(uow, stored, entry, details, author, places=places,
                                   version=version, warnings=tuple(warnings))  # fmt: skip
-            if record.stored.device.collector_choices != stored.device.collector_choices:
-                require_polled(uow, [record.stored.device])
+            require_polled(uow, [(device, record.stored.device)])
             uow.commit()
         return record
 

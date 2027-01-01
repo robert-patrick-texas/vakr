@@ -41,6 +41,7 @@ from vakr.domain.paging import PageRequest
 from vakr.domain.plurals import counted
 from vakr.domain.reviews import ReviewState
 from vakr.ingest.incidents import LossIncident
+from vakr.inventory.reads import all_collectors
 from vakr.ports.metadata import MetadataUnitOfWorkFactory, OperationFilter
 from vakr.ports.metadata.reviews import ReviewFilter
 from vakr.query.event_read import EventRead
@@ -127,6 +128,8 @@ def _rediscoveries(metadata: MetadataUnitOfWorkFactory, inv: Inventory, now: dat
     with metadata() as uow:
         only = OperationFilter(kind=OperationKind.REDISCOVERY)
         found = uow.operations.list_page(PageRequest(limit=EVENTS_SHOWN), only).items
+        if any(op.collector_id not in where for op in found if op.collector_id):
+            where = {c.id: c.position for c in all_collectors(uow)}  # one was retired since
     since = now - REDISCOVERY_WINDOW
     rows = [
         EventRow(

@@ -19,7 +19,7 @@ Example:
     >>> plan, _ = apply_inventory(factory, inv, Checks(), "cli:netops", clock)  # doctest: +SKIP
 """
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from uuid import UUID
 
@@ -45,7 +45,7 @@ from vakr.inventory.plan_model import Action, Change, InventoryPlan
 from vakr.inventory.snapshot import load_snapshot
 from vakr.inventory.validate import Checks, Findings, validate
 from vakr.inventory.write_places import make_room, require_open_places, store_spot
-from vakr.inventory.writes import FROM_FILE, annotate, found
+from vakr.inventory.writes import FROM_FILE, Written, annotate, found, require_polled
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWork, MetadataUnitOfWorkFactory
 
@@ -61,12 +61,14 @@ class _Run:
         actor: Who applies, for audit.
         now: Apply time (UTC).
         placed: Where the file's regions, sites and devices are.
+        written: Each device that the apply wrote, before and after.
     """
 
     uow: MetadataUnitOfWork
     actor: str
     now: datetime
     placed: Placed
+    written: list[Written] = field(default_factory=list)
 
 
 def _audit(run: _Run, action: str, kind: str, object_id: UUID | None, summary: str) -> None:
@@ -137,10 +139,13 @@ def _device(run: _Run, change: Change, entry: DeviceEntry) -> UUID:
         device_id = DeviceId(entry.uuid or new_id(DeviceId))
         base = Device(device_id, entry.name, entry.address, FILE_OWNER, run.now, run.now,
                       address_family=entry.address_family)  # fmt: skip
-        return run.uow.devices.add(_device_record(run, entry, base)).id
-    key = DeviceId(change.record_id)
-    stored = found(run.uow.devices.get(key), "device", key)
-    return run.uow.devices.update(_device_record(run, entry, stored), writer=FILE_OWNER).id
+        stored, new = None, run.uow.devices.add(_device_record(run, entry, base))
+    else:
+        key = DeviceId(change.record_id)
+        stored = found(run.uow.devices.get(key), "device", key)
+        new = run.uow.devices.update(_device_record(run, entry, stored), writer=FILE_OWNER)
+    run.written.append((stored, new))
+    return new.id
 
 
 def _disable(run: _Run, change: Change) -> UUID:
@@ -253,5 +258,6 @@ def apply_inventory(
             run = _Run(uow, actor, clock.now_utc(), placed)
             _execute(run, plan)
             require_open_places(uow, plan, placed)  # retired or moved since the snapshot
+            require_polled(uow, run.written)
             uow.commit()
     return plan, findings

@@ -98,8 +98,7 @@ def reads_from(
     """
     if asked is not None:
         return asked
-    living = [c for c in collectors if c.enabled]
-    return _first(device.mode_at, living, own, _BY_PING if ping else _BY_SNMP)
+    return _first(device.mode_at, collectors, own, _BY_PING if ping else _BY_SNMP)
 
 
 def is_off(device: Device, collector: CollectorId, window: TimeWindow) -> bool:
@@ -202,24 +201,41 @@ def counted_part(collector: Collector, window: TimeWindow) -> TimeWindow:
 
 
 def _beginnings(collectors: Sequence[Collector]) -> dict[CollectorId, datetime]:
-    """Say since when each collector was there, where one was retired and another took its place.
+    """Say since when a collector was there, where that decides whose figures count.
 
-    A node that is built again has the position of the old one and is On for every device, also at
-    a time at which it did not exist. Its ID (UUIDv7) has the time at which it was made.
+    A collector is On for every device, also at a time at which it did not exist. So one that came
+    after a retired one would hide the line of that one, at whatever position it is. And a retired
+    one came after the one of its position that an admin has restored since. The ID (UUIDv7) has
+    the time at which it was made.
 
     Args:
         collectors: The collectors that counted at some time of a window.
 
     Returns:
-        dict[CollectorId, datetime]: Those that came after a retired one of the same position.
+        dict[CollectorId, datetime]: Those two kinds; empty without a retired collector.
 
     Raises:
         None
     """
-    gone = [c for c in collectors if not c.enabled]
+
+    def after(c: Collector, older: Collector) -> bool:
+        """Tell whether a collector took the place of an older one.
+
+        Args:
+            c: The collector.
+            older: Another one.
+
+        Returns:
+            bool: True where one of them is retired.
+
+        Raises:
+            None
+        """
+        swapped = not c.enabled and c.position == older.position
+        return older.id.int < c.id.int and (not older.enabled or swapped)
+
     return {c.id: datetime.fromtimestamp((c.id.int >> 80) / 1000, UTC) for c in collectors
-            if c.id.version == 7
-            and any(c.position == g.position and g.id.int < c.id.int for g in gone)}  # fmt: skip
+            if c.id.version == 7 and any(after(c, other) for other in collectors)}  # fmt: skip
 
 
 def stretches(
@@ -231,7 +247,7 @@ def stretches(
         device: The device.
         collectors: Every collector that counted at some time of the window, in position order
             (``Subject.counted_in``). The part of a retired one ends when it was retired.
-        own: This node's own collector, if known.
+        own: This node's own collector, if known; one in use.
         window: The window.
 
     Returns:
@@ -249,10 +265,10 @@ def stretches(
     edges = _edges(device.collector_choices, window, (*ends, *began.values()))
     for start, end in itertools.pairwise(edges):
         there = [c for c in collectors if c.counted_at(start) and began.get(c.id, start) <= start]
-        if began:  # the own collector, the one before it at its position, then the others
-            there.sort(key=lambda c: (c.id != own, c.position not in place,
-                                      natural_key(c.position), -c.id.int))  # fmt: skip
-        mine = own if any(c.id == own for c in there) else None
+        mine = None if began else own
+        if began:  # at the own position first, and there the newest one that was there then
+            there.sort(key=lambda c: (c.position not in place, natural_key(c.position),
+                                      -c.id.int))  # fmt: skip
         reader = _first(partial(_mode_then, device, at=start), there, mine, _BY_SNMP)
         if reader is None:
             continue

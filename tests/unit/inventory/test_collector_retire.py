@@ -7,7 +7,7 @@ Example:
     $ uv run pytest tests/unit/inventory/test_collector_retire.py
 """
 
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
@@ -24,18 +24,26 @@ from vakr.domain.collector_retirement import name_before, restored, retired
 from vakr.domain.enums import AdminState
 from vakr.domain.errors import ConflictError, NotFoundError, StorageError, ValidationError
 from vakr.domain.ids import CollectorId, new_id
+from vakr.domain.inventory import Device
 from vakr.domain.paging import PageRequest
+from vakr.inventory.apply import apply_inventory
 from vakr.inventory.collector_list import CollectorStanding
 from vakr.inventory.edits.collector_rules import CollectorRefusedError
 from vakr.inventory.edits.collectors import CollectorEditor
 from vakr.inventory.edits.device_bulk import DeviceBulkEditor
+from vakr.inventory.edits.devices import DeviceEditor
 from vakr.inventory.errors import InventoryError
+from vakr.inventory.files import parse_inventory
+from vakr.inventory.import_apply import apply_import
+from vakr.inventory.import_file import parse_import
 from vakr.inventory.model import FILE_OWNER
-from vakr.inventory.reads import all_collectors, expected_collectors
+from vakr.inventory.reads import all_collectors, all_devices, expected_collectors
 from vakr.inventory.validate import Checks
+from vakr.inventory.writes import NOBODY_POLLS
 from vakr.query.health_perf import last_reports
 
 ON, PING, OFF = CollectorMode.ON, CollectorMode.PING, CollectorMode.OFF
+CHECKS = Checks(None, "no credentials here")
 
 
 def network(**modes: CollectorMode) -> Fleet:
@@ -269,56 +277,58 @@ def test_mpos012_no_device_is_left_without_a_collector() -> None:
         edit.retire(alone.collectors["west"].id, version=1, actor="olga")
 
 
-def test_mpos012_a_choice_made_while_a_collector_is_retired_leaves_no_device_alone() -> None:
-    """MPOS-012: the choice read both collectors, and West was retired before it was written.
+class Early:
+    """The repository of collectors, whose first list is from before a change."""
+
+    def __init__(self, table: Any, answers: list[Any]) -> None:
+        """Keep the repository.
+
+        Args:
+            table: The repository.
+            answers: The lists of before; each one is given once.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        self._table, self._answers = table, answers
+
+    def list_page(self, *args: Any) -> Any:
+        """Return a list of collectors.
+
+        Args:
+            *args: As the repository's.
+
+        Returns:
+            Any: The old list once, then the repository's.
+
+        Raises:
+            None
+        """
+        page = self._table.list_page(*args)
+        return replace(page, items=self._answers.pop()) if self._answers else page
+
+
+def retired_meanwhile(fleet: Fleet) -> Any:
+    """Retire West, and open units of work that read the collectors of before once.
+
+    Before, East started Off too; an admin had to change that first.
 
     Args:
-        None
+        fleet: The fleet.
 
     Returns:
-        None
+        Any: Opens a unit of work.
 
     Raises:
         None
     """
-    fleet = network()
     with fleet.uow() as uow:
-        (device,) = uow.devices.list_page(PageRequest()).items
-        both = expected_collectors(uow)
+        answers = [[replace(c, starts=OFF if c.name == "east" else ON)
+                    for c in expected_collectors(uow)]]  # fmt: skip
     editor(fleet).retire(fleet.collectors["west"].id, version=1, actor="olga")
-    answers = [both]
-
-    class Early:
-        """The repository of collectors, whose first list is from before the change."""
-
-        def __init__(self, table: Any) -> None:
-            """Keep the repository.
-
-            Args:
-                table: The repository.
-
-            Returns:
-                None
-
-            Raises:
-                None
-            """
-            self._table = table
-
-        def list_page(self, *args: Any) -> Any:
-            """Return a list of collectors.
-
-            Args:
-                *args: As the repository's.
-
-            Returns:
-                Any: The old list once, then the repository's.
-
-            Raises:
-                None
-            """
-            page = self._table.list_page(*args)
-            return replace(page, items=answers.pop()) if answers else page
 
     def opened() -> Any:
         """Open a unit of work that reads the collectors too early.
@@ -333,15 +343,219 @@ def test_mpos012_a_choice_made_while_a_collector_is_retired_leaves_no_device_alo
             None
         """
         uow: Any = fleet.uow()
-        uow.collectors = Early(uow.collectors)
+        uow.collectors = Early(uow.collectors, answers)
         return uow
 
-    bulk = DeviceBulkEditor(opened, fleet.clock, lambda: Checks(None, "no credentials here"))
-    with pytest.raises(InventoryError) as refused:
-        bulk.set_collector([device.id], "east", OFF, actor="olivia")
-    assert "Off at every collector" in str(refused.value.issues)
+    return opened
+
+
+def by_rows(opened: Any, fleet: Fleet) -> None:
+    """Turn East off for the device ``r1`` as the panel of ticked rows does.
+
+    Args:
+        opened: Opens units of work.
+        fleet: The fleet.
+
+    Returns:
+        None
+
+    Raises:
+        InventoryError: If vakr refuses it.
+    """
     with fleet.uow() as uow:
-        assert uow.devices.get(device.id) == device
+        device = uow.devices.get_by_name("r1")
+    assert device is not None
+    DeviceBulkEditor(opened, fleet.clock, lambda: CHECKS).set_collector(
+        [device.id], "east", OFF, actor="olivia")  # fmt: skip
+
+
+def by_csv(opened: Any, fleet: Fleet) -> None:
+    """Turn East off for the device ``r1`` with an import.
+
+    Args:
+        opened: Opens units of work.
+        fleet: The fleet.
+
+    Returns:
+        None
+
+    Raises:
+        InventoryError: If vakr refuses it.
+    """
+    rows = parse_import(b"name,collectors_off\nr1,east\n", "d.csv", None, "devices")
+    apply_import(opened, rows, CHECKS, "root", fleet.clock)
+
+
+def by_file(opened: Any, fleet: Fleet) -> None:
+    """Add a device that is Off at East with ``inventory.toml``.
+
+    Args:
+        opened: Opens units of work.
+        fleet: The fleet.
+
+    Returns:
+        None
+
+    Raises:
+        InventoryError: If vakr refuses it.
+    """
+    text = (b'config_version = 1\n[[devices]]\nname = "f1"\naddress = "192.0.2.51"\n'
+            b'collectors_off = ["east"]\n')  # fmt: skip
+    apply_inventory(opened, parse_inventory(text, "inventory.toml"), CHECKS, "root", fleet.clock)
+
+
+def by_a_new_one(opened: Any, fleet: Fleet) -> None:
+    """Add a device as the page and the API do; it gets the start modes.
+
+    Args:
+        opened: Opens units of work.
+        fleet: The fleet.
+
+    Returns:
+        None
+
+    Raises:
+        InventoryError: If vakr refuses it.
+    """
+    values = {"name": "n1", "address": "192.0.2.50"}
+    DeviceEditor(opened, fleet.clock, lambda: CHECKS).create(values, actor="olivia")
+
+
+@pytest.mark.parametrize("change", [by_rows, by_csv, by_file, by_a_new_one])
+def test_mpos012_a_choice_made_while_a_collector_is_retired_leaves_no_device_alone(
+    change: Callable[[Any, Fleet], None],
+) -> None:
+    """MPOS-012, E.89 #3: each way read both collectors, and West was retired before it wrote.
+
+    Args:
+        change: The way.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = network()
+    with fleet.uow() as uow:
+        before = all_devices(uow)
+    with pytest.raises(InventoryError) as refused:
+        change(retired_meanwhile(fleet), fleet)
+    assert "turn a collector on for it first" in str(refused.value.issues)
+    with fleet.uow() as uow:
+        assert all_devices(uow) == before
+
+
+def on_its_page(fleet: Fleet, device: Device, state: AdminState) -> None:
+    """Set the state of a device on its page.
+
+    Args:
+        fleet: The fleet.
+        device: The device.
+        state: The state.
+
+    Returns:
+        None
+
+    Raises:
+        InventoryError: If vakr refuses it.
+    """
+    DeviceEditor(fleet.uow, fleet.clock, lambda: CHECKS).update(
+        device.id, {"admin_state": state.value}, version=None, actor="olga")  # fmt: skip
+
+
+def in_ticked_rows(fleet: Fleet, device: Device, state: AdminState) -> None:
+    """Set the state of a device in the panel of ticked rows.
+
+    Args:
+        fleet: The fleet.
+        device: The device.
+        state: The state.
+
+    Returns:
+        None
+
+    Raises:
+        InventoryError: If vakr refuses it.
+    """
+    DeviceBulkEditor(fleet.uow, fleet.clock, lambda: CHECKS).set_state(
+        [device.id], state, actor="olga")  # fmt: skip
+
+
+def in_a_csv(fleet: Fleet, device: Device, state: AdminState) -> None:
+    """Set the state of a device with an import.
+
+    Args:
+        fleet: The fleet.
+        device: The device.
+        state: The state.
+
+    Returns:
+        None
+
+    Raises:
+        InventoryError: If vakr refuses it.
+    """
+    text = f"name,admin_state\n{device.name},{state.value}\n".encode()
+    apply_import(fleet.uow, parse_import(text, "d.csv", None, "devices"), CHECKS, "root",
+                 fleet.clock)  # fmt: skip
+
+
+@pytest.mark.parametrize("take_up", [on_its_page, in_ticked_rows, in_a_csv])
+def test_mpos012_a_device_taken_up_again_needs_a_collector_first(
+    take_up: Callable[[Fleet, Device, AdminState], None],
+) -> None:
+    """MPOS-012, E.89 #3: West alone polled it, and was retired while the device was retired too.
+
+    Args:
+        take_up: The way in which a person sets the state.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = network()
+    east, off = fleet.collectors["east"].id, chosen((), fleet.collectors["east"].id, OFF, NOW)
+    device = fleet.device("old", poll_address="192.0.2.7", collector_choices=off,
+                          own_admin_state=AdminState.RETIRED)  # fmt: skip
+    editor(fleet).retire(fleet.collectors["west"].id, version=1, actor="olga")
+    with pytest.raises(InventoryError) as refused:
+        take_up(fleet, device, AdminState.ENABLED)
+    (issue,) = refused.value.issues
+    assert issue.path.endswith("admin_state")
+    assert issue.reason == f"old: {NOBODY_POLLS}"
+    take_up(fleet, device, AdminState.DISABLED)  # nobody is to poll it, so nothing is missing
+    DeviceBulkEditor(fleet.uow, fleet.clock, lambda: CHECKS).set_collector(
+        [device.id], "east", ON, actor="olga")  # fmt: skip
+    take_up(fleet, device, AdminState.ENABLED)
+    with fleet.uow() as uow:
+        found = uow.devices.get(device.id)
+    assert found is not None
+    assert (found.admin_state, found.mode_at(east)) == (AdminState.ENABLED, ON)
+
+
+def test_mpos012_what_hirdir_takes_up_again_is_named_by_its_state() -> None:
+    """MPOS-012, META-020: a pull can't be refused, so the list says it; its note can be changed.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = network()
+    off = chosen((), fleet.collectors["east"].id, OFF, NOW)
+    editor(fleet).retire(fleet.collectors["west"].id, version=1, actor="olga")
+    device = fleet.device("h1", poll_address="192.0.2.8", collector_choices=off)
+    rows = {r.name: r for r in fleet.queries().device_list().rows}
+    assert rows["h1"].status.label == "Unknown — Off at every collector"
+    DeviceEditor(fleet.uow, fleet.clock, lambda: CHECKS).update(
+        device.id, {"comment": "asked the site"}, version=None, actor="olga")  # fmt: skip
 
 
 def test_mpos012_the_list_says_what_each_one_does_and_how_many_it_polls() -> None:

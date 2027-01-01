@@ -25,10 +25,13 @@ from vakr.adapters.sqlite.telemetry import (
 )
 from vakr.app.collector.checkpoint import save_checkpoint
 from vakr.app.collector.identity import identity_path
+from vakr.app.collector.problems import TROUBLE_FILE, TroubleReport, write_trouble
 from vakr.domain.ids import BatchId, CollectorId, new_id
 from vakr.domain.paging import PageRequest
+from vakr.domain.timestamps import to_epoch_us
 from vakr.health.collector_check import check_collector
 from vakr.health.model import Status
+from vakr.ingest.fileops import FileOps
 
 __all__ = ["root"]
 
@@ -199,6 +202,15 @@ def test_mpos012_check_health_warns_of_a_retired_collector_that_runs(
     assert (said.status, "still reports; stop vakr-collector on its node" in said.summary) == (
         Status.WARNING, True)  # fmt: skip
     assert "still runs: stop it" in run(capsys, "collector", "list")[1]
+    trouble = TroubleReport(str(found["east"]), to_epoch_us(datetime.now(UTC)), "overloaded",
+                            ("the spool is 95% full",))  # fmt: skip
+    spool = root / "var/lib/vakr/spool" / str(found["east"])
+    spool.mkdir(parents=True)
+    write_trouble(spool, trouble, FileOps())
+    both = check_collector()  # this node's own trouble comes first, and hides nothing
+    assert both.status is Status.WARNING
+    assert both.summary.startswith("overloaded: the spool is 95% full; west (retired ")
+    (spool / TROUBLE_FILE).unlink()
     be(root, found["west"])
     said = check_collector()
     assert (said.status, "so it polls nothing; stop vakr-collector here" in said.summary) == (

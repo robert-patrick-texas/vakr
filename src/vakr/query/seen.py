@@ -73,6 +73,25 @@ def in_position_order(seen: list[Seen]) -> list[Seen]:
     return sorted(seen, key=lambda s: natural_key(s.collector.position if s.collector else ""))
 
 
+def nobody(device: Device, collectors: Sequence[Collector]) -> str:
+    """Say why no collector has a part in the state of a device.
+
+    Args:
+        device: The device.
+        collectors: The collectors in use.
+
+    Returns:
+        str: Operator words.
+
+    Raises:
+        None
+    """
+    if not collectors:
+        return "no collector registered"
+    off = all(device.mode_at(c.id) is CollectorMode.OFF for c in collectors)
+    return "Off at every collector" if off else "its collector has not reported yet"
+
+
 def shown(seen: list[Seen]) -> Seen:
     """Pick the position whose details a row shows: the newest evidence.
 

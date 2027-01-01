@@ -206,7 +206,7 @@ def test_mpos009_off_everywhere_says_so_and_knows_nothing() -> None:
     d = fleet.device("d", collector_choices=choices(fleet, east=OFF, west=OFF))
     fleet.poll(d)
     row = row_of(fleet, "d")
-    assert row.status.row == 3
+    assert (row.status.row, row.status.label) == (3, "Unknown — Off at every collector")
     assert row.collector.reason == "Off at every collector"
     assert [p.status.label for p in row.positions] == ["Off", "Off"]
 

@@ -319,7 +319,7 @@ This also removes the peer's own sessions and kiosk tokens: sign in again, and c
 
 ### Retiring a collector
 
-Retire a collector that is gone for good: a position that ends, or a node that you built again under a new ID. Nothing is deleted. Its history stays under its position, and its graphs keep their line until the moment you retire it. From then on no state, list, check, choice or report has it, and its name is free (MPOS-012, [E.89](../../tool-blueprint.md#e89-retiring-a-collector-and-bringing-it-back)).
+Retire a collector that is gone for good: a position that ends, or a node that you built again under a new ID. Nothing is deleted. Its history stays under its position, and its graphs keep their line until the moment you retire it. From then on no state, list, ranking, check, choice or report has it, also not one of a time in the past, and its name is free (MPOS-012, [E.89](../../tool-blueprint.md#e89-retiring-a-collector-and-bringing-it-back)).
 
 On the primary, as an admin:
 
@@ -342,6 +342,8 @@ vakr refuses, and says what to do first, when:
 - it is the collector of this node;
 - it reported in the last 10 minutes;
 - a device would be left that no collector polls. The message has the number, up to ten names, and the command that turns another collector on for them. For a device of `inventory.toml`, change `collectors_off` in the file.
+
+**Look at the devices that only it polled.** vakr refuses to leave one in use without a collector. A retired device is not counted. When you take it up again, turn another collector on for it first: vakr refuses it otherwise, and says so. hirdir can bring such a device back by itself. The list of devices then shows it under **Attention** as "Unknown — Off at every collector".
 
 **To bring it back,** run `sudo vakr collector restore west`, or press **Restore**. It has its old name, and the choices that were made for it count again. When another collector has that name now, retire that one first. Its token was revoked, so make a new one for its node: `sudo vakr collector add west` ([building a node again](#building-a-node-again)).
 

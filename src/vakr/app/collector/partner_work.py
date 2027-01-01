@@ -86,7 +86,7 @@ def partner_collector(
         source = sources.get(str(c.id))
         return (source.newest_ts or "" if source else "", c.id.int)
 
-    others = [c for c in collectors if c.enabled and c.id != own]
+    others = [c for c in collectors if c.id != own]
     return max(others, key=newest).id if others else None
 
 

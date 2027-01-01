@@ -22,14 +22,13 @@ Example:
 
 from datetime import datetime
 
-from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.enums import CollectorState, Freshness, IcmpState, SnmpState, UptimeContinuity
 from vakr.domain.inventory import Device
 from vakr.logic.status import DeviceStatus
 from vakr.query.device_places import our_place, site_and_region
 from vakr.query.evidence import Judgement
 from vakr.query.labels import ICMP_WORDS, SNMP_NOT_POLLED, SNMP_WORDS, mark_stale, status_view
-from vakr.query.seen import Seen, in_position_order, position_views, shown
+from vakr.query.seen import Seen, in_position_order, nobody, position_views, shown
 from vakr.query.snapshot import Inventory
 from vakr.query.text import age_text, interval_text, milliseconds, percent, uptime_text
 from vakr.query.views import DeviceRow, Reading, missing
@@ -142,25 +141,6 @@ def _poll_reading(j: Judgement, now: datetime) -> Reading:
     return Reading(f"{age_text(age)} ago, {execution}", poll.execution.value)
 
 
-def _nobody(device: Device, inventory: Inventory) -> str:
-    """Say why no collector has a part in the state of a device.
-
-    Args:
-        device: The device.
-        inventory: With the collectors in use.
-
-    Returns:
-        str: Operator words.
-
-    Raises:
-        None
-    """
-    if not inventory.collectors:
-        return "no collector registered"
-    off = all(device.mode_at(c.id) is CollectorMode.OFF for c in inventory.collectors)
-    return "Off at every collector" if off else "its collector has not reported yet"
-
-
 def device_row(
     device: Device, inventory: Inventory, seen: list[Seen], status: DeviceStatus, now: datetime
 ) -> DeviceRow:
@@ -217,7 +197,7 @@ def device_row(
         uptime=mark_stale(uptime_reading(j), stale),
         collector=Reading(best.collector.position, best.collector.name)
         if best.collector
-        else missing(_nobody(device, inventory)),
+        else missing(nobody(device, inventory.collectors)),
         interfaces=interfaces,
         interval=Reading(interval_text(j.interval_s), j.interval_s),
         status_since=None,

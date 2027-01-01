@@ -35,7 +35,7 @@ from vakr.domain.quality import Quality
 from vakr.logic.status import CompositeStatus, DeviceStatus, PositionStatus
 from vakr.logic.status_table import ROW_SEVERITY
 from vakr.query.evidence import Judgement, collector_state, combine, judge
-from vakr.query.seen import Seen, in_position_order
+from vakr.query.seen import Seen, in_position_order, nobody
 from vakr.query.settings import QuerySettings
 from vakr.query.snapshot import TelemetrySnapshot
 
@@ -158,6 +158,9 @@ def every_position(
         for x in seen if x.collector
     ]  # fmt: skip
     found = combine(positions, seen[0].judgement.status)  # its own status only without a position
+    if not positions and collectors and found.status.row == 3:  # the list must say what is wrong
+        why = f"Unknown — {nobody(device, collectors)}"
+        found = replace(found, status=replace(found.status, label=why))
     if not snap.available:
         found = replace(found, status=telemetry_unavailable(found.status))
     return seen, found

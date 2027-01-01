@@ -29,8 +29,8 @@ from vakr.api.schemas_operations import OperationBatch, OperationOut
 from vakr.auth import Principal
 from vakr.domain.ids import CollectorId, DeviceId
 from vakr.domain.operations import Operation, OperationKind
+from vakr.inventory.reads import all_collectors
 from vakr.operations import Batch, BatchRefusedError, OperationService, RefusedError
-from vakr.query.catalog_index import read_collectors
 
 
 def service_of(context: ApiContext) -> OperationService:
@@ -65,8 +65,8 @@ def described(context: ApiContext, ops: Iterable[Operation]) -> tuple[OperationO
     """
     ops, names = tuple(ops), dict[DeviceId, str | None]()
     with context.metadata() as uow:
-        # Only a check that has ended names its collectors.
-        found = read_collectors(uow) if any(op.answer for op in ops) else ()
+        # Only a check that has ended names its collectors, and one may be retired since.
+        found = all_collectors(uow) if any(op.answer for op in ops) else ()
         for op in ops:
             if op.device_id not in names:
                 device = uow.devices.get(op.device_id)

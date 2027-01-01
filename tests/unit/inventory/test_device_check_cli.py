@@ -31,9 +31,11 @@ from vakr.cli import operation_follow
 from vakr.cli.main import main
 from vakr.domain.catalog import Collector
 from vakr.domain.check_answers import CheckAnswer, PingAnswer, SnmpAnswer
+from vakr.domain.collector_retirement import retired
 from vakr.domain.enums import AdminState
 from vakr.domain.operations import Operation
 from vakr.operations import CollectorOperations, limits
+from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
 
 type Answers = Callable[[Operation], tuple[CheckAnswer, ...]]
@@ -203,6 +205,13 @@ def test_mpos011_each_collector_has_a_line_and_the_exit_status_says_who_answers(
     assert main(["inventory", "operations"]) == 0
     listed = capsys.readouterr().out
     assert "check succeeded: east: ping 0.90 ms" in listed
+    store = SqliteMetadataStore(InstallPaths.under(tmp_path).state_dir / METADATA_FILE)
+    with sqlite_uow_factory(store)() as uow:
+        uow.collectors.update(retired(west, s.T0, s.T0.date(), ()), writer=west.managed_by)
+        uow.commit()
+    store.close()
+    assert main(["inventory", "operations"]) == 0
+    assert capsys.readouterr().out == listed  # an old answer keeps its position (MPOS-012)
 
 
 def test_mpos011_refusals_a_peer_and_a_node_without_a_collector(

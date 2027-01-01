@@ -43,6 +43,7 @@ from vakr.inventory.collectors import COLLECTOR_LISTS, with_mode
 from vakr.inventory.edits.bulk_devices import (
     MAX_BULK_DEVICES,
     BulkOutcome,
+    Move,
     found_devices,
     planned,
     require_site,
@@ -50,15 +51,16 @@ from vakr.inventory.edits.bulk_devices import (
 from vakr.inventory.edits.device_writes import (
     Author,
     require_not_retired,
-    require_polled,
     store_change,
     store_retire,
 )
 from vakr.inventory.edits.devices import ChecksSource
 from vakr.inventory.edits.records import stored_places
+from vakr.inventory.placing import Placed
 from vakr.inventory.upstream import Upstream
+from vakr.inventory.writes import require_polled
 from vakr.ports.clock import Clock
-from vakr.ports.metadata import MetadataUnitOfWorkFactory
+from vakr.ports.metadata import MetadataUnitOfWork, MetadataUnitOfWorkFactory
 
 __all__ = ["MAX_BULK_DEVICES", "BulkOutcome", "DeviceBulkEditor"]
 
@@ -148,8 +150,7 @@ class DeviceBulkEditor:
             places = stored_places(uow)
             target = {"admin_state": state.value}
             changes, same = planned(uow, found, lambda _: target, self._checks(), places, "state")
-            for stored, entry, details in changes:
-                store_change(uow, stored, entry, details, author, places=places, version=None)
+            _store(uow, changes, author, places)
             uow.commit()
         return BulkOutcome(tuple(c[0].device.id for c in changes), tuple(same))
 
@@ -192,9 +193,7 @@ class DeviceBulkEditor:
             changes, same = planned(
                 uow, found, lambda d: with_mode(d, name, mode, places.collectors),
                 self._checks(), places, "collector")  # fmt: skip
-            new = [store_change(uow, stored, entry, details, author, places=places, version=None)
-                   for stored, entry, details in changes]  # fmt: skip
-            require_polled(uow, [record.stored.device for record in new])
+            _store(uow, changes, author, places)
             uow.commit()
         return BulkOutcome(tuple(c[0].device.id for c in changes), tuple(same))
 
@@ -225,3 +224,24 @@ class DeviceBulkEditor:
                     store_retire(uow, device, author, places=places, version=None)
             uow.commit()
         return BulkOutcome(tuple(changed), tuple(d.id for d in found if d.id not in changed))
+
+
+def _store(uow: MetadataUnitOfWork, moves: Sequence[Move], author: Author, places: Placed) -> None:
+    """Write the changes of many devices that may change who polls them.
+
+    Args:
+        uow: The open unit of work.
+        moves: The checked changes.
+        author: Who makes them, and when.
+        places: The stored sites and collectors.
+
+    Returns:
+        None
+
+    Raises:
+        InventoryError: If nobody would poll one of the devices any more.
+    """
+    new = [store_change(uow, stored, entry, details, author, places=places, version=None)
+           for stored, entry, details in moves]  # fmt: skip
+    require_polled(uow, [(stored.device, record.stored.device)
+                         for (stored, _, _), record in zip(moves, new, strict=True)])  # fmt: skip

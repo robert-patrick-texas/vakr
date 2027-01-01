@@ -124,8 +124,26 @@ def check_collector() -> CheckResult:
         return CheckResult(NAME, Status.OK, f"no {paths.state_dir}; not an installed vakr node")
     if (closed := unread(NAME, _spools(paths))) is not None:
         return closed
-    if (retired := retired_trouble(NAME, paths)) is not None:
+    own, retired = _own(paths), retired_trouble(NAME, paths)
+    if retired is None:
+        return own
+    if own.status is Status.OK:
         return retired
+    return CheckResult(NAME, own.status, f"{own.summary}; {retired.summary}")
+
+
+def _own(paths: InstallPaths) -> CheckResult:
+    """Judge the collectors that run on this node by their own reports.
+
+    Args:
+        paths: The install layout.
+
+    Returns:
+        CheckResult: The worst one's result.
+
+    Raises:
+        None
+    """
     reports = read_reports(paths)
     if not reports:
         return CheckResult(NAME, Status.OK, "no report yet")

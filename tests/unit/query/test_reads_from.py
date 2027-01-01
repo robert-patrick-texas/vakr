@@ -7,7 +7,6 @@ Example:
     $ uv run pytest tests/unit/query/test_reads_from.py
 """
 
-from dataclasses import replace
 from datetime import timedelta
 
 import pytest
@@ -58,23 +57,6 @@ def test_mpos009_the_own_collector_then_the_first_that_reads(east, west, own, sn
     assert reads_from(device, (EAST, WEST), mine, ping=True) == (ping and ping.id)
     for asked in (EAST.id, WEST.id):  # a person may look at what was read before the choice
         assert reads_from(device, (EAST, WEST), mine, asked) == asked
-
-
-def test_mpos009_a_collector_that_is_not_to_poll_gives_no_figures() -> None:
-    """E.83 #4: the record of a node that is gone is On for every device, and is passed over.
-
-    Args:
-        None
-
-    Returns:
-        None
-
-    Raises:
-        None
-    """
-    gone = replace(EAST, enabled=False)
-    assert reads_from(s.device(), (gone, WEST), None) == WEST.id
-    assert reads_from(s.device(), (gone,), None, ping=True) is None
 
 
 def test_mpos009_the_own_collector_is_found_by_its_name_or_not_at_all() -> None:

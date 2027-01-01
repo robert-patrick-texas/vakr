@@ -7,7 +7,8 @@
 -- recovery: Adds three columns and rebuilds the operation table in one transaction; on failure
 --   nothing changes and the database stays at schema 24. Fix the cause and rerun
 --   `vakr db migrate`, or restore the backup `vakr db migrate` took first. Self-update's rollback
---   restores the metadata.db it backed up before the update (E.14); choices made since are lost.
+--   restores the metadata.db it backed up before the update (E.14). Choices made since are then
+--   lost, a collector retired since is in use again, and one added since is gone.
 -- data-volume: Adds a column to the device table and two to the collector table; no row of them is
 --   rewritten. Copies the operation table aside and back: at most 11,000 rows (E.32). Takes well
 --   under a second.

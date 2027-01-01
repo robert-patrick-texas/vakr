@@ -8,9 +8,13 @@ Example:
 """
 
 from tests.contract import contract_samples as s
+from tests.contract.contract_metadata_operations import operation
 from tests.unit.api.test_api_inventory_edits import setup
 from vakr.config.node import NodeSettings
+from vakr.domain.check_answers import CheckAnswer
 from vakr.domain.collector_choice import CollectorMode, chosen
+from vakr.domain.collector_retirement import retired
+from vakr.domain.operations import OperationKind
 from vakr.domain.users import Role
 from vakr.replication.serving import ObservationSource
 
@@ -122,3 +126,35 @@ def test_mpos003_a_peer_refuses_each_change_and_names_the_primary() -> None:
         answer = admin.post(f"{URL}/{east.id}/{change}", json=body)
         assert (answer.status_code, answer.json()["code"]) == (409, "peer_read_only")
         assert primary in answer.json()["message"]
+
+
+def test_mpos012_old_operations_keep_the_position_of_a_retired_collector() -> None:
+    """MPOS-012, E.89 #1: the answer of a check, and a rediscovery in the events of the overview.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit, _, _ = setup()
+    fleet, now = kit.fleet, kit.fleet.clock.now_utc()
+    west = fleet.add("collectors", s.collector("west"))
+    device = fleet.device("r1")
+    check = operation(device.id, kind=OperationKind.CHECK, requested_at=now).claimed(west.id, now)
+    walk = operation(device.id, requested_at=now).claimed(west.id, now)
+    with fleet.uow() as uow:
+        uow.operations.add(check.succeeded(now, (CheckAnswer(west.id, now, error="silent"),)))
+        uow.operations.add(walk.failed(now, "timeout"))
+        uow.collectors.update(retired(west, now, now.date(), ()), writer=west.managed_by)
+        uow.commit()
+    client = kit.socket_client(Role.ADMIN)
+    rows = client.get("/api/v1/operations").json()["rows"]
+    (answer,) = next(r["answer"] for r in rows if r["kind"] == "check")
+    assert answer["position"] == "west"
+    feeds = {f["kind"]: f for f in client.get("/api/v1/overview").json()["events"]}
+    (event,) = feeds["rediscovery"]["rows"]
+    assert event["position"] == "west"

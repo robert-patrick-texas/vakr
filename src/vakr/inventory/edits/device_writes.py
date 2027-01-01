@@ -39,13 +39,13 @@ from vakr.domain.ids import DeviceId
 from vakr.domain.inventory import Device
 from vakr.domain.ownership import API_MANAGED
 from vakr.inventory.catalog import ensure_groups, ensure_tags
-from vakr.inventory.collectors import OFF, OFF_EVERYWHERE, choices_of, off_everywhere
+from vakr.inventory.collectors import choices_of
 from vakr.inventory.edits.checks import device_findings
 from vakr.inventory.edits.records import FROM_VAKR, DeviceRecord, audit
 from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.model import DeviceEntry
 from vakr.inventory.placing import Placed
-from vakr.inventory.reads import all_devices, expected_collectors
+from vakr.inventory.reads import all_devices
 from vakr.inventory.snapshot import StoredDevice, stored_device
 from vakr.inventory.validate import Checks
 from vakr.inventory.writes import retired_meanwhile
@@ -143,26 +143,6 @@ def require_open_site(uow: MetadataUnitOfWork, device: Device) -> None:
     """
     if why := retired_meanwhile(uow, device.site_id):
         raise InventoryError("device", [Issue("site", why)])
-
-
-def require_polled(uow: MetadataUnitOfWork, devices: Sequence[Device]) -> None:
-    """Refuse choices that leave a device Off everywhere, as a collector was retired meanwhile.
-
-    The checks read the collectors before the write took the lock (MPOS-012).
-
-    Args:
-        uow: The unit of work, after its writes.
-        devices: The devices as they are stored now.
-
-    Returns:
-        None
-
-    Raises:
-        InventoryError: At ``collectors_off`` when no collector in use polls one of them.
-    """
-    living = expected_collectors(uow)
-    if living and any(off_everywhere(d, living) for d in devices):
-        raise InventoryError("device", [Issue(OFF, OFF_EVERYWHERE)])
 
 
 def store_change(

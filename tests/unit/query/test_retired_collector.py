@@ -19,11 +19,12 @@ from tests.unit.query.choice_testkit import EAST, choices, seen
 from tests.unit.query.query_testkit import NOW, Fleet
 from vakr.domain.catalog import Collector
 from vakr.domain.collector_choice import CollectorMode, chosen
-from vakr.domain.collector_retirement import retired
+from vakr.domain.collector_retirement import restored, retired
 from vakr.domain.enums import IcmpState, SnmpState
 from vakr.domain.ids import CollectorId
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device
+from vakr.inventory.reads import all_collectors
 from vakr.query import DeviceListRequest, QuerySettings
 from vakr.query.history import HistoryQueries
 from vakr.query.history_requests import GraphRequest, TimeRange
@@ -67,7 +68,8 @@ def retire(fleet: Fleet, position: str, minutes: float = 0) -> Collector:
     at = ago(minutes)
     with fleet.uow() as uow:
         was = fleet.collectors[position]
-        gone = uow.collectors.update(retired(was, at, at.date(), ()), writer=was.managed_by)
+        taken = {c.name for c in all_collectors(uow)}
+        gone = uow.collectors.update(retired(was, at, at.date(), taken), writer=was.managed_by)
         uow.commit()
     return gone
 
@@ -242,9 +244,7 @@ def test_mpos012_a_new_collector_of_its_position_has_a_line_of_its_own(
         None
     """
     fleet = Fleet(("east",))
-    old, new = (samples.collector("west", id=CollectorId(
-        UUID(int=int(ago(born).timestamp() * 1000) << 80 | 7 << 76 | 2 << 62 | 1)))
-        for born in (900, 25))  # a UUIDv7 has the time at which it was made  # fmt: skip
+    old, new = made(900, "west"), made(25, "west")
     fleet.collectors["west"] = fleet.add("collectors", old)
     port = port_of(fleet, fleet.device("sw", collector_choices=choices(fleet, east=OFF)))
     seen(fleet, port, "west", 100e6, range(60, 40, -1))
@@ -283,3 +283,73 @@ def test_mpos012_the_ping_of_a_device_has_its_line_until_then() -> None:
     later = history.device_latency(device.id, hour(15))
     assert later is not None
     assert [p.position for p in later.positions] == ["east"]
+
+
+def made(minutes: float, name: str) -> Collector:
+    """Return a collector whose ID has the time at which it was made.
+
+    Args:
+        minutes: How long before ``NOW``.
+        name: Its name and position.
+
+    Returns:
+        Collector: The record.
+
+    Raises:
+        None
+    """
+    key = int(ago(minutes).timestamp() * 1000) << 80 | 7 << 76 | 2 << 62 | 1
+    return samples.collector(name, id=CollectorId(UUID(int=key)))
+
+
+def test_mpos012_a_new_collector_at_another_position_hides_no_line() -> None:
+    """MPOS-012, E.89 #5: its position sorts before the old one's, and it is On for every device.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet(("east",))
+    old = fleet.collectors["west"] = fleet.add("collectors", made(900, "west"))
+    port = port_of(fleet, fleet.device("sw", collector_choices=choices(fleet, east=OFF)))
+    seen(fleet, port, "west", 100e6, range(60, 30, -1))
+    retire(fleet, "west", 30)
+    new = fleet.collectors["central"] = fleet.add("collectors", made(25, "central"))
+    seen(fleet, port, "central", 200e6, range(24, 0, -1))
+    assert lines(fleet, port) == [(new.id, 24, 1), (old.id, 60, 31)]
+
+
+@pytest.mark.parametrize("settings", [EAST, WEST_NODE], ids=["east", "west"])
+def test_mpos012_after_a_swap_back_each_has_the_time_in_which_it_read(
+    settings: QuerySettings,
+) -> None:
+    """MPOS-012, E.89 #5: the new West is retired, and the old one is restored.
+
+    Args:
+        settings: The node.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet(("east",))
+    old = fleet.collectors["west"] = fleet.add("collectors", made(900, "west"))
+    port = port_of(fleet, fleet.device("sw", collector_choices=choices(fleet, east=OFF)))
+    seen(fleet, port, "west", 100e6, range(60, 40, -1))
+    gone = retire(fleet, "west", 40)
+    new = fleet.collectors["west"] = fleet.add("collectors", made(39.5, "west"))
+    seen(fleet, port, "west", 200e6, range(39, 20, -1))
+    retire(fleet, "west", 20)
+    with fleet.uow() as uow:
+        uow.collectors.update(restored(gone), writer=gone.managed_by)
+        uow.commit()
+    fleet.collectors["west"] = old
+    seen(fleet, port, "west", 100e6, range(15, 0, -1))
+    assert lines(fleet, port, settings) == [(old.id, 15, 1), (new.id, 39, 21), (old.id, 60, 41)]

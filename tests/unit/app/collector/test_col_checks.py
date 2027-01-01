@@ -14,7 +14,6 @@ Example:
 """
 
 import asyncio
-from dataclasses import replace
 from datetime import timedelta
 from typing import Any
 
@@ -662,7 +661,7 @@ def test_e85_the_other_nodes_collector_is_the_one_heard_from_last() -> None:
     })  # fmt: skip
     every = (east, old, new)
     assert partner_collector(heard, every, east.id) == new.id
-    assert partner_collector(heard, (east, old, replace(new, enabled=False)), east.id) == old.id
+    assert partner_collector(heard, (east, old), east.id) == old.id  # no list has a retired one
     assert partner_collector(None, (east,), east.id) is None
 
 

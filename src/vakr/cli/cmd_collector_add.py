@@ -50,7 +50,8 @@ _ONE_STEP = ("If its node still has its files, do step 2 alone, and step 4 if va
              "there. Do steps 7 and 8 too if you removed `node.peer_url` here. If it is built "
              "again, do every step, and never start the old node again: both would have one ID."
              )  # fmt: skip
-_INSTALL = f"sudo install -m 0640 -o root -g vakr /dev/stdin {_SECRET}"
+_INSTALL = f"sudo install -D -m 0640 -o root -g vakr /dev/stdin {_SECRET}"
+"""``-D``: without it uutils ``install`` fails on a token from a pipe where a file is there."""
 
 
 def add_action(actions: Any) -> None:

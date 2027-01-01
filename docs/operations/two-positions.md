@@ -93,7 +93,7 @@ The choice is the collector's own for each device, and your other collector's st
 
    ```console
    $ sudo vakr setup --role peer --position west --primary-url https://vakr-east.example.net --collector-name west --collector-id ID
-   $ sudo install -m 0640 -o root -g vakr /dev/stdin /etc/vakr/secrets/replication.token
+   $ sudo install -D -m 0640 -o root -g vakr /dev/stdin /etc/vakr/secrets/replication.token
    vkr_...
    ^D
    $ sudo vakr config edit credentials.toml
@@ -115,7 +115,7 @@ $ sudo vakr replication token create east
 On the primary, put that token in its file, and name the peer:
 
 ```console
-$ sudo install -m 0640 -o root -g vakr /dev/stdin /etc/vakr/secrets/replication.token
+$ sudo install -D -m 0640 -o root -g vakr /dev/stdin /etc/vakr/secrets/replication.token
 vkr_...
 ^D
 $ sudo vakr setup --peer-url https://vakr-west.example.net

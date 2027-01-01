@@ -167,6 +167,7 @@ def test_mpos013_the_way_back_is_one_command_on_the_primary(
     text = run(capsys, "collector", "add", "west")[1]
     asked = ["https://vakr-west.example.net" if a == "https://PEER" else a for a in step(text, 7)]
     assert step(text, 5)[:4] == ["replication", "token", "create", "east"]
+    assert text.count("sudo install -D -m 0640 -o root -g vakr /dev/stdin ") == 2  # steps 2 and 6
     monkeypatch.setattr("sys.stdin", io.StringIO(""))
     code, said = run(capsys, *asked)  # no admin is there yet: it asks for none
     assert (code, said) == (0, "Set node.peer_url = https://vakr-west.example.net; restart "

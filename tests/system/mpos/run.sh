@@ -32,6 +32,7 @@
 #   MPOS_UPDATE_FIRST       with MPOS_OLD_DEB: primary (default) or peer
 #   MPOS_KEEP               1 keeps the containers and the run's image tag, for debugging
 set -uo pipefail
+exec 3>&1  # what a check must show although check() discards its output goes through fd 3
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.." || exit 2
 # shellcheck source=packaging/container/testlib.sh

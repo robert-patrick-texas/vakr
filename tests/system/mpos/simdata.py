@@ -142,7 +142,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Write the two-position harness's fleet")
     parser.add_argument("out", type=Path, help="output directory")
     parser.add_argument("--devices", type=int, default=8, help="simulated devices (default 8)")
-    parser.add_argument("--prefix", default="172.29.71.", help="device network, three octets")
+    parser.add_argument("--prefix", default="172.29.101.", help="device network, three octets")
     parser.add_argument("--interval", default="60s", help="poll interval (default 60s)")
     args = parser.parse_args(argv)
     write_fleet(args.out, args.devices, args.prefix, args.interval)

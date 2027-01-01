@@ -250,16 +250,17 @@ release-dry-run:
 github-update-test:
 	FROM=$(FROM) TO=$(TO) packaging/github-update-test.sh
 
-# Opt-in two-position system tests, MPOS-T01..T04 (blueprint 27.5): two systemd
-# nodes and a simulated fleet in privileged containers, with partitions and netem.
-# MPOS_QUICK=1 takes about 7 minutes with DEB given; the full run holds a 30-minute partition.
+# Opt-in two-position system tests, MPOS-T01..T08, T11, T12 (blueprint 27.5, Appendix E.91):
+# pairs of systemd nodes and simulated fleets in privileged containers, with partitions and
+# netem, in groups side by side. About 11 minutes with DEB given; MPOS_QUICK=1 takes 9.
 # See docs/development/two-position-tests.md. Not part of `make check`.
 .PHONY: mpos-test
 mpos-test:
-	DEB=$(DEB) MPOS_QUICK=$(MPOS_QUICK) MPOS_FEATURES=$(MPOS_FEATURES) MPOS_DEVICES=$(MPOS_DEVICES) \
-	MPOS_PARTITION_SECONDS=$(MPOS_PARTITION_SECONDS) MPOS_HOLD_SECONDS=$(MPOS_HOLD_SECONDS) \
+	DEB=$(DEB) MPOS_SIZE=$(MPOS_SIZE) MPOS_QUICK=$(MPOS_QUICK) MPOS_GROUPS=$(MPOS_GROUPS) \
+	MPOS_FEATURES=$(MPOS_FEATURES) MPOS_DEVICES=$(MPOS_DEVICES) \
+	MPOS_PARTITION_SECONDS=$(MPOS_PARTITION_SECONDS) \
 	MPOS_OLD_DEB=$(MPOS_OLD_DEB) MPOS_UPDATE_FIRST=$(MPOS_UPDATE_FIRST) \
-	MPOS_KEEP=$(MPOS_KEEP) tests/system/mpos/run.sh
+	MPOS_KEEP=$(MPOS_KEEP) exec tests/system/mpos/groups.sh
 
 # Opt-in resilience system tests, MVP-ACC-06 and MVP-ACC-07 (blueprint 27.6, Appendix
 # E.36): one systemd node and a simulated fleet survive a self-update from the previous
@@ -277,4 +278,4 @@ resilience-test:
 # HIRDIR_DEB names hirdir's package. See docs/development/hirdir-tests.md. Not part of `make check`.
 .PHONY: hirdir-test
 hirdir-test:
-	DEB=$(DEB) HIRDIR_DEB=$(HIRDIR_DEB) HIRDIR_KEEP=$(HIRDIR_KEEP) tests/system/hirdir/run.sh
+	DEB=$(DEB) HIRDIR_DEB=$(HIRDIR_DEB) HIRDIR_KEEP=$(HIRDIR_KEEP) exec tests/system/hirdir/run.sh

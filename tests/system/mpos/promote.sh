@@ -1,6 +1,6 @@
 # MPOS-T05 of tests/system/mpos/run.sh: losing the primary (vakr node promote and
-# demote, ADR-024 decisions 23 to 30, Appendix E.39). Sourced after lib.sh and
-# phases.sh. Runs only with MPOS_FEATURES naming promote, roles, and replication.
+# demote, ADR-024 decisions 23 to 30, Appendix E.39), the last of the group side. Sourced
+# after lib.sh and phases.sh. Runs only with MPOS_FEATURES naming promote.
 #
 #  1. With east answering, west refuses to promote.
 #  2. Cut east from west. West refuses to promote while its collector could not
@@ -12,9 +12,7 @@
 #  4. Demote east: it backs up, replaces its metadata with west's, reports its own
 #     partition edit, and the two digests converge; the conflict clears.
 # shellcheck shell=bash
-# shellcheck disable=SC2154  # window, interval: from run.sh
-
-NEEDS_PROMOTE="needs MPOS_FEATURES=roles,replication,promote"
+# shellcheck disable=SC2154  # limit, interval: from run.sh
 
 shown() { indent >&3; }  # through fd 3: check() discards stdout and stderr
 refuses_while_east_answers() {
@@ -83,10 +81,12 @@ no_resync_pending() { ! on east test -e /var/lib/vakr/replication/resync.json; }
 
 mpos_t05() {
     section "MPOS-T05: the primary lost: promote west, two primaries reported, demote east, converge"
-    if ! { has_feature promote && has_feature roles && has_feature replication; }; then
-        skip "west promoted, the conflict reported, east demoted and converged" "$NEEDS_PROMOTE"
+    if ! has_feature promote; then
+        skip "west promoted, the conflict reported, east demoted and converged" "needs MPOS_FEATURES=promote"
         return 0
     fi
+    # West must hold what MPOS-T07 left on east, its retired device too: after the cut it can't copy.
+    check "west has copied east's metadata" wait_until "$limit" converged
     check "west refuses to promote while east (the primary) answers" refuses_while_east_answers
     check "east (the primary) cut from west (the peer)" cut_nodes
     check "west refuses to promote while its collector could not read its credentials" \
@@ -97,9 +97,9 @@ mpos_t05() {
     check "east (old primary, cut off) accepts a metadata edit" edit_inventory east "edited on east"
     check "east-west healed" heal_nodes
     check "east reports two primaries as CRITICAL node health" \
-        wait_until "$window" health_says east "two primaries"
+        wait_until "$limit" health_says east "two primaries"
     check "west reports two primaries as CRITICAL node health" \
-        wait_until "$window" health_says west "two primaries"
+        wait_until "$limit" health_says west "two primaries"
     check "east still shows every device Active (node health, never target state)" all_active east
     # West's polls failed while its credentials.toml was unreadable (collector trouble,
     # never target-down), and the promote restarted its collector. A device whose last
@@ -108,14 +108,14 @@ mpos_t05() {
     check "west still shows every device Active" \
         wait_until "$((${interval%s} * 2))" all_active west
     check "east demoted to a peer of west" demote_east
-    check "east's metadata converges with west's (equal digests)" wait_until "$window" converged
+    check "east's metadata converges with west's (equal digests)" wait_until "$limit" converged
     check "east's resync is done" wait_until 60 no_resync_pending
     check "east reports the rows it replaced, its own partition edit, and the backup" \
         resync_reported
     check "east no longer reports two primaries" \
-        wait_until "$window" health_clear_of east "two primaries"
+        wait_until "$limit" health_clear_of east "two primaries"
     check "west no longer reports two primaries" \
-        wait_until "$window" health_clear_of west "two primaries"
-    check "east keeps polling every device as a peer" wait_until "$window" all_active east
+        wait_until "$limit" health_clear_of west "two primaries"
+    check "east keeps polling every device as a peer" wait_until "$limit" all_active east
     exec 3>&-
 }

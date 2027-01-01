@@ -1,26 +1,54 @@
 # Helpers for tests/system/mpos/run.sh, the two-position system tests
-# (MPOS-T01..T05, blueprint 27.5). Sourced after packaging/container/testlib.sh,
-# whose pass/fail/check/section/finish this file reuses.
+# (MPOS-T01..T12, blueprint 27.5). Sourced after packaging/container/testlib.sh,
+# whose pass/fail/check/finish this file reuses. tests/system/hirdir/run.sh uses it too,
+# and sets the names and addresses itself.
 #
-# Containers and networks have fixed names, so cleanup never needs a variable:
-#   vakr-mpos-east, vakr-mpos-west  systemd-booted nodes, on both networks
-#   vakr-mpos-sim                   snmpsim answering for every simulated device
-#   vakr-mpos-inter                 the inter-position network, 172.29.70.0/24
-#   vakr-mpos-dev                   the device network, 172.29.71.0/24
+# Every container and network has the name of its run and group, MPOS_RUN and group, so
+# two runs can go on one host and a run removes only what it made:
+#   vakr-mpos-<run>-<group>-east, -west   systemd-booted nodes, on both networks
+#   vakr-mpos-<run>-<group>-sim           snmpsim answering for every simulated device
+#   vakr-mpos-<run>-<group>-inter, -dev   the inter-position and the device network
 # shellcheck shell=bash
-# shellcheck disable=SC2154  # work: from run.sh
+# shellcheck disable=SC2154  # group, logs, work: from run.sh
 
-# shellcheck disable=SC2034  # these are run.sh's and phases.sh's too
-INTER_PREFIX=172.29.70.
-DEV_PREFIX=172.29.71.
-EAST_INTER=${INTER_PREFIX}20
-WEST_INTER=${INTER_PREFIX}30
-EAST_DEV=${DEV_PREFIX}20
-WEST_DEV=${DEV_PREFIX}30
-SIM_DEV=${DEV_PREFIX}2
-ONE_SIDE_IP=${DEV_PREFIX}39 # below the fleet, whose first device is at .40
 PROBE=(/opt/vakr/venv/bin/python /mpos/probe.py)
+# systemd takes two kernel keys for each service it starts, and goes on without them where it may
+# not. The kernel gives one user 200 by default, and no container starts once they are used up:
+# eight booted nodes did that to every project on a host where Docker runs in an unprivileged
+# container. vakr uses no keys, so a node here may ask for none.
+# shellcheck disable=SC2034  # the two run.sh's
+NO_KEYS_OPT=(--security-opt "seccomp=$PWD/tests/system/mpos/no-kernel-keys.json")
 
+set_addresses() {
+    # set_addresses INTER DEV: where everything is, from the first three octets of each network.
+    INTER_PREFIX=$1 DEV_PREFIX=$2
+    EAST_INTER=${INTER_PREFIX}20 WEST_INTER=${INTER_PREFIX}30
+    EAST_DEV=${DEV_PREFIX}20 WEST_DEV=${DEV_PREFIX}30
+    # shellcheck disable=SC2034  # run.sh's
+    SIM_DEV=${DEV_PREFIX}2
+    # shellcheck disable=SC2034  # one_side.sh's; below the fleet, whose first device is at .40
+    ONE_SIDE_IP=${DEV_PREFIX}39
+}
+free_network() {
+    # free_network NAME: make the network NAME on the first free /24 of the range, and print its
+    # first three octets. Docker refuses one that overlaps, so nothing looks first and takes later.
+    # The range leaves out the networks of the tests with hirdir (74, 75) and of resilience (86 to 95).
+    local third said=""
+    for third in {100..163}; do
+        said=$(docker network create --subnet "172.29.$third.0/24" "$1" 2>&1) &&
+            { echo "172.29.$third."; return 0; }
+    done
+    echo "mpos: no free network from 172.29.100.0/24 to 172.29.163.0/24: $said" >&2
+    return 1
+}
+
+section_name="" section_began=$SECONDS
+section() {
+    # section TITLE: as testlib.sh has it, and how long the section before took.
+    [ -z "$section_name" ] || printf 'TIME  %4d s  %s\n' "$((SECONDS - section_began))" "$section_name"
+    section_name=$* section_began=$SECONDS
+    printf '\n== %s\n' "$*"
+}
 skip() { printf 'SKIP  %s (%s)\n' "$1" "$2"; }
 indent() { while IFS= read -r line; do printf '        %s\n' "$line"; done; }
 has_feature() { [[ ",${MPOS_FEATURES:-}," == *",$1,"* ]]; }
@@ -33,9 +61,7 @@ gated() {
 
 container_of() {
     case $1 in
-        east) echo vakr-mpos-east ;;
-        west) echo vakr-mpos-west ;;
-        sim) echo vakr-mpos-sim ;;
+        east | west | sim) echo "vakr-mpos-${MPOS_RUN:?}-${group:?}-$1" ;;
         *) return 1 ;;
     esac
 }
@@ -56,9 +82,21 @@ on_in() {
 }
 
 remove_all() {
-    docker rm --force vakr-mpos-east vakr-mpos-west vakr-mpos-sim >/dev/null 2>&1
-    docker network rm vakr-mpos-inter vakr-mpos-dev >/dev/null 2>&1
+    local part
+    for part in east west sim; do
+        docker rm --force "vakr-mpos-${MPOS_RUN:?}-${group:?}-$part" >/dev/null 2>&1
+    done
+    for part in inter dev; do
+        docker network rm "vakr-mpos-${MPOS_RUN:?}-${group:?}-$part" >/dev/null 2>&1
+    done
     return 0
+}
+
+remove_for_good() {
+    # remove_for_good STATUS: remove_all, and after a stop (130 or 143) again for 5 s. Docker
+    # still makes the container of a `docker run` that the stop cut off.
+    remove_all
+    [ "$1" -lt 128 ] || for _ in 1 2 3 4 5; do sleep 1; remove_all; done
 }
 
 wait_systemd() {
@@ -78,12 +116,13 @@ iface_for() {
 }
 
 wait_until() {
-    # wait_until SECONDS CMD...: retry CMD every 10 s until it succeeds or time runs out.
+    # wait_until SECONDS CMD...: retry CMD every 2 s until it succeeds or time runs out. For what
+    # must happen. What must NOT happen needs a hold of a fixed time.
     local deadline=$((SECONDS + $1))
     shift
     until "$@" >/dev/null 2>&1; do
         [ "$SECONDS" -lt "$deadline" ] || return 1
-        sleep 10
+        sleep 2
     done
 }
 
@@ -97,6 +136,14 @@ hold() {
         [ "$left" -gt 0 ] && echo "mpos: $2: $left s left"
     done
     return 0
+}
+
+run_tests() {
+    # run_tests TEST...: each test in turn. One that is not there fails, and is no silent pass.
+    local test
+    for test in "$@"; do
+        if declare -F "$test" >/dev/null; then "$test"; else fail "the test $test is there"; fi
+    done
 }
 
 # --- what a node reports -------------------------------------------------------
@@ -208,14 +255,13 @@ issue_token() {
 # --- failure logs --------------------------------------------------------------
 
 collect_logs() {
-    local dir=dist/mpos-test/logs
-    mkdir -p "$dir"
+    mkdir -p "$logs"
     for node in east west; do
-        on "$node" journalctl -b --no-pager >"$dir/$node-journal.txt" 2>&1
-        on "$node" vakr status --json >"$dir/$node-status.json" 2>&1
-        on "$node" "${PROBE[@]}" rows >"$dir/$node-rows.tsv" 2>&1
-        on "$node" nft list ruleset >"$dir/$node-nft.txt" 2>&1
+        on "$node" journalctl -b --no-pager >"$logs/$node-journal.txt" 2>&1
+        on "$node" vakr status --json >"$logs/$node-status.json" 2>&1
+        on "$node" "${PROBE[@]}" rows >"$logs/$node-rows.tsv" 2>&1
+        on "$node" nft list ruleset >"$logs/$node-nft.txt" 2>&1
     done
-    on sim cat /sim/snmpsim.log >"$dir/sim-snmpsim.log" 2>&1
-    echo "mpos: logs in $dir"
+    on sim cat /sim/snmpsim.log >"$logs/sim-snmpsim.log" 2>&1
+    echo "mpos: logs in $logs"
 }

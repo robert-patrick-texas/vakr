@@ -49,8 +49,9 @@ from vakr.cli.node_guard import peer_refusal
 from vakr.config.loader import load_effective_config
 from vakr.inventory.errors import InventoryError
 from vakr.inventory.export_check import require_importable
+from vakr.inventory.export_csv import export_csv
 from vakr.inventory.export_data import OWNERS, load_export
-from vakr.inventory.export_render import export_csv, export_toml
+from vakr.inventory.export_render import export_toml
 from vakr.inventory.import_apply import apply_import
 from vakr.inventory.import_file import FORMATS, KINDS, parse_import, read_bounded
 from vakr.inventory.import_plan import import_snapshot, plan_import

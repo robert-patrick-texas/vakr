@@ -43,13 +43,13 @@ from vakr.domain.ownership import API_MANAGED, ManagedBy
 from vakr.domain.region_tree import RegionTree
 from vakr.domain.regions import Region
 from vakr.domain.source import POLLED
-from vakr.inventory.catalog import group_names, tag_names
+from vakr.inventory.catalog import tag_names
 from vakr.inventory.model import FILE_OWNER
 from vakr.inventory.parse import MAX_ANNOTATIONS, MAX_DEVICES
 from vakr.inventory.parse_fields import MAX_NAME
 from vakr.inventory.places import RegionNames, SiteNames
 from vakr.inventory.reads import all_devices, all_regions, all_sites, device_interfaces
-from vakr.inventory.snapshot import StoredDevice, StoredInterface
+from vakr.inventory.snapshot import StoredDevice, StoredInterface, stored_device
 from vakr.inventory.source.seen import stored_sets
 from vakr.ports.metadata import MetadataUnitOfWork
 
@@ -212,8 +212,7 @@ def load_export(uow: MetadataUnitOfWork, owner: str, *, unannotated: bool = Fals
     devices: list[StoredDevice] = []
     interfaces: list[StoredInterface] = []
     for d in sorted(all_devices(uow), key=lambda d: (d.name, str(d.id))):
-        stored = StoredDevice(d, names.write(d.site_id),
-                              tag_names(uow, d.tags), group_names(uow, d.groups))  # fmt: skip
+        stored = stored_device(uow, d, names)
         listed, rows = _device(uow, stored, owner, unannotated)
         devices.extend([stored] if listed else [])
         interfaces.extend(sorted(rows, key=lambda i: (i.interface.if_name, str(i.interface.id))))

@@ -43,6 +43,8 @@ comment = "Primary WAN router"
 # discovery_interval = "24h"  # rediscovery override, 30s to 30d
 # reachability = "icmp_gated" # icmp_gated | snmp_fallback | icmp_only | snmp_only
 # address_family = "ipv4"     # for a DNS name that resolves to both families
+# collectors_off = ["west"]   # with two collectors: these send it nothing
+# collectors_ping_only = []   # and these only ping it; every other one is On
 # uuid = "..."                # keep this device's identity if you rename it
 
 [[devices]]
@@ -504,6 +506,43 @@ $ sudo vakr device state enabled edge1.example.net edge2.example.net   # back to
 
 **Who may set it.** An operator or an admin ([users](users.md)). A viewer and a kiosk display only look. Only an admin retires a device or takes a retired one up again.
 
+## Which collector polls a device
+
+With [two collectors](two-positions.md), both poll every device at first. On many networks only one of them can reach a device, and that is no fault. So you can say for each device and each collector (MPOS-009, [ADR-042](../adr/ADR-042-which-collector-polls.md), [E.88](../../tool-blueprint.md#e88-the-choice-of-a-collector-where-a-person-sets-it)):
+
+| Choice | In a command | What the collector sends |
+|---|---|---|
+| On | `on` | Ping and SNMP. This holds until you choose something else |
+| Ping only | `ping` | Ping, and no SNMP |
+| Off | `off` | Nothing |
+
+The [state of the device](#device-states) goes first: a disabled device is polled by no collector. vakr refuses Off at every collector: use Disabled for that.
+
+**Find the devices that need a choice.** On **Devices**, open **More filters** and tick **Reached by one collector only**. The list has each device that one collector reaches now while another one gets no answer. A device leaves the list when you turn the silent collector off. **Not On everywhere** lists the devices for which somebody made a choice.
+
+**Set it** in one of these ways. Each one changes the collector that you name, and leaves the other one as it is:
+
+- On the page of a device, open **Collectors**. Each collector has what it sees now, and its choice. Look that West answers before you turn East off.
+- On **Devices**, tick up to 500 devices and use **Collector** in the panel.
+- On the primary, run `vakr device collector`. A collector goes by its name or its position:
+
+```console
+$ sudo vakr device collector west off edge1.example.net edge2.example.net
+west off: 2 changed, 0 had it already
+$ sudo vakr device show edge1.example.net | grep collectors
+  collectors_off: west
+  collectors_ping_only: -
+```
+
+- With the API: `POST /api/v1/devices/collector` ([API](api.md)).
+- In a CSV or TOML import, and in `inventory.toml`: `collectors_off` and `collectors_ping_only`, two lists of collectors.
+
+**Who may set it:** an operator or an admin. **For a device of `inventory.toml` the file decides.** The page shows the choice and names the file, and every other way is refused. A file without the two lists means On everywhere. For a device of hirdir you choose in vakr.
+
+**A file may name a collector that vakr doesn't know yet.** `vakr inventory apply` then applies the rest of the device and lists the choice as waiting. Apply the file again when the other node runs: it is known after its first copy of observations. An import refuses such a name.
+
+**A choice belongs to the collector, not to its role.** It stays right when you rename the collector or [swap the roles](two-positions.md#swapping-the-roles-on-purpose). After you build a node again, see [Building a node again](two-positions.md#building-a-node-again).
+
 ## Adding and changing sites by hand
 
 An admin can add, change, retire, and restore sites on the **Sites** page of the web UI, through the API, or with `vakr site` on the node ([E.37](../../tool-blueprint.md#e37-manual-inventory-entry-m6), [E.50](../../tool-blueprint.md#e50-the-traceability-record-smaller-fixes-and-test-races)). The fields are those of a `[[sites]]` table, with the file's checks: `name` (unique in its region, retired sites included), `code` (optional; unique among all sites without regard to case), `region` (an existing region, by its name, code, path, or UUID), `time_zone` (an IANA name), and `description`.
@@ -707,8 +746,9 @@ edge1.example.net,Gi0/0/2,high,false,,,,,
 - The columns are the keys of `inventory.toml` (above), plus `uuid` and `managed_by`. `high_priority` may stand in for `interest`: `true` means `high`, and `false` means not marked.
 - **Don't import a CSV with an `interest` column from a release without the three tiers** (its `inventory.toml` was version 3 or older). There `primary` meant High priority, and `secondary` stood for every interface that nobody marked. A CSV has no version, so vakr can't tell. Export again, or delete the `interest` column.
 - **A column you leave out keeps what is stored.** A CSV with only `name` and `comment` changes comments and nothing else (name the kind: `--kind devices`).
+- **Collectors.** `collectors_off` and `collectors_ping_only` name [collectors](#which-collector-polls-a-device). A row with one of the two columns also takes its collectors out of the other list. An unknown collector is refused.
 - **An empty cell clears the field**: no site or credential, no tags, the default interval, `false`, no mark. Every device needs an address, so `address` cannot be empty.
-- Separate tags and groups with `;`. Write booleans as `true` or `false`, and rates as plain digits, such as `100` or `1.54`. A spreadsheet may show a large number such as a `capacity_override_bps` of 100 Gb/s in scientific notation (`1E+11`), which is refused: format the column as text.
+- Separate tags, groups and collectors with `;`. Write booleans as `true` or `false`, and rates as plain digits, such as `100` or `1.54`. A spreadsheet may show a large number such as a `capacity_override_bps` of 100 Gb/s in scientific notation (`1E+11`), which is refused: format the column as text.
 - A cell that starts with `'` followed by `=`, `+`, `-`, or `@` is read without the `'`. Exports add it so a spreadsheet does not run such a cell as a formula.
 
 ### Exporting

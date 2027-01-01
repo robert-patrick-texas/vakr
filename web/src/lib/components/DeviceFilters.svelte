@@ -2,7 +2,7 @@
 @component
 The device list's controls (12.3), in one row (E.59 #10): search, state, site, and **More
 filters**, which opens the rest: one state, as the overview counts them (E.62 #7), freshness, region, tag, group, collector, carrier, operator, and
-admin state; retired devices; page size; density; and the hardware columns, off at first (E.46 #67). Operators come from hirdir, so their filter shows only
+admin state; with two collectors, the devices that one alone reaches now, and those that are not On at each (E.88); retired devices; page size; density; and the hardware columns, off at first (E.46 #67). Operators come from hirdir, so their filter shows only
 where a device has one (META-016).
 
 Every control is a labelled native form control, so it is reachable and
@@ -42,6 +42,8 @@ Example: `<DeviceFilters filters={f} options={o} operators={[]} onChange={apply}
 		(filters.freshness?.length ? 1 : 0) +
 			(filters.state?.length ? 1 : 0) +
 			(filters.include_retired ? 1 : 0) +
+			(filters.reached_by_one ? 1 : 0) +
+			(filters.not_on_everywhere ? 1 : 0) +
 			(
 				['region', 'tag', 'group', 'collector', 'carrier', 'operator', 'admin_state'] as const
 			).filter((name) => filters[name]).length
@@ -61,6 +63,12 @@ Example: `<DeviceFilters filters={f} options={o} operators={[]} onChange={apply}
 		['fresh', 'Fresh'],
 		['stale', 'Stale'],
 		['never', 'Never observed']
+	] as const;
+
+	/** What only a pair of collectors can say of a device (E.88). */
+	const pair = [
+		['reached_by_one', 'Reached by one collector only'],
+		['not_on_everywhere', 'Not On everywhere']
 	] as const;
 
 	/**
@@ -162,6 +170,18 @@ Example: `<DeviceFilters filters={f} options={o} operators={[]} onChange={apply}
 			{@render choice('tag', 'Tag', options.tags)}
 			{@render choice('group', 'Group', options.groups)}
 			{@render choice('collector', 'Collector', options.collectors)}
+			{#each pair as [key, text] (key)}
+				{#if options.collectors.length > 1 || filters[key]}
+					<label>
+						<input
+							type="checkbox"
+							checked={filters[key]}
+							onchange={(e) => set({ [key]: e.currentTarget.checked || undefined })}
+						/>
+						{text}
+					</label>
+				{/if}
+			{/each}
 			<label>
 				Carrier
 				<input

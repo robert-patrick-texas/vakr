@@ -7229,9 +7229,9 @@ The owner, 2026-12-31: "Performance for data collection and current page renderi
 | Limit | Value | Where it is held |
 |---|---|---|
 | Script of a page in all, gzip: overview | 129,777 bytes | `web/scripts/page-budget.js`; the build fails above it (#1) |
-| The same: list of devices | 110,398 bytes | as above |
+| The same: list of devices | 112,543 bytes (110,398 before E.88) | as above |
 | The same: list of interfaces | 114,768 bytes | as above |
-| The same: page of a device | 191,670 bytes | as above |
+| The same: page of a device | 194,143 bytes (191,670 before E.88) | as above |
 | The same: page of an interface | 155,457 bytes | as above |
 | The same: custom page, without the three sections of #1 | 243,940 bytes | as above |
 | Requests of the overview, the two lists, and the pages of a device and an interface | Each path once, as before | `web/e2e/page-costs.spec.ts` (#2) |
@@ -7282,3 +7282,26 @@ It adds metadata migration 0025 and no configuration key. A rollback restores th
 4. **One rule says whose figures count** (`vakr.query.reads_from`): the collector that the person asked for; else the node's own, where it reads the device; else the first one in the order of the positions that does. A collector that is not expected to poll (`Collector.enabled`) is passed over there, and it does not count as one that polls when Off at every collector is refused. Ping only counts for a ping, and not for SNMP. Where nobody reads the device by SNMP there is no figure, never a 0. The rule uses what a person chose and not what was seen last, because the peer hears of a choice up to 60 s late and polls on until then.
 5. **A collector is named by its name or its position.** The name is its key, so the exact name wins. Else a name or a position counts in any capitals, where one collector alone has it. So `west` and `West` never mean two collectors without a word. Else the message lists the collectors that there are, each with its position.
 6. **Each position in the API has its choice:** `mode` and `since` in `positions` of a device's row, beside that collector's own verdict. `since` is `null` where nobody chose.
+
+### E.88 The choice of a collector: where a person sets it
+
+E.83 stores the choice. This section has where a person sets it, and how the list of devices finds what needs one. The owner, 2026-12-31: "especially during a roll-out where many devices may only allow one collector and only select devices allow both".
+
+| Setting or bound | Value | Why |
+|---|---|---|
+| Devices that one change may name | 500 | As for a state (E.37, E.44) |
+| Collectors that one read takes | 500 | The largest page of a list (E.19); more than that is refused |
+| A collector's name in a file | 1 to 255 characters on one line | As for every name that a file refers to (E.26) |
+
+1. **One change is about one collector.** `POST /api/v1/devices/collector`, `vakr device collector`, the box **Collectors** on the page of a device, and the panel of the ticked rows all ask the same: these devices, this collector, this mode. Every other collector's choice stays. So a change for West never undoes one for East. All or nothing, with an audit event for each device that changes, such as `edge1: collectors_off: none -> [west]`. Operators and admins may do it, as for the state (ADR-040, ADR-042). The record of a device shows both lists, and the `PATCH` of a device takes neither.
+2. **Off at every collector is refused:** "Off at every collector; use Disabled to stop polling". The state says it once, for every collector and for the lists.
+3. **A collector that is not expected to poll is left out** (`Collector.enabled`), in the names, in the choices and in the count of 2. A choice for it stays as it is stored.
+4. **`inventory.toml` has two lists of names:** `collectors_off` and `collectors_ping_only`. A collector in neither is On. The file decides for its own devices, also by leaving both lists out (ADR-042). For a device of hirdir, and for one added in vakr, vakr decides. A name or a position counts (E.83 #5), and two words for one collector are no change. An export writes the names.
+5. **A choice for a collector that vakr does not know yet waits,** as an annotation for an interface that is not there yet does. `vakr inventory plan` and `apply` list it with the reason and apply the rest of the device. The first pull of a peer's observations registers its collector. So a file can name West before West runs. A name that fits two collectors waits too, and the line asks for the exact name.
+6. **A CSV or TOML import refuses such a name,** because an import is done once. A row changes only the lists that it gives. A collector that one list takes leaves the other list, so a CSV with `collectors_off` alone can turn a collector off that only pinged before.
+7. **Two filters of the list of devices,** in the API (`reached_by_one`, `not_on_everywhere`) and under **More filters**. They show where there are two collectors.
+   - **Reached by one collector only** is what is so now: one collector has an answer from the device, and another one asked and got none. A collector that is stopped, or whose readings are old, proves nothing, so its devices are not in the list (invariant 3). A collector that is Off asked nothing either. So a device leaves this list when a person turns the silent collector off, and the list is what is left to do.
+   - **Not On everywhere** is what is set: a collector of the device is Off or only pings.
+8. **The box shows what each collector sees now beside its choice.** So a person sees that West answers before they turn East off. Each collector is saved on its own. A node with one collector shows no choice. The box needs no request more, because the head of the page reads the same record.
+9. **A bulk change of a device of hirdir at a retired site is no longer refused** (amends E.44). hirdir decides the site (E.43), so its retirement is no problem of a change of the state or of a collector.
+10. **The budget of script** of the list of devices and of the page of a device is their size before this choice and 3,000 bytes (E.82).

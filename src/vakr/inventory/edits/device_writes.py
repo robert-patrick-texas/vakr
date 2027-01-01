@@ -39,14 +39,15 @@ from vakr.domain.ids import DeviceId
 from vakr.domain.inventory import Device
 from vakr.domain.ownership import API_MANAGED
 from vakr.inventory.catalog import ensure_groups, ensure_tags
+from vakr.inventory.collectors import choices_of
 from vakr.inventory.edits.checks import device_findings
-from vakr.inventory.edits.records import FROM_VAKR, DeviceRecord, audit, stored_device
+from vakr.inventory.edits.records import FROM_VAKR, DeviceRecord, audit
 from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.model import DeviceEntry
 from vakr.inventory.places import SiteNames
 from vakr.inventory.placing import Placed
 from vakr.inventory.reads import all_devices
-from vakr.inventory.snapshot import StoredDevice
+from vakr.inventory.snapshot import StoredDevice, stored_device
 from vakr.inventory.validate import Checks
 from vakr.inventory.writes import retired_meanwhile
 from vakr.ports.metadata import MetadataUnitOfWork
@@ -94,6 +95,7 @@ def record_of(
         reachability=entry.reachability, credential_ref=entry.credential, comment=entry.comment,
         tags=ensure_tags(uow, entry.tags, API_MANAGED, FROM_VAKR),
         groups=ensure_groups(uow, entry.groups, API_MANAGED, FROM_VAKR),
+        collector_choices=choices_of(uow, base.collector_choices, entry, now),
         updated_at=max(now, base.updated_at),
     )  # fmt: skip
 

@@ -160,6 +160,9 @@ class DeviceRecordOut(BaseModel):
     interval: str | None
     discovery_interval: str | None
     reachability: ReachabilityStrategy | None
+    collectors_off: list[str] = Field(description="Collectors that send it nothing, by name; set "
+                                      "with `/devices/collector` (MPOS-009).")  # fmt: skip
+    collectors_ping_only: list[str] = Field(description="Collectors that only ping it.")
     managed_by: ManagedByKind
     managed_by_source: str = Field(description="The managing file, or `api`.")
     editable: bool = Field(description="False when a file manages it (META-008).")
@@ -228,6 +231,8 @@ def device_json(record: DeviceRecord) -> dict[str, Any]:
         "fqdn": said.fqdn, "operator_hid": text_of(said.operator_hid), "operator": said.operator,
         "form": said.form, "interval": interval,
         "discovery_interval": discovery, "reachability": d.reachability,
+        "collectors_off": list(record.stored.collectors_off),
+        "collectors_ping_only": list(record.stored.collectors_ping_only),
         "managed_by": owner.kind.value, "managed_by_source": owner.source,
         "editable": editable, "closed_fields": shut, "created_at": iso_utc(d.created_at),
         "updated_at": iso_utc(d.updated_at), "version": d.version,

@@ -123,6 +123,8 @@ export function readDeviceFilters(params: Params): DeviceQuery {
 		state: states as DeviceQuery['state'],
 		freshness: freshness as DeviceQuery['freshness'],
 		collector: uuid(params, 'collector'),
+		reached_by_one: params.get('reached_by_one') === 'true' ? true : undefined,
+		not_on_everywhere: params.get('not_on_everywhere') === 'true' ? true : undefined,
 		sort: oneOf(params.get('sort'), DEVICE_SORTS) ?? 'status',
 		include_retired: params.get('include_retired') === 'true',
 		region: uuid(params, 'region'),

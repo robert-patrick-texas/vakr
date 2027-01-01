@@ -34,7 +34,6 @@ from vakr.inventory.edits.device_fields import device_table, parse_device
 from vakr.inventory.edits.device_writes import Author, store_change
 from vakr.inventory.edits.devices import DeviceEditor
 from vakr.inventory.edits.ownership import FileManagedError
-from vakr.inventory.edits.records import stored_device
 from vakr.inventory.edits.site_writes import SiteInUseError
 from vakr.inventory.edits.sites import SiteEditor
 from vakr.inventory.errors import InventoryError
@@ -42,7 +41,7 @@ from vakr.inventory.export_data import load_export
 from vakr.inventory.model import FILE_OWNER, DeviceEntry, InventoryFile
 from vakr.inventory.places import load_site_names
 from vakr.inventory.service import InventoryService
-from vakr.inventory.snapshot import load_snapshot
+from vakr.inventory.snapshot import load_snapshot, stored_device
 from vakr.inventory.validate import Checks, validate
 from vakr.policy.rules import Policy
 

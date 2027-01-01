@@ -21,6 +21,7 @@ Example:
 
 from collections.abc import Callable
 
+from vakr.domain.catalog import Collector
 from vakr.domain.errors import StorageError
 from vakr.domain.ids import DeviceId
 from vakr.domain.interfaces import Interface
@@ -123,6 +124,22 @@ def all_regions(uow: MetadataUnitOfWork) -> tuple[Region, ...]:
         StorageError: If there are more than ``MAX_STORED_REGIONS``.
     """
     return all_pages(uow.regions.list_page, MAX_STORED_REGIONS, "regions")
+
+
+def expected_collectors(uow: MetadataUnitOfWork) -> tuple[Collector, ...]:
+    """Return every collector that is expected to poll, by name.
+
+    Args:
+        uow: The open unit of work.
+
+    Returns:
+        tuple[Collector, ...]: Those with ``enabled``.
+
+    Raises:
+        StorageError: If there are more than ``PAGE``.
+    """
+    found = all_pages(uow.collectors.list_page, PAGE, "collectors")
+    return tuple(c for c in found if c.enabled)
 
 
 def device_interfaces(uow: MetadataUnitOfWork, device_id: DeviceId) -> tuple[Interface, ...]:

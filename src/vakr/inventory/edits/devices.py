@@ -50,11 +50,12 @@ from vakr.inventory.edits.device_writes import (
 )
 from vakr.inventory.edits.fields import changed_field, only_keys, over
 from vakr.inventory.edits.ownership import require_api_owner
-from vakr.inventory.edits.records import DeviceRecord, audit, stored_device, stored_places
+from vakr.inventory.edits.records import DeviceRecord, audit, stored_places
 from vakr.inventory.model import DeviceEntry
 from vakr.inventory.places import load_site_names
 from vakr.inventory.plan import device_diff, device_pairs
 from vakr.inventory.plan_model import diff
+from vakr.inventory.snapshot import stored_device
 from vakr.inventory.upstream import Upstream, require_own_add
 from vakr.inventory.validate import Checks
 from vakr.ports.clock import Clock

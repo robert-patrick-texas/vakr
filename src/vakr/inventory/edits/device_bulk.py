@@ -1,7 +1,7 @@
-"""``DeviceBulkEditor``: move, set the state of, or retire many devices at once (E.37, E.44).
+"""``DeviceBulkEditor``: move, set the state or a collector of, or retire many devices (E.37).
 
-The device list's selection in the web UI, three API endpoints, and
-``vakr device state`` use it: standalone-mode features (2026-11-26).
+The device list's selection in the web UI, four API endpoints, ``vakr device
+state`` and ``vakr device collector`` use it: standalone-mode features (2026-11-26).
 
 - ``move`` gives 1 to 500 devices one site, or no site, in one unit of
   work. The site must exist and not be retired. Each device is checked
@@ -10,6 +10,8 @@ The device list's selection in the web UI, three API endpoints, and
 - ``set_state`` gives 1 to 500 devices of any source vakr's own state:
   Active (``enabled``), Maintenance, Ping or Disabled, with the checks of a
   move (E.44, ADR-040). Only an admin takes up a retired device again.
+- ``set_collector`` says how one collector polls 1 to 500 devices: On, Ping
+  only or Off (MPOS-009, E.88). The other collector's choice stays.
 - ``retire`` retires 1 to 500 devices: the soft delete (META-009).
 
 None carries a version, for the reason E.37 gives bulk tags: a move or a
@@ -30,16 +32,20 @@ Example:
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
-from typing import Any
 
-from vakr.domain.enums import AdminState, ManagedByKind
-from vakr.domain.errors import NotFoundError, ValidationError
+from vakr.domain.collector_choice import CollectorMode
+from vakr.domain.collector_finder import find_collector
+from vakr.domain.enums import AdminState
+from vakr.domain.errors import ValidationError
 from vakr.domain.ids import DeviceId
-from vakr.domain.inventory import Device
-from vakr.inventory.edits.bulk import MAX_BULK_INTERFACES
-from vakr.inventory.edits.checks import device_findings
-from vakr.inventory.edits.device_fields import device_table, parse_device
+from vakr.inventory.collectors import COLLECTOR_LISTS, with_mode
+from vakr.inventory.edits.bulk_devices import (
+    MAX_BULK_DEVICES,
+    BulkOutcome,
+    found_devices,
+    planned,
+    require_site,
+)
 from vakr.inventory.edits.device_writes import (
     Author,
     require_not_retired,
@@ -47,136 +53,14 @@ from vakr.inventory.edits.device_writes import (
     store_retire,
 )
 from vakr.inventory.edits.devices import ChecksSource
-from vakr.inventory.edits.fields import over
-from vakr.inventory.edits.ownership import FileManagedError
-from vakr.inventory.edits.records import stored_device, stored_places
-from vakr.inventory.errors import InventoryError, Issue
-from vakr.inventory.model import DeviceEntry
-from vakr.inventory.places import SiteNames, load_site_names
-from vakr.inventory.placing import Placed
-from vakr.inventory.plan import device_diff
-from vakr.inventory.reads import all_devices
-from vakr.inventory.snapshot import StoredDevice
-from vakr.inventory.upstream import Upstream, way_out
-from vakr.inventory.validate import Checks
+from vakr.inventory.edits.records import stored_places
+from vakr.inventory.places import load_site_names
+from vakr.inventory.reads import expected_collectors
+from vakr.inventory.upstream import Upstream
 from vakr.ports.clock import Clock
-from vakr.ports.metadata import MetadataUnitOfWork, MetadataUnitOfWorkFactory
+from vakr.ports.metadata import MetadataUnitOfWorkFactory
 
-MAX_BULK_DEVICES = MAX_BULK_INTERFACES
-"""Devices one move or retirement may name: the largest list page, as for bulk tags (E.19, E.37)."""
-
-type Move = tuple[StoredDevice, DeviceEntry, tuple[str, ...]]
-"""A device as read, as the move leaves it, and the change lines."""
-
-
-@dataclass(frozen=True, slots=True)
-class BulkOutcome:
-    """What a bulk change did.
-
-    Attributes:
-        changed: Devices that changed, in request order.
-        unchanged: Devices that already had the result.
-    """
-
-    changed: tuple[DeviceId, ...]
-    unchanged: tuple[DeviceId, ...]
-
-
-def _found(uow: MetadataUnitOfWork, device_ids: Sequence[DeviceId], upstream: Upstream | None,
-           *, any_owner: bool = False) -> list[Device]:  # fmt: skip
-    """Check the selection's bounds and read every device it names.
-
-    Args:
-        uow: The open unit of work.
-        device_ids: The selection.
-        upstream: The inventory source, if there is one.
-        any_owner: Take devices of every owner: a change of vakr's own state (ADR-040).
-
-    Returns:
-        list[Device]: The devices, in request order.
-
-    Raises:
-        ValidationError: Fewer than 1 or more than ``MAX_BULK_DEVICES``, or a repeat (422).
-        NotFoundError: A device does not exist (404).
-        FileManagedError: A file or hirdir manages some of them (409), listing ``devices[n]``.
-    """
-    if not 1 <= len(device_ids) <= MAX_BULK_DEVICES:
-        raise ValidationError(f"name 1 to {MAX_BULK_DEVICES} devices", field="devices")
-    if len(set(device_ids)) != len(device_ids):
-        raise ValidationError("a device is named twice", field="devices")
-    found = []
-    for device_id in device_ids:
-        device = uow.devices.get(device_id)
-        if device is None:
-            raise NotFoundError("device", device_id)
-        found.append(device)
-    owned = [(n, d) for n, d in enumerate(found)
-             if d.managed_by.kind is not ManagedByKind.API and not any_owner]  # fmt: skip
-    if owned:
-        first = owned[0][1]
-        name = first.name + (f" and {len(owned) - 1} more" if len(owned) > 1 else "")
-        raise FileManagedError("device", name, first.managed_by,
-                               [f"devices[{n}]" for n, _ in owned],
-                               way_out(upstream, first))  # fmt: skip
-    return found
-
-
-def _require_site(sites: SiteNames, site: str | None) -> None:
-    """Refuse a move to a site that does not exist, is retired, or is not the only one named so.
-
-    Args:
-        sites: The names of the stored sites.
-        site: A reference to the site, or ``None`` for no site.
-
-    Returns:
-        None
-
-    Raises:
-        InventoryError: At ``site`` (422).
-    """
-    if why := sites.problem(site):
-        raise InventoryError("move", [Issue("site", why)])
-
-
-def _moves(uow: MetadataUnitOfWork, found: list[Device], change: dict[str, Any], checks: Checks,
-           places: Placed, action: str) -> tuple[list[Move], list[DeviceId]]:  # fmt: skip
-    """Check every device as its own edit would be; collect each problem by position.
-
-    Args:
-        uow: The open unit of work.
-        found: The devices, in request order.
-        change: The one ``[[devices]]`` key that changes, such as ``{"site": None}``.
-        checks: Credential names and target guardrails.
-        places: The stored regions and sites.
-        action: ``move`` or ``state``, which starts each problem's message.
-
-    Returns:
-        tuple[list[Move], list[DeviceId]]: The changes, and the devices that have the value already.
-
-    Raises:
-        InventoryError: Every problem, at ``devices[n].<field>`` (422).
-    """
-    devices = all_devices(uow)
-    moves: list[Move] = []
-    same: list[DeviceId] = []
-    problems: list[Issue] = []
-    for n, device in enumerate(found):
-        stored = stored_device(uow, device, places.site_names)
-        table = device_table(stored)
-        if all(table[key] == value for key, value in change.items()):
-            same.append(device.id)
-            continue
-        try:
-            entry = parse_device(over(table, change))
-        except InventoryError as exc:
-            problems += [Issue(f"devices[{n}].{i.path}", i.reason) for i in exc.issues]
-            continue
-        bad, _ = device_findings(entry, devices, places, checks, device.id)
-        problems += [Issue(f"devices[{n}].{i.path}", i.reason) for i in bad]
-        moves.append((stored, entry, device_diff(entry, stored)))
-    if problems:
-        raise InventoryError(action, problems)
-    return moves, same
+__all__ = ["MAX_BULK_DEVICES", "BulkOutcome", "DeviceBulkEditor"]
 
 
 class DeviceBulkEditor:
@@ -224,12 +108,12 @@ class DeviceBulkEditor:
         """
         author = Author(actor, request_id, self._clock.now_utc())
         with self._metadata() as uow:
-            found = _found(uow, device_ids, self._upstream)
+            found = found_devices(uow, device_ids, self._upstream, "site")
             places = stored_places(uow)
             sites = places.site_names
-            _require_site(sites, site)
-            moves, same = _moves(uow, found, {"site": sites.same(site)}, self._checks(), places,
-                                 "move")  # fmt: skip
+            require_site(sites, site)
+            target = {"site": sites.same(site)}
+            moves, same = planned(uow, found, lambda _: target, self._checks(), places, "move")
             for stored, entry, details in moves:
                 store_change(uow, stored, entry, details, author, sites=sites, version=None)
             uow.commit()
@@ -258,12 +142,52 @@ class DeviceBulkEditor:
             raise ValidationError("retire devices with their own action", field="admin_state")
         author = Author(actor, request_id, self._clock.now_utc())
         with self._metadata() as uow:
-            found = _found(uow, device_ids, self._upstream, any_owner=True)
+            found = found_devices(uow, device_ids, self._upstream, "admin_state")
             if not restore:
                 require_not_retired(found)
             places = stored_places(uow)
-            changes, same = _moves(uow, found, {"admin_state": state.value}, self._checks(),
-                                   places, "state")  # fmt: skip
+            target = {"admin_state": state.value}
+            changes, same = planned(uow, found, lambda _: target, self._checks(), places, "state")
+            for stored, entry, details in changes:
+                store_change(uow, stored, entry, details, author, sites=places.site_names,
+                             version=None)  # fmt: skip
+            uow.commit()
+        return BulkOutcome(tuple(c[0].device.id for c in changes), tuple(same))
+
+    def set_collector(self, device_ids: Sequence[DeviceId], collector: str, mode: CollectorMode,
+                      *, actor: str, request_id: str | None = None) -> BulkOutcome:  # fmt: skip
+        """Say how one collector polls every named device; all or nothing (MPOS-009, E.88).
+
+        The choice for each other collector stays as it is. ``inventory.toml`` decides it for
+        its own devices; for a device of hirdir vakr does.
+
+        Args:
+            device_ids: 1 to ``MAX_BULK_DEVICES`` distinct devices.
+            collector: The collector's name, its position, or its UUID.
+            mode: On, Ping only or Off.
+            actor: Who sets it.
+            request_id: The API request, if any.
+
+        Returns:
+            BulkOutcome: Which devices changed and which had it already.
+
+        Raises:
+            ValidationError: No such collector, too few or too many devices, or a repeat (422).
+            NotFoundError: A device does not exist (404).
+            FileManagedError: ``inventory.toml`` manages some of them (409).
+            InventoryError: A device would be Off at every collector, or fails a check (422).
+        """
+        author = Author(actor, request_id, self._clock.now_utc())
+        with self._metadata() as uow:
+            collectors = expected_collectors(uow)
+            try:
+                name = find_collector(collector, collectors).name
+            except ValidationError as exc:
+                raise ValidationError(str(exc), field="collector") from None
+            found = found_devices(uow, device_ids, self._upstream, *COLLECTOR_LISTS)
+            places = stored_places(uow)
+            changes, same = planned(uow, found, lambda d: with_mode(d, name, mode, collectors),
+                                    self._checks(), places, "collector")  # fmt: skip
             for stored, entry, details in changes:
                 store_change(uow, stored, entry, details, author, sites=places.site_names,
                              version=None)  # fmt: skip
@@ -289,7 +213,7 @@ class DeviceBulkEditor:
         """
         author = Author(actor, request_id, self._clock.now_utc())
         with self._metadata() as uow:
-            found = _found(uow, device_ids, self._upstream)
+            found = found_devices(uow, device_ids, self._upstream, "retired")
             changed = [d.id for d in found if d.admin_state is not AdminState.RETIRED]
             sites = load_site_names(uow)
             for device in found:

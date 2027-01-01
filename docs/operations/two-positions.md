@@ -257,6 +257,21 @@ Each node's collector record stays when a peer takes the primary's records, so t
 
 This also removes the peer's own sessions and kiosk tokens: sign in again, and create the kiosk tokens again.
 
+### Building a node again
+
+The choices of [which collector polls a device](inventory.md#which-collector-polls-a-device) belong to the collector's own ID. A node that you build again without that ID gets a new one. Its collector is then On for every device, and the choices for the old one do nothing.
+
+1. Before you build it again, copy `/var/lib/vakr/collector/identity.json` from the node.
+2. Put the file back in the same place before vakr starts there for the first time. Owner and mode are those of a collector that runs: `sudo ls -l /var/lib/vakr/collector` on the other node shows them.
+3. Use the same `scheduler.collector_name` as before.
+4. Start vakr, and look at a device with a choice: **Collectors** on its page shows it.
+
+Without the file, the node gets a new ID, and the primary refuses the old name for it: its record stays with the history of the old one. Then do this:
+
+1. Give the node another `scheduler.collector_name`, such as `west-2`, and start vakr.
+2. On the primary, list the devices that had a choice: **Not On everywhere** on the page **Devices**. It still shows the choices for the old collector.
+3. Set the choices for the new name: `sudo vakr device collector west-2 off DEVICE...`, up to 500 devices at once.
+
 ## Troubleshooting
 
 | The `replication` check says | Why | What to do |

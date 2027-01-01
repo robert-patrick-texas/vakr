@@ -32,13 +32,14 @@ const APART = new Set([
 /**
  * The most that each page may load, gzip bytes of script: its size before combined graphs, and
  * 3 kB. A custom page gets 6 kB, for what the sections of a group add to its frame. Raise one here and in E.82
- * when a page grows for a good reason.
+ * when a page grows for a good reason. The list of devices and the page of a device have their size before the
+ * choice of a collector, and 3 kB (E.88).
  */
 export const PAGE_BUDGETS = {
 	'/': 129_777,
-	'/devices/': 110_398,
+	'/devices/': 112_543,
 	'/interfaces/': 114_768,
-	'/devices/[id]/': 191_670,
+	'/devices/[id]/': 194_143,
 	'/interfaces/[id]/': 155_457,
 	'/dashboards/[id]/': 243_940
 };

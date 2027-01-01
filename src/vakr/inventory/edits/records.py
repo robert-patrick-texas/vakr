@@ -34,11 +34,10 @@ from vakr.domain.ids import AuditEventId, DeviceId, new_id
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device
 from vakr.domain.region_tree import RegionTree
-from vakr.inventory.catalog import group_names, tag_names
+from vakr.inventory.catalog import tag_names
 from vakr.inventory.errors import Issue
 from vakr.inventory.interface_names import same_interface
 from vakr.inventory.model import FILE_OWNER, InventoryFile
-from vakr.inventory.places import SiteNames
 from vakr.inventory.placing import Placed, place
 from vakr.inventory.reads import all_regions, all_sites, device_interfaces
 from vakr.inventory.snapshot import Snapshot, StoredDevice
@@ -97,24 +96,6 @@ def stored_places(uow: MetadataUnitOfWork) -> Placed:
     """
     snapshot = Snapshot(all_sites(uow), tree=RegionTree(all_regions(uow)))
     return place(InventoryFile("edit"), snapshot, FILE_OWNER)
-
-
-def stored_device(uow: MetadataUnitOfWork, device: Device, sites: SiteNames) -> StoredDevice:
-    """Give a device its site, tag, and group names.
-
-    Args:
-        uow: The open unit of work.
-        device: The device.
-        sites: The names of the stored sites.
-
-    Returns:
-        StoredDevice: The device with names.
-
-    Raises:
-        None
-    """
-    return StoredDevice(device, sites.write(device.site_id), tag_names(uow, device.tags),
-                        group_names(uow, device.groups))  # fmt: skip
 
 
 def annotation_record(uow: MetadataUnitOfWork, iface: Interface, changes: tuple[str, ...] = ()

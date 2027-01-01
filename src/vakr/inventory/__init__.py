@@ -24,7 +24,8 @@ Modules:
     csv_codec, csv_columns, import_file: CSV text, columns, and import files.
     import_checks, import_plan, import_interfaces, import_apply: The import's
         dry run and its audited apply.
-    export_data, export_render: The export, as TOML or CSV.
+    export_data, export_render, export_csv: The export, as TOML or CSV.
+    collectors: The collectors that a device turns off, or leaves to ping only.
 
 Dependencies:
     vakr.ports.metadata, vakr.policy, vakr.discovery.reconcile.

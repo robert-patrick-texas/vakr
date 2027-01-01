@@ -21,8 +21,8 @@ import pytest
 from tests.simulators.snmp.hardware_dataset import ROUTER_PID, ROUTER_SERIAL
 from tests.unit.inventory.bulk_fixtures import plan_text, seeded
 from tests.unit.query.hardware_testkit import count_reads, store_hardware
+from vakr.inventory.export_csv import export_csv
 from vakr.inventory.export_data import load_export
-from vakr.inventory.export_render import export_csv
 from vakr.inventory.source import seen
 
 COLUMNS = ("observed_vendor", "observed_pid", "observed_serial_number")

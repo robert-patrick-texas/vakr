@@ -14,8 +14,9 @@ interfaces by name), what applying the file would do:
 
 Annotations that cannot apply yet are listed as *waiting*: the interface is
 not discovered, or it is still API-managed and needs ``vakr interface
-claim`` (E.19). The same file and storage always give the same plan, and
-applying it twice changes nothing the second time (CFG-011).
+claim`` (E.19). So is a choice for a collector that vakr does not know yet
+(E.88). The same file and storage always give the same plan, and applying it
+twice changes nothing the second time (CFG-011).
 
 Dependencies:
     vakr.inventory.ownership, snapshot: Which records entries manage.
@@ -147,6 +148,8 @@ def device_pairs(entry: DeviceEntry, stored: StoredDevice, *, said: bool = False
         ("discovery_interval_s", d.discovery_interval_s, entry.discovery_interval_s),
         ("reachability", d.reachability, entry.reachability),
         ("address_family", d.address_family, entry.address_family),
+        ("collectors_off", stored.collectors_off, entry.collectors_off),
+        ("collectors_ping_only", stored.collectors_ping_only, entry.collectors_ping_only),
         ("comment", d.comment, entry.comment),
     ]  # fmt: skip
 
@@ -231,4 +234,4 @@ def make_plan(
     interfaces, waiting, same_ifaces = interface_changes(inv, snapshot)
     unchanged = same_regions + same_sites + same_devices + same_ifaces
     changes = (*regions, *sites, *devices, *interfaces)
-    return InventoryPlan(inv.source, changes, waiting, unchanged)
+    return InventoryPlan(inv.source, changes, (*placed.waiting, *waiting), unchanged)

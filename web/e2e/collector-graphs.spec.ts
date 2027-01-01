@@ -156,6 +156,24 @@ test('MPOS-T10, E.87 #5, #6: a sum has the circuits of both collectors, and a sw
 	await expect(sum.getByText('Not measured in this window')).toHaveCount(0);
 });
 
+test('E.87 #6: a sum with a port that nobody reads names the one collector that reads the other', async ({
+	page,
+	choice
+}) => {
+	const ports = [ALONE, 'dmz-rtr'].map((name) => choice.fixtures.interfaces[`${name}/Gi0/0/0`]);
+	const made = await makePage(page, choice.url, [
+		section('combined', 'Partly', { look: 'traffic', interfaces: ports })
+	]);
+	await page.goto(`${choice.url}/dashboards/${made.id}?range=1h`);
+	const sum = sectionOf(page, 'Partly');
+	await expect(sum.locator('[data-figure="In"]')).toContainText('/s');
+	await expect(sum.getByRole('button', { name: 'West', exact: true })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await expect(sum.getByRole('button', { name: 'East and West', exact: true })).toHaveCount(0);
+});
+
 test('E.87 #6, UI-013: a wall display names both collectors of a sum, and the one of a single circuit', async ({
 	page,
 	choice

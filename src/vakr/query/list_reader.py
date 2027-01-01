@@ -120,9 +120,10 @@ class _Reader:
         problem = NOBODY if collector is None and telemetry is None else telemetry
         page = PageRead(self._telemetry, collector, self._now, self._settings, problem,
                         index.collectors)  # fmt: skip
+        # '' and None are two things: nobody reads these, or the collector of the view does.
+        other = None if collector == self._by.usual else collector.position if collector else ""
         ports = ReadPorts(index, states, partial(PortPage, page, interfaces, index.devices, states),
-                       collector.position if collector and collector != self._by.usual else None,
-                       )  # fmt: skip
+                          other)  # fmt: skip
         return ports, _reading(telemetry)
 
     def rates(

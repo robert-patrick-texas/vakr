@@ -5141,7 +5141,7 @@ export interface components {
          *             change after a device restarts and is never identity (invariant 6, E.45 #22).
          *         display_rank: A person's number, which orders it inside its tier (E.49).
          *         position: The collector that reads the device, where that is not the one of the view
-         *             (E.87); else ``None``.
+         *             (E.87); empty where nobody reads it by SNMP; else ``None``.
          */
         InterfaceListRow: {
             /** Addresses */

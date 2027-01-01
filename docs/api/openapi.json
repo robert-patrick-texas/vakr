@@ -7408,7 +7408,7 @@
         "type": "object"
       },
       "InterfaceListRow": {
-        "description": "One line of the global interface list (12.5).\n\nAttributes:\n    ref: The interface.\n    current: Current values (rates, utilization, age) from ``position``, else the view's.\n    addresses: IP interface addresses.\n    if_index: The ``ifIndex`` from the last discovery, for display only: it can\n        change after a device restarts and is never identity (invariant 6, E.45 #22).\n    display_rank: A person's number, which orders it inside its tier (E.49).\n    position: The collector that reads the device, where that is not the one of the view\n        (E.87); else ``None``.",
+        "description": "One line of the global interface list (12.5).\n\nAttributes:\n    ref: The interface.\n    current: Current values (rates, utilization, age) from ``position``, else the view's.\n    addresses: IP interface addresses.\n    if_index: The ``ifIndex`` from the last discovery, for display only: it can\n        change after a device restarts and is never identity (invariant 6, E.45 #22).\n    display_rank: A person's number, which orders it inside its tier (E.49).\n    position: The collector that reads the device, where that is not the one of the view\n        (E.87); empty where nobody reads it by SNMP; else ``None``.",
         "properties": {
           "addresses": {
             "items": {

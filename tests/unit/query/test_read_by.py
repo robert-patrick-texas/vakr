@@ -124,7 +124,7 @@ def test_mpos009_a_device_that_nobody_reads_by_snmp_has_no_figure_and_the_reason
     for sort in (InterfaceSort.PRIORITY, InterfaceSort.UTILIZATION):
         view = services.catalog.interface_list(InterfaceListRequest(sort=sort))
         (row,) = view.rows
-        assert (row.position, row.current.in_rate.value, view.telemetry.value) == (None, None, "ok")
+        assert (row.position, row.current.in_rate.value, view.telemetry.value) == ("", None, "ok")
         assert (row.current.link.word, row.current.link.reason) == (LinkWord.UNKNOWN, NOBODY)
     (left_out,) = services.rankings.top_utilization().excluded
     assert left_out.reason == NOBODY

@@ -116,9 +116,9 @@ export class SectionChoice {
 		if (!this.#traffic || marks.every((mark) => mark === null)) return collectors;
 		const reads = (c: PageFrame['collectors'][number]) =>
 			marks.includes(c.position) || (marks.includes(null) && collectors.includes(c.collector_id));
-		return this.#page()
-			.collectors.filter(reads)
-			.map((c) => c.collector_id);
+		const found = this.#page().collectors.filter(reads);
+		// An empty mark is an interface that nobody reads: it adds no collector (E.87 #6).
+		return found.length > 0 ? found.map((c) => c.collector_id) : collectors;
 	}
 
 	/**

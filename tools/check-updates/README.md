@@ -83,7 +83,7 @@ A release is tested at one commit. An update that came out after that commit was
 | python.org | `release_date` |
 | PyPI | the upload of the release's first file |
 | npm | `time` in the package's whole document, 2 to 40 MB, fetched only for a pending update |
-| GitHub releases | `published_at`. The list must reach back to the moment: raise `per_page` when it does not |
+| GitHub releases | `published_at`. Only the newest releases are listed, ten of them unless `per_page` says otherwise. A list that lost the pin may have lost a missed release too, so the update then stays `update available`. A pin on `v5` needs `v5.0.0` in the list |
 | nodejs.org | `date`, a day |
 | go.dev | none; the time of the commit that the tag in `golang/go` names stands in, which is never later than the release |
 | The whole lockfile | the lockfile command runs again with the moment as its `--exclude-newer`: what the resolver would not have changed then came out later. It knows better than a publish time, because an old package may be pulled in only by a new one |

@@ -32,7 +32,7 @@ from typing import Any
 
 from updates_fetch import FetchError
 from updates_since import Timing
-from updates_versions import Version, latest_stable
+from updates_versions import Version, latest_stable, parse_version
 
 SOURCES = ("pypi", "github", "npm")
 _CPYTHON_NAME = re.compile(r"^Python (\d+\.\d+\.\d+\S*)$")
@@ -52,12 +52,31 @@ class Latest:
         times: Publish time of each stable release in the same document, as
             the source writes it; empty when the document has none.
         timing: With ``--since``, asks what was out at that moment.
+        cut: The source lists only its newest releases by date, so ``times``
+            may lack an older one.
     """
 
     version: Version
     notes_url: str
     times: Mapping[str, str] = field(default_factory=dict)
     timing: Callable[[], Timing] | None = None
+    cut: bool = False
+
+    def reaches_back(self, pin: str) -> bool:
+        """Say whether ``times`` has every release that came out after a pin.
+
+        Args:
+            pin: The version in use; ``v5`` stands for ``v5.0.0``.
+
+        Returns:
+            bool: True for a full list, and for a cut one that has the pin.
+
+        Raises:
+            None
+        """
+        listed = (v.sort_key() for v in map(parse_version, self.times) if v is not None)
+        pinned = parse_version(pin)
+        return not self.cut or (pinned is not None and pinned.sort_key() in listed)
 
 
 def _require(version: Version | None, what: str) -> Version:
@@ -191,7 +210,7 @@ def github_latest(data: Any, repo: str) -> Latest:
     best = _require(latest_stable(final), f"GitHub {repo}")
     page = f"https://github.com/{repo}/releases/tag/{best.text}"
     times = {tag: r.get("published_at") or "" for tag, r in final.items()}
-    return Latest(best, final[best.text].get("html_url") or page, times)
+    return Latest(best, final[best.text].get("html_url") or page, times, cut=True)
 
 
 def npm_notes_url(manifest: Mapping[str, Any], name: str, version: str) -> str:

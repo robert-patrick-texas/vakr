@@ -5,23 +5,27 @@
 #
 # `make push-check` runs this with its three parts (docs/development/testing.md).
 # Each target writes dist/push-check/<target>.log. When one ends, one line gives its
-# result and its time; for a failed one the end of its log follows. Every target runs to
-# its end, so no failure hides another. Exits 0 when all passed, else 1.
+# result and its time; for a failed one the lines that name what failed follow, then the end
+# of its log. Every target runs to its end, so no failure hides another. Exits 0 when all
+# passed, else 1.
 #
-# Each target is a process group of its own. A stop (INT, TERM) ends every process of every
-# group, and the script waits until the tests have removed their containers.
+# Each target is a process group of its own, so a lost terminal (HUP) tells only this script.
+# A stop (INT, TERM, HUP) ends every process of every group, and the script waits until the
+# tests have removed their containers.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 logs=dist/push-check
-tail_lines=40
+tail_lines=40 reason_lines=20
+# How pytest, Vitest, the package tests and make begin a line that names a failure.
+reasons='^ *(FAILED|FAIL|ERROR) |\*\*\* \['
 mkdir -p "$logs"
 declare -A target_of=()
 
 # stop STATUS: end every target that still runs, wait until it cleaned up, and exit.
 stop() {
-    trap '' INT TERM
-    echo "push-check: stopping: ${target_of[*]}"
+    trap '' INT TERM HUP
+    echo "push-check: stopping: ${target_of[*]}" || true # a lost terminal takes no line
     local pid tries=600
     # First make alone. It hands the stop on to the test that it runs, and waits for it: one
     # signal, because a second one would cut a test's clean-up short.
@@ -36,6 +40,7 @@ stop() {
 }
 trap 'stop 130' INT
 trap 'stop 143' TERM
+trap 'stop 129' HUP
 
 echo "push-check: side by side: $*; logs in $logs/"
 set -m # a process group for each job
@@ -55,7 +60,9 @@ while [ ${#target_of[@]} -gt 0 ]; do
         continue
     fi
     failed+=("$target")
-    echo "push-check: FAILED: $target in $SECONDS s (exit $status); the end of $logs/$target.log:"
+    echo "push-check: FAILED: $target in $SECONDS s (exit $status); from $logs/$target.log:"
+    grep -E "$reasons" "$logs/$target.log" | head -n "$reason_lines" || true
+    echo "..."
     tail -n "$tail_lines" "$logs/$target.log"
 done
 if [ ${#failed[@]} -gt 0 ]; then

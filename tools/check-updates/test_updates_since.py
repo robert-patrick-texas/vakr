@@ -260,6 +260,12 @@ def test_what_nobody_can_tell_stops(fake_fetcher: Any, recorded: Loader) -> None
     assert row.status == UPDATE
     assert "counts as out before --since: " in row.detail
     assert "no recorded response" in row.detail
+    fetcher.responses[NPM] = recorded("since-npm.json")
+    del fetcher.responses[NPM]["time"]["3.7.1"]  # a version with no time
+    asked_again = Upstream(fetcher, since=parse_moment(COMMIT))
+    latest = attempt(lambda: asked_again.lookup("npm", "@sveltejs/kit"))
+    row = make_row("kit", "npm", ("3.7.0", ""), latest)
+    assert (row.status, row.out_at_since) == (UPDATE, "3.7.1")
     ruff = recorded("since-pypi-ruff.json")
     del ruff["releases"]["0.17.8"][1]["upload_time_iso_8601"]  # one file with no time
     fetcher.responses["https://pypi.org/pypi/ruff/json"] = ruff
@@ -271,6 +277,54 @@ def test_what_nobody_can_tell_stops(fake_fetcher: Any, recorded: Loader) -> None
     assert row.detail == "no publish time, so it counts as out before --since"
     with pytest.raises(FetchError, match="no release before 2026-12-22"):
         newest_out({"v2": "2026-12-30"}, Version("v2", (2,)), parse_moment(COMMIT))
+
+
+@pytest.mark.parametrize(
+    ("pin", "hold", "listed", "status"),
+    [
+        # v5.1 was out, and nine backports of an old line pushed it off the list.
+        ("v5.0", "", [f"v4.9.{n}" for n in range(1, 10)], UPDATE),
+        # v6.0.0 was out; the backports are of the pin's own line.
+        ("v5", "", [f"v5.3.{n}" for n in range(1, 10)], UPDATE),
+        # v5.1 failed its test, and a v5.1.1 that the list lost was never tested.
+        ("v5.0", "v5.1", [f"v4.9.{n}" for n in range(1, 10)], UPDATE),
+        ("v5.0", "v5.1", [f"v5.0.{n}" for n in range(1, 10)], UPDATE),
+        ("v5.0.0", "v5.1", [f"v5.0.{n}" for n in range(1, 10)], UPDATE),
+        # The list has the pin, so it has everything that came out after the pin.
+        ("v5.0", "", ["v4.9.2", "v5.0.0", "v4.9.1"], LATER),
+        ("v5", "", ["v5.3.1", "v4.9.1", "v5.0.0"], LATER),
+        ("v5.0", "v5.1", ["v5.1", "v5.0"], LATER),
+    ],
+)
+def test_a_list_that_lost_the_pin_stops(
+    fake_fetcher: Any, pin: str, hold: str, listed: list[str], status: str
+) -> None:
+    """GitHub lists the newest releases only, so a missed one may be gone from it (TOOLS-T12).
+
+    Args:
+        fake_fetcher: Offline fetcher class.
+        pin: The version in use.
+        hold: The release that failed testing, or empty.
+        listed: The releases that were out, newest first; v7.0.0 came out later.
+        status: Expected status.
+
+    Returns:
+        None
+
+    Raises:
+        AssertionError: If an update passes that the list cannot vouch for.
+    """
+    days = {"v7.0.0": "2026-12-23T00:00:00Z"} | dict.fromkeys(listed, "2026-12-19T00:00:00Z")
+    answer = [{"tag_name": tag, "published_at": day} for tag, day in days.items()]
+    fetcher = fake_fetcher({f"{GITHUB}/o/r/releases?per_page=10": answer})
+    upstream = Upstream(fetcher, since=parse_moment(COMMIT))
+    row = make_row("o/r", "action", (pin, ""), attempt(lambda: upstream.lookup("github", "o/r")))
+    version = parse_version(hold)
+    holds = [Hold("o/r", version, "lint", "2026-12-20")] if version else []
+    (judged,), problems = apply_exceptions([row], holds)
+    assert (judged.status, problems) == (status, [])
+    assert (row.out_at_since == "") is (status == UPDATE)
+    assert (f"do not reach back to {pin}" in row.detail) is (status == UPDATE and pin != "v5.0.0")
 
 
 def test_releases_above_the_latest_and_removed_ones_do_not_count(
@@ -295,6 +349,8 @@ def test_releases_above_the_latest_and_removed_ones_do_not_count(
     document["time"] |= {"4.0.0": "2026-12-01T00:00:00Z", "3.6.5": "2026-12-01T00:00:00Z"}
     latest = attempt(lambda: upstream.lookup("npm", "@sveltejs/kit"))
     assert make_row("kit", "npm", ("3.6.0", ""), latest).status == LATER
+    # A pin that was taken back itself: npm lists every release, so nothing else is missing.
+    assert make_row("kit", "npm", ("3.6.5", ""), latest).status == LATER
 
 
 @pytest.mark.parametrize(
@@ -340,6 +396,8 @@ def test_a_hold_is_judged_as_it_was_at_the_commit(
     [
         ("", [LATER, LATER], "Update cffi 2.1.0 -> 2.1.1"),
         ("Update cffi v2.1.0 -> v2.1.1", [UPDATE, UPDATE], "cffi"),
+        ("Add pycparser v3.1", [UPDATE, LATER], "cffi"),  # cffi alone came out later
+        ("Remove pycparser v3.0", [UPDATE, LATER], "cffi"),
         ("Update idna v3.22 -> v3.20", [LATER, LATER], "cffi"),  # the way back is no upgrade
         (None, [UPDATE, UPDATE], "what was pending at --since is unknown: uv failed: no network"),
     ],

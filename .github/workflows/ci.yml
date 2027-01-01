@@ -49,7 +49,7 @@ jobs:
 
   # The web UI end to end (WEB-T01..T12): Chromium against a real `vakr api
   # serve` on seeded SQLite databases (tests/e2e), axe for WEB-T08/T09. Five
-  # jobs run a part each, side by side: one took 17 to 20 minutes (Appendix E.94).
+  # jobs run a part each, side by side: one took 14 to 20 minutes (Appendix E.94).
   # Playwright deals out the tests, so each test runs in exactly one shard. A
   # failed shard stops no other one, so no failure hides another.
   web-e2e:

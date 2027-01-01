@@ -165,7 +165,12 @@ web-e2e-build: web-build
 	rm -rf web/build-e2e
 	cp -R web/build web/build-e2e
 
+# This builds nothing, and an old copy would test old pages and pass: so it refuses one.
 web-e2e-run:
+	@[ -d web/build-e2e ] && [ -z "$$(find web/src web/static web/scripts web/vite.config.ts \
+		web/package-lock.json -newer web/build-e2e -print -quit)" ] || { \
+		echo "web-e2e-run: web/build-e2e is missing or older than its source; run make web-e2e" >&2; \
+		exit 1; }
 ifeq ($(VAKR_E2E_CONTAINER),0)
 	cd web && npx playwright test $(E2E_ARGS)
 else

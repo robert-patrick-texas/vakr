@@ -74,15 +74,15 @@ It builds the web UI once. Then it runs three targets side by side: `check`, `we
 
 ```text
 push-check: passed: check in 75 s
-push-check: FAILED: web-e2e-run in 184 s (exit 2); the end of dist/push-check/web-e2e-run.log:
+push-check: FAILED: web-e2e-run in 184 s (exit 2); from dist/push-check/web-e2e-run.log:
 ...
 push-check: passed: package-test in 371 s
 push-check: FAILED in 371 s: web-e2e-run
 ```
 
 - Every target runs to its end, so no failure hides another. Any failure makes the command fail.
-- Each target writes its whole output to `dist/push-check/<target>.log`. For a failed one, the last 40 lines follow its line.
-- Ctrl-C or a TERM stops all three, and the tests remove their containers before the command ends.
+- Each target writes its whole output to `dist/push-check/<target>.log`. For a failed one, the lines that name what failed follow its line, 20 at most, then the last 40 lines of the log.
+- Ctrl-C, a TERM or a lost terminal (a dropped SSH session) stops all three, and the tests remove their containers before the command ends.
 - `make package-test` builds the package itself, with lintian, so no `make deb` runs before it. The package is in `dist/package-test/n/`. The release copies in `dist/` stay as they are.
 - `E2E_ARGS` and `TEST_WORKERS` work as in the targets themselves.
 

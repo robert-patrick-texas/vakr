@@ -191,14 +191,18 @@ def judge_timing(row: Result, found: Latest, precision: int | None) -> Result:
     except FetchError as exc:
         why = f"no publish time, so it counts as out before --since: {exc}"
         return dataclasses.replace(row, detail="; ".join(filter(None, (row.detail, why))))
+    reaches = found.reaches_back(row.current)  # else a missed release may be off the list
     if status(parse_version(row.current), parse_version(timing.out), precision) != CURRENT:
         state, why = UPDATE, f"{timing.out} was out before --since"
         if timing.out == row.latest and not timing.published:
             why = "no publish time, so it counts as out before --since"
+    elif not reaches:
+        state, why = UPDATE, f"the listed releases do not reach back to {row.current}"
     else:
         state, why = LATER, f"{row.latest} came out at {timing.published}, later than --since"
     detail = "; ".join(filter(None, (row.detail, why)))
-    return dataclasses.replace(row, status=state, detail=detail, out_at_since=timing.out)
+    known = timing.out if reaches else ""
+    return dataclasses.replace(row, status=state, detail=detail, out_at_since=known)
 
 
 def command_version(ctx: Context, argv: list[str], regex: str | None = None) -> str | None:

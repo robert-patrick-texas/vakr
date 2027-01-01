@@ -15,20 +15,23 @@ Dependencies:
     subprocess: Runs the script; needs ``bash`` and ``make``.
 
 Safety:
-    Writes only beneath ``tmp_path``. The targets are ``sleep``, ``echo`` and
-    ``touch``.
+    Writes only beneath ``tmp_path``. The targets are ``sleep``, ``echo``,
+    ``seq`` and ``touch``.
 
 Example:
     $ uv run pytest tests/unit/test_push_check.py
 """
 
 import os
+import pty
 import re
 import shutil
 import signal
 import subprocess
 import time
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 # `make check` runs these tests too: its own flags must not reach the test's make.
@@ -38,6 +41,8 @@ good:
 \t@echo fine
 bad:
 \t@echo the reason; exit 3
+early:
+\t@echo "FAILED the test"; seq 50; exit 3
 late:
 \t@sleep 0.5; touch late.done
 held:
@@ -123,6 +128,44 @@ def test_one_failure_fails_the_run_and_stops_nothing(tmp_path: Path) -> None:
     assert done.stdout.splitlines()[-1].endswith(": bad")
 
 
+def test_the_lines_that_name_the_failure_come_first(tmp_path: Path) -> None:
+    """A test that failed long before the end of the log is named all the same.
+
+    Args:
+        tmp_path: The tree.
+
+    Returns:
+        None
+
+    Raises:
+        AssertionError: If only the end of the log is printed.
+    """
+    lines = _run(_tree(tmp_path), "early").stdout.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith("push-check: FAILED: early"))
+    assert lines[start + 1] == "FAILED the test"
+    assert "*** [Makefile:" in lines[start + 2]
+    assert lines[start + 3] == "..."
+    assert "50" in lines[start + 4 :]
+
+
+def _wait_for(path: Path) -> None:
+    """Wait until a file is there.
+
+    Args:
+        path: The file.
+
+    Returns:
+        None
+
+    Raises:
+        AssertionError: If it does not come in 20 seconds.
+    """
+    deadline = time.monotonic() + 20
+    while not path.exists():
+        assert time.monotonic() < deadline, f"{path.name} did not come"
+        time.sleep(0.02)
+
+
 def test_a_stop_reaches_every_process_and_waits(tmp_path: Path) -> None:
     """A target that owns something is told to stop, and has cleaned up when the script ends.
 
@@ -141,12 +184,34 @@ def test_a_stop_reaches_every_process_and_waits(tmp_path: Path) -> None:
     script = _tree(tmp_path)
     command = [str(script), "held"]
     with subprocess.Popen(command, stdout=subprocess.DEVNULL, env=ENV) as run:  # noqa: S603
-        deadline = time.monotonic() + 20
-        while not (tmp_path / "started").exists():
-            assert time.monotonic() < deadline, "the target did not start"
-            time.sleep(0.02)
+        _wait_for(tmp_path / "started")
         run.send_signal(signal.SIGTERM)
         assert run.wait(timeout=20) == 143
+        assert (tmp_path / "cleaned").exists()
+
+
+def test_a_lost_terminal_is_a_stop_too(tmp_path: Path) -> None:
+    """A dropped SSH session leaves no check running, although nobody can read the last line.
+
+    Args:
+        tmp_path: The tree.
+
+    Returns:
+        None
+
+    Raises:
+        AssertionError: If a process outlives the script or the status is wrong.
+    """
+    script = _tree(tmp_path)
+    ours, theirs = pty.openpty()
+    command = ["setsid", "--ctty", str(script), "held"]
+    with subprocess.Popen(  # noqa: S603
+        command, stdin=theirs, stdout=theirs, stderr=theirs, env=ENV
+    ) as run:
+        os.close(theirs)
+        _wait_for(tmp_path / "started")
+        os.close(ours)
+        assert run.wait(timeout=20) == 129
         assert (tmp_path / "cleaned").exists()
 
 
@@ -171,6 +236,58 @@ def test_ci_runs_every_shard_and_keeps_each_report() -> None:
     assert numbers == list(range(1, len(numbers) + 1))
     assert '"--shard=${{ matrix.shard }}/${{ strategy.job-total }}"' in job
     assert "name: playwright-report-${{ github.sha }}-${{ matrix.shard }}" in job
+
+
+@pytest.mark.parametrize("newer", ["", "web/src/page.svelte", "web/package-lock.json"])
+def test_the_browser_tests_refuse_an_old_build(tmp_path: Path, newer: str) -> None:
+    """``make web-e2e-run`` builds nothing, so it runs only on a copy newer than its source.
+
+    Args:
+        tmp_path: A tree with the real Makefile and a test runner that says it ran.
+        newer: The source file changed after the build; empty for none.
+
+    Returns:
+        None
+
+    Raises:
+        AssertionError: If old pages would be tested, or current ones would not.
+    """
+    shutil.copy(ROOT / "Makefile", tmp_path)
+    for name in ("web/src/page.svelte", "web/static/icon", "web/scripts/build.js"):
+        (tmp_path / name).parent.mkdir(parents=True)
+        (tmp_path / name).touch()
+    for name in ("web/vite.config.ts", "web/package-lock.json"):
+        (tmp_path / name).touch()
+    runner = tmp_path / "tests/e2e/container/run.sh"
+    runner.parent.mkdir(parents=True)
+    runner.write_text("#!/bin/sh\necho it ran\n", encoding="utf-8")
+    runner.chmod(0o755)
+    command = ["make", "--no-print-directory", "web-e2e-run", "VAKR_E2E_CONTAINER=1"]
+
+    def run() -> tuple[int, bool, bool]:
+        """Run the target.
+
+        Args:
+            None
+
+        Returns:
+            tuple[int, bool, bool]: Exit status, whether the tests ran, and
+            whether the target asked for a build.
+
+        Raises:
+            subprocess.TimeoutExpired: If it does not end in 30 seconds.
+        """
+        done = subprocess.run(  # noqa: S603
+            command, cwd=tmp_path, capture_output=True, text=True, timeout=30, check=False, env=ENV
+        )
+        return done.returncode, "it ran" in done.stdout, "run make web-e2e" in done.stderr
+
+    assert run() == (2, False, True)  # no copy at all
+    (tmp_path / "web/build-e2e").mkdir()
+    later = time.time() + 60
+    if newer:
+        os.utime(tmp_path / newer, (later, later))
+    assert run() == ((2, False, True) if newer else (0, True, False))
 
 
 def test_the_browser_tests_serve_a_build_of_their_own() -> None:

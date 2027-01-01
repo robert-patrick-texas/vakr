@@ -271,7 +271,7 @@ mpos-test:
 .PHONY: resilience-test
 resilience-test:
 	DEB=$(DEB) RESIL_DEVICES=$(RESIL_DEVICES) RESIL_OUTAGE=$(RESIL_OUTAGE) RESIL_FROM=$(RESIL_FROM) \
-	RESIL_SCENARIOS=$(RESIL_SCENARIOS) RESIL_KEEP=$(RESIL_KEEP) tests/system/resilience/run.sh
+	RESIL_SCENARIOS="$(RESIL_SCENARIOS)" RESIL_KEEP=$(RESIL_KEEP) exec tests/system/resilience/run.sh
 
 # Opt-in system test with the real hirdir, CFG-025 (Appendix E.43): a pair of nodes takes
 # its inventory from hirdir's own package and reports to it. About 14 minutes with DEB given.
@@ -279,3 +279,19 @@ resilience-test:
 .PHONY: hirdir-test
 hirdir-test:
 	DEB=$(DEB) HIRDIR_DEB=$(HIRDIR_DEB) HIRDIR_KEEP=$(HIRDIR_KEEP) exec tests/system/hirdir/run.sh
+
+# The long tests by their record (QG-016, Appendix E.93). long-due says which of them must run
+# again for HEAD and why, and fails when one must; the release asks the same. long-run
+# builds the package from HEAD, runs those side by side and writes the record: the tree must
+# be clean and stay so. LONG_ALL=1 runs every one, LONG_SIZE=night takes the night's sizes,
+# and HIRDIR_DEB names hirdir's package. See docs/development/long-tests.md.
+LONG_SIZE ?=
+LONG_ALL ?=
+LONGTESTS := uv run tools/longtests/longtests.py
+TY_PATHS += --extra-search-path tools/longtests
+.PHONY: long-due long-run
+long-due:
+	@$(LONGTESTS) due $(if $(LONG_SIZE),--size $(LONG_SIZE))
+
+long-run:
+	@$(LONGTESTS) run $(if $(LONG_SIZE),--size $(LONG_SIZE)) $(if $(LONG_ALL),--all)

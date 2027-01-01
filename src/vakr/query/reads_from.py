@@ -154,7 +154,8 @@ def stretches(
     Returns:
         list[tuple[CollectorId, TimeWindow]]: The parts, earliest first; one alone without a
         change inside the window. A collector has two parts where another one read the device
-        between them. A time in which nobody read it is in none of them.
+        between them. A time in which nobody read it is in no part, except between two parts of
+        one collector: they are one part, and the time is a gap in it.
 
     Raises:
         None

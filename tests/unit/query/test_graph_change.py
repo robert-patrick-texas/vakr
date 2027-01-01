@@ -419,6 +419,43 @@ def test_e87_a_second_change_hides_no_reading(
     assert strip.notes[-1] == f"The collector was changed in this time: {names}."
 
 
+def test_e87_off_and_on_again_while_west_read_nothing_is_one_line() -> None:
+    """E.87 #4, MPOS-T10: a mistake of ten minutes makes no second part, and it is a gap of ten.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet(("east", "west"))
+    held: tuple[CollectorChoice, ...] = ()
+    for mode, ago in ((OFF, 70), (ON, 60)):
+        east = fleet.collectors["east"].id
+        held = chosen(held, east, mode, NOW - timedelta(minutes=ago))
+    port = fleet.interface(fleet.device("sw", collector_choices=held), "Gi1", if_type=6,
+                           if_high_speed=1000)  # fmt: skip
+    for minutes in (range(360, 70, -1), range(60, 0, -1)):
+        seen(fleet, port, "east", 100e6, minutes)
+    history = HistoryQueries(fleet.uow, fleet.telemetry, EAST, fleet.clock)
+
+    (line,) = _inbound(history.interface_graph(port.id, request=_hours(6)))
+    assert (line[0], line[1]) == ("Inbound (east)", 360)
+    (volume,) = history.sets.volumes([port.id], _hours(6)).interfaces
+    (counted,) = volume.positions
+    assert (counted.position, counted.start) == ("east", NOW - timedelta(hours=6))
+    assert 10 <= counted.inbound.unmeasured_minutes <= 12
+    strip = history.interface_timeline(port.id, _hours(6))
+    assert strip is not None
+    assert (strip.position, len(strip.notes)) == ("east", 1)  # no note of a change
+    day = history.interface_graph(port.id, request=_hours(24))
+    assert day is not None
+    assert [r.kind for r in day.references if r.kind.startswith("p95")] == ["p95_in", "p95_out"]
+
+
 @pytest.mark.parametrize(("ago", "step"), [(4, 300), (20, 1800), (45, 3600), (180, 3600)])
 def test_e87_a_part_has_the_step_of_the_window_or_a_finer_one(ago: int, step: int) -> None:
     """E.87 #4: a part that is shorter than a step may have finer steps, and never wider ones.

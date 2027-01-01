@@ -5,10 +5,11 @@
  * @packageDocumentation
  */
 import type { Page } from '@playwright/test';
+import type { GraphView } from '#lib/api/types.ts';
 import { named } from './group-support.ts';
 import { makePage, section, sectionOf } from './pages-support.ts';
 import type { Server } from './servers.ts';
-import { ADMIN, expect, signIn, test } from './support.ts';
+import { ADMIN, expect, rewrite, signIn, test } from './support.ts';
 
 /** The router that West alone reads, and the one that it took over. */
 const [ALONE, MOVED] = ['west-rtr-02', 'east-rtr-02'];
@@ -64,7 +65,18 @@ test('MPOS-008, E.87 #4: a graph over the change has both lines, each with its c
 	await page.goto(`${choice.url}/interfaces/${interfaces[`${MOVED}/Gi0/0/0`]}?range=1h`);
 	const key = page.locator('.u-legend').first();
 	for (const label of ['Inbound (west)', 'Inbound (east)']) await expect(key).toContainText(label);
-	// West had it for ten minutes before, so each of the two has two parts, and no minute is missing.
+	// West had it for ten minutes before. Each of the two has two parts, and one entry in the key.
+	const entries = key.getByRole('button');
+	await expect(entries).toHaveCount(4);
+	const off = page.locator('[data-graph="traffic"] .u-series.u-off');
+	await key.getByRole('button', { name: 'Inbound (east)' }).click();
+	await page.evaluate(() => window.theme.choose('dark')); // the chart is built again
+	await expect(off).toHaveCount(1);
+	await expect(entries).toHaveCount(4);
+	const errors = page.locator('[data-graph="errors"]');
+	for (const drawing of await errors.locator('.uplot canvas').all())
+		expect((await drawing.boundingBox())?.height ?? 0).toBeGreaterThan(35);
+	// No minute is missing, and the numbers have each part.
 	await page.getByText('Numbers of these graphs').click();
 	const traffic = page.locator('tr[data-numbers="traffic"]');
 	await expect(traffic.filter({ hasText: 'Inbound (west)' })).toHaveCount(2);
@@ -84,6 +96,25 @@ test('MPOS-008, E.87 #4: a graph over the change has both lines, each with its c
 	await expect(key).toContainText('Inbound (west)');
 	await expect(page.getByRole('heading', { name: 'Current values' })).toBeVisible();
 	await expect(page.getByText(/^(read )?from\b/)).toHaveCount(0);
+});
+
+test('E.58 #15, E.87 #4: a long key beside no count of drops leaves the errors a drawing', async ({
+	page,
+	choice
+}) => {
+	await rewrite(page, /\/history\/errors$/, (json: GraphView) => {
+		for (const s of json.series) {
+			s.label = `${s.label} ${'of a collector with a long name '.repeat(6)}`;
+			if (s.metric.endsWith('_discards')) s.points.forEach((p) => (p.value = null));
+		}
+	});
+	await signIn(page, ADMIN, choice.url);
+	const id = choice.fixtures.interfaces[`${MOVED}/Gi0/0/0`];
+	await page.goto(`${choice.url}/interfaces/${id}?range=1h`);
+	const errors = page.locator('[data-graph="errors"]');
+	await expect(errors).toContainText('no count in this window');
+	const drawing = errors.locator('.uplot canvas');
+	await expect.poll(async () => (await drawing.boundingBox())?.height).toBe(36);
 });
 
 test('MPOS-T10, E.87 #5, #6: a sum has the circuits of both collectors, and a switch to one of them', async ({

@@ -7,7 +7,8 @@ joined (MPOS-008), and each collector is looked for only while it counted. So a 
 was turned off leaves no false gap. One that had the device, lost it and got it back has two parts.
 
 A person often turns a collector off because it never reached the device. Then it has no line,
-and the other one has the whole window.
+and the other one has the whole window. So has one that was off for a while in which the other
+one read nothing.
 
 Dependencies:
     vakr.query.reads_from: Who read a device, and when.
@@ -24,7 +25,9 @@ Example:
     [('west', 12)]
 """
 
+import itertools
 from collections.abc import Callable, Sequence
+from datetime import datetime
 
 from vakr.domain.catalog import Collector
 from vakr.domain.ids import CollectorId
@@ -40,6 +43,9 @@ def _over_changes[T](
 ) -> list[T]:  # fmt: skip
     """Read each part, and give the time of a collector without a reading to the one after it.
 
+    Where the one before it is that same collector, the two parts of that one are one again: a
+    person who turned a collector off by mistake, and on again, changed nothing that was measured.
+
     Args:
         parts: The collectors with their parts of the window, earliest first.
         read: Reads one part.
@@ -51,14 +57,16 @@ def _over_changes[T](
     Raises:
         StorageError: If the store cannot be read.
     """
-    found: list[T] = []
+    found: list[tuple[Collector, datetime, T]] = []
     start = parts[0][1].start
-    for collector, part in parts[:-1]:
+    for (collector, part), (after, _) in itertools.pairwise(parts):
         one = read(collector, TimeWindow(start, part.end))
         if has(one):
-            found, start = [one, *found], part.end
+            found, start = [(collector, start, one), *found], part.end
+        elif found and found[0][0] == after:
+            (_, start, _), *found = found
     collector, part = parts[-1]
-    return [read(collector, TimeWindow(start, part.end)), *found]
+    return [read(collector, TimeWindow(start, part.end)), *(one for _, _, one in found)]
 
 
 def parts_of(

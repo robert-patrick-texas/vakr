@@ -12,6 +12,7 @@ Example:
 """
 
 import sqlite3
+from contextlib import closing
 from datetime import timedelta
 from pathlib import Path
 
@@ -21,9 +22,12 @@ from tests.contract import contract_samples as s
 from tests.contract.contract_metadata_operations import RESULT, operation
 from tests.contract.contract_samples import T0
 from tests.unit.adapters.sqlite.sqlite_old_schema import filled_before, migrate_through
-from tests.unit.adapters.sqlite.sqlite_testkit import raw_rows, raw_write
-from vakr.adapters.sqlite.metadata import METADATA_FILE
-from vakr.ports.metadata import MetadataUnitOfWork
+from tests.unit.adapters.sqlite.sqlite_testkit import migrated_store, raw_rows, raw_write
+from vakr.adapters.sqlite.metadata import METADATA_FILE, sqlite_uow_factory
+from vakr.adapters.sqlite.metadata.transaction import SqliteTransaction
+from vakr.domain.operations import OperationKind, OperationState
+from vakr.domain.paging import PageRequest
+from vakr.ports.metadata import MetadataUnitOfWork, OperationFilter
 
 NAME = "collector_choice"
 GUARDS = ("SELECT name FROM sqlite_schema WHERE type IN ('index', 'trigger') "
@@ -98,8 +102,73 @@ def test_mig002_every_device_and_operation_keeps_its_row(tmp_path: Path) -> None
     assert [tuple(r) for r in after[0]] == [(*r, None) for r in before[0]]
     assert [tuple(r) for r in after[1]] == [(*r, None, None) for r in before[1]]
     assert len(before[1]) == 6
-    assert raw_rows(db, GUARDS) == guards
+    assert raw_rows(db, GUARDS) == sorted([*guards, ("operation_by_kind",)])
     assert raw_rows(db, "SELECT name FROM sqlite_schema WHERE name LIKE '%aside%'") == []
+
+
+@pytest.mark.parametrize(
+    ("read", "index"),
+    [
+        (OperationFilter(kind=OperationKind.REDISCOVERY), "operation_by_kind"),
+        (OperationFilter(s.device().id, kind=OperationKind.REDISCOVERY), "operation_by_device"),
+        (OperationFilter(states=frozenset({OperationState.QUEUED}), kind=OperationKind.CHECK),
+         "operation_by_state"),
+        (None, "operation_by_device"),
+    ],
+)  # fmt: skip
+def test_e85_each_read_of_a_kind_seeks_the_index_that_names_the_fewest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, read: OperationFilter | None, index: str
+) -> None:
+    """E.85, E.32: the overview seeks its kind, and a device's reads never go through a whole kind.
+
+    Args:
+        tmp_path: Directory for the database.
+        monkeypatch: Notes each statement.
+        read: The filter of a page; ``None`` for the active operation of a device.
+        index: The index that its statements use.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    asked: list[tuple[str, tuple[object, ...]]] = []
+    query = SqliteTransaction.query
+
+    def noted(self: SqliteTransaction, sql: str, params: tuple[object, ...] = (), *rest: object
+              ) -> list[sqlite3.Row]:  # fmt: skip
+        """Note a statement, then run it.
+
+        Args:
+            self: The transaction.
+            sql: The statement.
+            params: Its values.
+            *rest: What else the caller gives.
+
+        Returns:
+            list[sqlite3.Row]: The rows.
+
+        Raises:
+            None
+        """
+        asked.append((sql, tuple(params)))
+        return query(self, sql, params, *rest)  # ty: ignore[invalid-argument-type]
+
+    db = tmp_path / METADATA_FILE
+    store = migrated_store(db)
+    with sqlite_uow_factory(store)() as uow, monkeypatch.context() as patch:
+        patch.setattr(SqliteTransaction, "query", noted)
+        if read is None:
+            uow.operations.active_for_device(s.device().id, OperationKind.CHECK)
+        else:
+            uow.operations.list_page(PageRequest(), read)
+    store.close()
+    with closing(sqlite3.connect(db)) as conn:
+        plans = [" ".join(row[3] for row in conn.execute(f"EXPLAIN QUERY PLAN {sql}", params))
+                 for sql, params in asked if "FROM operation" in sql]  # fmt: skip
+    assert plans
+    assert all(f"{index} (" in plan for plan in plans), plans
 
 
 def test_mpos009_the_new_columns_refuse_what_is_no_list(tmp_path: Path) -> None:

@@ -7,8 +7,8 @@ it, and the token reaches nothing else (``vakr.api.principals`` answers 403
 
 ``peer_guard`` runs for every ``/api/v1`` route, beside ``csrf_guard``. On
 a peer it refuses every state-changing request with 409 ``peer_read_only``,
-naming the primary, except sign-in, sign-out, kiosk display setup, and kiosk
-tokens, which are this node's own. A new write endpoint is refused on a peer
+naming the primary, except sign-in, sign-out, kiosk display setup, kiosk
+tokens, and checks, which are this node's own. A new write endpoint is refused on a peer
 until it is added to ``PEER_WRITES``, which is the safe default.
 
 Dependencies:
@@ -19,8 +19,8 @@ Safety:
     The token is wrapped in ``Secret`` at once and never logged or echoed.
 
 Example:
-    >>> sorted(PEER_WRITES)
-    ['/api/v1/auth/', '/api/v1/keywords/try', '/api/v1/kiosk-tokens']
+    >>> "/api/v1/devices/check" in PEER_WRITES, "/api/v1/devices" in PEER_WRITES
+    (True, False)
 """
 
 from collections.abc import Awaitable, Callable
@@ -35,9 +35,10 @@ from vakr.auth.tokens import MAX_TOKEN_LENGTH, REPLICATION_PREFIX
 from vakr.credentials.secret import Secret
 from vakr.domain.replication import SCOPES, Scope
 
-PEER_WRITES = frozenset({"/api/v1/auth/", "/api/v1/kiosk-tokens", "/api/v1/keywords/try"})
-"""Path prefixes a peer still accepts a POST on: sessions and kiosk tokens are node-local, and
-the keyword try box stores nothing (E.48)."""
+PEER_WRITES = frozenset({"/api/v1/auth/", "/api/v1/kiosk-tokens", "/api/v1/keywords/try",
+                         "/api/v1/devices/check", "/api/v1/replication/operations"})  # fmt: skip
+"""Path prefixes a peer still accepts a POST on: sessions, kiosk tokens and operations are
+node-local, and the keyword try box stores nothing (E.48). A check changes no metadata (E.85)."""
 _SAFE = frozenset({"GET", "HEAD", "OPTIONS"})
 _CHALLENGE = {"WWW-Authenticate": 'Bearer realm="vakr-replication"'}
 

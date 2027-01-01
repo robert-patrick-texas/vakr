@@ -87,7 +87,7 @@ A peer's metadata is replaced at every pull, so local changes are refused, namin
 
 | Where | What is refused |
 |---|---|
-| API and web UI | Every change except sign-in, sign-out, kiosk display setup, and kiosk tokens: 409 `peer_read_only`, "this node is a peer; its primary is https://vakr-east.example.net: change metadata there (MPOS-003)". That covers sites, devices (one at a time or in bulk), interface annotations and tags, dashboards, identity-review decisions, and manual rediscovery. |
+| API and web UI | Every change except sign-in, sign-out, kiosk display setup, kiosk tokens, and [checks](inventory.md#checking-a-device-now), which change no record: 409 `peer_read_only`, "this node is a peer; its primary is https://vakr-east.example.net: change metadata there (MPOS-003)". That covers sites, devices (one at a time or in bulk), interface annotations and tags, dashboards, identity-review decisions, and manual rediscovery. |
 | CLI | `vakr user add`, `passwd`, `disable`, `enable`, `role`; `vakr inventory apply`; `vakr inventory import --apply` (the dry run works); `vakr device add`, `set`, and `remove`; `vakr site add`, `set`, `rename`, `retire`, and `restore`; `vakr interface claim`, `annotate`, and `tag`; `vakr interface review map` and `new`; `vakr inventory rediscover` and `vakr device rediscover`. Each exits 1 with the same message. |
 | Discovery | The peer's collector still walks its devices, but writes nothing to metadata: interface identity belongs to the primary, and the peer polls with the interfaces it copied. It keeps what it found only of a device that the primary does not read, for the primary to take ([below](#a-device-that-one-collector-reads)). |
 
@@ -253,6 +253,8 @@ The lag is the age of the newest partner observation held here. It grows during 
 3. On the primary, `sudo vakr replication token revoke west` once `vakr replication status` on the peer shows a recent success.
 
 `sudo vakr replication token list` shows labels, expiry, and last use, never the tokens. A revoked or expired token is refused at the peer's next pull.
+
+With the token, the other node reads the metadata and the observations. It can also make this node [check a device](inventory.md#checking-a-device-now) that this node knows, and make a peer discover one: nothing else, and never another address.
 
 ## Taking the primary's records whole
 

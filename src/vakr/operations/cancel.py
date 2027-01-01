@@ -1,12 +1,12 @@
-"""Cancelling a queued rediscovery: the API's, the page's and the CLI's side (DISC-003, E.49).
+"""Cancelling a queued operation: the API's, the page's and the CLI's side (DISC-003, E.49).
 
-An operator or an admin may take back a manual rediscovery that no
+An operator or an admin may take back a manual rediscovery or a check that no
 collector has claimed yet. The cancel is one compare-and-set on the
 operation's ``version``, the same write with which a collector claims it
 (E.32 #2): of a claim and a cancel at the same moment, exactly one commits.
-A running discovery is never stopped: the cancel is refused with the
-operation's state. Each cancel is audited as ``device.rediscover.cancel``
-with who asked and which device (SEC-018). Operations are an operational
+A running one is never stopped: the cancel is refused with the
+operation's state. Each cancel is audited as ``device.rediscover.cancel`` or
+``device.check.cancel`` with who asked and which device (SEC-018). Operations are an operational
 log, so a cancel never moves the metadata change counter.
 
 Dependencies:
@@ -20,8 +20,8 @@ Safety:
     summary holds the device's name and the operation's ID only.
 
 Example:
-    >>> ACTION
-    'device.rediscover.cancel'
+    >>> NotQueuedError.__mro__[1].__name__
+    'RefusedError'
 """
 
 from vakr.domain.control import AuditEvent
@@ -29,12 +29,12 @@ from vakr.domain.enums import AuditOutcome
 from vakr.domain.errors import ConflictError, NotFoundError
 from vakr.domain.ids import AuditEventId, OperationId, new_id
 from vakr.domain.operations import Operation, OperationState
-from vakr.operations.rules import RefusedError, clean_actor
+from vakr.operations.rules import WORDS, RefusedError, clean_actor
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 
-ACTION = "device.rediscover.cancel"
-"""The audit event of a cancel (SEC-018, E.49)."""
+_WALK = {"rediscovery": "discovery"}
+"""What runs of an operation, where it has another name than the operation."""
 
 
 class NotQueuedError(RefusedError):
@@ -58,11 +58,12 @@ class NotQueuedError(RefusedError):
         """
         self.operation = operation
         state, why = operation.state.value, "only a queued one can be cancelled"
+        what = operation.kind.value
         if operation.state is OperationState.RUNNING:
-            super().__init__(f"the rediscovery is {state}: {why}, and a running discovery is "
-                             "never stopped")  # fmt: skip
+            super().__init__(f"the {what} is {state}: {why}, and a running {_WALK.get(what, what)} "
+                             "is never stopped")  # fmt: skip
         else:
-            super().__init__(f"the rediscovery has ended ({state}): {why}")
+            super().__init__(f"the {what} has ended ({state}): {why}")
 
 
 def cancel_queued(
@@ -97,10 +98,12 @@ def cancel_queued(
             done = uow.operations.update(op.cancelled(now, who))
             device = uow.devices.get(op.device_id)
             name = str(op.device_id) if device is None else device.name
-            summary = f"cancelled the manual rediscovery of {name} (operation {op.id})"
-            uow.audit.append(AuditEvent(new_id(AuditEventId), now, who, ACTION, "device",
-                                        op.device_id, AuditOutcome.SUCCESS, summary,
-                                        request_id))  # fmt: skip
+            action, what = WORDS[op.kind]
+            summary = f"cancelled the {what} of {name} (operation {op.id})"
+            event = AuditEvent(new_id(AuditEventId), now, who, f"{action}.cancel", "device",
+                               op.device_id, AuditOutcome.SUCCESS, summary,
+                               request_id)  # fmt: skip
+            uow.audit.append(event)
             uow.commit()
     except ConflictError:  # a collector claimed it first: its compare-and-set won
         with uow_factory() as uow:

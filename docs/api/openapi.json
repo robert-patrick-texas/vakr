@@ -900,6 +900,66 @@
         "title": "CandidateOut",
         "type": "object"
       },
+      "CheckAnswerOut": {
+        "description": "What one collector found in a check, or why it gave no answer (MPOS-011).\n\nAttributes:\n    collector_id: The collector.\n    position: Its position, such as ``east``; its name where vakr knows no position.\n    asked_at: When it was asked (UTC).\n    ping: The ping: its time, or why there is none.\n    snmp: The SNMP read: its time and what the device says of itself, or why there is none.\n    error: Why the collector itself gave no answer. It says nothing of the device.",
+        "properties": {
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "collector_id": {
+            "format": "uuid",
+            "title": "Collector Id",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "ping": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PingAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "position": {
+            "title": "Position",
+            "type": "string"
+          },
+          "snmp": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SnmpAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "collector_id",
+          "position",
+          "asked_at",
+          "ping",
+          "snmp",
+          "error"
+        ],
+        "title": "CheckAnswerOut",
+        "type": "object"
+      },
       "CheckInfo": {
         "description": "One readiness or health component.\n\nAttributes:\n    name: ``metadata``, ``telemetry``, ``auth``, or a collector position.\n    status: ``ok``, ``degraded``, or ``unavailable``.\n    detail: Operator words; only for authenticated callers.",
         "properties": {
@@ -928,6 +988,41 @@
           "status"
         ],
         "title": "CheckInfo",
+        "type": "object"
+      },
+      "CheckRequest": {
+        "additionalProperties": false,
+        "description": "Body of ``POST /api/v1/devices/check`` (MPOS-011, E.85).",
+        "properties": {
+          "collector": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one collector to check from; null: all.",
+            "title": "Collector"
+          },
+          "devices": {
+            "description": "Device UUIDs.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Devices",
+            "type": "array"
+          }
+        },
+        "required": [
+          "devices"
+        ],
+        "title": "CheckRequest",
         "type": "object"
       },
       "ChecksInfo": {
@@ -9345,9 +9440,50 @@
         "title": "NoteIn",
         "type": "object"
       },
-      "OperationOut": {
-        "description": "One admin operation (API-011).\n\nAttributes:\n    id: Operation UUID; ``GET /api/v1/operations/{id}`` follows it.\n    kind: ``rediscovery``.\n    device_id: The device.\n    device_name: Its current display name; ``null`` if it cannot be read.\n    state: ``queued``, ``running``, ``succeeded``, ``failed``, ``expired``, or\n        ``cancelled`` (E.49).\n    requested_by: Username, ``local:<account>``, or ``cli:<login>``.\n    requested_at: When it was asked for (UTC).\n    started_at: When a collector claimed it.\n    finished_at: When it ended.\n    collector_id: The collector that ran it.\n    result: What a succeeded rediscovery found and changed.\n    error: Why a failed or expired operation did not succeed.",
+      "OperationBatch": {
+        "description": "What one Discover now or Check now request for many devices did (E.48, E.85).\n\nAttributes:\n    queued: The new operations, in request order.\n    waiting: The operations that were already queued or running.",
         "properties": {
+          "queued": {
+            "items": {
+              "$ref": "#/components/schemas/OperationOut"
+            },
+            "title": "Queued",
+            "type": "array"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/OperationOut"
+            },
+            "title": "Waiting",
+            "type": "array"
+          }
+        },
+        "required": [
+          "queued",
+          "waiting"
+        ],
+        "title": "OperationBatch",
+        "type": "object"
+      },
+      "OperationKind": {
+        "description": "What an operation does.",
+        "enum": [
+          "rediscovery",
+          "check"
+        ],
+        "title": "OperationKind",
+        "type": "string"
+      },
+      "OperationOut": {
+        "description": "One admin operation (API-011).\n\nAttributes:\n    id: Operation UUID; ``GET /api/v1/operations/{id}`` follows it.\n    kind: ``rediscovery`` or ``check``.\n    device_id: The device.\n    device_name: Its current display name; ``null`` if it cannot be read.\n    state: ``queued``, ``running``, ``succeeded``, ``failed``, ``expired``, or\n        ``cancelled`` (E.49).\n    requested_by: Username, ``local:<account>``, or ``cli:<login>``.\n    requested_at: When it was asked for (UTC).\n    started_at: When a collector claimed it.\n    finished_at: When it ended.\n    collector_id: The collector that ran it.\n    result: What a succeeded rediscovery found and changed.\n    error: Why a failed or expired operation did not succeed.\n    target_id: The one collector that was asked, if not every one.\n    answer: What each collector found in a succeeded check; empty otherwise.",
+        "properties": {
+          "answer": {
+            "items": {
+              "$ref": "#/components/schemas/CheckAnswerOut"
+            },
+            "title": "Answer",
+            "type": "array"
+          },
           "collector_id": {
             "anyOf": [
               {
@@ -9442,6 +9578,18 @@
           "state": {
             "title": "State",
             "type": "string"
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
           }
         },
         "required": [
@@ -9456,7 +9604,9 @@
           "finished_at",
           "collector_id",
           "result",
-          "error"
+          "error",
+          "target_id",
+          "answer"
         ],
         "title": "OperationOut",
         "type": "object"
@@ -9714,6 +9864,52 @@
         "title": "PartialStepView",
         "type": "object"
       },
+      "PartnerRequest": {
+        "additionalProperties": false,
+        "description": "Body of ``POST /api/v1/replication/operations``: what the other node asks (E.85).",
+        "properties": {
+          "collector": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The collector that is meant, if one is.",
+            "title": "Collector"
+          },
+          "devices": {
+            "description": "Device UUIDs.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Devices",
+            "type": "array"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/OperationKind"
+          },
+          "requested_by": {
+            "description": "Who asked at that node.",
+            "maxLength": 128,
+            "title": "Requested By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "devices",
+          "requested_by"
+        ],
+        "title": "PartnerRequest",
+        "type": "object"
+      },
       "PathPoint": {
         "description": "One 15-minute step of the recent path.\n\nAttributes:\n    t: Start of the step (UTC).\n    delay_ms: The mean delay of the step; ``None`` without a reading.",
         "properties": {
@@ -9833,6 +10029,42 @@
           "reason"
         ],
         "title": "PercentileView",
+        "type": "object"
+      },
+      "PingAnswer": {
+        "description": "The ping of a check.\n\nAttributes:\n    sent: Pings sent, 0 when vakr may not ping the address.\n    rtt_us: The time of the first answer in microseconds.\n    error: Why there is no answer, in operator words.",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "rtt_us": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rtt Us"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sent"
+        ],
+        "title": "PingAnswer",
         "type": "object"
       },
       "PingGraphIn": {
@@ -10883,31 +11115,6 @@
           "id"
         ],
         "title": "RecordTermIn",
-        "type": "object"
-      },
-      "RediscoveryBatch": {
-        "description": "What one Discover now request for many devices did (E.48).\n\nAttributes:\n    queued: The new operations, in request order.\n    waiting: The operations that were already queued or running.",
-        "properties": {
-          "queued": {
-            "items": {
-              "$ref": "#/components/schemas/OperationOut"
-            },
-            "title": "Queued",
-            "type": "array"
-          },
-          "waiting": {
-            "items": {
-              "$ref": "#/components/schemas/OperationOut"
-            },
-            "title": "Waiting",
-            "type": "array"
-          }
-        },
-        "required": [
-          "queued",
-          "waiting"
-        ],
-        "title": "RediscoveryBatch",
         "type": "object"
       },
       "ReferenceView": {
@@ -13318,6 +13525,79 @@
           "loss_pct"
         ],
         "title": "SmokePoint",
+        "type": "object"
+      },
+      "SnmpAnswer": {
+        "description": "The SNMP read of a check: one request for what the device says of itself.\n\nAttributes:\n    rtt_us: The time of the answer in microseconds.\n    error: Why there is no answer, such as a wrong passphrase.\n    name: ``sysName``.\n    description: ``sysDescr``.\n    uptime_ticks: ``sysUpTime`` in hundredths of a second.\n    object_id: ``sysObjectID``, which has the maker's number.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "object_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Object Id"
+          },
+          "rtt_us": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rtt Us"
+          },
+          "uptime_ticks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uptime Ticks"
+          }
+        },
+        "title": "SnmpAnswer",
         "type": "object"
       },
       "SourceChoice": {
@@ -16788,6 +17068,108 @@
         ]
       }
     },
+    "/api/v1/devices/check": {
+      "post": {
+        "description": "Queue a check of 1 to 100 devices from one collector or from every one, all or none.",
+        "operationId": "check_api_v1_devices_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationBatch"
+                }
+              }
+            },
+            "description": "every device already had one waiting"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationBatch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "vakr knows no such collector"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "full: too many operations are active"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "nothing queued: each refused device, by field"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Check devices now: one ping and one SNMP read (operator; asynchronous)",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
     "/api/v1/devices/history/reachability": {
       "get": {
         "description": "Return the reachability graphs of several devices on one time grid (E.60).",
@@ -17078,7 +17460,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RediscoveryBatch"
+                  "$ref": "#/components/schemas/OperationBatch"
                 }
               }
             },
@@ -17088,7 +17470,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RediscoveryBatch"
+                  "$ref": "#/components/schemas/OperationBatch"
                 }
               }
             },
@@ -23814,6 +24196,41 @@
             }
           },
           {
+            "description": "Only this kind.",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/OperationKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this kind.",
+              "title": "Kind"
+            }
+          },
+          {
+            "description": "Repeatable: these operations alone. The other parameters then do not count.",
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Repeatable: these operations alone. The other parameters then do not count.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "maxItems": 100,
+              "title": "Id",
+              "type": "array"
+            }
+          },
+          {
             "description": "Page size, 1 to 500.",
             "in": "query",
             "name": "limit",
@@ -25621,6 +26038,167 @@
         ],
         "summary": "This node's collectors and log bounds (replication token)",
         "tags": [
+          "replication"
+        ]
+      }
+    },
+    "/api/v1/replication/operations": {
+      "get": {
+        "description": "Describe operations that the other node asked for.",
+        "operationId": "follow_api_v1_replication_operations_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "maxItems": 100,
+              "minItems": 1,
+              "title": "Id",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Follow Api V1 Replication Operations Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "security": [
+          {
+            "replicationToken": []
+          }
+        ],
+        "summary": "How this node's part of a check stands (replication token)",
+        "tags": [
+          "operations",
+          "replication"
+        ]
+      },
+      "post": {
+        "description": "Queue what the other node asks of this node's own collector.",
+        "operationId": "ask_api_v1_replication_operations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartnerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Ask Api V1 Replication Operations Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "security": [
+          {
+            "replicationToken": []
+          }
+        ],
+        "summary": "Ask this node for its part of a check (replication token)",
+        "tags": [
+          "operations",
           "replication"
         ]
       }

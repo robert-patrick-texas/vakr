@@ -67,6 +67,9 @@ MAX_ACTOR_LENGTH = 128
 class Operation:
     """One admin operation and its progress (API-011).
 
+    No step is earlier than the one before it. The clock of a host can be set back between two
+    steps, and the operation must still be able to go on.
+
     Attributes:
         id: The operation's UUID, which the requester follows.
         kind: What it does.
@@ -191,7 +194,7 @@ class Operation:
             ValidationError: If it is not ``queued``.
         """
         self._require(OperationState.QUEUED)
-        return replace(self, state=OperationState.RUNNING, started_at=at,
+        return replace(self, state=OperationState.RUNNING, started_at=max(at, self.requested_at),
                        collector_id=collector_id, version=self.version + 1)  # fmt: skip
 
     def succeeded(
@@ -211,8 +214,9 @@ class Operation:
         """
         self._require(OperationState.RUNNING)
         result, answer = (found, ()) if isinstance(found, OperationResult) else (None, found)
-        return replace(self, state=OperationState.SUCCEEDED, finished_at=at, result=result,
-                       answer=answer, version=self.version + 1)  # fmt: skip
+        return replace(self, state=OperationState.SUCCEEDED, result=result, answer=answer,
+                       finished_at=max(at, self.started_at or at),
+                       version=self.version + 1)  # fmt: skip
 
     def failed(self, at: datetime, error: str) -> Operation:
         """Return the operation finished without a result.
@@ -228,8 +232,8 @@ class Operation:
             ValidationError: If it is not ``running``.
         """
         self._require(OperationState.RUNNING)
-        return replace(self, state=OperationState.FAILED, finished_at=at,
-                       error=clip(error), version=self.version + 1)  # fmt: skip
+        return replace(self, state=OperationState.FAILED, version=self.version + 1,
+                       error=clip(error), finished_at=max(at, self.started_at or at))  # fmt: skip
 
     def expired(self, at: datetime, error: str) -> Operation:
         """Return the operation given up because no collector picked it up.
@@ -245,8 +249,8 @@ class Operation:
             ValidationError: If it is not ``queued``.
         """
         self._require(OperationState.QUEUED)
-        return replace(self, state=OperationState.EXPIRED, finished_at=at, error=clip(error),
-                       version=self.version + 1)  # fmt: skip
+        return replace(self, state=OperationState.EXPIRED, finished_at=max(at, self.requested_at),
+                       error=clip(error), version=self.version + 1)  # fmt: skip
 
     def cancelled(self, at: datetime, actor: str) -> Operation:
         """Return the operation taken back before any collector claimed it (E.49).
@@ -262,7 +266,7 @@ class Operation:
             ValidationError: If it is not ``queued``: a running discovery is never stopped.
         """
         self._require(OperationState.QUEUED)
-        return replace(self, state=OperationState.CANCELLED, finished_at=at,
+        return replace(self, state=OperationState.CANCELLED, finished_at=max(at, self.requested_at),
                        error=clip(f"by {actor}"), version=self.version + 1)  # fmt: skip
 
     def _require(self, state: OperationState) -> None:

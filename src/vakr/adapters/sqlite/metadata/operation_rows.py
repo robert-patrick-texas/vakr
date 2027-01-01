@@ -20,7 +20,6 @@ import json
 import sqlite3
 from dataclasses import asdict
 from datetime import datetime
-from uuid import UUID
 
 from vakr.adapters.sqlite.encoding import (
     blob_to_uuid,
@@ -30,7 +29,7 @@ from vakr.adapters.sqlite.encoding import (
     optional_uuid,
 )
 from vakr.adapters.sqlite.metadata.paging import KeyOrder, Listing, Part
-from vakr.domain.check_answers import CheckAnswer, PingAnswer, SnmpAnswer
+from vakr.domain.check_answers import CheckAnswer, answer_from
 from vakr.domain.errors import StorageError
 from vakr.domain.ids import CollectorId, DeviceId, OperationId
 from vakr.domain.json_values import canonical_json
@@ -129,14 +128,8 @@ def _decode_answers(text: str | None) -> tuple[CheckAnswer, ...]:
         KeyError, TypeError: If a stored answer has other fields.
         ValueError: If a stored value breaks a domain rule.
     """
-    return tuple(
-        CheckAnswer(
-            CollectorId(UUID(a["collector_id"])), decode_time(a["asked_at"]),
-            None if a["ping"] is None else PingAnswer(**a["ping"]),
-            None if a["snmp"] is None else SnmpAnswer(**a["snmp"]), a["error"],
-        )
-        for a in (json.loads(text) if text else ())
-    )  # fmt: skip
+    found = json.loads(text) if text else ()
+    return tuple(answer_from(a, decode_time(a["asked_at"])) for a in found)
 
 
 def decode(r: sqlite3.Row) -> Operation:

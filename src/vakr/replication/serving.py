@@ -77,6 +77,20 @@ class ObservationSource:
         self._local_ids, self._feed, self._uow = local_ids, feed, uow_factory
         self._walks = walks
 
+    def own_ids(self) -> tuple[CollectorId, ...]:
+        """Return this node's own collectors.
+
+        Args:
+            None
+
+        Returns:
+            tuple[CollectorId, ...]: From the identity file; empty before the collector first ran.
+
+        Raises:
+            None
+        """
+        return self._local_ids()
+
     def state(self) -> list[dict[str, Any]]:
         """Describe each of this node's own collectors and its log bounds.
 

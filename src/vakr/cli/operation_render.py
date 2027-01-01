@@ -19,21 +19,28 @@ Example:
 """
 
 from collections.abc import Mapping
+from dataclasses import asdict
 from datetime import tzinfo
 
-from vakr.domain.ids import DeviceId
-from vakr.domain.operations import Operation
+from vakr.domain.ids import CollectorId, DeviceId
+from vakr.domain.operations import CheckAnswer, Operation, OperationKind
 from vakr.query.jsonable import iso_utc
 from vakr.query.operation_text import outcome_words
 from vakr.query.text import shown
 
+_KIND = {OperationKind.REDISCOVERY: "", OperationKind.CHECK: "check "}
+"""What stands before the outcome in the list: nothing for a rediscovery, as ever."""
 
-def operation_row(op: Operation, device_name: str | None) -> dict[str, object]:
+
+def operation_row(
+    op: Operation, device_name: str | None, positions: Mapping[CollectorId, str] | None = None
+) -> dict[str, object]:
     """Return the ``--json`` shape of one operation (the API's fields).
 
     Args:
         op: The operation.
         device_name: The device's name, if known.
+        positions: Each collector's position, for the answers of a check.
 
     Returns:
         dict[str, object]: JSON-ready values.
@@ -56,18 +63,40 @@ def operation_row(op: Operation, device_name: str | None) -> dict[str, object]:
             "duration_ms": res.duration_ms,
         },
         "error": op.error,
+        "target_id": None if op.target_id is None else str(op.target_id),
+        "answer": [_answer_row(a, positions or {}) for a in op.answer],
     }  # fmt: skip
 
 
+def _answer_row(found: CheckAnswer, positions: Mapping[CollectorId, str]) -> dict[str, object]:
+    """Return the ``--json`` shape of one collector's answer (the API's fields).
+
+    Args:
+        found: The answer.
+        positions: Each collector's position.
+
+    Returns:
+        dict[str, object]: JSON-ready values.
+
+    Raises:
+        None
+    """
+    where = str(found.collector_id)
+    return asdict(found) | {"collector_id": where, "asked_at": iso_utc(found.asked_at),
+                            "position": positions.get(found.collector_id, where)}  # fmt: skip
+
+
 def operation_lines(
-    ops: tuple[Operation, ...], names: Mapping[DeviceId, str], zone: tzinfo
-) -> list[str]:
+    ops: tuple[Operation, ...], names: Mapping[DeviceId, str], zone: tzinfo,
+    positions: Mapping[CollectorId, str] | None = None,
+) -> list[str]:  # fmt: skip
     """Return the operations table, newest first.
 
     Args:
         ops: The operations.
         names: Device names by ID.
         zone: The master time zone.
+        positions: Each collector's position, for the answers of a check.
 
     Returns:
         list[str]: A header and one line per operation, or a single note.
@@ -85,5 +114,6 @@ def operation_lines(
     for op, when in zip(ops, times, strict=True):
         name = names.get(op.device_id, str(op.device_id))
         lines.append(f"{when:<{tw}}  {name:<{width}}  "
-                     f"{op.requested_by[:20]:<20}  {outcome_words(op)}  ({op.id})")  # fmt: skip
+                     f"{op.requested_by[:20]:<20}  {_KIND[op.kind]}"
+                     f"{outcome_words(op, positions)}  ({op.id})")  # fmt: skip
     return lines

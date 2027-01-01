@@ -41,6 +41,8 @@ LEVELS = {
     ("GET", "/api/v1/replication/observations/state"): REPL,
     ("GET", "/api/v1/replication/observations"): REPL,
     ("GET", "/api/v1/replication/walks/{device_id}"): REPL,
+    ("POST", "/api/v1/replication/operations"): REPL,  # E.85
+    ("GET", "/api/v1/replication/operations"): REPL,  # E.85
     ("POST", "/api/v1/auth/login"): ANON,
     ("POST", "/api/v1/auth/logout"): ANON,
     ("GET", "/api/v1/auth/session"): VIEW,
@@ -62,6 +64,7 @@ LEVELS = {
     ("POST", "/api/v1/sites/{site_uuid}/devices/order"): STATE,  # E.60, SET_ORDER
     ("POST", "/api/v1/devices/{device_uuid}/rediscovery"): STATE,  # E.48
     ("POST", "/api/v1/devices/rediscovery"): STATE,  # E.48
+    ("POST", "/api/v1/devices/check"): STATE,  # E.85
     ("GET", "/api/v1/devices/{device_uuid}/record"): VIEW,
     ("GET", "/api/v1/devices/{device_uuid}/hardware"): VIEW,
     ("GET", "/api/v1/devices/{device_uuid}/hardware/history"): VIEW,
@@ -145,6 +148,7 @@ QUERY = {
     "/api/v1/dashboards/{dashboard_uuid}/sections/{number}": {"version": "1"},
     "/api/v1/search": {"q": "core"},
     "/api/v1/device-lookup": {"key": "core"},
+    "/api/v1/replication/operations": {"id": str(uuid.uuid4())},
 }
 BODY = {"/api/v1/interfaces/{interface_uuid}/identity-resolution":
         {"review_id": str(uuid.uuid4()), "decision": "map"},
@@ -163,6 +167,9 @@ BODY = {"/api/v1/interfaces/{interface_uuid}/identity-resolution":
         "/api/v1/devices/move": {"devices": [str(uuid.uuid4())], "site": None},
         "/api/v1/devices/retire": {"devices": [str(uuid.uuid4())]},
         "/api/v1/devices/rediscovery": {"devices": [str(uuid.uuid4())]},
+        "/api/v1/devices/check": {"devices": [str(uuid.uuid4())]},
+        "/api/v1/replication/operations": {"kind": "check", "devices": [str(uuid.uuid4())],
+                                           "requested_by": "matrix"},
         "/api/v1/devices/state": {"devices": [str(uuid.uuid4())], "admin_state": "ping"},
         "/api/v1/devices/batch": {"check_only": True,
                                   "devices": [{"name": "matrix-b", "address": "192.0.2.201"}]},

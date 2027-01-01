@@ -9,10 +9,8 @@ apply`` and an audit event naming the operator (``cli:<login>``):
 - ``remove DEVICE`` retires it, the soft delete (META-009): history stays,
   and ``set DEVICE --admin-state enabled`` restores it;
 - ``show DEVICE`` prints the record;
-- ``state STATE DEVICE...`` sets the state of one or more devices in one
-  change (E.44, ``cmd_device_state``);
-- ``hardware DEVICE [--history]`` prints its hardware, or its changes (ADR-038,
-  E.46 #64, ``cmd_device_hardware``).
+- ``state`` (E.44), ``hardware`` (E.46 #64), ``rediscover`` (E.48) and ``check``
+  (E.85) have modules of their own, ``cmd_device_*``.
 
 ``DEVICE`` is a name or UUID. Devices ``inventory.toml`` manages are
 refused, naming the file. With hirdir as the inventory source, ``add`` is
@@ -39,7 +37,7 @@ import sys
 from pathlib import Path
 
 from vakr.adapters.sqlite.metadata import sqlite_uow_factory
-from vakr.cli import cmd_device_hardware, cmd_device_rediscover, cmd_device_state
+from vakr.cli import cmd_device_check, cmd_device_hardware, cmd_device_rediscover, cmd_device_state
 from vakr.cli.common import SubParsers
 from vakr.cli.device_edit_support import edit_checks, edit_upstream, fields_from, print_record
 from vakr.cli.inventory_support import (
@@ -153,6 +151,8 @@ def register(subparsers: SubParsers) -> None:
     hardware.set_defaults(func=cmd_device_hardware.run_hardware)
     found = actions.add_parser("rediscover", help="discover devices now (asynchronous)")
     cmd_device_rediscover.add_arguments(found, many=True)
+    check = actions.add_parser("check", help="one ping and one SNMP read now, from each collector")
+    cmd_device_check.add_arguments(check)
 
 
 def _usage(parser: argparse.ArgumentParser) -> int:

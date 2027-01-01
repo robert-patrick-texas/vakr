@@ -41,7 +41,7 @@ Where vakr stood before this decision:
 
 **Through the copy of the metadata.** It takes up to two minutes, and a peer writes no metadata. Refused.
 
-**The node that was asked calls the other node with the replication token** (chosen). The answer is there in seconds. The token can then make the other node send a ping and an SNMP read to a device that it knows, and nothing else. A right of its own would need new tokens on every pair.
+**The node that was asked calls the other node with the replication token** (chosen). The answer is there in seconds. The token can then make the other node send a ping and an SNMP read to a device that it knows, and make a peer discover one (**Discover now**, E.85 #7), and nothing else. A right of its own would need new tokens on every pair.
 
 ## Decision
 

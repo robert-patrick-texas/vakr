@@ -1,14 +1,20 @@
-"""The collector's operation watcher: pick up manual rediscoveries and record results (DISC-010).
+"""The collector's operation watcher: pick up what people ask for, record how it ends (DISC-010).
 
 ``OperationWatcher.watch`` runs beside the inventory watch, at the same
 ``change_poll_s`` (5 s) cadence. At start it fails the operations this
-collector left ``running`` (it restarted during them). Each pass, while
-discovery has a free slot, it reads the oldest queued operations (one
-bounded indexed query, which also gives up those no collector took within
-an hour), claims each with a compare-and-set so no other collector can
-run it too, and hands the device to ``ManualDiscoveryRunner.run_now``. The
-runner's hook records the result or the reason. Finished operations are
-purged hourly in bounded batches (Appendix E.32).
+collector left ``running`` (it restarted during them). Each pass reads the
+queued operations (one bounded indexed query, which also gives up those no
+collector took in time) and claims them with a compare-and-set, so no other
+collector can run them too:
+
+- a check goes to ``CheckRunner`` at once, also while every discovery slot is
+  busy: a check must not wait for a walk (MPOS-011);
+- a rediscovery goes to ``ManualDiscoveryRunner.run_now`` while discovery has a
+  free slot. The runner's hook records the result or the reason;
+- a rediscovery of a device that only the other collector reads goes to that
+  node (``WalkElsewhere``, MPOS-010).
+
+Finished operations are purged hourly in bounded batches (Appendix E.32).
 
 The API and the CLI never wait for any of this: they store the request
 and answer with its ID (DISC-010).
@@ -17,6 +23,8 @@ Dependencies:
     asyncio: Worker threads and the stop event.
     vakr.operations: Claims, results, and purges.
     vakr.app.collector.discovery_manual, discovery_attempt: Manual runs and outcomes.
+    vakr.app.collector.checks, walk_elsewhere: Checks, and the other node's discoveries.
+    vakr.app.collector.recorder: The records of how they end.
 
 Safety:
     Every metadata call runs in a worker thread; a failing metadata store
@@ -30,12 +38,16 @@ Example:
 import asyncio
 import contextlib
 import logging
+from collections.abc import Sequence
 from functools import partial
 
+from vakr.app.collector.checks import CheckRunner
 from vakr.app.collector.discovery_attempt import Attempt
 from vakr.app.collector.discovery_manual import ManualDiscoveryRunner
+from vakr.app.collector.recorder import Recorder
+from vakr.app.collector.walk_elsewhere import WalkElsewhere
 from vakr.domain.ids import CollectorId, DeviceId
-from vakr.domain.operations import Operation
+from vakr.domain.operations import Operation, OperationKind, OperationResult
 from vakr.operations import CollectorOperations, result_of
 from vakr.operations.limits import COLLECTOR_PURGE_INTERVAL_S, NOT_HERE_REASON
 from vakr.ports.clock import Clock
@@ -45,11 +57,16 @@ _LOG = logging.getLogger(__name__)
 
 
 class OperationWatcher:
-    """Moves queued manual rediscoveries into discovery and records how they end.
+    """Hands queued operations to whoever runs them, and records how they end.
 
     Attributes:
         started: Manual rediscoveries handed to discovery since start.
+        checks: Runs the checks; ``None`` leaves them queued (tests of discovery alone).
+        elsewhere: Hands a discovery to the other node; ``None`` only in tests of discovery alone.
     """
+
+    checks: CheckRunner | None = None
+    elsewhere: WalkElsewhere | None = None
 
     def __init__(
         self, runner: ManualDiscoveryRunner, uow_factory: MetadataUnitOfWorkFactory,
@@ -71,6 +88,7 @@ class OperationWatcher:
         """
         self._runner, self._clock = runner, clock
         self._ops = CollectorOperations(uow_factory, clock, collector_id)
+        self._recorder = Recorder(self._ops)
         self._claimed: set[DeviceId] = set()
         self.started = 0
 
@@ -100,12 +118,15 @@ class OperationWatcher:
                 failing = False
             except Exception as exc:  # noqa: BLE001 - pickups wait; collection goes on
                 if not failing:
-                    _LOG.warning("cannot read admin operations (%s); manual rediscoveries wait",
+                    _LOG.warning("cannot read admin operations (%s); rediscoveries and checks wait",
                                  type(exc).__name__,
                                  extra={"event_id": "operations.unavailable"})  # fmt: skip
                 failing = True
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(stop.wait(), interval_s)
+        for part in (self.elsewhere, self.checks):
+            if part is not None:
+                await part.stop()
 
     async def _recover(self) -> None:
         """Fail what this collector was running when it stopped (restart recovery).
@@ -126,7 +147,7 @@ class OperationWatcher:
                          extra={"event_id": "operations.recovered"})  # fmt: skip
 
     async def pass_once(self) -> int:
-        """Claim and start as many queued operations as discovery has free slots for.
+        """Start every queued check, and as many rediscoveries as discovery has free slots for.
 
         Args:
             None
@@ -137,30 +158,54 @@ class OperationWatcher:
         Raises:
             StorageError: If the metadata store fails.
         """
-        free = self._runner.free_slots()
-        if free == 0:
-            return 0
-        started = 0
-        for op in await asyncio.to_thread(self._ops.pending):
-            if started >= free:
-                break
-            if op.device_id in self._claimed:
-                continue
-            here = self._runner.discovers(op.device_id)
-            if not here and not self._runner.planned:
-                continue  # the first plan is not loaded yet: decide on a later pass
-            claimed = await asyncio.to_thread(self._ops.claim, op)
-            if claimed is None:
-                continue
-            if here and self._runner.run_now(op.device_id, partial(self._done, claimed)):
-                self._claimed.add(op.device_id)
-                started += 1
-                self.started += 1
-                _LOG.info("manual rediscovery of device %s started (operation %s)", op.device_id,
-                          op.id, extra={"event_id": "operations.started"})  # fmt: skip
-            else:
-                await asyncio.to_thread(self._ops.finish, claimed, None, NOT_HERE_REASON)
-        return started
+        waiting = await asyncio.to_thread(self._ops.pending)
+        checks = [op for op in waiting if op.kind is OperationKind.CHECK]
+        started = 0 if self.checks is None else await self.checks.start(checks)
+        return started + await self._discoveries(
+            [op for op in waiting if op.kind is OperationKind.REDISCOVERY]
+        )
+
+    async def _discoveries(self, waiting: Sequence[Operation]) -> int:
+        """Claim rediscoveries: for a free slot here, or for the other node.
+
+        Args:
+            waiting: Queued rediscoveries, oldest first.
+
+        Returns:
+            int: Operations started.
+
+        Raises:
+            StorageError: If the metadata store fails.
+        """
+        free, started = self._runner.free_slots(), 0
+        away: list[Operation] = []
+        try:
+            for op in waiting:
+                here = self._runner.discovers(op.device_id)
+                if (here and started >= free) or op.device_id in self._claimed:
+                    continue
+                if not here and not self._runner.planned:
+                    continue  # the first plan is not loaded yet: decide on a later pass
+                there = self.elsewhere is not None and await asyncio.to_thread(
+                    self.elsewhere.takes, op)  # fmt: skip
+                claimed = await asyncio.to_thread(self._ops.claim, op)
+                if claimed is None:
+                    continue
+                if there:
+                    away.append(claimed)
+                elif here and self._runner.run_now(op.device_id, partial(self._done, claimed)):
+                    self._claimed.add(op.device_id)
+                    started += 1
+                    self.started += 1
+                    _LOG.info("manual rediscovery of device %s started (operation %s)",
+                              op.device_id, op.id,
+                              extra={"event_id": "operations.started"})  # fmt: skip
+                else:
+                    await self._record(claimed, None, NOT_HERE_REASON)
+        finally:  # a store that fails on the way must not leave the claimed ones running
+            if self.elsewhere is not None:
+                self.elsewhere.send(away, self._record)
+        return started + len(away)
 
     async def _done(self, op: Operation, done: Attempt) -> None:
         """Record a manual rediscovery's outcome.
@@ -180,12 +225,23 @@ class OperationWatcher:
         if done.ok and done.found is not None and done.report is not None:
             report = done.report
             result = result_of(done.found, report.changes, report.capability_changes)
-        try:
-            await asyncio.to_thread(self._ops.finish, op, result, error)
-        except Exception as exc:  # noqa: BLE001 - restart recovery or expiry settles it
-            _LOG.warning("cannot record operation %s (%s)", op.id, type(exc).__name__,
-                         extra={"event_id": "operations.unrecorded"})  # fmt: skip
-            return
-        _LOG.info("manual rediscovery of device %s %s (operation %s)", op.device_id,
-                  "succeeded" if result else f"failed: {error}", op.id,
-                  extra={"event_id": "operations.finished"})  # fmt: skip
+        await self._record(op, result, error)
+
+    async def _record(self, op: Operation, result: OperationResult | None, error: str) -> None:
+        """Record how a rediscovery ended, here or at the other node.
+
+        Args:
+            op: The running operation.
+            result: Its counts, or ``None``.
+            error: Why there are none.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        if await self._recorder.record(op, result, error):
+            _LOG.info("manual rediscovery of device %s %s (operation %s)", op.device_id,
+                      "succeeded" if result else f"failed: {error}", op.id,
+                      extra={"event_id": "operations.finished"})  # fmt: skip

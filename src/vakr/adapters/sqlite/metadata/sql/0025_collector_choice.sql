@@ -57,6 +57,8 @@ DROP TABLE operation_aside_0025;
 CREATE INDEX operation_by_state ON operation (state, requested_at, id);
 CREATE INDEX operation_by_device ON operation (device_id, requested_at, id);
 CREATE INDEX operation_by_time ON operation (requested_at, id);
+-- The overview reads the rediscoveries alone, which can be far behind many checks.
+CREATE INDEX operation_by_kind ON operation (kind, requested_at, id);
 CREATE INDEX operation_by_finished ON operation (finished_at, id) WHERE finished_at IS NOT NULL;
 -- One active operation of a kind for each device and target. People may ask for a check of one
 -- device on both nodes at once. Each node then asks the other for its part, which must not wait for

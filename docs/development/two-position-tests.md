@@ -80,6 +80,16 @@ MPOS-T07, a device that only west reaches (MPOS-009, MPOS-010, E.84), runs after
 | `vakr device collector east off` on east | East has its interfaces, which west discovered. The device's page on east shows west's traffic (`probe.py figures`). The run prints how long both took |
 | Wait one window (`MPOS_HOLD_SECONDS`) | East sent no packet to the device. It is active on east, and its state has no "Reachable from" |
 
+MPOS-T08, a check from both collectors (MPOS-011, E.85), runs after MPOS-T03 and needs `MPOS_FEATURES=roles,replication` (`tests/system/mpos/check.sh`):
+
+| Step | Check |
+|---|---|
+| `vakr device check` of one device, on east and then on west | Each node shows both answers with SNMP: east's ping in under 15 ms, west's in 45 to 90 ms. West, the peer, takes the command |
+| The same with `--from west` on east | Only west answers |
+| Cut east from half the devices | On each node, west still answers, and east says "no answer to 3 pings" |
+| Cut the nodes from each other | Each node answers for itself and says that the other node can't be reached, within a minute |
+| Heal | The record of the device has the version that it had: a check changes nothing |
+
 MPOS-T05, losing the primary (ADR-024 decisions 23 to 30, E.39), runs last, and only with `MPOS_FEATURES=roles,replication,promote`. Otherwise it prints one `SKIP` (`tests/system/mpos/promote.sh`):
 
 | Step | Check |

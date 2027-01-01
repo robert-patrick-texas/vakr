@@ -24,8 +24,10 @@
   an unknown one. Each cancel is audited with the caller.
 - ``GET /api/v1/operations/{operation_uuid}`` (operator): one operation, its
   progress and result.
-- ``GET /api/v1/operations?device=&state=`` (operator): operations newest
-  first, paged (API-005).
+- ``GET /api/v1/operations?device=&state=&kind=`` (operator): operations newest
+  first, paged (API-005). With ``id``, those that it names and no others.
+
+``routes_checks`` asks for a check, which these routes then follow (E.85).
 
 Dependencies:
     fastapi: Routing.
@@ -46,17 +48,19 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
 
 from vakr.api.context import ApiContext, call, get_context
-from vakr.api.errors import ApiError, ErrorEnvelope, FieldProblem, Responses, request_id_of
+from vakr.api.errors import ApiError, ErrorEnvelope, Responses, request_id_of
+from vakr.api.operation_calls import described, request_batch, service_of
 from vakr.api.paging import PageInfo
 from vakr.api.params import DEFAULT_LIMIT, Cursor, Limit
 from vakr.api.principals import Operator, Viewer
 from vakr.api.responses import view_response
-from vakr.api.schemas_operations import OperationOut, OperationPage, RediscoveryBatch
+from vakr.api.schemas_operations import OperationBatch, OperationOut, OperationPage
 from vakr.api.schemas_sites import DeviceSelection
 from vakr.domain.ids import DeviceId, OperationId
-from vakr.domain.operations import Operation, OperationState
+from vakr.domain.operations import OperationKind, OperationState
 from vakr.domain.paging import PageRequest
-from vakr.operations import Batch, BatchRefusedError, OperationService, RefusedError, Requested
+from vakr.operations import RefusedError, Requested
+from vakr.operations.limits import MAX_CHECK_BATCH
 from vakr.ports.metadata import OperationFilter
 
 router = APIRouter(tags=["operations"])
@@ -67,7 +71,7 @@ _REQUEST: Responses = {
     409: {"model": ErrorEnvelope, "description": "no collector would rediscover it, or full"},
 }
 _MANY: Responses = {
-    200: {"model": RediscoveryBatch, "description": "every device already had one waiting"},
+    200: {"model": OperationBatch, "description": "every device already had one waiting"},
     409: {"model": ErrorEnvelope, "description": "full: too many operations are active"},
     422: {"model": ErrorEnvelope, "description": "nothing queued: each refused device, by field"},
 }
@@ -78,44 +82,8 @@ States = Annotated[
     list[OperationState], Query(max_length=len(OperationState), description="Repeatable.")
 ]
 
-
-def service_of(context: ApiContext) -> OperationService:
-    """Return the process's operation service.
-
-    Args:
-        context: The services.
-
-    Returns:
-        OperationService: The configured service, or one with the default strategy.
-
-    Raises:
-        None
-    """
-    if context.operations is None:
-        context.operations = OperationService(context.metadata, context.clock)
-    return context.operations
-
-
-def _described(context: ApiContext, ops: tuple[Operation, ...]) -> tuple[OperationOut, ...]:
-    """Describe operations with their devices' current names (blocking).
-
-    Args:
-        context: The services.
-        ops: The operations, at most one page.
-
-    Returns:
-        tuple[OperationOut, ...]: The shapes.
-
-    Raises:
-        StorageError: If the metadata store cannot be read.
-    """
-    names: dict[DeviceId, str | None] = {}
-    with context.metadata() as uow:
-        for op in ops:
-            if op.device_id not in names:
-                device = uow.devices.get(op.device_id)
-                names[op.device_id] = None if device is None else device.name
-    return tuple(OperationOut.of(op, names[op.device_id]) for op in ops)
+Ids = Annotated[list[UUID], Query(max_length=MAX_CHECK_BATCH, description=(
+    "Repeatable: these operations alone. The other parameters then do not count."))]  # fmt: skip
 
 
 @router.post(
@@ -149,7 +117,7 @@ async def rediscovery(
                                       request_id=request_id_of(request))  # fmt: skip
     except RefusedError as exc:
         raise ApiError(409, "refused", str(exc)) from None
-    (out,) = await call(_described, context, (asked.operation,))
+    (out,) = await call(described, context, (asked.operation,))
     response = view_response(out, 202 if asked.created else 200)
     response.headers["Location"] = f"/api/v1/operations/{asked.operation.id}"
     return response
@@ -158,7 +126,7 @@ async def rediscovery(
 @router.post(
     "/devices/rediscovery",
     status_code=202,
-    response_model=RediscoveryBatch,
+    response_model=OperationBatch,
     responses=_MANY,
     summary="Discover many devices now (operator; all or none)",
 )
@@ -179,19 +147,7 @@ async def rediscover_many(
     Raises:
         ApiError: 422 naming each refused device; 409 when the queue is full.
     """
-    try:
-        done: Batch = await call(service_of(context).request_many,
-                                 [DeviceId(i) for i in body.devices], actor=principal.name,
-                                 request_id=request_id_of(request))  # fmt: skip
-    except BatchRefusedError as exc:
-        fields = [FieldProblem(f"body.devices[{r.position}]", r.reason) for r in exc.refused]
-        raise ApiError(422, "invalid_request", str(exc), fields=fields) from None
-    except RefusedError as exc:
-        raise ApiError(409, "refused", str(exc)) from None
-    queued, waiting = ([OperationOut.of(op, name) for op, name in ops]
-                       for ops in (done.queued, done.waiting))  # fmt: skip
-    out = RediscoveryBatch(tuple(queued), tuple(waiting))
-    return view_response(out, 202 if done.queued else 200)
+    return await request_batch(request, context, body.devices, principal)
 
 
 @router.post(
@@ -222,7 +178,7 @@ async def cancel(
                         actor=principal.name, request_id=request_id_of(request))  # fmt: skip
     except RefusedError as exc:
         raise ApiError(409, "refused", str(exc)) from None
-    (out,) = await call(_described, context, (op,))
+    (out,) = await call(described, context, (op,))
     return view_response(out)
 
 
@@ -249,7 +205,7 @@ async def operation(operation_uuid: UUID, _: Viewer, context: Context) -> JSONRe
     op = await call(service_of(context).get, OperationId(operation_uuid))
     if op is None:
         raise ApiError(404, "not_found", f"no operation {operation_uuid}")
-    (out,) = await call(_described, context, (op,))
+    (out,) = await call(described, context, (op,))
     return view_response(out)
 
 
@@ -259,6 +215,8 @@ async def operations(
     context: Context,
     device: Annotated[UUID | None, Query(description="Only this device's.")] = None,
     state: States = [],  # noqa: B006 - FastAPI copies it
+    kind: Annotated[OperationKind | None, Query(description="Only this kind.")] = None,
+    id: Ids = [],  # noqa: A002, B006 - its name; FastAPI copies it
     limit: Limit = DEFAULT_LIMIT,
     cursor: Cursor = None,
 ) -> JSONResponse:
@@ -269,6 +227,9 @@ async def operations(
         context: The services.
         device: Only this device's, if given.
         state: Only these states, if given.
+        kind: Only rediscoveries or only checks, if given.
+        id: These operations alone, on one page in this order; nothing else then counts. A
+            person's own checks can be far behind the newest ones.
         limit: Page size.
         cursor: ``page.next_cursor`` of the previous page.
 
@@ -278,7 +239,11 @@ async def operations(
     Raises:
         ValidationError: If the cursor is invalid (422).
     """
-    where = OperationFilter(None if device is None else DeviceId(device), frozenset(state))
+    if id:
+        named = await call(service_of(context).get_many, [OperationId(i) for i in id])
+        rows = await call(described, context, named.values())
+        return view_response(OperationPage(rows, PageInfo(MAX_CHECK_BATCH, len(rows), None)))
+    where = OperationFilter(None if device is None else DeviceId(device), frozenset(state), kind)
     found = await call(service_of(context).page, PageRequest(limit, cursor), where)
-    rows = await call(_described, context, found.items)
+    rows = await call(described, context, found.items)
     return view_response(OperationPage(rows, PageInfo(limit, found.total, found.next_cursor)))

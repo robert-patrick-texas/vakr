@@ -167,24 +167,6 @@ def freshness_of(row: DeviceRow) -> FreshnessFilter:
     return FreshnessFilter(value) if value in ("fresh", "stale") else FreshnessFilter.NEVER
 
 
-def reached_by_one(row: DeviceRow) -> bool:
-    """Tell whether one collector alone reaches a device now (E.88).
-
-    That is the split state of MPOS-007, "Reachable from X only": the one state with no row of
-    E.2. A collector that is Off for the device asks nothing, so it is no proof.
-
-    Args:
-        row: A device row.
-
-    Returns:
-        bool: True when one collector reaches it and at least one does not.
-
-    Raises:
-        None
-    """
-    return row.status.row is None and all(p.mode is not CollectorMode.OFF for p in row.positions)
-
-
 def matches(row: DeviceRow, request: DeviceListRequest) -> bool:
     """Tell whether a row passes the request's filters and its search.
 
@@ -202,7 +184,8 @@ def matches(row: DeviceRow, request: DeviceListRequest) -> bool:
         (request.buckets and row.status.bucket not in request.buckets)
         or (request.states and state_of(row.status) not in request.states)
         or (request.freshness and freshness_of(row) not in request.freshness)
-        or (request.reached_by_one and not reached_by_one(row))
+        # Reached by one is the one state with no row of E.2: "Reachable from X only" (MPOS-007).
+        or (request.reached_by_one and row.status.row is not None)
         or (request.not_on_everywhere and all(p.mode is CollectorMode.ON for p in row.positions))
     ):
         return False

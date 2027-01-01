@@ -997,14 +997,15 @@
           "collector": {
             "anyOf": [
               {
-                "format": "uuid",
+                "maxLength": 4383,
+                "minLength": 1,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "The one collector to check from; null: all.",
+            "description": "The one collector to check from, by its name, position, or UUID; null: all.",
             "title": "Collector"
           },
           "devices": {
@@ -17281,16 +17282,6 @@
             },
             "description": "role, CSRF, or socket peer refused"
           },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "vakr knows no such collector"
-          },
           "409": {
             "content": {
               "application/json": {
@@ -17309,7 +17300,7 @@
                 }
               }
             },
-            "description": "nothing queued: each refused device, by field"
+            "description": "nothing queued: each refused device, by field, or an unknown collector"
           },
           "503": {
             "content": {

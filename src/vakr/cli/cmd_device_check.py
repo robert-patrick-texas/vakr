@@ -43,6 +43,7 @@ from vakr.cli.operation_follow import add_timeout, announce, follow
 from vakr.cli.user_support import cli_actor
 from vakr.domain.collector_finder import find_collector
 from vakr.domain.operations import Operation, OperationKind
+from vakr.inventory.reads import expected_collectors
 from vakr.operations import limits
 from vakr.operations.rules import check_refusal
 from vakr.query.catalog_index import read_collectors
@@ -93,8 +94,8 @@ def run_check(args: argparse.Namespace) -> int:
         with sqlite_uow_factory(store)() as uow:
             collectors = read_collectors(uow)
             found = [(text, find_device(uow, text)) for text in args.devices]
-        known = [c for c in collectors if c.enabled]
-        target = None if args.collector is None else find_collector(args.collector, known).id
+            target = None if args.collector is None else find_collector(
+                args.collector, expected_collectors(uow)).id  # fmt: skip
         if print_refused(found, check_refusal):
             return EXIT_INVALID
         service, ids = request_service(store), [d.id for _, d in found if d]

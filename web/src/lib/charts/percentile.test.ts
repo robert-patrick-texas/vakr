@@ -33,7 +33,7 @@ function traffic(figures: Record<string, Figure | null>): GraphView {
 			const [value = null, measured, quarter_hours, reason = null] = figure ?? [];
 			const text = value === null ? null : `${value / 1e6} Mbit/s`; // as the API words it
 			const p95 = figure && { value, text, measured, quarter_hours, reason };
-			return { metric, position, points: [], p95 };
+			return { metric, position, collector_id: position, points: [], p95 };
 		})
 	} as unknown as GraphView;
 }
@@ -138,5 +138,25 @@ describe('E.72, MPOS-008: the level lines of a graph', () => {
 		]);
 		expect(levelLines(view, { capacity: false, percentile: true })).toHaveLength(2);
 		expect(levelLines(view, { capacity: true, percentile: false })).toHaveLength(1);
+	});
+});
+
+describe('E.87 #4: a collector that had the device twice', () => {
+	it('has two figures, and the older one says so', () => {
+		const [now, west] = ['in_bps east', 'in_bps west'].map((name) =>
+			traffic({ [name]: [4e6, 9, 9] })
+		);
+		const before = traffic({ 'in_bps east': [2e6, 9, 9] });
+		const view = { ...traffic({}), series: [now, west, before].flatMap((v) => v?.series ?? []) };
+		const references = view.series.map(() => ({ kind: 'p95_in', value: 1, label: '' }));
+		expect(percentileText(view)).toMatch(
+			/^in from east 4 Mbit\/s, in from west 4 Mbit\/s, in from east, earlier 2 Mbit\/s/
+		);
+		const lines = levelLines({ ...view, references }, { capacity: false, percentile: true });
+		expect(lines.map((line) => line.short)).toEqual([
+			'p95 in, east',
+			'p95 in, west',
+			'p95 in, east, earlier'
+		]);
 	});
 });

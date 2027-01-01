@@ -434,6 +434,28 @@ def test_mpos009_while_a_choice_waits_the_device_keeps_the_ones_it_has(why: str)
     assert modes(fleet, "edge1") == {"east": PING, "west": OFF}
 
 
+def test_mpos009_off_everywhere_names_the_mistyped_collector_too() -> None:
+    """E.88 #5: West keeps its Off while "wset" waits, so the refusal says what is mistyped.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet(("east", "west"))
+    apply(fleet, 'collectors_off = ["west"]\n')
+    with pytest.raises(InventoryError) as refused:
+        apply(fleet, 'collectors_off = ["east"]\ncollectors_ping_only = ["wset"]\n')
+    off, mistyped = refused.value.issues
+    assert "use Disabled" in off.reason
+    assert mistyped.reason.startswith("no collector 'wset'; vakr knows")
+    assert modes(fleet, "edge1") == {"east": ON, "west": OFF}
+
+
 def test_mpos009_a_collector_that_the_file_names_changes_while_another_waits() -> None:
     """E.88 #5: what the file says of a known collector counts; only the rest stays.
 

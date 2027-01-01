@@ -174,7 +174,9 @@ def test_mpos011_a_refusal_names_each_device_and_an_unknown_collector() -> None:
     assert [f["field"] for f in refused.json()["fields"]] == ["body.devices[1]"]
     assert "gone1 is retired" in refused.json()["fields"][0]["message"]
     assert ask(devices=[str(uuid.uuid4()) for _ in range(101)]).status_code == 422
-    assert ask(devices=[str(core.id)], collector=str(uuid.uuid4())).status_code == 404
+    unknown = ask(devices=[str(core.id)], collector="wset")
+    assert unknown.status_code == 422
+    assert "no collector 'wset'; vakr knows" in unknown.json()["message"]
     assert client.get("/api/v1/operations").json()["page"]["total"] == 0
-    only = ask(devices=[str(core.id)], collector=str(kit.fleet.collectors["east"].id)).json()
+    only = ask(devices=[str(core.id)], collector="East").json()
     assert only["queued"][0]["target_id"] == str(kit.fleet.collectors["east"].id)

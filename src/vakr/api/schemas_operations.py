@@ -28,6 +28,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from vakr.api.paging import PageInfo
+from vakr.api.schemas_inventory import Reference
 from vakr.domain.check_answers import CheckAnswer, PingAnswer, SnmpAnswer
 from vakr.domain.ids import CollectorId
 from vakr.domain.operations import MAX_ACTOR_LENGTH, Operation, OperationKind, OperationResult
@@ -42,7 +43,8 @@ class CheckRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     devices: CheckedDevices
-    collector: UUID | None = Field(None, description="The one collector to check from; null: all.")
+    collector: Reference | None = Field(None, description="The one collector to check from, by its "
+                                        "name, position, or UUID; null: all.")  # fmt: skip
 
 
 class PartnerRequest(BaseModel):

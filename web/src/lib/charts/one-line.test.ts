@@ -25,6 +25,7 @@ function partOf(position: string, from: number, end: number, value: number | nul
 	return {
 		...s,
 		position,
+		collector_id: position,
 		label: `Inbound (${position})`,
 		points: value === null ? points.map((p) => ({ ...p, value: null, high: null })) : points,
 		newest_at: value === null ? null : s.newest_at,
@@ -60,6 +61,24 @@ describe('E.87 #4: one line for each name', () => {
 		const all = [AGAIN, WEST];
 		expect(linesOf(all)).toBe(all);
 		expect(breaksOf(['east'])).toEqual({});
+	});
+
+	it('leaves two collectors of one position apart: a host that was built again', () => {
+		const old = { ...partOf('west', 0, 60, null), collector_id: 'a' };
+		const all = [old, { ...partOf('west', 0, 60, 2), collector_id: 'b' }];
+		expect(linesOf(all)).toBe(all);
+	});
+
+	it('puts the break at a time that the graph has, so the cursor finds a reading there', () => {
+		const late = (s: Series, seconds: number): Series => ({
+			...s,
+			points: s.points.map((p) => ({ ...p, t: iso(Date.parse(p.t) / 1000 + seconds) }))
+		});
+		const all = [late(AGAIN, 20), late(WEST, 40), EAST];
+		const { xs, ys } = alignSeries(linesOf(all), UNIT);
+		expect(xs).not.toContain(T(20));
+		expect(ys[0]?.[xs.indexOf(T(20) + 40)]).toBeNull();
+		expect(xs).toHaveLength(all.flatMap((s) => s.points).length);
 	});
 
 	it('draws nothing of a line over the time of the other collector', () => {

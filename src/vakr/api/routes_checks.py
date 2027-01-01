@@ -44,8 +44,10 @@ from vakr.api.schemas_operations import (
     OperationOut,
     PartnerRequest,
 )
+from vakr.domain.collector_finder import find_collector
 from vakr.domain.ids import CollectorId, DeviceId, OperationId
 from vakr.domain.operations import MAX_ACTOR_LENGTH, Operation, OperationKind
+from vakr.inventory.reads import expected_collectors
 from vakr.operations import Batch, BatchRefusedError, OperationService, Refused, RefusedError
 from vakr.operations.limits import MAX_CHECK_BATCH
 from vakr.operations.rules import Ask
@@ -54,9 +56,11 @@ router = APIRouter(tags=["operations"])
 Context = Annotated[ApiContext, Depends(get_context)]
 _CHECK: Responses = {
     200: {"model": OperationBatch, "description": "every device already had one waiting"},
-    404: {"model": ErrorEnvelope, "description": "vakr knows no such collector"},
     409: {"model": ErrorEnvelope, "description": "full: too many operations are active"},
-    422: {"model": ErrorEnvelope, "description": "nothing queued: each refused device, by field"},
+    422: {
+        "model": ErrorEnvelope,
+        "description": "nothing queued: each refused device, by field, or an unknown collector",
+    },
 }
 
 
@@ -83,10 +87,29 @@ async def check(
 
     Raises:
         ApiError: 422 naming each refused device; 409 when the queue is full.
-        NotFoundError: If vakr knows no such collector (404).
+        ValidationError: If vakr knows no such collector (422).
     """
+    target = None if body.collector is None else await call(_named, context, body.collector)
     return await request_batch(request, context, body.devices, principal, OperationKind.CHECK,
-                               body.collector)  # fmt: skip
+                               target)  # fmt: skip
+
+
+def _named(context: ApiContext, text: str) -> CollectorId:
+    """Return the collector that a request names (blocking).
+
+    Args:
+        context: The services.
+        text: Its name, position, or UUID.
+
+    Returns:
+        CollectorId: The collector.
+
+    Raises:
+        ValidationError: If no collector has it, or several do.
+        StorageError: If the metadata store fails.
+    """
+    with context.metadata() as uow:
+        return find_collector(text, expected_collectors(uow)).id
 
 
 async def _own(context: ApiContext) -> CollectorId:

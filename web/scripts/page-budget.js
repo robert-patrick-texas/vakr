@@ -19,15 +19,17 @@ const KIT = '.svelte-kit';
 
 /**
  * What loads later and does not count: ECharts, which weighs more than a page (E.31), the three
- * sections that draw several subjects in one graph, which only a page with one of them loads, and a
- * check, which loads when somebody asks for one (E.85). Each has a chunk of its own.
+ * sections that draw several subjects in one graph, which only a page with one of them loads, a check,
+ * which loads when somebody asks for one (E.85), and what is in the box Collectors, which loads when
+ * somebody opens it (E.88). Each has a chunk of its own.
  */
 const APART = new Set([
 	'src/lib/charts/echarts-timeline.ts',
 	'src/lib/components/CheckRun.svelte',
 	'src/lib/dashboards/BandsSection.svelte',
 	'src/lib/dashboards/CombinedSection.svelte',
-	'src/lib/dashboards/DelayGroupSection.svelte'
+	'src/lib/dashboards/DelayGroupSection.svelte',
+	'src/lib/inventory/CollectorRows.svelte'
 ]);
 
 /**

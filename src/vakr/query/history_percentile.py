@@ -101,7 +101,7 @@ def percentile_lines(series: Sequence[SeriesView]) -> tuple[ReferenceView, ...]:
     """Return a level line for each series that has a 95th percentile.
 
     Args:
-        series: The series of one graph.
+        series: The series of one graph, the newest part of each collector first.
 
     Returns:
         tuple[ReferenceView, ...]: One line for each figure, in the order of the series.
@@ -110,12 +110,15 @@ def percentile_lines(series: Sequence[SeriesView]) -> tuple[ReferenceView, ...]:
         None
     """
     several = len({s.position for s in series}) > 1
-    lines = []
+    lines, seen = [], set()
     for s in series:
+        part = (s.collector_id, s.metric)
+        earlier = ", earlier" if part in seen else ""  # it had the device twice (E.87 #4)
+        seen.add(part)
         if s.p95 is None or s.p95.value is None:
             continue
         way = "in" if s.metric.startswith("in_") else "out"
-        where = f" ({s.position})" if several else ""
+        where = f" ({s.position}{earlier})" if several else ""
         label = f"95th percentile {way}{where}: {s.p95.text}"
         lines.append(ReferenceView(f"p95_{way}", s.p95.value, label))
     return tuple(lines)

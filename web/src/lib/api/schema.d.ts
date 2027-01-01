@@ -2350,7 +2350,7 @@ export interface components {
         CheckRequest: {
             /**
              * Collector
-             * @description The one collector to check from; null: all.
+             * @description The one collector to check from, by its name, position, or UUID; null: all.
              */
             collector?: string | null;
             /**
@@ -10636,15 +10636,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description vakr knows no such collector */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
             /** @description full: too many operations are active */
             409: {
                 headers: {
@@ -10654,7 +10645,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description nothing queued: each refused device, by field */
+            /** @description nothing queued: each refused device, by field, or an unknown collector */
             422: {
                 headers: {
                     [name: string]: unknown;

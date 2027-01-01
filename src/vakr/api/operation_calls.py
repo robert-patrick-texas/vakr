@@ -77,7 +77,7 @@ def described(context: ApiContext, ops: Iterable[Operation]) -> tuple[OperationO
 
 async def request_batch(
     request: Request, context: ApiContext, devices: Sequence[UUID], principal: Principal,
-    kind: OperationKind = OperationKind.REDISCOVERY, target: UUID | None = None,
+    kind: OperationKind = OperationKind.REDISCOVERY, target: CollectorId | None = None,
 ) -> JSONResponse:  # fmt: skip
     """Queue one operation for each device, all or none, and answer at once (E.48, E.85).
 
@@ -95,11 +95,10 @@ async def request_batch(
     Raises:
         ApiError: 422 naming each refused device; 409 when the queue is full.
     """
-    collector = None if target is None else CollectorId(target)
     try:
         done: Batch = await call(service_of(context).request_many, [DeviceId(i) for i in devices],
                                  actor=principal.name, request_id=request_id_of(request),
-                                 kind=kind, target_id=collector)  # fmt: skip
+                                 kind=kind, target_id=target)  # fmt: skip
     except BatchRefusedError as exc:
         fields = [FieldProblem(f"body.devices[{r.position}]", r.reason) for r in exc.refused]
         raise ApiError(422, "invalid_request", str(exc), fields=fields) from None

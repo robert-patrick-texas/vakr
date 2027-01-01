@@ -94,7 +94,8 @@ def read_names(
     if both := sorted(names[OFF] & names[PING_ONLY]):
         problems.append(Issue(f"{entry.at}.{PING_ONLY}", f"{', '.join(both)}: in {OFF} too"))
     if collectors and names[OFF] >= {c.name for c in collectors}:
-        problems.append(Issue(f"{entry.at}.{OFF}", OFF_EVERYWHERE))
+        # A mistyped name keeps a stored Off, so it may be what is wrong. An import names it itself.
+        problems += [Issue(f"{entry.at}.{OFF}", OFF_EVERYWHERE), *(() if row else unknown)]
     read = replace(
         entry, collectors_off=tuple(sorted(names[OFF])),
         collectors_ping_only=tuple(sorted(names[PING_ONLY])),

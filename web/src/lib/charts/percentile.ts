@@ -59,6 +59,18 @@ export function measuredText(s: Series): string {
 }
 
 /**
+ * Name the collector of each figure, and the earlier ones of a collector that had the device twice (E.87 #4).
+ *
+ * @param series - The series of the graph, the newest part of each collector first.
+ * @returns Gives the words for one series, such as `east` and `east, earlier`.
+ */
+function namesOf(series: readonly Series[]): (s: Series) => string {
+	const newest = Map.groupBy(series, (s) => `${s.collector_id} ${s.metric}`);
+	return (s) =>
+		newest.get(`${s.collector_id} ${s.metric}`)?.[0] === s ? s.position : `${s.position}, earlier`;
+}
+
+/**
  * Say the figures of a graph, for the line beside the box.
  *
  * @param view - The answer.
@@ -69,13 +81,14 @@ export function percentileText(view: GraphView): string | null {
 	const series = view.series.filter((s) => s.p95);
 	if (series.length === 0) return null;
 	const several = new Set(series.map((s) => s.position)).size > 1;
+	const nameOf = namesOf(view.series);
 	const shares = new Set(series.map(measuredText));
 	const each = series.map((s) => {
 		const way = s.metric.startsWith('out_') ? 'out' : 'in';
 		const share = shares.size > 1 ? ` (${measuredText(s)})` : '';
 		// The API's words: the graph's unit follows its highest peak, and may be far too large here.
 		const says = s.p95?.text ?? 'none';
-		return `${way}${several ? ` from ${s.position}` : ''} ${says}${share}`;
+		return `${way}${several ? ` from ${nameOf(s)}` : ''} ${says}${share}`;
 	});
 	const reasons = new Set(series.map((s) => s.p95?.reason).filter(Boolean));
 	if (series.every((s) => s.p95?.value == null)) return `none: ${[...reasons].join('; ')}`;
@@ -103,10 +116,11 @@ export function levelLines(view: GraphView, shown: Asked): ReferenceLine[] {
 	const figures = view.references.filter((r) => shown.percentile && isPercentile(r.kind));
 	const of = view.series.filter((s) => s.p95?.value != null);
 	const several = new Set(view.series.map((s) => s.position)).size > 1;
+	const nameOf = namesOf(view.series);
 	return [
 		...capacity.map((r) => ({ ...r, value: r.value / divisor })),
 		...figures.map((r, i) => {
-			const where = several && of[i] ? `, ${of[i].position}` : '';
+			const where = several && of[i] ? `, ${nameOf(of[i])}` : '';
 			const short = `p95 ${r.kind === 'p95_in' ? 'in' : 'out'}${where}`;
 			return { ...r, value: r.value / divisor, short };
 		})

@@ -250,7 +250,8 @@ test('UI-011, E.62 #14, E.79: names of real length are told apart in the key and
 		expect(new Set(strips).size, title).toBe(strips.length);
 	}
 	const whole = realName('access10');
-	const entry = sectionOf(page, 'Wide').getByRole('button', { name: whole, exact: true });
+	// The whole name, and nothing but the number of its line before it.
+	const entry = sectionOf(page, 'Wide').getByRole('button', { name: new RegExp(`^\\d ${whole}$`) });
 	await expect(entry).toHaveCount(1);
 	await expect(page.getByRole('slider', { name: 'Read values point by point' })).toHaveAttribute(
 		'aria-valuetext',

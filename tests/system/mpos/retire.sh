@@ -75,7 +75,9 @@ mpos_t11() {
     check "west's collector starts again" on west systemctl start vakr-collector.service
     check "west hears that it is retired, and warns" wait_until 180 warns_of_it west "so it polls nothing"
     check "east warns that it still reports" wait_until 120 warns_of_it east "still reports"
-    hold 10 "the polls that were under way"
+    # West's health check says so up to 5 s before its collector reads it. A poll that began by
+    # then is stored with the spool's next batch, up to 10 s after its end.
+    hold 25 "the polls that were under way"
     polls=$(polls_of "$west_c")
     hold "$quiet" "what west polls now" # must not happen, so a fixed time: two polls
     check "west polled nothing" test "$(polls_of "$west_c")" -eq "$polls"

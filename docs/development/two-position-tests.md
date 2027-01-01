@@ -178,6 +178,7 @@ A wait looks each 2 seconds and ends when the event is there. It is right for so
 | MPOS-T07, hold of 15 s | east heard of the choice (5 s) and gave up what it had under way | Nothing. It separates the last packet that is right from the first that is wrong |
 | MPOS-T07, hold | 70 s after the traffic came: two polls. The count has run since 15 s after the choice | Must not happen: east sends the device a packet, when the choice was made or when it got west's interfaces |
 | MPOS-T11, wait | east's graph of a device has west's line, at most 5 minutes | Must happen, so that the line that must stay after the retiring was there before it |
+| MPOS-T11, hold of 25 s | west's collector read that it is retired (5 s), ended the polls that it had under way, and the spool stored them (10 s) | Nothing. It separates the last poll that is right from the first that is wrong |
 | MPOS-T11 and MPOS-T12, hold | 70 s: two polls | Must not happen: a retired collector polls, and a collector that is Off for each device polls |
 | MPOS-T12, 6 s | the stopped collector counts as gone (`soon.py`, 5 s) | Nothing |
 | MPOS-T05, first wait | both nodes hold the same metadata, at most 5 minutes | Must happen before the cut: what west has not copied then, it doesn't know as the new primary |

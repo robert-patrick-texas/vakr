@@ -19,7 +19,9 @@ test('E.77 #1, #2, #6, #7: two clicks on a graph set the range of all graphs, an
 	await clickAt(page, traffic, 0.25);
 	await expect(words(page)).toHaveText(/^\d{4}-\d\d-\d\d \d\d:\d\d to the next click$/);
 	await pointAt(page, traffic, 0.5);
-	await expect(words(page)).toHaveText(/ \d\d:\d\d to (\d\d-\d\d )?\d\d:\d\d, 1 h (29|30|31) min$/);
+	await expect(words(page)).toHaveText(
+		/ \d\d:\d\d to ((\d{4}-)?\d\d-\d\d )?\d\d:\d\d, 1 h (29|30|31) min$/
+	);
 	// Traffic, use, errors, drops, packets and the states: one box, at one place.
 	const shown = await boxes(page);
 	expect(shown).toHaveLength(6);
@@ -35,7 +37,7 @@ test('E.77 #1, #2, #6, #7: two clicks on a graph set the range of all graphs, an
 	expect(Math.abs((range?.minutes ?? 0) - 180)).toBeLessThanOrEqual(1);
 	const custom = page.getByTestId('custom-range');
 	await expect(custom).toHaveText(
-		/ \d\d:\d\d to (\d\d-\d\d )?\d\d:\d\d, (3 h( 1 min)?|2 h 59 min)$/
+		/ \d\d:\d\d to ((\d{4}-)?\d\d-\d\d )?\d\d:\d\d, (3 h( 1 min)?|2 h 59 min)$/
 	);
 	await expect(page.getByRole('button', { name: 'Custom…' })).toHaveAttribute(
 		'aria-pressed',

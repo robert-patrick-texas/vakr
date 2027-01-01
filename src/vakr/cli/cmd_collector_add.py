@@ -46,6 +46,9 @@ _DOES = {
     CollectorMode.OFF: "It is Off for each device, until you turn it on",
 }
 _SECRET = f"/etc/vakr/secrets/{TOKEN_FILE}"
+_ONE_STEP = ("If its node still has its files, do step 2 alone, and step 4 if vakr is stopped "
+             "there. If it is built again, do every step, and never start the old node again: both "
+             "would have one ID.")  # fmt: skip
 _INSTALL = f"sudo install -m 0640 -o root -g vakr /dev/stdin {_SECRET}"
 
 
@@ -93,7 +96,7 @@ def run_add(args: argparse.Namespace) -> int:
                          None if days is None else timedelta(days=days))  # fmt: skip
     with collector_adder() as adder:
         added = adder.add(asked, actor=cli_actor())
-    print("\n".join([*_what_happened(added), *steps(added)]))
+    print("\n".join([*_what_happened(added), *_left(added), *steps(added)]))
     return EXIT_OK
 
 
@@ -125,6 +128,27 @@ def _what_happened(added: AddedCollector) -> list[str]:
             f"    {added.token.token.reveal()}", ""]  # fmt: skip
 
 
+def _left(added: AddedCollector) -> list[str]:
+    """Say what a person must know of a collector that was there already.
+
+    Args:
+        added: The collector.
+
+    Returns:
+        list[str]: The lines; empty for a new collector.
+
+    Raises:
+        None
+    """
+    if added.devices is not None:
+        return []
+    found = []
+    if added.others:
+        found = [f"Other tokens are in force: {', '.join(added.others)}. If the lost node used "
+                 "one, revoke it: `sudo vakr replication token revoke LABEL`.", ""]  # fmt: skip
+    return [*found, _ONE_STEP, ""]
+
+
 def steps(added: AddedCollector) -> list[str]:
     """Return the steps that bring the new node up, and the way back.
 
@@ -144,14 +168,19 @@ def steps(added: AddedCollector) -> list[str]:
         f"--collector-name {c.name} --collector-id {c.id}",
         f"  2. {_INSTALL}",
         "     Paste the token, press Enter, then Ctrl-D.",
-        "  3. sudo systemctl enable --now vakr.target vakr-collector vakr-api",
-        f"So that this node gets the observations of {c.name}:",
-        f"  4. There: sudo vakr replication token create {own.name}",
-        f"  5. Here: {_INSTALL}",
+        "  3. sudo vakr config edit credentials.toml",
+        "     Give it the SNMP credentials that the devices name. Copy policies.toml and the",
+        "     keywords of [interface_classification] from this node too.",
+        "  4. sudo systemctl enable --now vakr.target vakr-collector vakr-api",
+        f"So that this node gets the observations of {c.name}, give its web UI a proxy and a "
+        "certificate, as this one has. Then:",
+        f"  5. There: sudo vakr replication token create {own.name}",
+        f"  6. Here: {_INSTALL}",
         "     Paste that token, press Enter, then Ctrl-D.",
-        "  6. Here: sudo vakr setup --peer-url https://PEER",
-        "  7. Here: sudo systemctl restart vakr.target",
-        "PRIMARY and PEER are the addresses of the two web UIs. Look with `sudo vakr collector "
-        "list`.",
-        "See docs/operations/two-positions.md.",
+        "  7. Here: sudo vakr setup --peer-url https://PEER",
+        "  8. Here: sudo systemctl restart vakr.target",
+        "PRIMARY and PEER are the addresses of the two web UIs; each node must reach the other one "
+        "on port 443. With a CA of your own, trust it on both nodes first: `sudo vakr tls trust-ca "
+        "FILE`.",
+        "Look with `sudo vakr collector list`. See docs/operations/two-positions.md.",
     ]

@@ -53,9 +53,10 @@ class CollectorRecord(BaseModel):
         position: Its position, such as ``east``.
         version: Its version; a change carries it.
         own: Whether it is the collector of the node that answers.
-        standing: ``polls``, ``silent``, ``waits`` for its first report, ``retired``, or
-            ``unknown`` when vakr can't read the reports.
-        since: When it last reported, or when it was retired (UTC); ``null`` when it never did.
+        standing: ``polls``, ``silent``, ``waits`` for its first report, ``late`` when that did
+            not come within a day, ``retired``, or ``unknown`` when vakr can't read the reports.
+        since: When it last reported, when it was retired, or when one that never reported was
+            added (UTC); ``null`` when that is not known, as for a report that is not kept.
         reports: Whether it still runs: a retired one must be stopped.
         devices_on: Devices that it polls with ping and SNMP; ``null`` for a retired one.
         devices_ping: Devices that it only pings.

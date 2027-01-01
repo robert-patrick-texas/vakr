@@ -105,7 +105,7 @@ Example: `<CollectorRows deviceId={id} positions={d.row.positions} />`
 					<th scope="row">{p.position}</th>
 					<td>
 						<StatusBadge small color={p.status.color} icon={p.status.icon} label={p.status.label} />
-						{#if p.mode !== 'off'}(<ReadingText reading={p.age} compact />){/if}
+						{#if p.status.row !== null}(<ReadingText reading={p.age} compact />){/if}
 					</td>
 					{#if several}
 						<td>

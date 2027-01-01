@@ -29,8 +29,12 @@ from vakr.domain.source import POLLED
 REPORTS_WITHIN = timedelta(minutes=10)
 """A collector whose last report is younger than this still runs (E.89)."""
 
-type Reported = Callable[[Collection[CollectorId]], Mapping[CollectorId, datetime]]
-"""When each collector last reported, without those that never did. Raises ``StorageError``."""
+STARTS_WITHIN = timedelta(days=1)
+"""A collector that was added longer ago than this, and never reported, needs a person (E.90)."""
+
+type Reported = Callable[[Collection[CollectorId]], Mapping[CollectorId, datetime | None]]
+"""When each collector last reported: ``None`` where retention took the report; one that never did
+is not there. Raises ``StorageError``."""
 
 
 class CollectorStanding(StrEnum):
@@ -41,6 +45,8 @@ class CollectorStanding(StrEnum):
     """No report for ``REPORTS_WITHIN``."""
     WAITS = "waits"
     """No report yet: its node has not started (MPOS-013)."""
+    LATE = "late"
+    """No report yet, and it was added longer ago than ``STARTS_WITHIN``."""
     RETIRED = "retired"
     UNKNOWN = "unknown"
     """vakr can't read the reports."""
@@ -54,7 +60,8 @@ class CollectorRow:
         collector: The record.
         own: Whether it is this node's own.
         standing: What it does now.
-        since: When it last reported, or when it was retired; ``None`` for one that never did.
+        since: When it last reported, when it was retired, or when one that never reported was
+            added; ``None`` where vakr does not know it.
         reports: Whether it still runs; for a retired one a person must stop it.
         modes: How many devices it polls, by what was chosen for it; ``None`` for a retired one.
     """
@@ -83,9 +90,25 @@ def still_reports(last: datetime | None, now: datetime) -> bool:
     return last is not None and now - last < REPORTS_WITHIN
 
 
+def is_late(collector: Collector, now: datetime) -> bool:
+    """Tell whether a collector that never reported should have done so by now.
+
+    Args:
+        collector: The collector.
+        now: Current time (UTC).
+
+    Returns:
+        bool: True when it was added more than ``STARTS_WITHIN`` ago.
+
+    Raises:
+        None
+    """
+    return (made := collector.made_at) is not None and now - made > STARTS_WITHIN
+
+
 def list_collectors(
     collectors: Sequence[Collector], devices: Sequence[Device],
-    last: Mapping[CollectorId, datetime] | None, own: Collection[CollectorId], now: datetime,
+    last: Mapping[CollectorId, datetime | None] | None, own: Collection[CollectorId], now: datetime,
 ) -> tuple[CollectorRow, ...]:  # fmt: skip
     """Describe every collector.
 
@@ -111,8 +134,9 @@ def list_collectors(
             standing, at = CollectorStanding.RETIRED, c.retired_at
         elif last is None:
             standing = CollectorStanding.UNKNOWN
-        elif at is None:
-            standing = CollectorStanding.WAITS
+        elif c.id not in last:
+            at = c.made_at
+            standing = CollectorStanding.LATE if is_late(c, now) else CollectorStanding.WAITS
         modes = None if c.retired_at is not None else Counter(d.mode_at(c.id) for d in polled)
         rows.append(CollectorRow(c, c.id in own, standing, at, reports, modes))
     return tuple(rows)

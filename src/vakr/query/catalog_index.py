@@ -37,8 +37,8 @@ from vakr.domain.errors import NotFoundError
 from vakr.domain.ids import DeviceId, GroupId, InterfaceId, RegionId, SiteId, TagId
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device, Site
-from vakr.domain.paging import MAX_PAGE_LIMIT
 from vakr.domain.region_tree import RegionRef, RegionTree
+from vakr.inventory.reads import expected_collectors
 from vakr.ports.metadata import (
     DeviceFilter,
     InventoryStamp,
@@ -173,8 +173,7 @@ def read_collectors(uow: MetadataUnitOfWork) -> tuple[Collector, ...]:
     Raises:
         StorageError: If the store cannot be read.
     """
-    found, _ = pages(uow.collectors.list_page, MAX_PAGE_LIMIT)
-    return in_order(found)
+    return in_order(expected_collectors(uow))
 
 
 def read_index(uow: MetadataUnitOfWork, settings: QuerySettings,

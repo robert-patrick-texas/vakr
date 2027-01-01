@@ -2,6 +2,7 @@
 
 Dependencies:
     vakr.inventory.collector_list, reads: The last report, and the collectors.
+    vakr.inventory.collectors: What a start mode does to a device of ``inventory.toml``.
 
 Safety:
     Messages name collectors, tokens by their labels, and commands; never a token.
@@ -11,20 +12,28 @@ Example:
     'its replication token is revoked, so its node gets nothing from here any more'
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
 from vakr.domain.catalog import Collector
 from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.errors import DomainError, StorageError
+from vakr.domain.ids import CollectorId
+from vakr.domain.plurals import counted
 from vakr.inventory.collector_list import REPORTS_WITHIN, Reported, still_reports
+from vakr.inventory.collectors import read_names
+from vakr.inventory.model import FILE_OWNER, DeviceEntry
 from vakr.inventory.reads import expected_collectors
 from vakr.ports.metadata import MetadataUnitOfWork
 
 AGAIN = ("its replication token was revoked: `sudo vakr collector add {}` on this node makes a new "
          "one and prints what to do on its node")  # fmt: skip
 STAYS = "the devices of today keep what they have"
+NAMED = 10
+"""Devices that a refusal names (E.89); it counts the others."""
+IN_USE = 2
+"""Collectors in use at one time (E.90): this node's own, and one more."""
 
 
 class CollectorRefusedError(DomainError):
@@ -70,11 +79,38 @@ def require_silent(found: Collector, reported: Reported, now: datetime) -> None:
             f"--now vakr-collector` on its node), then wait {wait}")  # fmt: skip
 
 
-def require_start(uow: MetadataUnitOfWork) -> None:
+def require_room(
+    uow: MetadataUnitOfWork, own: Collection[CollectorId], wanted: CollectorId
+) -> None:
+    """Refuse a third collector in use (E.90): vakr has two positions.
+
+    Every way in comes here: a person adds one, or restores one, and a node registers itself.
+
+    Args:
+        uow: The unit of work, after its write.
+        own: This node's own collector, if it is known.
+        wanted: The collector that comes into use.
+
+    Returns:
+        None
+
+    Raises:
+        CollectorRefusedError: With the one that has the second position.
+    """
+    living = expected_collectors(uow)
+    if len(living) <= IN_USE:
+        return
+    there = next((c for c in living if c.id != wanted and c.id not in own), living[0])
+    raise CollectorRefusedError(f"vakr has two positions, and {there.name} has the second; first "
+                                f"run `sudo vakr collector retire {there.name}`")  # fmt: skip
+
+
+def require_start(uow: MetadataUnitOfWork, off: Collector) -> None:
     """Refuse to leave every collector in use with the start mode Off.
 
     Args:
         uow: The unit of work, after its write.
+        off: The collector that is to start Off, or is retired.
 
     Returns:
         None
@@ -83,10 +119,55 @@ def require_start(uow: MetadataUnitOfWork) -> None:
         CollectorRefusedError: If nobody would poll a device that is added later.
     """
     living = expected_collectors(uow)
-    if living and all(c.starts is CollectorMode.OFF for c in living):
+    if not living or any(c.starts is not CollectorMode.OFF for c in living):
+        return
+    other = next((c for c in living if c.id != off.id), None)
+    if other is None:
+        raise CollectorRefusedError(f"{off.name} is the only collector, so it can't start Off")
+    raise CollectorRefusedError(
+        f"{other.name} starts Off too, so nobody would poll a new device; first run "
+        f"`sudo vakr collector start {other.name} on`")  # fmt: skip
+
+
+def require_filed(uow: MetadataUnitOfWork, off: Collector, filed: Sequence[DeviceEntry]) -> None:
+    """Refuse a start mode that leaves a device of ``inventory.toml`` with no collector.
+
+    The next apply of the file would be refused for it, and with it every other device.
+
+    Args:
+        uow: The unit of work, after its write.
+        off: The collector that is to start Off.
+        filed: The devices of the file as it is now.
+
+    Returns:
+        None
+
+    Raises:
+        CollectorRefusedError: With the number of devices, up to ``NAMED`` names, and what to
+            write in the file.
+    """
+    living = expected_collectors(uow)
+    left = [e.name for e in filed if off.name in read_names(e, living, None).stopped]
+    if left:
         raise CollectorRefusedError(
-            "every collector would start Off, so nobody would poll a new device; first run "
-            f"`sudo vakr collector start {living[0].name} on`")  # fmt: skip
+            f"nobody would poll {counted(len(left), 'device')} of {FILE_OWNER.label}: "
+            f"{names_of(left)}; first name {off.name} in `collectors_on` of each")  # fmt: skip
+
+
+def names_of(names: Sequence[str]) -> str:
+    """Name some devices, and count the others.
+
+    Args:
+        names: Their names.
+
+    Returns:
+        str: Such as ``r1, r2 and 3 more``, after ``NAMED`` names.
+
+    Raises:
+        None
+    """
+    more = f" and {len(names) - NAMED} more" if names[NAMED:] else ""
+    return f"{', '.join(names[:NAMED])}{more}"
 
 
 def left_to_do(name: str, *, ended: bool, tokens: Sequence[str], peer_url: str) -> tuple[str, ...]:

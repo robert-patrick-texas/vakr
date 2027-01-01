@@ -34,6 +34,7 @@ from vakr.cli.times import cli_zone
 from vakr.domain.collector_choice import CollectorMode
 from vakr.inventory.edits.collector_rules import CollectorChange
 
+_MODES = {CollectorMode.ON: "On", CollectorMode.PING: "Ping only", CollectorMode.OFF: "Off"}
 _HEADS = ("NAME", "POSITION", "STATE", "ON", "PING ONLY", "OFF", "NEW DEVICES", "ID")
 
 
@@ -78,7 +79,7 @@ def run_list(args: argparse.Namespace) -> int:
     Raises:
         DomainError, StorageUnavailableError: Translated by ``guarded``.
     """
-    with collector_editor() as editor:
+    with collector_editor(change=False) as editor:
         rows = editor.rows()
     zone, lines = cli_zone(), []
     for r in rows:
@@ -107,7 +108,7 @@ def run_retire(args: argparse.Namespace) -> int:
         DomainError, StorageUnavailableError: Translated by ``guarded``.
     """
     with collector_editor() as editor:
-        found = named(args.name, editor.rows(), retired=False)
+        found = named(args.name, editor.collectors(), retired=False)
         done = editor.retire(found.id, version=found.version, actor=local_actor())
     return _say(args, f'retired {found.name}; it is now "{done.collector.name}"', done)
 
@@ -127,7 +128,7 @@ def run_restore(args: argparse.Namespace) -> int:
         DomainError, StorageUnavailableError: Translated by ``guarded``.
     """
     with collector_editor() as editor:
-        found = named(args.name, editor.rows(), retired=True)
+        found = named(args.name, editor.collectors(), retired=True)
         done = editor.restore(found.id, version=found.version, actor=local_actor())
     return _say(args, f"restored {done.collector.name}; the choices made for it count again", done)
 
@@ -147,10 +148,10 @@ def run_start(args: argparse.Namespace) -> int:
         DomainError, StorageUnavailableError: Translated by ``guarded``.
     """
     with collector_editor() as editor:
-        found = named(args.name, editor.rows(), retired=False)
+        found = named(args.name, editor.collectors(), retired=False)
         done = editor.start(found.id, CollectorMode(args.mode), version=found.version,
                             actor=local_actor())  # fmt: skip
-    return _say(args, f"{found.name} starts {args.mode} for each device that is added later", done)
+    return _say(args, f"a new device gets {_MODES[done.collector.starts]} from {found.name}", done)
 
 
 def _say(args: argparse.Namespace, line: str, done: CollectorChange) -> int:

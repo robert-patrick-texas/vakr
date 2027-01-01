@@ -152,7 +152,9 @@ async def _nodes(
     """
     served: dict[str, _Node] = {}
 
-    def client(url: str, _token: object, _settings: object, _timeout_s: float) -> Any:
+    def client(
+        url: str, _token: object, _settings: object, _timeout_s: float, _caller: Any = None
+    ) -> Any:
         """Stand in for ``PartnerClient``.
 
         Args:
@@ -160,6 +162,7 @@ async def _nodes(
             _token: Unused.
             _settings: Unused.
             _timeout_s: Unused.
+            _caller: Unused.
 
         Returns:
             Any: The partner's answers.

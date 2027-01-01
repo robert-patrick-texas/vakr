@@ -135,9 +135,11 @@ def _what_is_set(edit: NodeEdit, args: argparse.Namespace) -> str:
         None
     """
     node = edit.after
-    parts = [f"node.role = {node.role}", f"node.position = {node.position or '(none)'}"]
-    urls = (("primary_url", node.primary_url), ("peer_url", node.peer_url))
-    parts += [f"node.{key} = {url}" for key, url in urls if url]
+    parts = [f"node.{key} = {value}" for key, value in
+             (("role", node.role), ("position", node.position), ("primary_url", node.primary_url),
+              ("peer_url", node.peer_url)) if getattr(args, key, None) and value]  # fmt: skip
+    if args.peer_url == "":
+        parts.append("node.peer_url = '' (this node asks no other one)")
     if args.collector_name:
         parts.append(f"scheduler.collector_name = {args.collector_name}, and its ID")
     if not edit.changes:

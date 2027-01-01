@@ -23,11 +23,11 @@ Example:
 """
 
 import shlex
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import replace
 from datetime import UTC, tzinfo
 
-from vakr.auth.collector_tokens import end
+from vakr.auth.collector_tokens import end, forget
 from vakr.auth.replication_tokens import all_tokens
 from vakr.domain.catalog import Collector
 from vakr.domain.collector_choice import CollectorMode
@@ -39,21 +39,22 @@ from vakr.inventory.collector_list import CollectorRow, Reported, list_collector
 from vakr.inventory.collectors import off_everywhere
 from vakr.inventory.edits.collector_rules import (
     AGAIN,
+    NAMED,
     STAYS,
     CollectorChange,
     CollectorRefusedError,
     left_to_do,
+    names_of,
+    require_filed,
+    require_room,
     require_silent,
     require_start,
 )
 from vakr.inventory.edits.records import audit
-from vakr.inventory.model import FILE_OWNER
+from vakr.inventory.model import FILE_OWNER, DeviceEntry
 from vakr.inventory.reads import all_collectors, all_devices, expected_collectors
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWork, MetadataUnitOfWorkFactory
-
-NAMED = 10
-"""Devices that a refusal names (E.89); it counts the others."""
 
 
 class CollectorEditor:
@@ -62,6 +63,7 @@ class CollectorEditor:
     def __init__(
         self, metadata: MetadataUnitOfWorkFactory, clock: Clock, reported: Reported,
         own: Callable[[], Collection[CollectorId]], zone: tzinfo = UTC, peer_url: str = "",
+        filed: Callable[[], Sequence[DeviceEntry]] = tuple,
     ) -> None:  # fmt: skip
         """Bind the editor.
 
@@ -72,6 +74,7 @@ class CollectorEditor:
             own: Reads this node's own collector; empty before it first ran.
             zone: The time zone of the day in a retired collector's name.
             peer_url: ``node.peer_url``, which outlives a retired collector.
+            filed: Reads the devices of ``inventory.toml`` as the file is now.
 
         Returns:
             None
@@ -80,7 +83,7 @@ class CollectorEditor:
             None
         """
         self._metadata, self._clock, self._reported = metadata, clock, reported
-        self._own, self._zone, self._peer_url = own, zone, peer_url
+        self._own, self._zone, self._peer_url, self._filed = own, zone, peer_url, filed
 
     def rows(self) -> tuple[CollectorRow, ...]:
         """List every collector, the retired ones last.
@@ -101,6 +104,21 @@ class CollectorEditor:
         except StorageError:
             last = None
         return list_collectors(collectors, devices, last, self._own(), self._clock.now_utc())
+
+    def collectors(self) -> tuple[Collector, ...]:
+        """Return every collector, the retired ones too, without what each one does.
+
+        Args:
+            None
+
+        Returns:
+            tuple[Collector, ...]: By name.
+
+        Raises:
+            StorageError: If the metadata store cannot be read.
+        """
+        with self._metadata() as uow:
+            return all_collectors(uow)
 
     def retire(self, collector_id: CollectorId, *, version: int, actor: str,
                request_id: str | None = None) -> CollectorChange:  # fmt: skip
@@ -134,10 +152,11 @@ class CollectorEditor:
             gone = retired(found, now, now.astimezone(self._zone).date(), taken)
             stored = uow.collectors.update(replace(gone, version=version),
                                            writer=found.managed_by)  # fmt: skip
+            require_start(uow, found)
             _require_polled(uow, found)
             audit(uow, now, actor, "collector.retire", ("collector", found.id),
                   f"{found.name} is now {stored.name}", request_id)  # fmt: skip
-            ended = end(uow, found.name, actor=actor, now=now)
+            ended = end(uow, stored, actor=actor, now=now)
             left = [t.label for t in all_tokens(uow) if t.is_live(now)]
             uow.commit()
         return CollectorChange(stored, left_to_do(found.name, ended=ended, tokens=left,
@@ -159,7 +178,8 @@ class CollectorEditor:
         Raises:
             NotFoundError: If there is no such collector (404).
             ConflictError: If it changed since ``version`` (409).
-            CollectorRefusedError: If it is in use, or another one has its name now (409).
+            CollectorRefusedError: If it is in use, if another one has its name now, or if two
+                are in use already (409).
             StorageError: If the metadata store fails.
         """
         now = self._clock.now_utc()
@@ -168,14 +188,15 @@ class CollectorEditor:
             if found.retired_at is None:
                 raise CollectorRefusedError(f"{found.name} is not retired")
             name = name_before(found)
-            if uow.collectors.get_by_name(name) is not None:
+            if (there := uow.collectors.get_by_name(name)) is not None and there.id != found.id:
                 raise CollectorRefusedError(f"another collector has the name {name} now; retire "
                                             "that one first")  # fmt: skip
             stored = uow.collectors.update(replace(restored(found), version=version),
                                            writer=found.managed_by)  # fmt: skip
+            require_room(uow, self._own(), stored.id)
             audit(uow, now, actor, "collector.restore", ("collector", found.id),
                   f"{found.name} is {stored.name} again", request_id)  # fmt: skip
-            ended = any(t.label == name and not t.is_live(now) for t in all_tokens(uow))
+            ended = forget(uow, found, now)
             uow.commit()
         return CollectorChange(stored, (AGAIN.format(name),) if ended else ())
 
@@ -196,7 +217,8 @@ class CollectorEditor:
         Raises:
             NotFoundError: If there is no such collector (404).
             ConflictError: If it changed since ``version`` (409).
-            CollectorRefusedError: If it is retired, or every collector would start Off (409).
+            CollectorRefusedError: If it is retired, or nobody would poll a new device, or one of
+                ``inventory.toml`` (409).
             StorageError: If the metadata store fails.
         """
         now = self._clock.now_utc()
@@ -206,7 +228,9 @@ class CollectorEditor:
                 raise CollectorRefusedError(f"{found.name} is retired")
             stored = uow.collectors.update(replace(found, version=version, starts=mode),
                                            writer=found.managed_by)  # fmt: skip
-            require_start(uow)
+            if mode is CollectorMode.OFF:
+                require_start(uow, stored)
+                require_filed(uow, stored, self._filed())
             audit(uow, now, actor, "collector.start", ("collector", found.id),
                   f"{found.name}: {found.starts.value} -> {mode.value}", request_id)  # fmt: skip
             filed = sum(d.managed_by == FILE_OWNER and d.mode_at(found.id) is not mode
@@ -252,15 +276,12 @@ def _require_polled(uow: MetadataUnitOfWork, gone: Collector) -> None:
         CollectorRefusedError: With the number of devices, up to ``NAMED`` names, and the command
             that turns another collector on for them.
     """
-    require_start(uow)
     others = expected_collectors(uow)
     left = [d for d in all_devices(uow, include_retired=False) if off_everywhere(d, others)]
     if not left:
         return
-    names = ", ".join(d.name for d in left[:NAMED])
-    more = f" and {len(left) - NAMED} more" if left[NAMED:] else ""
-    say = [f"without {gone.name} no collector would poll {counted(len(left), 'device')}: {names}"
-           f"{more}"]  # fmt: skip
+    say = [f"without {gone.name} no collector would poll {counted(len(left), 'device')}: "
+           f"{names_of([d.name for d in left])}"]  # fmt: skip
     ours = [d.name for d in left if d.managed_by != FILE_OWNER]
     if not others:
         say.append("vakr has no other collector")

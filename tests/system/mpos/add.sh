@@ -19,23 +19,31 @@ add_west() {
     printed=$(on east "${SOON[@]}" collector add west --start "$1") && grep -q '^    vkr_' <<<"$printed"
 }
 printed_id() { grep -o -- '--collector-id [0-9a-f-]*' <<<"$printed" | cut -d' ' -f2; }
-token_to() {
-    # token_to NODE: put the token on stdin where NODE reads its partner's.
-    on_in "$1" install -m 0640 -o root -g vakr /dev/stdin /etc/vakr/secrets/replication.token
+step() {
+    # step N: the printed step N as a root shell runs it, with the two addresses filled in.
+    sed -nE "s/^  $1\. (There: |Here: )?sudo //p" <<<"$printed" |
+        sed "s#https://PRIMARY#https://$EAST_INTER#; s#https://PEER#https://$WEST_INTER#"
 }
+do_step() { on_in "$1" bash -c "$(step "$2")"; }  # do_step NODE N: run it there, with this stdin
 build_west() {
-    # Take away what made west the node that it was, then do the printed steps.
-    local setup
-    setup=$(sed -n "s#^  1. sudo ##; s#https://PRIMARY#https://$EAST_INTER#; /^vakr setup/p" <<<"$printed")
-    on west systemctl stop vakr.target vakr-collector.service vakr-api.service &&
+    # Take away what made west the node that it was, then do the printed steps, each as it was
+    # printed. Only step 3, an editor, is left out: the node still has its credentials. East
+    # forgets where west is first, so that step 7 is what brings the way back.
+    local n
+    for n in 1 2 4 5 6 7 8; do [ -n "$(step "$n")" ] || return 1; done
+    on east vakr setup --peer-url '' >/dev/null &&
+        on west systemctl stop vakr.target vakr-collector.service vakr-api.service &&
         on west rm -f /var/lib/vakr/metadata.db /var/lib/vakr/metadata.db-wal \
-            /var/lib/vakr/metadata.db-shm /var/lib/vakr/collector/identity.json &&
+            /var/lib/vakr/metadata.db-shm /var/lib/vakr/collector/identity.json \
+            /etc/vakr/secrets/replication.token &&
         on west runuser -u vakr -- vakr db migrate >/dev/null &&
-        on_sh west "$setup" >/dev/null &&
-        sed -n 's/^    \(vkr_.*\)$/\1/p' <<<"$printed" | token_to west &&
-        on west vakr replication token create east | grep -o 'vkr_[A-Za-z0-9_-]*' | token_to east &&
-        on east vakr setup --peer-url "https://$WEST_INTER" >/dev/null &&
-        on west systemctl start vakr.target vakr-api.service vakr-collector.service
+        do_step west 1 </dev/null >/dev/null &&
+        sed -n 's/^    \(vkr_.*\)$/\1/p' <<<"$printed" | do_step west 2 &&
+        do_step west 4 </dev/null &&
+        do_step west 5 </dev/null | grep -o 'vkr_[A-Za-z0-9_-]*' | do_step east 6 &&
+        do_step east 7 </dev/null >/dev/null &&
+        do_step east 8 </dev/null &&
+        wait_until 60 on east systemctl is-active --quiet vakr-collector.service vakr-api.service
 }
 west_has_the_fleet() { [ "$(status_of west | grep -c .)" -eq $((DEVICE_COUNT + 1)) ]; }
 one_west_with_id() {

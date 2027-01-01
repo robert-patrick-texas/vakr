@@ -36,7 +36,9 @@ from vakr.auth.replication_tokens import ReplicationTokenService
 from vakr.domain.catalog import Collector
 from vakr.domain.collector_choice import CollectorMode, chosen
 from vakr.domain.collector_retirement import restored, retired
+from vakr.domain.ids import CollectorId, new_id
 from vakr.domain.operations import OperationState
+from vakr.domain.replication import CALLER_HEADER
 from vakr.inventory.service import InventoryService
 from vakr.policy.rules import Policy
 from vakr.replication.client import _failure
@@ -356,7 +358,7 @@ def test_mpos013_a_node_whose_token_ended_learns_that_it_is_retired(
     service = ReplicationTokenService(east.fleet.uow, east.fleet.clock)
     for held in service.tokens():  # those of the two nodes' own clients
         service.revoke(held.id, actor="root")
-    token = service.create("west", actor="root").token
+    token, caller = service.create("west", actor="root").token, [pair.west.me]
     east.fleet.clock.advance(timedelta(seconds=1))
     inventory = InventoryService(west.fleet.uow, pair.west.me, Policy(), west.fleet.clock)
 
@@ -378,7 +380,7 @@ def test_mpos013_a_node_whose_token_ended_learns_that_it_is_retired(
             Raises:
                 PartnerError: For a refusal, as the real client.
             """
-            bearer = {"Authorization": f"Bearer {token.reveal()}"}
+            bearer = {"Authorization": f"Bearer {token.reveal()}", CALLER_HEADER: str(caller[0])}
             answer = east.client().get(f"/api/v1/replication/{path}", params=query, headers=bearer)
             if answer.status_code != 200:
                 raise _failure(answer.status_code, answer.content)
@@ -394,7 +396,7 @@ def test_mpos013_a_node_whose_token_ended_learns_that_it_is_retired(
         record = uow.collectors.get(pair.west.me)
         assert record is not None
         stored = uow.collectors.update(gone(record), writer=record.managed_by)
-        assert end(uow, record.name, actor="root", now=east.fleet.clock.now_utc())
+        assert end(uow, stored, actor="root", now=east.fleet.clock.now_utc())
         uow.commit()
     assert [d.name for d in inventory.devices()] == ["edge1"]
     with pytest.raises(RetiredError, match="403 collector_retired: the collector"):
@@ -402,6 +404,11 @@ def test_mpos013_a_node_whose_token_ended_learns_that_it_is_retired(
     assert inventory.devices() == ()
     with pytest.raises(RetiredError):  # each minute again, and nothing more changes
         replication_loop._pull(node)
+    caller[0] = new_id(CollectorId)  # a node that was built again, in use, with the old token
+    with pytest.raises(PullError, match="401 unauthenticated") as other:
+        replication_loop._pull(node)
+    assert not isinstance(other.value, RetiredError)
+    caller[0] = pair.west.me
     change(east.fleet.uow, restored(stored))
     with pytest.raises(PullError, match="401 unauthenticated"):  # the token stays ended
         replication_loop._pull(node)

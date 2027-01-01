@@ -27,6 +27,7 @@ from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.enums import Freshness, StatusBucket, StatusColor
 from vakr.domain.inventory import Device
 from vakr.domain.source import POLLED
+from vakr.inventory.collectors import off_everywhere
 from vakr.logic.natural import natural_key
 from vakr.logic.status_table import ROW_SEVERITY
 from vakr.query.evidence import Judgement
@@ -88,8 +89,8 @@ def nobody(device: Device, collectors: Sequence[Collector]) -> str:
     """
     if not collectors:
         return "no collector registered"
-    off = all(device.mode_at(c.id) is CollectorMode.OFF for c in collectors)
-    return "Off at every collector" if off else "its collector has not reported yet"
+    return "Off at every collector" if off_everywhere(device, collectors) \
+        else "its collector has not reported yet"  # fmt: skip
 
 
 def shown(seen: list[Seen]) -> Seen:

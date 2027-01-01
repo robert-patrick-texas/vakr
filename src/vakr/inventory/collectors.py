@@ -44,6 +44,7 @@ COLLECTOR_LISTS = (OFF, PING_ONLY, ON)
 _SAYS_NOTHING = DeviceEntry("device", "", "")
 
 OFF_EVERYWHERE = "Off at every collector; use Disabled to stop polling"
+STARTS_OFF = "{} starts Off, so nobody would poll it; `collectors_on` turns a collector on"
 
 
 def off_everywhere(device: Device, collectors: Sequence[Collector]) -> bool:
@@ -71,11 +72,13 @@ class ReadEntry:
             not On for the device is in one of the two first lists.
         problems: Why the entry can't be applied.
         unknown: Each text that names no collector, or several; the entry leaves it out.
+        stopped: The collectors whose start mode, Off, leaves the device with no collector.
     """
 
     entry: DeviceEntry
     problems: tuple[Issue, ...] = ()
     unknown: tuple[Issue, ...] = ()
+    stopped: tuple[str, ...] = ()
 
 
 def read_names(
@@ -119,8 +122,13 @@ def read_names(
     problems = [Issue(f"{entry.at}.{key}", f"{', '.join(sorted(both))}: in {other} too")
                 for key, other in ((PING_ONLY, OFF), (ON, OFF), (ON, PING_ONLY))
                 if (both := names[key] & names[other])]  # fmt: skip
+    said = set(names[OFF])
     _start(names, collectors)
-    if collectors and names[OFF] >= {c.name for c in collectors}:
+    nobody = bool(collectors) and names[OFF] >= {c.name for c in collectors}
+    stopped = tuple(sorted(names[OFF] - said)) if nobody else ()
+    if stopped:
+        problems.append(Issue(f"{entry.at}.{ON}", STARTS_OFF.format(" and ".join(stopped))))
+    elif nobody:
         # A mistyped name keeps a stored Off, so it may be what is wrong. An import names it itself.
         problems += [Issue(f"{entry.at}.{OFF}", OFF_EVERYWHERE), *(() if row else unknown)]
     read = replace(
@@ -129,7 +137,7 @@ def read_names(
         collectors_on=tuple(sorted(names[ON])),
         given=entry.given.union(COLLECTOR_LISTS) if row and stored else entry.given,
     )  # fmt: skip
-    return ReadEntry(read, tuple(problems), tuple(unknown))
+    return ReadEntry(read, tuple(problems), tuple(unknown), stopped)
 
 
 def _start(names: dict[str, set[str]], collectors: Sequence[Collector]) -> None:

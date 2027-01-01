@@ -24,6 +24,7 @@ Example: `<CollectorList />`
 	import { standingText } from '#lib/format/collector-standing.ts';
 	import { collectorRecordsQuery } from '#lib/query/reads-catalog.ts';
 	import { pageState } from '#lib/state/page-state.ts';
+	import { guardUnsaved } from '#lib/state/unsaved.ts';
 	import { refusalOf, sentence } from './edit-forms.ts';
 
 	const client = useQueryClient();
@@ -51,6 +52,16 @@ Example: `<CollectorList />`
 
 	type Changed = { name: string; notes: string[] };
 
+	const open = (c: CollectorRecord) => (picked[c.id] ?? c.starts) !== c.starts;
+
+	/**
+	 * Take the marks of a command out of the words of vakr: they are for the eye.
+	 *
+	 * @param text - The words.
+	 * @returns What a screen reader shall say.
+	 */
+	const spoken = (text: string) => text.replaceAll('`', '');
+
 	/**
 	 * Say what a change did, and read every list again: each one names the collectors.
 	 *
@@ -59,7 +70,7 @@ Example: `<CollectorList />`
 	 */
 	async function done(text: string, left: string[]): Promise<void> {
 		[asking, refused, outcome, notes] = [null, null, text, left];
-		announce([text, ...left].join(' '));
+		announce([text, ...left.map((note) => `${spoken(sentence(note))}.`)].join(' '));
 		void focusOn('collectors-status');
 		await client.invalidateQueries();
 	}
@@ -72,7 +83,7 @@ Example: `<CollectorList />`
 	function failed(error: unknown): void {
 		const r = refusalOf(error, 'collector');
 		[asking, outcome, notes, refused] = [null, '', [], r.summary];
-		announce(`Not saved. ${r.summary}`);
+		announce(`Not saved. ${spoken(r.summary)}`);
 		void focusOn('collectors-refused');
 		if (r.conflict) void client.invalidateQueries({ queryKey: ['collector-records'] });
 	}
@@ -110,6 +121,7 @@ Example: `<CollectorList />`
 		},
 		onError: failed
 	}));
+	guardUnsaved(() => !start.isPending && (records.data?.rows ?? []).some(open));
 </script>
 
 {#snippet words(text: string)}
@@ -138,6 +150,7 @@ Example: `<CollectorList />`
 							{/each}
 							<th scope="col">New devices get</th>
 							<th scope="col"><span class="sr-only">Actions</span></th>
+							<th scope="col">ID</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -145,7 +158,6 @@ Example: `<CollectorList />`
 							<tr data-collector={c.id}>
 								<th scope="row">
 									{c.name}{#if c.own}&nbsp;<span class="muted">(this node)</span>{/if}
-									<div class="muted mono id">{c.id}</div>
 								</th>
 								<td>{c.position}</td>
 								<td>{standingText(c, masterZone())}</td>
@@ -174,7 +186,7 @@ Example: `<CollectorList />`
 											<button
 												type="submit"
 												aria-label="Save {c.name}"
-												disabled={(picked[c.id] ?? c.starts) === c.starts || start.isPending}
+												disabled={!open(c) || start.isPending}
 											>
 												Save
 											</button>
@@ -213,6 +225,7 @@ Example: `<CollectorList />`
 										</button>
 									{/if}
 								</td>
+								<td class="muted mono id">{c.id}</td>
 							</tr>
 						{/each}
 					</tbody>
@@ -242,6 +255,5 @@ Example: `<CollectorList />`
 	}
 	.id {
 		font-size: 0.75rem;
-		font-weight: normal;
 	}
 </style>

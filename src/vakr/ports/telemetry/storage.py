@@ -159,6 +159,22 @@ class RollupRepository(Protocol):
 class CollectorHealthRepository(Protocol):
     """Latest collector health (OBS-001); history is ``read_raw(COLLECTOR_HEALTH, ...)``."""
 
+    def known(self, collector_id: CollectorId) -> bool:
+        """Tell whether the store ever held an observation of a collector (MPOS-013).
+
+        Retention does not change the answer, so a collector that died long ago is still known.
+
+        Args:
+            collector_id: The collector.
+
+        Returns:
+            bool: False for one that never sent anything.
+
+        Raises:
+            StorageError: If the store cannot be read.
+        """
+        ...
+
     def latest(self, collector_id: CollectorId) -> CollectorHealthObservation | None:
         """Return the newest health observation of a collector.
 

@@ -10,7 +10,6 @@ Example:
 """
 
 from datetime import datetime, timedelta
-from uuid import UUID
 
 import pytest
 
@@ -298,8 +297,7 @@ def made(minutes: float, name: str) -> Collector:
     Raises:
         None
     """
-    key = int(ago(minutes).timestamp() * 1000) << 80 | 7 << 76 | 2 << 62 | 1
-    return samples.collector(name, id=CollectorId(UUID(int=key)))
+    return samples.collector(name, id=samples.collector_id_of(ago(minutes)))
 
 
 def test_mpos012_a_new_collector_at_another_position_hides_no_line() -> None:

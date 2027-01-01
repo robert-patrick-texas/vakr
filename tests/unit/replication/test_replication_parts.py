@@ -24,6 +24,7 @@ from vakr.config.node import node_problems, node_settings
 from vakr.credentials.policy import FilePolicy
 from vakr.credentials.secret import Secret
 from vakr.domain.ids import CollectorId, DeviceId, new_id
+from vakr.domain.replication import CALLER_HEADER
 from vakr.lifecycle.egress.client import EgressSettings
 from vakr.lifecycle.egress.errors import EgressError, ResponseTooLargeError
 from vakr.replication import client as client_module
@@ -163,6 +164,16 @@ def test_mpos006_the_client_sends_the_token_over_verified_https_only(
     good = PartnerClient(https_server.base, token, _settings(pki))
     assert good.get_json("metadata/state") == {"digest": "x"}
     assert "BBBB" not in repr(good)
+    caller, told = new_id(CollectorId), list[str | None]()
+    https_server.answers.append(
+        lambda _method, _path, _body, sent: (
+            told.append(sent.get(CALLER_HEADER)) or Route(200, b"{}")
+        )
+    )
+    PartnerClient(https_server.base, token, _settings(pki), caller=caller).get_json("walks/x")
+    good.get_json("walks/x")
+    assert told == [str(caller), None]  # the collector says which one it is (E.90 #8)
+    https_server.answers.clear()
     https_server.routes[STATE] = Route(401, b'{"code": "unauthenticated", "message": "no"}')
     with pytest.raises(PartnerError) as refused:
         good.get_json("metadata/state")

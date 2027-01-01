@@ -24,8 +24,12 @@ from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
-from vakr.auth.collector_tokens import renew
-from vakr.auth.replication_tokens import IssuedReplicationToken, ReplicationTokenService
+from vakr.auth.collector_tokens import renew, token_of
+from vakr.auth.replication_tokens import (
+    IssuedReplicationToken,
+    ReplicationTokenService,
+    all_tokens,
+)
 from vakr.domain.catalog import Collector
 from vakr.domain.collector_choice import CollectorMode, chosen
 from vakr.domain.ids import CollectorId, new_id
@@ -35,8 +39,8 @@ from vakr.domain.replication import ReplicationToken
 from vakr.inventory.collector_list import Reported
 from vakr.inventory.edits.collector_rules import (
     CollectorRefusedError,
+    require_room,
     require_silent,
-    require_start,
 )
 from vakr.inventory.edits.records import audit
 from vakr.inventory.reads import all_devices, expected_collectors
@@ -71,6 +75,7 @@ class AddedCollector:
         token: Its token, to show once.
         revoked: The token that it replaces, if one was in force.
         devices: How many devices got a choice; ``None`` for a collector that was there already.
+        others: The labels of the other tokens in force; nobody can tell which node uses them.
     """
 
     collector: Collector
@@ -78,6 +83,7 @@ class AddedCollector:
     token: IssuedReplicationToken
     revoked: ReplicationToken | None
     devices: int | None
+    others: tuple[str, ...] = ()
 
 
 class CollectorAdder:
@@ -136,12 +142,14 @@ class CollectorAdder:
                 raise CollectorRefusedError(
                     f"{there.name} is there already, and keeps its position and its choices; leave "
                     "out --position and --start")  # fmt: skip
-            else:
-                require_silent(there, self._reported, now)
+            elif (held := token_of(uow, there.name)) is not None and held.is_live(now):
+                require_silent(there, self._reported, now)  # else nobody loses a token
             token, old = renew(uow, self._tokens, there.name, actor=actor, now=now,
                                lifetime=asked.lifetime)  # fmt: skip
+            others = tuple(t.label for t in all_tokens(uow)
+                           if t.is_live(now) and t.id != token.record.id)  # fmt: skip
             uow.commit()
-        return AddedCollector(there, own, token, old, devices)
+        return AddedCollector(there, own, token, old, devices, others)
 
     def _own_record(self, uow: MetadataUnitOfWork) -> Collector:
         """Return this node's own collector.
@@ -186,13 +194,7 @@ def _store(
     record = Collector(new_id(CollectorId), asked.name, position, API_MANAGED,
                        starts=asked.starts or CollectorMode.ON)  # fmt: skip
     made = uow.collectors.add(record)  # from here on nobody else writes, so the count is right
-    others = [c for c in expected_collectors(uow) if c.id not in (own.id, made.id)]
-    if others:
-        raise CollectorRefusedError(
-            f"vakr has two positions, and {others[0].name} has the second; "
-            f"first run `sudo vakr collector retire {others[0].name}`"
-        )
-    require_start(uow)
+    require_room(uow, (own.id,), made.id)
     if made.starts is CollectorMode.ON:
         return made, 0
     devices = all_devices(uow)  # the retired ones too: a person may take one up again

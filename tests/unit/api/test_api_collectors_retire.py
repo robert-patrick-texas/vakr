@@ -16,6 +16,7 @@ from vakr.domain.collector_choice import CollectorMode, chosen
 from vakr.domain.collector_retirement import retired
 from vakr.domain.operations import OperationKind
 from vakr.domain.users import Role
+from vakr.inventory.model import DeviceEntry
 from vakr.replication.serving import ObservationSource
 
 URL = "/api/v1/collectors"
@@ -158,3 +159,25 @@ def test_mpos012_old_operations_keep_the_position_of_a_retired_collector() -> No
     feeds = {f["kind"]: f for f in client.get("/api/v1/overview").json()["events"]}
     (event,) = feeds["rediscovery"]["rows"]
     assert event["position"] == "west"
+
+
+def test_mpos013_the_admin_page_hears_of_a_device_of_the_file() -> None:
+    """MPOS-013, E.90 #3: a start mode that stops a device of ``inventory.toml`` is refused.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit, _, _ = setup()
+    kit.fleet.add("collectors", s.collector("west"))
+    filed = DeviceEntry("devices[0]", "f1", "192.0.2.9", collectors_off=("west",))
+    kit.context.filed = lambda: (filed,)
+    client, east = kit.socket_client(Role.ADMIN), kit.fleet.collectors["east"].id
+    said = client.post(f"{URL}/{east}/start", json={"version": 1, "mode": "off"})
+    assert (said.status_code, said.json()["code"]) == (409, "refused")
+    assert "1 device of inventory.toml: f1; first name east in" in said.json()["message"]

@@ -1226,7 +1226,7 @@
         "type": "object"
       },
       "CollectorRecord": {
-        "description": "One collector, in use or retired.\n\nAttributes:\n    id: Its UUID; every observation carries it.\n    name: Its name. A retired one has the day in it.\n    position: Its position, such as ``east``.\n    version: Its version; a change carries it.\n    own: Whether it is the collector of the node that answers.\n    standing: ``polls``, ``silent``, ``waits`` for its first report, ``retired``, or\n        ``unknown`` when vakr can't read the reports.\n    since: When it last reported, or when it was retired (UTC); ``null`` when it never did.\n    reports: Whether it still runs: a retired one must be stopped.\n    devices_on: Devices that it polls with ping and SNMP; ``null`` for a retired one.\n    devices_ping: Devices that it only pings.\n    devices_off: Devices that it leaves alone.\n    starts: What a device gets from it that is added later: ``on``, ``ping`` or ``off``.",
+        "description": "One collector, in use or retired.\n\nAttributes:\n    id: Its UUID; every observation carries it.\n    name: Its name. A retired one has the day in it.\n    position: Its position, such as ``east``.\n    version: Its version; a change carries it.\n    own: Whether it is the collector of the node that answers.\n    standing: ``polls``, ``silent``, ``waits`` for its first report, ``late`` when that did\n        not come within a day, ``retired``, or ``unknown`` when vakr can't read the reports.\n    since: When it last reported, when it was retired, or when one that never reported was\n        added (UTC); ``null`` when that is not known, as for a report that is not kept.\n    reports: Whether it still runs: a retired one must be stopped.\n    devices_on: Devices that it polls with ping and SNMP; ``null`` for a retired one.\n    devices_ping: Devices that it only pings.\n    devices_off: Devices that it leaves alone.\n    starts: What a device gets from it that is added later: ``on``, ``ping`` or ``off``.",
         "properties": {
           "devices_off": {
             "anyOf": [
@@ -1345,6 +1345,7 @@
           "polls",
           "silent",
           "waits",
+          "late",
           "retired",
           "unknown"
         ],

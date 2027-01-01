@@ -41,10 +41,12 @@ from vakr.credentials.summary import CredentialSummary
 from vakr.inventory.errors import InventoryError, Issue, render_issues
 from vakr.inventory.files import (
     INVENTORY_FILE,
+    filed_devices,
     inventory_path,
     read_inventory,
     read_raw,
 )
+from vakr.inventory.model import DeviceEntry
 from vakr.inventory.parse import parse_document
 from vakr.inventory.upstream import upstream_of
 from vakr.inventory.validate import Checks, file_problems, name_warnings, validate_alone
@@ -130,6 +132,22 @@ def configured_path(config: EffectiveConfig, config_dir: Path) -> Path:
         None
     """
     return inventory_path(config_dir, config.get(FILE_KEY) or "")
+
+
+def devices_in_file(config: EffectiveConfig, config_dir: Path) -> tuple[DeviceEntry, ...]:
+    """Return the devices of the inventory file as it is now; see ``filed_devices``.
+
+    Args:
+        config: The effective configuration.
+        config_dir: The configuration directory.
+
+    Returns:
+        tuple[DeviceEntry, ...]: The devices.
+
+    Raises:
+        None
+    """
+    return filed_devices(configured_path(config, config_dir))
 
 
 def content_problems(data: Mapping[str, Any]) -> Sequence[Issue]:

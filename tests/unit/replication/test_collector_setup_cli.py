@@ -34,6 +34,8 @@ from vakr.config.node import node_settings
 from vakr.credentials.secret import Secret
 from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.ids import CollectorId, new_id
+from vakr.health.collector_check import check_collector
+from vakr.health.model import Status
 from vakr.inventory.reads import all_devices
 from vakr.ports.clock import SystemClock
 
@@ -102,6 +104,7 @@ def test_mpos013_add_prints_steps_that_work_on_both_nodes(
     primary(root)
     code, text = run(capsys, "collector", "add", "west", "--start", "off", "--position", "site-b")
     assert code == 0, text
+    assert step(text, 3) == ["config", "edit", "credentials.toml"]
     west = ids(root)["west"]
     opened = store(root)
     service = ReplicationTokenService(sqlite_uow_factory(opened), SystemClock())
@@ -161,16 +164,18 @@ def test_mpos013_the_way_back_is_one_command_on_the_primary(
     """
     primary(root)
     text = run(capsys, "collector", "add", "west")[1]
-    asked = ["https://vakr-west.example.net" if a == "https://PEER" else a for a in step(text, 6)]
-    assert step(text, 4)[:4] == ["replication", "token", "create", "east"]
+    asked = ["https://vakr-west.example.net" if a == "https://PEER" else a for a in step(text, 7)]
+    assert step(text, 5)[:4] == ["replication", "token", "create", "east"]
     password = new_password()
     monkeypatch.setattr("sys.stdin", io.StringIO(f"{password}\n{password}\n"))
     assert run(capsys, "setup", "--role", "primary", "--position", "east")[0] == 0  # the admin
     code, said = run(capsys, *asked)  # one is there, and that is no mistake now
-    assert (code, said.count("\n"), "already exists" in said) == (0, 1, False), said
+    assert (code, said) == (0, "Set node.peer_url = https://vakr-west.example.net; restart "
+                            "vakr.target to apply.\n")  # fmt: skip
     settings = node_settings(load_effective_config(root / "etc/vakr"))
     assert settings.peer_url == "https://vakr-west.example.net"
-    assert run(capsys, "setup", "--peer-url", "")[0] == 0
+    code, said = run(capsys, "setup", "--peer-url", "")
+    assert (code, said.startswith("Set node.peer_url = '' (this node asks no")) == (0, True), said
     assert node_settings(load_effective_config(root / "etc/vakr")).peer_url == ""
 
 
@@ -278,7 +283,7 @@ def test_mpos013_add_again_start_and_the_refusals_of_a_peer(
     assert str(west) in step(text, 1)
     code, text = run(capsys, "collector", "start", "west", "ping")
     assert (code, text.splitlines()) == (0, [
-        "west starts ping for each device that is added later",
+        "a new device gets Ping only from west",
         "  - the devices of today keep what they have"])  # fmt: skip
     (root / "etc/vakr/config.toml").write_text(
         f'config_version = 3\n[node]\nrole = "peer"\nposition = "west"\nprimary_url = "{PRIMARY}"\n'
@@ -286,3 +291,155 @@ def test_mpos013_add_again_start_and_the_refusals_of_a_peer(
     for argv in (("add", "north"), ("start", "west", "on")):
         code, text = run(capsys, "collector", *argv)
         assert (code, PRIMARY in text) == (1, True), text
+
+
+def test_mpos013_a_lost_node_may_have_another_token_and_the_answer_names_it(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """MPOS-013, SEC-018, E.90 #5: after a rotation as the guide says it, then West is lost.
+
+    Args:
+        root: Install root.
+        capsys: Captures output.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    primary(root)
+    text = run(capsys, "collector", "add", "west")[1]
+    assert ("Other tokens are in force" in text, "do step 2 alone" in text) == (False, False)
+    assert run(capsys, "replication", "token", "create", "west-2026")[0] == 0
+    assert run(capsys, "replication", "token", "revoke", "west")[0] == 0
+    report(root, ids(root)["west"], timedelta(seconds=5))  # it runs; nobody loses a token by it
+    code, text = run(capsys, "collector", "add", "west")
+    assert code == 0, text
+    assert "Other tokens are in force: west-2026. If the lost node used one, revoke it" in text
+    assert "If its node still has its files, do step 2 alone" in text
+    assert "never start the old node again" in text
+
+
+@pytest.mark.parametrize(
+    "mistake",
+    ["[scheduler]\ncollector_name = 5\n", "[scheduler]\nno_such_key = 1\n", "not toml [\n"],
+)
+def test_mpos003_a_peer_with_a_mistake_in_its_configuration_changes_no_collector(
+    root: Path, capsys: pytest.CaptureFixture[str], mistake: str
+) -> None:
+    """MPOS-003, MPOS-013: nobody can tell there whether it is a peer; the list works on.
+
+    Args:
+        root: Install root.
+        capsys: Captures output.
+        mistake: What is wrong.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    primary(root)
+    assert run(capsys, "collector", "add", "west")[0] == 0
+    before = run(capsys, "collector", "list")[1]
+    (root / "etc/vakr/config.toml").write_text(
+        f'config_version = 3\n[node]\nrole = "peer"\nposition = "west"\nprimary_url = "{PRIMARY}"\n'
+        + mistake)  # fmt: skip
+    for argv in (("add", "north"), ("start", "west", "ping"), ("retire", "west"), ("restore", "w")):
+        code, text = run(capsys, "collector", *argv)
+        assert (code, "vkr_" in text) == (1, False), text
+    assert set(ids(root)) == {"east", "west"}
+    code, after = run(capsys, "collector", "list")
+    assert (code, before.splitlines()[-1] in after) == (0, True), after
+
+
+@pytest.mark.parametrize(
+    "content", ["", "{}", "[]", '{"format": "vakr-collector-identity", "version": 1}', "not json"]
+)
+def test_mpos013_setup_names_an_identity_file_that_can_not_be_used(
+    root: Path, capsys: pytest.CaptureFixture[str], content: str
+) -> None:
+    """MPOS-013, E.90 #4: no traceback, and the file is named.
+
+    Args:
+        root: Install root.
+        capsys: Captures output.
+        content: What the file holds.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    (root / "etc/vakr/config.toml").write_text("config_version = 1\n")
+    path = identity_path(root / "var/lib/vakr")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content)
+    code, text = run(capsys, "setup", "--role", "peer", "--position", "west", "--primary-url",
+                     PRIMARY, "--collector-name", "west", "--collector-id",
+                     str(new_id(CollectorId)))  # fmt: skip
+    assert (code, text) == (1, f"vakr: {path} is not a vakr collector identity file\n")
+    assert path.read_text() == content
+
+
+def test_mpos013_the_wrong_command_for_a_collector_says_what_it_is(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """MPOS-012, E.89: one in use is not retired, and a retired one is retired already.
+
+    Args:
+        root: Install root.
+        capsys: Captures output.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    primary(root)
+    assert run(capsys, "collector", "add", "west")[0] == 0
+    code, text = run(capsys, "collector", "restore", "west")
+    assert (code, text) == (1, "vakr: west is not retired\n")
+    report(root, ids(root)["west"], timedelta(hours=2))
+    assert run(capsys, "collector", "retire", "west")[0] == 0
+    code, text = run(capsys, "collector", "retire", "west")
+    assert (code, "is retired already" in text) == (1, True), text
+    code, text = run(capsys, "collector", "retire", "nowhere")
+    assert (code, "no collector 'nowhere'; vakr knows east, west (retired" in text) == (1, True), (
+        text
+    )
+
+
+def test_mpos013_check_health_names_a_collector_that_never_came(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """MPOS-013, OPS-001, E.90 #7: on the primary, a day after it was added; not on a peer.
+
+    Args:
+        root: Install root.
+        capsys: Captures output.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    primary(root)
+    opened = store(root)
+    west = s.collector_id_of(SystemClock().now_utc() - timedelta(days=2))
+    with sqlite_uow_factory(opened)() as uow:
+        uow.collectors.add(s.collector("west", id=west))
+        uow.commit()
+    opened.close()
+    report(root, ids(root)["east"], timedelta(seconds=5))
+    said = check_collector()
+    assert said.status is Status.WARNING
+    assert re.match(r"west was added on \d{4}-.* and has not reported yet: do", said.summary)
+    assert ", has not reported yet" in run(capsys, "collector", "list")[1]
+    report(root, west, timedelta(days=1))
+    assert check_collector().status is Status.OK

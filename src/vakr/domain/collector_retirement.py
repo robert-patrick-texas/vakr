@@ -52,6 +52,21 @@ def retired(collector: Collector, at: datetime, day: date, taken: Collection[str
     return replace(collector, name=name, enabled=False, retired_at=at)
 
 
+def is_retired_name(name: str) -> bool:
+    """Tell whether a name is one that only a retired collector gets.
+
+    Args:
+        name: The name.
+
+    Returns:
+        bool: True for such a name.
+
+    Raises:
+        None
+    """
+    return _MARK in name
+
+
 def name_before(collector: Collector) -> str:
     """Return the name that a collector had before it was retired.
 

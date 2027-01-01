@@ -65,7 +65,7 @@ from vakr.config.node import node_settings
 from vakr.domain.errors import StorageError, ValidationError
 from vakr.ingest.incidents import LossIncident, read_incidents
 from vakr.ingest.settings import SpoolSettings
-from vakr.inventory.settings import checks_for
+from vakr.inventory.settings import checks_for, devices_in_file
 from vakr.inventory.upstream import upstream_of
 from vakr.keywords.files import FileKeywords
 from vakr.operations import operation_service
@@ -290,8 +290,8 @@ def build_parts(
         context.metrics = api_metrics(paths, uow, overview)
         context.node, context.keywords = node_settings(config), FileKeywords(paths.config_dir)
         context.inventory_checks = partial(checks_for, config, paths.secrets_dir, development=False)
-        context.upstream = upstream_of(config)
-        context.promotion = promotion_reader(paths.state_dir)
+        context.upstream, context.promotion = upstream_of(config), promotion_reader(paths.state_dir)
+        context.filed = partial(devices_in_file, config, paths.config_dir)
         context.observations, feed = observation_source(paths, uow)
         return ApiParts(context, config, local_groups(), [*closers, feed.close, metadata.close])
     except BaseException:

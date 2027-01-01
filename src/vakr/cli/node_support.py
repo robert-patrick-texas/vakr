@@ -43,6 +43,7 @@ from vakr.config.commands import report
 from vakr.config.loader import EffectiveConfig
 from vakr.config.start_check import start_problem
 from vakr.domain.errors import DomainError
+from vakr.domain.ids import CollectorId
 from vakr.paths import InstallPaths
 from vakr.replication.client import TIMEOUT_S, PartnerClient
 from vakr.replication.token_file import read_token, token_path
@@ -53,14 +54,16 @@ RESTART_TIMEOUT_S = 120
 
 
 def partner_clients(
-    paths: InstallPaths, config: EffectiveConfig, timeout_s: float = TIMEOUT_S
-) -> Callable[[str], PartnerClient]:
+    paths: InstallPaths, config: EffectiveConfig, timeout_s: float = TIMEOUT_S,
+    caller: CollectorId | None = None,
+) -> Callable[[str], PartnerClient]:  # fmt: skip
     """Return a builder of partner clients with this node's token and egress settings.
 
     Args:
         paths: The installation layout.
         config: The effective configuration.
         timeout_s: Socket timeout of each request; less where a person waits.
+        caller: This node's own collector, when it is the collector that asks.
 
     Returns:
         Callable[[str], PartnerClient]: URL to client; reads the token when called.
@@ -84,7 +87,8 @@ def partner_clients(
             OSError, ValueError: If the egress settings cannot be built.
         """
         token = read_token(token_path(paths.secrets_dir))
-        return PartnerClient(url, token, build_egress_settings(paths, config), timeout_s)
+        return PartnerClient(url, token, build_egress_settings(paths, config), timeout_s,
+                             caller)  # fmt: skip
 
     return build
 

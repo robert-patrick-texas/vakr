@@ -25,6 +25,7 @@ Example:
 
 from collections.abc import Awaitable, Callable
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import Depends, Request
 
@@ -34,7 +35,8 @@ from vakr.auth.collector_tokens import RETIRED_CODE, retired_holder
 from vakr.auth.replication_tokens import Replicator
 from vakr.auth.tokens import MAX_TOKEN_LENGTH, REPLICATION_PREFIX
 from vakr.credentials.secret import Secret
-from vakr.domain.replication import SCOPES, Scope
+from vakr.domain.ids import CollectorId
+from vakr.domain.replication import CALLER_HEADER, SCOPES, Scope
 
 PEER_WRITES = frozenset({"/api/v1/auth/", "/api/v1/kiosk-tokens", "/api/v1/keywords/try",
                          "/api/v1/devices/check", "/api/v1/replication/operations"})  # fmt: skip
@@ -71,7 +73,7 @@ def require_scope(scope: Scope) -> Callable[..., Awaitable[Replicator]]:
 
         Raises:
             ApiError: 401 without a live ``vkr_`` bearer token; 403 ``collector_retired`` for
-                the token of a collector that was retired here (E.90).
+                a collector that was retired here and presents its ended token (E.90).
         """
         scheme, _, value = (request.headers.get("authorization") or "").strip().partition(" ")
         value = value.strip()
@@ -80,7 +82,7 @@ def require_scope(scope: Scope) -> Callable[..., Awaitable[Replicator]]:
             found = await call(context.auth.replication.validate, Secret(value))
             if found is not None:
                 return found
-            gone = await call(retired_holder, context.metadata, Secret(value))
+            gone = await call(retired_holder, context.metadata, Secret(value), _caller(request))
             if gone is not None:
                 raise ApiError(403, RETIRED_CODE, f"the collector {gone} is retired here, so its "
                                "node gets nothing more")  # fmt: skip
@@ -89,6 +91,24 @@ def require_scope(scope: Scope) -> Callable[..., Awaitable[Replicator]]:
                        headers=_CHALLENGE)  # fmt: skip
 
     return dependency
+
+
+def _caller(request: Request) -> CollectorId | None:
+    """Return the collector that a caller says it is.
+
+    Args:
+        request: The request.
+
+    Returns:
+        CollectorId | None: ``None`` without the header, or where it holds no UUID.
+
+    Raises:
+        None
+    """
+    try:
+        return CollectorId(UUID(request.headers.get(CALLER_HEADER, "")))
+    except ValueError:
+        return None
 
 
 MetadataReader = Annotated[Replicator, Depends(require_scope(Scope.METADATA_READ))]

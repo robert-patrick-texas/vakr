@@ -33,6 +33,9 @@ class Scope(StrEnum):
 
 SCOPES = frozenset(Scope)
 """Every replication token grants exactly these, and nothing outside ``/api/v1/replication``."""
+CALLER_HEADER = "X-Vakr-Collector"
+"""Names the collector that asks, by its ID. It grants nothing: it only lets the other node tell a
+retired collector why it is refused (E.90 #8)."""
 
 
 @dataclass(frozen=True, slots=True)

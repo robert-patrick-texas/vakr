@@ -32,6 +32,8 @@ from typing import Any, Protocol
 from urllib.parse import urlencode, urlsplit
 
 from vakr.credentials.secret import Secret
+from vakr.domain.ids import CollectorId
+from vakr.domain.replication import CALLER_HEADER
 from vakr.lifecycle.egress.client import EgressSettings, HttpsClient
 from vakr.lifecycle.egress.errors import EgressError
 
@@ -96,8 +98,9 @@ class PartnerClient:
     """Requests to one partner node's ``/api/v1/replication/*``."""
 
     def __init__(
-        self, base_url: str, token: Secret, settings: EgressSettings, timeout_s: float = TIMEOUT_S
-    ) -> None:
+        self, base_url: str, token: Secret, settings: EgressSettings, timeout_s: float = TIMEOUT_S,
+        caller: CollectorId | None = None,
+    ) -> None:  # fmt: skip
         """Bind to the partner.
 
         Args:
@@ -105,6 +108,7 @@ class PartnerClient:
             token: The replication token the partner issued for this node.
             settings: Shared egress settings; timeout, size, and redirects are tightened here.
             timeout_s: Per-operation socket timeout; less where a person waits.
+            caller: This node's own collector, when it is the collector that asks.
 
         Returns:
             None
@@ -117,6 +121,7 @@ class PartnerClient:
             raise ValueError("the partner URL must be https://host[:port][/path]")
         self.base_url = base_url.rstrip("/")
         self._token = token
+        self._caller = {} if caller is None else {CALLER_HEADER: str(caller)}
         tight = dataclasses.replace(settings, timeout=timeout_s, max_body_bytes=MAX_ANSWER_BYTES,
                                     max_redirects=0)  # fmt: skip
         self._http = HttpsClient(tight)
@@ -184,7 +189,8 @@ class PartnerClient:
         Raises:
             PartnerError, EgressError: As ``get_json``.
         """
-        headers = {"Authorization": f"Bearer {self._token.reveal()}", "Accept": "application/json"}
+        headers = {"Authorization": f"Bearer {self._token.reveal()}", "Accept": "application/json",
+                   **self._caller}  # fmt: skip
         if body is not None:
             headers["Content-Type"] = "application/json"
         url = f"{self.base_url}{PREFIX}{path.lstrip('/')}"

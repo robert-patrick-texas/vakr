@@ -70,7 +70,7 @@ def _editor(context: ApiContext) -> CollectorEditor:
     return CollectorEditor(context.metadata, context.clock, context.history.health.last_reports,
                            source.own_ids if source is not None else tuple,
                            display_zone(context.settings.timezone),
-                           context.node.peer_url)  # fmt: skip
+                           context.node.peer_url, context.filed)  # fmt: skip
 
 
 @router.get("/collectors/records", response_model=CollectorRecords,

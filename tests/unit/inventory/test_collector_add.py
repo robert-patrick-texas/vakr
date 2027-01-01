@@ -8,7 +8,7 @@ Example:
 """
 
 from dataclasses import replace
-from datetime import datetime, timedelta
+from datetime import timedelta
 from functools import partial
 from typing import Any
 
@@ -19,7 +19,7 @@ from tests.unit.inventory.source_small import device as bundled
 from tests.unit.inventory.source_small import doc
 from tests.unit.inventory.source_worlds import World
 from tests.unit.inventory.test_collector_retire import editor, living, network
-from tests.unit.query.query_testkit import NOW, Fleet
+from tests.unit.query.query_testkit import Fleet
 from vakr.auth.collector_tokens import retired_holder
 from vakr.auth.replication_tokens import ReplicationTokenService
 from vakr.domain.collector_choice import CollectorMode
@@ -183,6 +183,7 @@ def test_mpos013_what_is_refused_leaves_nothing() -> None:
         None
     """
     fleet = network()
+    held = tokens(fleet).create("west", actor="root").record
     fleet.health(position="west", ago=60)
     for asked, why in (
         (
@@ -202,9 +203,9 @@ def test_mpos013_what_is_refused_leaves_nothing() -> None:
         adder(single, own=None).add(NewCollector("west"), actor="root")
     with pytest.raises(ValidationError, match="lifetime"):
         adder(single).add(NewCollector("west", lifetime=timedelta(days=9_999)), actor="root")
-    for one, names in ((fleet, ["east", "west"]), (single, ["east"])):
+    for one, names, left in ((fleet, ["east", "west"], (held,)), (single, ["east"], ())):
         assert living(one) == names
-        assert tokens(one).tokens() == ()
+        assert tokens(one).tokens() == left
 
 
 def test_mpos013_a_lost_node_gets_a_new_token_and_keeps_its_choices() -> None:
@@ -256,7 +257,7 @@ def test_mpos013_a_start_mode_is_for_devices_that_come_later() -> None:
     assert "collectors_ping_only: none -> [west]" in made.changes
     assert modes(fleet) == {"r1": ON, "f1": ON, "r9": PING}
     edit.start(west.id, OFF, version=2, actor="olga")
-    with pytest.raises(CollectorRefusedError, match="nobody would poll a new device"):
+    with pytest.raises(CollectorRefusedError, match=r"west starts Off too.*start west on"):
         edit.start(fleet.collectors["east"].id, OFF, version=1, actor="olga")
     with fleet.uow() as uow:
         assert uow.collectors.get(fleet.collectors["east"].id) == fleet.collectors["east"]
@@ -370,9 +371,7 @@ def test_mpos013_an_import_adds_with_the_start_mode_and_changes_only_what_it_giv
     editor(fleet).start(fleet.collectors["west"].id, OFF, version=1, actor="olga")
     load("name,address,collectors_on\nn1,192.0.2.11,\nn2,192.0.2.12,west\n")
     assert modes(fleet) == {"r1": ON, "n1": OFF, "n2": ON}
-    assert (
-        load("name,comment\nn2,moved\n") == ["comment: '' -> 'moved'"] or modes(fleet)["n2"] is ON
-    )
+    assert load("name,comment\nn2,moved\n") == ["comment changed"]
     assert modes(fleet)["n2"] is ON
     text = exported()
     assert "collectors_on" in text.splitlines()[0]
@@ -411,12 +410,12 @@ def test_mpos013_retiring_takes_the_token_and_says_what_is_left() -> None:
         "its replication token is revoked" in edit.retire(west.id, version=3, actor="olga").notes[0]
     )
     assert service.validate(own.token) is None
-    assert retired_holder(fleet.uow, own.token) == "west"
+    assert retired_holder(fleet.uow, own.token, west.id) == "west"
     assert service.validate(other.token) is not None
-    assert retired_holder(fleet.uow, other.token) is None
+    assert retired_holder(fleet.uow, other.token, west.id) is None
     back = edit.restore(west.id, version=4, actor="olga")
     assert "`sudo vakr collector add west` on this node makes a new one" in back.notes[0]
-    assert retired_holder(fleet.uow, own.token) is None  # it is in use again; the token is not
+    assert retired_holder(fleet.uow, own.token, west.id) is None  # it is in use again
     assert service.validate(own.token) is None
     again = added(fleet)
     assert (again.devices, again.revoked) == (None, None)
@@ -477,7 +476,6 @@ def test_mpos013_a_collector_of_the_store_keeps_its_start() -> None:
     assert s.collector().starts is ON
     with pytest.raises(ValidationError, match="starts"):
         s.collector(starts="off")
-    assert isinstance(NOW, datetime)
 
 
 def test_mpos013_a_device_of_hirdir_gets_the_start_mode_once() -> None:

@@ -141,15 +141,16 @@ class ObservationPuller:
             stored, state = 0, self._client.get_json("observations/state")
             note_partner(self._record.with_name(PARTNER), state, status.last_attempt_at)
             sources = checked_collectors(state, self._local)
-            if self._handover is not None:  # before the pages: a newer status follows a walk
+            known, refused = self._registered(sources)
+            if self._handover is not None and not refused:
+                # Before the pages: a newer status follows a walk.
                 self._handover.walks(self._client, state)
-            for source in sources:
-                if self._register is not None:
-                    self._register(source)
+            for source in known:
                 stored += self._drain(source, status, budget - stored)
             if sources:  # a node that was built again has no more of its old collector (E.89)
                 here = {str(source["id"]) for source in sources}
                 status.sources = {k: v for k, v in status.sources.items() if k in here}
+            _require_known(refused)
             status.last_success_at, status.last_error = status.last_attempt_at, None
             status.pulls["ok"] += 1
             rec.write_status(self._record, status)
@@ -158,6 +159,30 @@ class ObservationPuller:
             raise ObservationPullError(rec.record_failure(self._record, status, str(exc))) \
                 from None  # fmt: skip
         return stored
+
+    def _registered(self, sources: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[str]]:
+        """Register each partner collector, where that is this node's work.
+
+        Args:
+            sources: The collectors as the partner described them.
+
+        Returns:
+            tuple[list[dict[str, Any]], list[str]]: Those to pull, and why the others are refused:
+            nothing of them is stored.
+
+        Raises:
+            StorageError: If the metadata database is unavailable.
+        """
+        known, refused = [], []
+        for source in sources:
+            try:
+                if self._register is not None:
+                    self._register(source)
+            except ValidationError as exc:
+                refused.append(str(exc))
+            else:
+                known.append(source)
+        return known, refused
 
     def _drain(self, source: dict[str, Any], status: rec.ObservationPullStatus, budget: int) -> int:
         """Page one partner collector after this node's cursor.
@@ -220,3 +245,19 @@ class ObservationPuller:
             None
         """
         return rec.stamp(self._clock.now_utc())
+
+
+def _require_known(refused: Sequence[str]) -> None:
+    """End a pull as failed where a collector was refused: a person must decide on it.
+
+    Args:
+        refused: Why, for each one; what the known collectors sent is stored by now.
+
+    Returns:
+        None
+
+    Raises:
+        ValidationError: If there is one.
+    """
+    if refused:
+        raise ValidationError("; ".join(refused))

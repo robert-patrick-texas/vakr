@@ -146,14 +146,16 @@ class HealthQueries:
         self._metadata, self._telemetry = metadata, telemetry
         self._settings, self._clock = settings, clock
 
-    def last_reports(self, collectors: Collection[CollectorId]) -> dict[CollectorId, datetime]:
+    def last_reports(
+        self, collectors: Collection[CollectorId]
+    ) -> dict[CollectorId, datetime | None]:
         """Say when collectors last reported; see ``last_reports``.
 
         Args:
             collectors: The collectors.
 
         Returns:
-            dict[CollectorId, datetime]: The times.
+            dict[CollectorId, datetime | None]: The times.
 
         Raises:
             StorageError: If the store cannot be read, or there is none yet.
@@ -189,7 +191,7 @@ class HealthQueries:
 
 def last_reports(
     telemetry: Callable[[], TelemetryBackend] | None, collectors: Collection[CollectorId]
-) -> dict[CollectorId, datetime]:
+) -> dict[CollectorId, datetime | None]:
     """Say when collectors last reported, retired ones too (MPOS-012).
 
     Args:
@@ -197,16 +199,20 @@ def last_reports(
         collectors: The collectors.
 
     Returns:
-        dict[CollectorId, datetime]: The time of each one's newest health report (UTC), without
-        those that never reported.
+        dict[CollectorId, datetime | None]: The time of each one's newest health report (UTC);
+        ``None`` where retention took it. One that never sent anything is not there.
 
     Raises:
         StorageError: If the store cannot be read, or there is none yet.
     """
     if telemetry is None:
         raise StorageError("no telemetry database yet", retryable=False)
-    latest = telemetry().collector_health.latest
-    return {i: report.timestamp for i in collectors if (report := latest(i)) is not None}
+    health, found = telemetry().collector_health, dict[CollectorId, datetime | None]()
+    for i in collectors:
+        report = health.latest(i)
+        if report is not None or health.known(i):
+            found[i] = None if report is None else report.timestamp
+    return found
 
 
 def _reports(backend: TelemetryBackend, collector: Collector, window: TimeWindow

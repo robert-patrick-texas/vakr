@@ -579,7 +579,7 @@ def test_mpos012_the_list_says_what_each_one_does_and_how_many_it_polls() -> Non
     rows = {r.collector.id: r for r in edit.rows()}
     assert [(rows[c.id].standing, rows[c.id].own) for c in (east, west, new)] == [
         ("polls", True), ("silent", False), ("waits", False)]  # fmt: skip
-    assert (rows[west.id].since, rows[new.id].since) == (NOW - timedelta(hours=1), None)
+    assert (rows[west.id].since, rows[new.id].since) == (NOW - timedelta(hours=1), new.made_at)
     assert [rows[east.id].modes, rows[west.id].modes] == [{ON: 2}, {PING: 1, OFF: 1}]
     edit.retire(west.id, version=1, actor="olga")
     last = edit.rows()[-1]

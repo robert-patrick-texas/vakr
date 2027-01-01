@@ -109,7 +109,7 @@ test('MPOS-013: an admin sets what a new device gets, and the page names the com
 	const east = rowOf(page, 'east');
 	await east.getByLabel('What a new device gets from east').selectOption('Off');
 	await east.getByRole('button', { name: 'Save east' }).click();
-	await expect(page.locator('#collectors-refused')).toContainText('nobody would poll a new device');
+	await expect(page.locator('#collectors-refused')).toContainText('collector start west on');
 	await expect(page.locator('#collectors-refused')).toBeFocused();
 	const part = page.locator('section[aria-labelledby="collectors-h"]');
 	await expect(part).toContainText('sudo vakr collector add NAME');
@@ -118,6 +118,25 @@ test('MPOS-013: an admin sets what a new device gets, and the page names the com
 	await mode.selectOption('On');
 	await save.click();
 	await expect(status).toContainText('A new device gets On from west.');
+});
+
+test('MPOS-013, UI-011, E.58 #18: a start mode that is not saved asks before the page is left', async ({
+	page
+}) => {
+	await openAdmin(page);
+	const asked: string[] = [];
+	page.on('dialog', async (dialog) => {
+		asked.push(dialog.message());
+		await (asked.length > 1 ? dialog.accept() : dialog.dismiss());
+	});
+	await rowOf(page, 'west').getByLabel('What a new device gets from west').selectOption('Off');
+	const health = page.getByRole('link', { name: 'Health', exact: true }).first();
+	await health.click();
+	await expect.poll(() => asked.length).toBe(1);
+	await expect(page).toHaveURL(/\/admin/);
+	await health.click();
+	await expect(page).toHaveURL(/\/health/);
+	expect(asked).toHaveLength(2);
 });
 
 test('MPOS-012, MPOS-007: no list and no device names a retired collector', async ({

@@ -17,7 +17,8 @@ ports, for the devices that it does not read itself (``Handover``, MPOS-010).
 
 On a primary, a partner collector is recorded in metadata the first time
 its observations are pulled, so the views can name its position; a peer
-receives the primary's collector with the metadata it pulls.
+receives the primary's collector with the metadata it pulls. A third one is refused, and nothing
+of it is stored (MPOS-013): vakr has two positions.
 
 Dependencies:
     vakr.replication: The puller.
@@ -44,10 +45,11 @@ from vakr.config.node import node_settings
 from vakr.domain.catalog import Collector
 from vakr.domain.enums import ManagedByKind
 from vakr.domain.errors import ValidationError
-from vakr.domain.ids import DeviceId
+from vakr.domain.ids import CollectorId, DeviceId
 from vakr.domain.operations import OperationResult
 from vakr.domain.ownership import ManagedBy
 from vakr.domain.plurals import counted
+from vakr.inventory.edits.collector_rules import CollectorRefusedError, require_room
 from vakr.ports.metadata.unit_of_work import MetadataUnitOfWorkFactory
 from vakr.replication import observation_status as rec
 from vakr.replication.observation_pull import ObservationPuller, ObservationPullError
@@ -62,18 +64,21 @@ BACKLOG_RECORDS = 10_000
 PARTNER_OWNER = ManagedBy(ManagedByKind.API, "replication")
 
 
-def register_partner(uow_factory: MetadataUnitOfWorkFactory, source: dict[str, Any]) -> None:
+def register_partner(uow_factory: MetadataUnitOfWorkFactory, source: dict[str, Any],
+                     own: CollectorId | None = None) -> None:  # fmt: skip
     """Record a partner collector in metadata, once (the primary only).
 
     Args:
         uow_factory: Metadata units of work.
         source: The collector as the partner described it.
+        own: This node's own collector.
 
     Returns:
         None
 
     Raises:
-        ValidationError: If its name is another collector's, or a label is unacceptable.
+        ValidationError: If its name is another collector's, if two are in use already, or if a
+            label is unacceptable.
         StorageError: If the metadata database is unavailable.
     """
     with uow_factory() as uow:
@@ -86,6 +91,14 @@ def register_partner(uow_factory: MetadataUnitOfWorkFactory, source: dict[str, A
                                   f"retire {name}`")  # fmt: skip
         uow.collectors.add(Collector(source["id"], name, source["position"] or "peer",
                                      PARTNER_OWNER))  # fmt: skip
+        try:
+            require_room(uow, () if own is None else (own,), source["id"])
+        except CollectorRefusedError as exc:
+            raise ValidationError(
+                f"the other node's collector {name} ({source['id']}) is new here: {exc}; or, if "
+                "its node takes the place of one that is there, run `sudo vakr collector add` "
+                "here with that one's name, and the `vakr setup` step that it prints on that node"
+            ) from None
         uow.commit()
 
 
@@ -212,7 +225,8 @@ def _pull(service: Any, pacer: _Pacer, handover: Handover | None) -> int:
         status = rec.read_status(record) or rec.blank()
         status.last_attempt_at = rec.stamp(service.clock.now_utc())
         raise ObservationPullError(rec.record_failure(record, status, problem))
-    register = None if node.is_peer else partial(register_partner, parts.uow_factory)
+    register = None if node.is_peer else partial(
+        register_partner, parts.uow_factory, own=parts.collector.id)  # fmt: skip
     puller = ObservationPuller(client, writer, record, service.clock, parts.collector.id,
                                register, handover)  # fmt: skip
     try:

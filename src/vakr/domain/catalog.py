@@ -21,7 +21,7 @@ Example:
 """
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 
 from vakr.domain.checks import (
     require_bool,
@@ -156,6 +156,23 @@ class Collector:
             require_utc(self.retired_at, "retired_at")
             if self.enabled:
                 raise ValidationError("a retired collector is not enabled", field="enabled")
+
+    @property
+    def made_at(self) -> datetime | None:
+        """Return when its ID was made, which a UUIDv7 holds (MPOS-012, MPOS-013).
+
+        Args:
+            None
+
+        Returns:
+            datetime | None: The time (UTC); ``None`` for an ID of another kind.
+
+        Raises:
+            None
+        """
+        if self.id.version != 7:
+            return None
+        return datetime.fromtimestamp((self.id.int >> 80) / 1000, UTC)
 
     def counted_at(self, at: datetime) -> bool:
         """Tell whether what the collector read at a time counts (MPOS-012).

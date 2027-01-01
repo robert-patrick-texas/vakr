@@ -60,7 +60,7 @@ def partner_client(parts: Any, timeout_s: float = TIMEOUT_S) -> PartnerClient:
     """
     from vakr.cli.node_support import partner_clients
 
-    build = partner_clients(parts.paths, parts.config, timeout_s)
+    build = partner_clients(parts.paths, parts.config, timeout_s, parts.collector.id)
     return build(node_settings(parts.config).partner_url)
 
 

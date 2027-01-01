@@ -64,7 +64,11 @@ from vakr.domain.observations import (
 from vakr.domain.paging import PageRequest
 from vakr.domain.quality import Quality
 from vakr.domain.regions import Region
+from vakr.domain.rollups import ROLLUP_BUCKET_SECONDS, bucket_start
+from vakr.domain.series import Metric
+from vakr.domain.state import RollupBucket
 from vakr.domain.status_observations import InterfaceStatusObservation
+from vakr.ports.telemetry import TelemetryBackend
 
 T0 = datetime(2026, 10, 1, tzinfo=UTC)
 """Reference time, aligned to the 15-minute rollup grid."""
@@ -184,6 +188,21 @@ def policy(name: str = "skip-loopbacks", order: int = 10, **overrides: Any) -> C
         "managed_by": API_MANAGED,
     }
     return CollectionPolicy(**base | overrides)
+
+
+def collector_id_of(at: datetime) -> CollectorId:
+    """Return a collector's ID that was made at a time, as a UUIDv7 says.
+
+    Args:
+        at: The time.
+
+    Returns:
+        CollectorId: The ID.
+
+    Raises:
+        None
+    """
+    return CollectorId(UUID(int=int(at.timestamp() * 1000) << 80 | 7 << 76 | 2 << 62 | 1))
 
 
 def collector(name: str = "east", **overrides: Any) -> Collector:
@@ -549,3 +568,24 @@ def assert_no_row_ids(value: object, path: str = "value") -> None:
         if f.name == "id" or f.name.endswith("_id"):
             assert item is None or isinstance(item, UUID), f"{path}.{f.name} is not a UUID"
         assert_no_row_ids(item, f"{path}.{f.name}")
+
+
+def expire(backend: TelemetryBackend, now: datetime) -> None:
+    """Let retention take what is too old; with rollups it waits for them, so one is written first.
+
+    Args:
+        backend: The backend.
+        now: The time of the run (UTC).
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    start = bucket_start(now) - timedelta(seconds=ROLLUP_BUCKET_SECONDS)
+    if backend.capabilities.rollups:
+        backend.rollups.write([RollupBucket(
+            new_id(InterfaceId), new_id(CollectorId), Metric.IN_BPS, start, ROLLUP_BUCKET_SECONDS,
+            15, 15, 15, minimum=1.0, mean=1.0, p95=1.0, maximum=1.0)])  # fmt: skip
+    backend.retention.apply(now)

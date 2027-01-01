@@ -262,7 +262,7 @@ def read_telemetry(
             else:
                 most = settings.limits.max_devices
                 found = backend.current.all_device_states(c.id, now=now, limit=most)
-            if health is None and not found:
+            if health is None and not found and not backend.collector_health.known(c.id):
                 silent.add(c.id)
             for state in found:
                 key = (c.id, state.device_id)

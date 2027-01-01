@@ -8,6 +8,7 @@ Example:
 """
 
 import logging
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -19,11 +20,12 @@ from tests.unit.replication.walk_testkit import DOWN, UP, TwoNodes, unreachable
 from vakr.domain.collector_choice import CollectorMode, chosen
 from vakr.domain.enums import InterfaceLifecycle
 from vakr.domain.errors import StorageError, ValidationError
-from vakr.domain.ids import DeviceId, InterfaceId, new_id
+from vakr.domain.ids import CollectorId, DeviceId, InterfaceId, new_id
 from vakr.domain.object_sets import ENTITY_SET, STACKWISE_SET, SYSTEM_SET
 from vakr.lifecycle.egress.errors import EgressError, ResponseTooLargeError
 from vakr.ports.clock import ManualClock
 from vakr.replication.walk_store import FOLDER
+from vakr.replication.walks import walk_from_json, walk_to_json
 
 MINUTE = timedelta(minutes=1)
 ACTIVE, INACTIVE = InterfaceLifecycle.ACTIVE, InterfaceLifecycle.INACTIVE
@@ -620,4 +622,27 @@ def test_mpos010_a_walk_asked_for_by_hand_is_not_taken_where_the_primary_reads(
     with pytest.raises(ValidationError, match="the other node reads alone"):
         nodes.handover.take(nodes.partner, nodes.device.id)
     assert nodes.partner.asked == [f"walks/{nodes.device.id}"]  # West still has it
+    assert nodes.ports() == {}
+
+
+def test_mpos013_a_walk_of_a_collector_that_was_refused_is_not_taken(tmp_path: Path) -> None:
+    """MPOS-013, MPOS-010, E.90 #6: Discover now takes nothing of a third node either.
+
+    Args:
+        tmp_path: West's state directory.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    nodes = TwoNodes(tmp_path)
+    nodes.walk(Gi1=UP)
+    walk = walk_from_json(nodes.partner.get_json(f"walks/{nodes.device.id}"))
+    third = walk_to_json(replace(walk, collector_id=new_id(CollectorId)))
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr(nodes.partner, "get_json", lambda _path: third)
+        with pytest.raises(ValidationError, match="a collector that this node does not know"):
+            nodes.handover.take(nodes.partner, nodes.device.id)
     assert nodes.ports() == {}

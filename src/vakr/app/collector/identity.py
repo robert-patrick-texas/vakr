@@ -85,12 +85,16 @@ def load_identity(path: Path) -> CollectorId | None:
         OSError: If it exists but cannot be read.
     """
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
         return None
-    if not isinstance(data, dict) or data.get("format") != FORMAT:
-        raise ValueError(f"{path} is not a vakr collector identity file")
-    return CollectorId(UUID(str(data["collector_id"])))
+    try:
+        data = json.loads(text)
+        if data["format"] == FORMAT:
+            return CollectorId(UUID(str(data["collector_id"])))
+    except ValueError, KeyError, TypeError:
+        pass
+    raise ValueError(f"{path} is not a vakr collector identity file")
 
 
 def identity_record(collector_id: CollectorId, name: str) -> dict[str, object]:

@@ -35,13 +35,15 @@ from vakr.adapters.sqlite.telemetry import SqliteTelemetry, SqliteTelemetryStore
 from vakr.app.collector import preflight
 from vakr.app.collector.baselines import BaselineStore
 from vakr.app.collector.checkpoint import boot_id, checkpoint_path, load_baselines
-from vakr.app.collector.identity import IdentityConflictError, resolve_identity
+from vakr.app.collector.identity import IdentityConflictError
 from vakr.app.collector.inventory import InventoryContext, InventorySource, open_inventory
+from vakr.app.collector.position import own_record
 from vakr.app.collector.preflight import PreflightError, files_error
 from vakr.collectors.icmp.settings import IcmpSettings
 from vakr.collectors.icmp.settings import settings_from_config as icmp_settings
 from vakr.collectors.snmp.config import SnmpConfig, snmp_config
 from vakr.config.loader import EffectiveConfig
+from vakr.config.node import node_settings
 from vakr.credentials import FileCredentialProvider
 from vakr.domain.errors import StorageError, ValidationError
 from vakr.domain.inventory import Collector
@@ -191,9 +193,10 @@ async def _identity(
     Raises:
         PreflightError: If the identity is damaged, conflicting, or cannot be stored.
     """
-    position = str(config.get("node.position", "") or "") or name
     try:
-        return await asyncio.to_thread(resolve_identity, uow_factory, state_dir, name, position)
+        return await asyncio.to_thread(
+            own_record, uow_factory, node_settings(config), state_dir, name
+        )
     except IdentityConflictError as exc:
         raise PreflightError("identity", str(exc)) from None
     except (StorageError, ValidationError, ValueError, OSError) as exc:

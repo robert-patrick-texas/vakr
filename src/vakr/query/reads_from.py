@@ -22,7 +22,7 @@ Example:
 
 import itertools
 from collections.abc import Callable, Iterable, Sequence
-from datetime import UTC, datetime
+from datetime import datetime
 from functools import partial
 
 from vakr.domain.catalog import Collector
@@ -234,8 +234,8 @@ def _beginnings(collectors: Sequence[Collector]) -> dict[CollectorId, datetime]:
         swapped = not c.enabled and c.position == older.position
         return older.id.int < c.id.int and (not older.enabled or swapped)
 
-    return {c.id: datetime.fromtimestamp((c.id.int >> 80) / 1000, UTC) for c in collectors
-            if c.id.version == 7 and any(after(c, other) for other in collectors)}  # fmt: skip
+    return {c.id: made for c in collectors if (made := c.made_at) is not None
+            and any(after(c, other) for other in collectors)}  # fmt: skip
 
 
 def stretches(

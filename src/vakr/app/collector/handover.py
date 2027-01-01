@@ -163,17 +163,19 @@ class Handover(PortFollower):
             device (E.46 #39).
 
         Raises:
-            ValidationError: If the walk is malformed or from the future, or this node reads the
-                device itself.
+            ValidationError: If the walk is malformed or from the future, if this node reads the
+                device itself, or if it does not know the collector that walked it.
             NotFoundError: If inventory no longer knows the device.
             ConflictError, DuplicateError, StorageError: If it cannot be stored.
             PartnerError, EgressError: If the partner does not give it.
         """
         walk = walk_from_json(client.get_json(f"walks/{device_id}"))
         with self._uow() as uow:
-            device = uow.devices.get(device_id)
+            device, walker = uow.devices.get(device_id), uow.collectors.get(walk.collector_id)
         if device is None:
             raise NotFoundError("device", device_id)
+        if walker is None:  # a third collector is refused, and its walks too (E.90 #6)
+            raise ValidationError("the walk is from a collector that this node does not know")
         if walk.device_id != device_id or device.mode_at(self._own) is CollectorMode.ON:
             raise ValidationError("the walk is not of a device that the other node reads alone")
         now = self._clock.now_utc()

@@ -317,6 +317,9 @@ class TelemetryStateContract:
         health = telemetry_factory().collector_health
         assert health.latest(col) == snaps[1]
         assert health.latest(new_id(CollectorId)) is None
+        assert (health.known(col), health.known(new_id(CollectorId))) == (True, False)
+        s.expire(telemetry_factory(), s.T0 + timedelta(days=60))
+        assert (health.latest(col), health.known(col)) == (None, True)  # MPOS-013
 
     def test_db007_no_row_ids_in_state_or_series(
         self, telemetry_factory: TelemetryBackendFactory

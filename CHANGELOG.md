@@ -4,7 +4,7 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
-## 0.25.0 - 2026-12-31
+## 0.25.0 - 2027-01-01
 
 Several devices or interfaces can now share one graph: the delay of up to 8 devices, a line for each, or what up to 12 interfaces carry, added up. Where a circuit is down, the sum goes on with the others and says "at least". A person can also pick a time range on a graph with the mouse, and every graph of the page then shows it.
 
@@ -26,7 +26,7 @@ Several devices or interfaces can now share one graph: the delay of up to 8 devi
 - **A viewer may call `POST /api/v1/dashboards/preview`** (SEC-006, Appendix E.81). It stores nothing, and answers no more than a viewer reads already.
 - **Graphs take less work on the server** (12.9, Appendix E.82). A point without a quality flag skips the check of its flags.
 - **The API no longer gives `probes_truncated`** (12.6, Appendix E.82). A graph of the delay with more polls than fit now shows all of them in steps, so none is cut off.
-- **Updates** (TOOLS-002): eslint-plugin-svelte 3.26.0 (3.25.0), for the lint of the web UI.
+- **Updates** (TOOLS-002): eslint-plugin-svelte 3.26.0 (3.25.0), for the lint of the web UI, and pysmi 2.0.2 (2.0.1), for the SNMP simulator of the tests.
 
 ### Fixed
 

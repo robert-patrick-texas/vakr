@@ -92,8 +92,8 @@ cleanup() {
     docker image rm "vakr-systemd-test:run-${run:?}" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap 'trap "" INT TERM; exit 130' INT
+trap 'trap "" INT TERM; exit 143' TERM
 
 boot_node() {
     # boot_node NAME: start a systemd node. systemd as PID 1 needs a privileged

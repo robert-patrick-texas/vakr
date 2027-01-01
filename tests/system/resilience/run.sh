@@ -54,8 +54,8 @@ cleanup() {
     fi
 }
 trap cleanup EXIT
-trap 'echo "resilience: stopped; removing what the run made"; exit 130' INT
-trap 'echo "resilience: stopped; removing what the run made"; exit 143' TERM
+trap 'trap "" INT TERM; echo "resilience: stopped; removing what the run made"; exit 130' INT
+trap 'trap "" INT TERM; echo "resilience: stopped; removing what the run made"; exit 143' TERM
 
 # Process IDs come round again, and an old run log would read as silent loss.
 rm -rf "dist/resilience-test/run-${RUN:?}"

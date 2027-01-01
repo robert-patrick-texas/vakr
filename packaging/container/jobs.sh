@@ -45,9 +45,15 @@ stop_jobs() {
     # stop_jobs: end every job that still runs, and wait for it. bash runs a trap only after
     # its foreground command returns. So a job started with setsid gets the signal as a
     # group, its `sleep` or `docker exec` included, and its own trap then runs at once.
+    #
+    # A stop can come twice: to the whole process group, and once more from make. A second
+    # TERM between the trap and the first command of the clean-up ends the clean-up, and the
+    # containers stay. So each script ignores both signals first of all, in the trap itself:
+    #     trap 'trap "" INT TERM; exit 143' TERM
+    # One that bash noted before that still ends one `wait` at once, so ask again.
     local pid
     for pid in "${job_pid[@]}"; do
         kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
     done
-    wait || true
+    while [ -n "$(jobs -rp)" ]; do wait || true; done
 }

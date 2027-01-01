@@ -72,8 +72,8 @@ cleanup() {
 }
 trap cleanup EXIT
 # Ctrl-C or a stop from package-test removes the build container too.
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap 'trap "" INT TERM; exit 130' INT
+trap 'trap "" INT TERM; exit 143' TERM
 git ls-files -z --cached --others --exclude-standard |
     while IFS= read -r -d '' path; do
         # Tracked files deleted in the work tree are simply not built.

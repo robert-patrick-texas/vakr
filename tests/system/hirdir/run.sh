@@ -48,8 +48,8 @@ section "setup: packages, fleet, containers"
 [ -f "${HIRDIR_DEB:-}" ] || { echo "hirdir-test: HIRDIR_DEB names no package of hirdir"; exit 2; }
 mkdir -p "$work/wheels"
 trap cleanup EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap 'trap "" INT TERM; exit 130' INT
+trap 'trap "" INT TERM; exit 143' TERM
 deb=${DEB:-}
 if [ -z "$deb" ]; then
     packaging/build-deb.sh "$work" || exit 2

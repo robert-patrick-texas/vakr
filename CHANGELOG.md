@@ -6,7 +6,7 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ## Unreleased
 
-This is work for developers: the long system tests take about a third of their time, and a release runs only those whose area changed. Nothing changes in what vakr does.
+This is work for developers, and nothing changes in what vakr does. The long system tests run side by side in about 21 minutes; one after the other they took 110. A release runs only those whose area changed.
 
 ### New
 

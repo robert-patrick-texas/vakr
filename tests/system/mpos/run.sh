@@ -52,8 +52,8 @@ cleanup() {
 section "setup: fleet, containers"
 mkdir -p "$work/wheels"
 trap cleanup EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap 'trap "" INT TERM; exit 130' INT
+trap 'trap "" INT TERM; exit 143' TERM
 inter=$(free_network "vakr-mpos-$MPOS_RUN-$group-inter" 172.29 100 163) || exit 2
 dev=$(free_network "vakr-mpos-$MPOS_RUN-$group-dev" 172.29 100 163) || exit 2
 set_addresses "$inter" "$dev"

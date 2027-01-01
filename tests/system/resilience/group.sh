@@ -54,8 +54,8 @@ cleanup() {
     fi
 }
 trap cleanup EXIT
-trap 'stopped=1; exit 130' INT
-trap 'stopped=1; exit 143' TERM
+trap 'trap "" INT TERM; stopped=1; exit 130' INT
+trap 'trap "" INT TERM; stopped=1; exit 143' TERM
 
 section "setup: package, fleet, containers"
 mkdir -p "$WORK/wheels"

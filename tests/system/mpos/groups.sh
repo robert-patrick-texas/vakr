@@ -103,8 +103,8 @@ summary() {
 
 mkdir -p "$dir/work"
 trap cleanup EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap 'trap "" INT TERM; exit 130' INT
+trap 'trap "" INT TERM; exit 143' TERM
 echo "mpos: run $run, size $MPOS_SIZE, groups ${groups[*]}"
 deb=${DEB:-}
 if [ -z "$deb" ]; then

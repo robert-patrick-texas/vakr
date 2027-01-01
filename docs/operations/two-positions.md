@@ -123,11 +123,13 @@ Where the primary's collector is Ping only or Off and the peer's is On, the peer
 
 From the choice to the first traffic it takes about 3 to 6 minutes. After that, up and down of the ports follow the peer's polls.
 
+Keep the clocks of both nodes right. The primary refuses a discovery whose time is more than 5 minutes ahead of its own clock, and logs `replication.walk_failed`. Correct the peer's clock, then discover the device again. Without that, its next daily discovery counts.
+
 The primary needs `node.peer_url` for this ([setting up the primary](#setting-up-the-primary)). Without it the device has no interfaces on either node.
 
 Both nodes need a release that knows the choice. Update the primary first, then the peer. Until the peer is updated, it polls on by its old copy.
 
-`sudo vakr collector once DEVICE` on a node whose collector is Off for the device sends nothing and says so.
+`sudo -u vakr vakr collector once DEVICE` on a node whose collector is Off for the device sends nothing and says so.
 
 ## During a partition
 
@@ -174,7 +176,8 @@ A partition needs nothing from you: the peer polls on with its last-known metada
 
    Then it rewrites `[node]` for you, in whichever file sets it (`config.toml` or a `conf.d` drop-in). It sets `role = "primary"`, removes `primary_url`, and sets `peer_url` to the old primary, so observations keep replicating both ways. A timestamped backup goes to `/var/lib/vakr/config-backups/`, and the old values go to `/var/lib/vakr/replication/node-role.json`. The audit gets a `node.promote` record. Only `vakr-collector` and `vakr-api` restart; `--no-restart` leaves that to you, and `--yes` skips the question.
 4. **Point people at the new primary.** Metadata edits are now accepted here. Accounts and their passwords are the ones replicated from the old primary. Sessions are node-local, so people who used the old primary sign in again here; kiosk displays pointed at the old primary need a kiosk token from this node.
-5. **Check:** `sudo vakr check health` and `vakr node status`. The `replication` check reports the observation lag towards the old primary, which grows while it is gone. That is expected.
+5. **Turn this node on where only the old primary polled.** A device that is Off or Ping only for this node's collector stays so, and nobody reads it while the old primary is gone. If this node can reach it, turn it on: `sudo vakr device collector west on DEVICE`, with this node's own collector. The filter **Not On everywhere** of the Devices list finds these devices.
+6. **Check:** `sudo vakr check health` and `vakr node status`. The `replication` check reports the observation lag towards the old primary, which grows while it is gone. That is expected.
 
 ## When the old primary comes back
 
@@ -239,7 +242,7 @@ To move the primary role without a partition, demote first, then promote:
 | Self-metrics | `vakr_replication_metadata_age_seconds`, `vakr_replication_metadata_pulls_total{result}`, `vakr_replication_observation_lag_seconds`, `vakr_replication_backlog`, `vakr_replication_gaps_total`, `vakr_replication_observations_total{result}`, and `vakr_replication_observation_pulls_total{result}` ([self-metrics](metrics.md)). |
 | `vakr status`, the TUI header, the web UI health panel | A `replication` part of the health line: for example `replication east 42 s behind (backlog 0)`. |
 | Web UI and TUI headers | The position and role of the node you are looking at. |
-| Journal | `journalctl -u vakr-collector`: `replication.metadata_applied`, `replication.metadata_failed`, `replication.own_record_changed` (a site of the peer's own got another name or lost its code, or a region of its own was removed, because of the primary's records), `replication.observations`, `replication.observations_failed`, `replication.walk_taken` (the primary took the peer's discovery of a device), `replication.walk_failed`, `replication.walks_unavailable`, `replication.lifecycle_unavailable`, and, after a demotion, `replication.resync_done` events. |
+| Journal | `journalctl -u vakr-collector`: `replication.metadata_applied`, `replication.metadata_failed`, `replication.own_record_changed` (a site of the peer's own got another name or lost its code, or a region of its own was removed, because of the primary's records), `replication.observations`, `replication.observations_failed`, `replication.walk_taken` (the primary took the peer's discovery of a device), `replication.walk_failed`, `replication.walks_unavailable` (the folder of the discoveries or their list can't be read; `vakr-api` logs it too), `replication.lifecycle_unavailable`, and, after a demotion, `replication.resync_done` events. |
 
 The lag is the age of the newest partner observation held here. It grows during a partition, and also when the partner itself stops polling: both are node health. A lag never changes a device's state (MPOS-006).
 

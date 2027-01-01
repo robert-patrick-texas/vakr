@@ -59,7 +59,7 @@ def test_adr024_a_peer_records_status_but_never_writes_lifecycle() -> None:
         record_stage1_status=lambda _items: pytest.fail("a peer wrote lifecycle"),
         record_something_new=lambda: pytest.fail("a new write method slipped through"),
     )  # fmt: skip
-    peer = PeerInventory(inner)
+    peer = PeerInventory(inner, new_id(CollectorId))
     for hidden in ("record_stage1_status", "record_discovery_report", "record_something_new"):
         assert not hasattr(peer, hidden)
     assert (peer.devices(), peer.change_counter(), peer.poll_plan(new_id(DeviceId))) == (

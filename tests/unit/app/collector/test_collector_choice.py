@@ -195,8 +195,10 @@ def test_mpos009_a_replan_follows_the_choice() -> None:
     asked.clear()
     assert planned(CollectorMode.OFF) == (0, False)
     assert asked == [device.id]  # its rules' tiers are still worked out (E.52)
+    assert replanner.unread == {device.id}  # the pull takes its ports from the other node (E.84)
     replanner.status.observe(ids, plan, up)  # a poll that was under way at the choice
     assert planned(CollectorMode.ON) == (1, True)
+    assert replanner.unread == frozenset()
     assert [r.baseline for r in replanner.status.observe(ids, plan, up)] == [True]
     assert planned(CollectorMode.PING) == (1, False)
 

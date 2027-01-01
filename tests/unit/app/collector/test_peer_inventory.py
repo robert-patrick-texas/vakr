@@ -9,6 +9,8 @@ Example:
 """
 
 import asyncio
+import threading
+from collections.abc import Collection
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
@@ -22,6 +24,7 @@ from tests.unit.app.collector.col_fakes import make_target
 from tests.unit.replication.walk_testkit import NOW, UP, TwoNodes, discovery
 from vakr.app.collector.discovery import DiscoveryRunner
 from vakr.app.collector.discovery_attempt import FAILED, OK, Attempt, attempt
+from vakr.app.collector.discovery_sets import system_set
 from vakr.app.collector.discovery_start import remember_reads
 from vakr.app.collector.peer_inventory import PeerInventory
 from vakr.app.collector.plans import PlanBook
@@ -29,9 +32,10 @@ from vakr.app.collector.timings import ServiceTimings
 from vakr.collectors.snmp import PollPlan
 from vakr.collectors.snmp.config import SnmpConfig
 from vakr.domain.collector_choice import CollectorMode, chosen
+from vakr.domain.ids import DeviceId
 from vakr.domain.object_sets import SYSTEM_SET
 from vakr.ports.snmp import SnmpSessionFactory
-from vakr.replication.walk_store import FOLDER
+from vakr.replication.walk_store import FOLDER, WalkStore
 
 SPREAD = ServiceTimings().discovery_spread_s
 HOUR = 3600.0
@@ -171,6 +175,54 @@ def test_mpos010_a_walk_from_before_the_choice_is_made_again(tmp_path: Path) -> 
     due = runner.due_in(nodes.device.id)
     assert due is not None
     assert due < SPREAD
+
+
+def test_e84_a_walk_kept_during_a_replan_counts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """E.84 #3: a discovery ends while a re-plan lists the walks; its device is not walked again.
+
+    Args:
+        tmp_path: West's state directory.
+        monkeypatch: Ends the discovery right after the list was read.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    nodes, real = TwoNodes(tmp_path), WalkStore.retain
+    nodes.peer.devices()
+    found = discovery(NOW, {"Gi1": UP})
+    nodes.peer.record_sets(nodes.device.id, (system_set(nodes.device, found),), ())
+    walker = threading.Thread(
+        target=nodes.peer.record_discovery, args=(nodes.device.id, found, NOW)
+    )
+
+    def retain(store: WalkStore, devices: Collection[DeviceId]) -> frozenset[DeviceId]:
+        """List the walks, and let the discovery end before the answer is used.
+
+        Args:
+            store: The store.
+            devices: The devices.
+
+        Returns:
+            frozenset[DeviceId]: Those with a walk, as they were before.
+
+        Raises:
+            None
+        """
+        kept = real(store, devices)
+        walker.start()
+        walker.join(0.3)  # it waits for the re-plan now
+        return kept
+
+    monkeypatch.setattr(WalkStore, "retain", retain)
+    nodes.peer.devices()
+    walker.join()
+    assert set(nodes.store.newest()) == {nodes.device.id}
+    assert nodes.peer.unwalked == frozenset()
 
 
 @pytest.mark.parametrize("mode", [CollectorMode.ON, CollectorMode.OFF])

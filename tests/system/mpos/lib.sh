@@ -115,6 +115,15 @@ poll_rows() {
     awk -F'\t' '$1 == "obs_poll" {sum += $3} END {print sum + 0}' <<<"$own"
 }
 
+port_of() { on east "${PROBE[@]}" port "$1"; }
+discovered() {
+    # discovered DEVICE...: east knows at least one interface of each; the probe prints None for none.
+    local name port
+    for name in "$@"; do
+        port=$(port_of "$name") && [ -n "$port" ] && [ "$port" != None ] || return 1
+    done
+}
+
 # --- partitions and delay ------------------------------------------------------
 
 nft_drop() {

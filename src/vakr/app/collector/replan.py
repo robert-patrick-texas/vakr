@@ -63,6 +63,8 @@ class Replanner:
         replans: Re-plans done.
         shortest_interval_s: Shortest effective interval scheduled, if any.
         status: The last status of each port; the collector's own one, set at its start.
+        unread: The devices that this collector does not read, by a person's choice (MPOS-009),
+            as the last re-plan saw them. What the pull takes of the other node's goes by it.
     """
 
     def __init__(
@@ -102,7 +104,7 @@ class Replanner:
         self.replans = 0
         self.shortest_interval_s: int | None = None
         self.status = StatusTracker()
-        self._unread: frozenset[DeviceId] = frozenset()
+        self.unread: frozenset[DeviceId] = frozenset()
         self._requested = False
         self._wake = asyncio.Event()
 
@@ -181,8 +183,8 @@ class Replanner:
             None
         """
         unread = frozenset(d.id for d in devices if d.mode_at(self._own) is not CollectorMode.ON)
-        self.status.forget(unread | self._unread)
-        self._unread = unread
+        self.status.forget(unread | self.unread)
+        self.unread = unread
 
     async def refresh_capacity(self, device_id: DeviceId) -> None:
         """Re-read one device's capacity inputs after discovery gave it a new plan.

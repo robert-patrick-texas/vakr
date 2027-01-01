@@ -35,11 +35,7 @@ packets_to_it() {
 }
 sent_some() { [ "$(packets_to_it)" -gt 0 ]; }
 sent_none() { [ "$(packets_to_it)" -eq 0 ]; }
-has_no_port() { [ "$(on east "${PROBE[@]}" port "$ONE_SIDE")" = None ]; }
-has_ports() {
-    local port
-    port=$(on east "${PROBE[@]}" port "$ONE_SIDE") && [ -n "$port" ] && [ "$port" != None ]
-}
+has_no_port() { [ "$(port_of "$ONE_SIDE")" = None ]; }
 traffic_from_west() {
     # The device's page on east: west's figures, with at least one rate.
     on east "${PROBE[@]}" figures "$ONE_SIDE" | awk -F'\t' '{ok = $1 == "west" && $2 > 0} END {exit !ok}'
@@ -59,7 +55,7 @@ mpos_t07() {
     check "east sends to it, and knows no interface of it" eval "sent_some && has_no_port"
     check "the admin turns east off for it" on east vakr device collector east off "$ONE_SIDE"
     began=$SECONDS
-    check "east has its interfaces, which west discovered" wait_until 480 has_ports
+    check "east has its interfaces, which west discovered" wait_until 480 discovered "$ONE_SIDE"
     echo "      from the choice to the interfaces: $((SECONDS - began)) s"
     check "its page on east shows west's traffic" wait_until 300 traffic_from_west
     echo "      from the choice to the traffic: $((SECONDS - began)) s"

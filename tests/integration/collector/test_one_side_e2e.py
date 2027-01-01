@@ -30,11 +30,13 @@ from tests.integration.collector.collector_lab import (
 from tests.integration.collector.test_collector_e2e import Run, polls, samples, start
 from tests.simulators.snmp.iosxe_dataset import router
 from tests.simulators.snmp.simlab import Lab, lab
+from tests.simulators.snmp.snmprec import Record
 from tests.unit.replication.obs_testkit import FakePartner
 from tests.unit.replication.repl_testkit import FakePrimary
 from vakr.app.api.replication_feed import observation_source
 from vakr.app.collector import observation_loop, replication_loop
 from vakr.credentials.secret import Secret
+from vakr.discovery.mib import IF_COLUMNS
 from vakr.domain.collector_choice import CollectorMode, chosen
 from vakr.domain.enums import InterfaceLifecycle
 from vakr.domain.ids import DeviceId, InterfaceId
@@ -158,7 +160,7 @@ def _ports(run: Run, device_id: DeviceId) -> dict[InterfaceId, Interface]:
 def test_mpos010_a_device_that_only_west_reads(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """MPOS-009, MPOS-010: from the choice to the traffic on East, and back to East's own polls.
+    """MPOS-009, MPOS-010, E.84 #6: from the choice to West's traffic and port states, and back.
 
     Args:
         tmp_path: Test directory.
@@ -212,6 +214,20 @@ def test_mpos010_a_device_that_only_west_reads(
                     for o in samples(stored, collector, i)
                 )
 
+            async def fell() -> bool:
+                """Tell whether East has the port as down that fell after the walk.
+
+                Args:
+                    None
+
+                Returns:
+                    bool: True once its lifecycle is ``inactive``.
+
+                Raises:
+                    None
+                """
+                return _ports(east, device.id)[port].lifecycle is InterfaceLifecycle.INACTIVE
+
             async def forgotten() -> bool:
                 """Tell whether West dropped the walk that East needs no more.
 
@@ -237,6 +253,10 @@ def test_mpos010_a_device_that_only_west_reads(
             assert again is not None
             assert (again.interfaces, again.new) == (len(named), 0)
             assert await observation_loop.take_walk(west.service, device.id) is None
+            port = next(i.id for i in named.values() if i.if_index == 2)
+            assert named[port].lifecycle is InterfaceLifecycle.ACTIVE
+            sim.devices[spec.name].set(Record((*IF_COLUMNS["ifOperStatus"], 2), "2", "2"))
+            assert await wait_until(fell, 30)  # no walk says so: West's polls do
             with east.service.parts.uow_factory() as uow:
                 held = uow.devices.get(device.id)
                 assert held is not None

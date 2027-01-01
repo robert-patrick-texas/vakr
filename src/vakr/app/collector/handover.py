@@ -13,7 +13,8 @@ things cross in the observation pull, every 30 s:
   otherwise stand still until the next daily walk.
 
 A walk says how the ports were when it was made. So after each walk the newest
-status record of each port since then is applied once more.
+status record of each port since then is applied once more, and one from before
+it never is.
 
 Dependencies:
     vakr.replication: The walks and the partner client.
@@ -31,12 +32,14 @@ Example:
 """
 
 import logging
-from datetime import datetime
+from collections.abc import Callable, Collection
+from datetime import datetime, timedelta
 from typing import Any, Protocol
 
 from vakr.app.collector.discovery_attempt import ReportingInventory
 from vakr.app.collector.discovery_sets import SetReadingInventory
-from vakr.app.collector.port_follower import PortFollower, PortInventory, unread_here
+from vakr.app.collector.port_follower import PortFollower, PortInventory, walked_at
+from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.errors import (
     ConflictError,
     DuplicateError,
@@ -45,19 +48,21 @@ from vakr.domain.errors import (
     ValidationError,
 )
 from vakr.domain.ids import CollectorId, DeviceId
-from vakr.domain.object_sets import SYSTEM_SET
 from vakr.domain.operations import OperationResult
-from vakr.inventory.source.seen import stored_sets
+from vakr.lifecycle.egress.errors import ResponseTooLargeError
 from vakr.operations import result_of
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
-from vakr.ports.telemetry.acceptance import AcceptanceQuery
+from vakr.ports.telemetry.changes import ChangeQuery
 from vakr.replication.client import EgressError, PartnerError, PartnerReader
 from vakr.replication.walks import listed_walks, walk_from_json
 
 _LOG = logging.getLogger(__name__)
 WALKS_PER_PASS = 50
 """Walks that one pull takes at most, so the observations never wait long behind them (E.84)."""
+MAX_AHEAD = timedelta(minutes=5)
+"""How far the time of a walk may be ahead of this node's clock. A walk from further ahead would
+count as the newest one until that time has come (E.84)."""
 
 
 class HandoverInventory(SetReadingInventory, ReportingInventory, PortInventory, Protocol):
@@ -69,16 +74,19 @@ class Handover(PortFollower):
 
     def __init__(
         self, inventory: HandoverInventory, uow_factory: MetadataUnitOfWorkFactory,
-        marks: AcceptanceQuery, own: CollectorId, clock: Clock,
+        changes: ChangeQuery, own: CollectorId, clock: Clock,
+        unread: Callable[[], Collection[DeviceId]],
     ) -> None:  # fmt: skip
         """Bind to the primary's stores.
 
         Args:
             inventory: The primary's inventory service.
             uow_factory: Opens metadata units of work.
-            marks: The stored status records.
+            changes: The stored status records.
             own: This node's collector.
             clock: UTC time for what is stored.
+            unread: Returns the devices that this node does not read, by a person's choice, as
+                the last re-plan saw them.
 
         Returns:
             None
@@ -86,8 +94,8 @@ class Handover(PortFollower):
         Raises:
             None
         """
-        super().__init__(inventory, uow_factory, marks, own, clock)
-        self._discoveries = inventory
+        super().__init__(inventory, uow_factory, changes, clock, unread)
+        self._discoveries, self._own = inventory, own
         self._refused: dict[DeviceId, datetime] = {}
 
     def walks(self, client: PartnerReader, state: Any) -> None:
@@ -110,11 +118,13 @@ class Handover(PortFollower):
             _LOG.warning("cannot tell which discoveries of the other node are new: %s", exc,
                          extra={"event_id": "replication.walks_unavailable"})  # fmt: skip
             return
+        silent = 0
         for device_id in wanted[:WALKS_PER_PASS]:
             try:
                 if self.take(client, device_id) is None:
                     self._refused[device_id] = listed[device_id]
-            except ValidationError as exc:  # asked for again only when the partner has a newer one
+            except (ValidationError, ResponseTooLargeError) as exc:
+                # asked for again only when the partner has a newer one
                 self._refused[device_id] = listed[device_id]
                 self._failed(device_id, exc)
             except (
@@ -127,13 +137,16 @@ class Handover(PortFollower):
                 self._failed(device_id, exc)  # the next pull tries again
             except EgressError as exc:
                 self._failed(device_id, exc)
-                return  # the partner is out of reach: so are its other walks
+                silent += 1
+                if silent > 1:  # one slow walk holds up no other; two say that nobody answers
+                    return
 
     def take(self, client: PartnerReader, device_id: DeviceId) -> OperationResult | None:
         """Take one walk from the partner and apply it, as this node's own discovery.
 
-        The discovery is stored before the sets. Their read of the set ``system`` is what says that
-        a walk was taken, so a walk that failed half-way is taken again.
+        The sets are stored after the discovery and after the newer status of the ports is noted.
+        Their read of the set ``system`` is what says that a walk was taken, so a walk that failed
+        half-way is taken again.
 
         Args:
             client: The partner.
@@ -145,7 +158,8 @@ class Handover(PortFollower):
             device (E.46 #39).
 
         Raises:
-            ValidationError: If the walk is malformed, or this node reads the device itself.
+            ValidationError: If the walk is malformed or from the future, or this node reads the
+                device itself.
             NotFoundError: If inventory no longer knows the device.
             ConflictError, DuplicateError, StorageError: If it cannot be stored.
             PartnerError, EgressError: If the partner does not give it.
@@ -155,15 +169,18 @@ class Handover(PortFollower):
             device = uow.devices.get(device_id)
         if device is None:
             raise NotFoundError("device", device_id)
-        if walk.device_id != device_id or not unread_here(self._uow, self._own, [device_id]):
+        if walk.device_id != device_id or device.mode_at(self._own) is CollectorMode.ON:
             raise ValidationError("the walk is not of a device that the other node reads alone")
+        now = self._clock.now_utc()
+        if walk.system.read_at > now + MAX_AHEAD:
+            raise ValidationError("the walk is from the future; correct the clock of the other "
+                                  "node, then discover the device again")  # fmt: skip
         if walk.system.polled_as != device.polled_as:
             return None
-        report = self._discoveries.record_discovery_report(device_id, walk.found,
-                                                         self._clock.now_utc())  # fmt: skip
+        report = self._discoveries.record_discovery_report(device_id, walk.found, now)
+        self.since(walk)
         self._discoveries.record_sets(device_id, walk.reads, walk.drop)
         self._discoveries.poll_plan(device_id)  # the rules' tiers, now that the hardware is known
-        self.since(walk)
         _LOG.info("took the discovery of %s from the other node", device.name,
                   extra={"event_id": "replication.walk_taken"})  # fmt: skip
         return result_of(walk.found, report.changes, report.capability_changes)
@@ -180,13 +197,14 @@ class Handover(PortFollower):
         Raises:
             StorageError: If metadata cannot be read.
         """
+        unread = self._unread()
+        new = [d for d, at in listed.items() if d in unread and self._refused.get(d) != at]
+        if not new:
+            return []
         with self._uow() as uow:
-            stored = stored_sets(uow, list(listed), (SYSTEM_SET,))
-        held = {device_id: sets[SYSTEM_SET].read.read_at for device_id, sets in stored.items()}
-        new = [d for d, at in listed.items()
-               if self._refused.get(d) != at and (d not in held or held[d] < at)]  # fmt: skip
-        unread = unread_here(self._uow, self._own, new)
-        return sorted((d for d in new if d in unread), key=listed.__getitem__)
+            held = walked_at(uow, new)
+        return sorted((d for d in new if d not in held or held[d] < listed[d]),
+                      key=listed.__getitem__)  # fmt: skip
 
     def _failed(self, device_id: DeviceId, exc: Exception) -> None:
         """Log a walk that could not be taken, as trouble of the node.

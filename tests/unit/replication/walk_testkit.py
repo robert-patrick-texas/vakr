@@ -36,8 +36,9 @@ from vakr.discovery.model import (
 )
 from vakr.domain.collector_choice import CollectorMode, chosen
 from vakr.domain.enums import IfAdminStatus, IfOperStatus
-from vakr.domain.ids import BatchId, new_id
+from vakr.domain.ids import BatchId, DeviceId, new_id
 from vakr.domain.interfaces import Interface
+from vakr.domain.inventory import Device
 from vakr.domain.observations import Observation
 from vakr.domain.set_values import StoredSet
 from vakr.inventory.reads import device_interfaces
@@ -176,10 +177,45 @@ class TwoNodes:
         self.store = WalkStore(state_dir)
         self.peer = self.start_peer()
         self.telemetry = MemoryTelemetry(MemoryTelemetryStore())
-        self.handover = Handover(self.primary, self.at_east, self.telemetry.acceptance,
-                                 self.east.id, self.clock)  # fmt: skip
+        self.handover = Handover(self.primary, self.at_east, self.telemetry.changes,
+                                 self.east.id, self.clock, self.unread)  # fmt: skip
         source = ObservationSource(lambda: (self.west.id,), lambda: None, self.at_west, self.store)
         self.partner = WalkPartner(source)
+
+    def unread(self) -> frozenset[DeviceId]:
+        """Return the devices that East does not read, as its re-plan works them out.
+
+        Args:
+            None
+
+        Returns:
+            frozenset[DeviceId]: The devices.
+
+        Raises:
+            None
+        """
+        return frozenset(d.id for d in self.primary.devices()
+                         if d.mode_at(self.east.id) is not CollectorMode.ON)  # fmt: skip
+
+    def another(self, name: str, **fields: Any) -> Device:
+        """Store one more device on both nodes, with the choice of the first one.
+
+        Args:
+            name: Its name.
+            **fields: Values that differ.
+
+        Returns:
+            Device: The device.
+
+        Raises:
+            None
+        """
+        found = replace(self.device, id=new_id(DeviceId), name=name, **fields)
+        for factory in (self.at_east, self.at_west):
+            with factory() as uow:
+                uow.devices.add(found)
+                uow.commit()
+        return found
 
     def start_peer(self) -> PeerInventory:
         """Return the inventory of West's collector as a start builds it.
@@ -215,10 +251,11 @@ class TwoNodes:
             uow.devices.update(replace(held, **fields), writer=held.managed_by)
             uow.commit()
 
-    def walk(self, **ports: IfOperStatus) -> DiscoveryResult:
-        """Let West's collector discover the device now, hardware and all.
+    def walk(self, device: Device | None = None, **ports: IfOperStatus) -> DiscoveryResult:
+        """Let West's collector discover a device now, hardware and all.
 
         Args:
+            device: The device; the first one by default.
             **ports: Each port's name and oper status.
 
         Returns:
@@ -227,13 +264,13 @@ class TwoNodes:
         Raises:
             None
         """
-        found = discovery(self.clock.now_utc(), ports)
+        device, found = device or self.device, discovery(self.clock.now_utc(), ports)
         self.peer.devices()  # as the re-plan does before a discovery
-        if self.peer.reads_sets(self.device.id):
+        if self.peer.reads_sets(device.id):
             session = RecordSession(hardware_records("stack3"))
-            asyncio.run(read_sets(self.peer, session, self.clock, timedelta(days=7), self.device,
+            asyncio.run(read_sets(self.peer, session, self.clock, timedelta(days=7), device,
                                   found))  # fmt: skip
-        self.peer.record_discovery(self.device.id, found, self.clock.now_utc())
+        self.peer.record_discovery(device.id, found, self.clock.now_utc())
         return found
 
     def pull(self, pages: Sequence[Sequence[Observation]] = ()) -> None:
@@ -254,11 +291,11 @@ class TwoNodes:
             self.handover.follow(page)
         self.handover.flush()
 
-    def ports(self) -> dict[str, Interface]:
-        """Return East's interfaces of the device by name.
+    def ports(self, device: Device | None = None) -> dict[str, Interface]:
+        """Return East's interfaces of a device by name.
 
         Args:
-            None
+            device: The device; the first one by default.
 
         Returns:
             dict[str, Interface]: The interfaces.
@@ -267,7 +304,7 @@ class TwoNodes:
             None
         """
         with self.at_east() as uow:
-            return {i.if_name or "": i for i in device_interfaces(uow, self.device.id)}
+            return {i.if_name or "": i for i in device_interfaces(uow, (device or self.device).id)}
 
     def sets(self) -> Mapping[str, StoredSet]:
         """Return East's stored object sets of the device.

@@ -40,7 +40,7 @@ from vakr.app.collector.timings import ServiceTimings
 from vakr.collectors.snmp import PollPlan
 from vakr.domain.enums import ReachabilityStrategy
 from vakr.domain.errors import StorageError
-from vakr.domain.ids import DeviceId
+from vakr.domain.ids import CollectorId, DeviceId, new_id
 from vakr.domain.inventory import Device
 from vakr.domain.object_sets import SYSTEM_SET
 from vakr.domain.set_values import ReadOutcome, SetRead, StoredSet
@@ -337,7 +337,7 @@ def test_e48_the_start_reads_where_discovery_reads_sets() -> None:
         None
     """
     assert issubclass(SetReadingService, SetReadingInventory)
-    peer = PeerInventory(LabInventory([make_device(1)]))
+    peer = PeerInventory(LabInventory([make_device(1)]), new_id(CollectorId))
     assert isinstance(peer, SetReadingInventory)
     assert read_polled_as(peer, memory_uow_factory()) == {}
     assert not peer.reads_sets(make_device(1).id)

@@ -17,6 +17,7 @@ from types import SimpleNamespace
 from vakr.app.collector.inventory_service import reload_service
 from vakr.app.collector.peer_inventory import PeerInventory
 from vakr.config.loader import EffectiveConfig
+from vakr.domain.ids import CollectorId, new_id
 
 
 def test_adr024_a_reload_reaches_the_policy_behind_a_peer_wrapper(tmp_path: Path) -> None:
@@ -33,7 +34,7 @@ def test_adr024_a_reload_reaches_the_policy_behind_a_peer_wrapper(tmp_path: Path
     """
     swapped: list[tuple[object, ...]] = []
     inner = SimpleNamespace(replace_policy=lambda *args: swapped.append(args))
-    reload_service(PeerInventory(inner), EffectiveConfig({}), tmp_path)
+    reload_service(PeerInventory(inner, new_id(CollectorId)), EffectiveConfig({}), tmp_path)
     assert len(swapped) == 1
 
 

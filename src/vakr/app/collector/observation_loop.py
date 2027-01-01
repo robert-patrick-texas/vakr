@@ -138,8 +138,9 @@ def _handover(service: Any) -> Handover | None:
     parts = service.parts
     if node_settings(parts.config).is_peer:
         return None
-    return Handover(parts.inventory, parts.uow_factory, parts.telemetry.acceptance,
-                    parts.collector.id, service.clock)  # fmt: skip
+    return Handover(parts.inventory, parts.uow_factory, parts.telemetry.changes,
+                    parts.collector.id, service.clock,
+                    lambda: service.replanner.unread)  # fmt: skip
 
 
 def _client(service: Any) -> PartnerClient:
@@ -202,7 +203,7 @@ async def take_walk(service: Any, device_id: DeviceId) -> OperationResult | None
     return await asyncio.to_thread(take)
 
 
-def _pull(service: Any, pacer: _Pacer, handover: Handover | None = None) -> int:
+def _pull(service: Any, pacer: _Pacer, handover: Handover | None) -> int:
     """Build the puller from current files and pull once (blocking).
 
     Args:

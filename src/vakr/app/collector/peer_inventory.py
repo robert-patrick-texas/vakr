@@ -15,7 +15,8 @@ Dependencies:
     vakr.app.collector.discovery_sets: The contract for reading object sets.
 
 Safety:
-    Writes no metadata. The walks hold no credential.
+    Writes no metadata. The walks hold no credential. Re-plans and discoveries use it
+    from several worker threads: one lock guards ``unwalked`` and the kept walks.
 
 Example:
     >>> PeerInventory.__name__
@@ -23,6 +24,7 @@ Example:
 """
 
 import logging
+import threading
 from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
@@ -57,9 +59,7 @@ class PeerInventory:
         unwalked: The devices that the primary does not read and that have no walk yet.
     """
 
-    def __init__(
-        self, inner: Any, own: CollectorId | None = None, walks: WalkStore | None = None
-    ) -> None:
+    def __init__(self, inner: Any, own: CollectorId, walks: WalkStore | None = None) -> None:
         """Wrap a source.
 
         Args:
@@ -77,6 +77,7 @@ class PeerInventory:
         self._inner, self._own, self._walks = inner, own, walks
         self._handed: frozenset[DeviceId] = frozenset()
         self.unwalked: frozenset[DeviceId] = frozenset()
+        self._lock = threading.Lock()
         self._sets: dict[DeviceId, tuple[tuple[StoredSet, ...], tuple[str, ...]]] = {}
 
     def devices(self) -> Any:
@@ -92,10 +93,11 @@ class PeerInventory:
             StorageError: If metadata cannot be read.
         """
         found = self._inner.devices()
-        if self._walks is not None and self._own is not None:
+        if self._walks is not None:
             self._handed = frozenset(d.id for d in found if handed_over(d, self._own))
             try:
-                self.unwalked = self._handed - self._walks.retain(self._handed)
+                with self._lock:
+                    self.unwalked = self._handed - self._walks.retain(self._handed)
             except OSError as exc:  # polling goes on; the folder of walks is no part of a plan
                 _LOG.warning("cannot read the walks kept for the primary: %s", exc.strerror,
                              extra={"event_id": "replication.walks_unavailable"})  # fmt: skip
@@ -209,7 +211,8 @@ class PeerInventory:
         """
         sets = self._sets.pop(device_id, None)
         plan = self._inner.poll_plan(device_id)
-        if sets and device_id in self._handed and self._walks is not None and self._own is not None:
-            self._walks.keep(Walk(device_id, self._own, result, *sets))
-            self.unwalked -= {device_id}
+        if sets and device_id in self._handed and self._walks is not None:
+            with self._lock:
+                self._walks.keep(Walk(device_id, self._own, result, *sets))
+                self.unwalked -= {device_id}
         return plan if plan is not None else plan_from_discovery(result, lambda _i: False)

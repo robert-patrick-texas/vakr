@@ -31,6 +31,7 @@ Example:
 """
 
 import json
+import logging
 from collections.abc import Callable
 from typing import Any
 
@@ -42,6 +43,7 @@ from vakr.ports.telemetry.replication import FeedPage, ObservationFeed
 from vakr.replication.older_form import without_drops
 from vakr.replication.walk_store import WalkStore
 
+_LOG = logging.getLogger(__name__)
 MAX_FEED_LIMIT = 10_000
 """Most observations one page holds (E.13)."""
 BYTE_BUDGET = 6 * 1024 * 1024
@@ -100,6 +102,9 @@ class ObservationSource:
     def walks(self) -> list[list[str]]:
         """List the walks that this node keeps for the primary.
 
+        The list rides with the state that every pull begins with. So a folder that cannot be read
+        is a warning here and an empty list there, and the observations flow on (E.84 #7).
+
         Args:
             None
 
@@ -107,12 +112,14 @@ class ObservationSource:
             list[list[str]]: The device and when its walk began, for each.
 
         Raises:
-            StorageError: If the folder cannot be read.
+            None
         """
         try:
             newest = {} if self._walks is None else self._walks.newest()
         except OSError as exc:
-            raise StorageError(f"cannot read the walks: {exc.strerror}", retryable=True) from None
+            _LOG.warning("cannot read the walks kept for the primary: %s", exc.strerror,
+                         extra={"event_id": "replication.walks_unavailable"})  # fmt: skip
+            newest = {}
         return [[str(device_id), at.isoformat()] for device_id, at in newest.items()]
 
     def walk(self, device_id: DeviceId) -> dict[str, Any]:

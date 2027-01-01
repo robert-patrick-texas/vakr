@@ -19,7 +19,11 @@ from tests.unit.replication.walk_testkit import DOWN, UP, TwoNodes, unreachable
 from vakr.domain.collector_choice import CollectorMode, chosen
 from vakr.domain.enums import InterfaceLifecycle
 from vakr.domain.errors import StorageError
+from vakr.domain.ids import DeviceId, InterfaceId, new_id
 from vakr.domain.object_sets import ENTITY_SET, STACKWISE_SET, SYSTEM_SET
+from vakr.lifecycle.egress.errors import EgressError, ResponseTooLargeError
+from vakr.ports.clock import ManualClock
+from vakr.replication.walk_store import FOLDER
 
 MINUTE = timedelta(minutes=1)
 ACTIVE, INACTIVE = InterfaceLifecycle.ACTIVE, InterfaceLifecycle.INACTIVE
@@ -107,6 +111,22 @@ def test_mpos010_a_walk_at_another_address_says_nothing(tmp_path: Path) -> None:
     assert len(nodes.partner.asked) == 1  # asked for once, not at each pull
 
 
+def _locked(*_args: object, **_kwargs: object) -> Any:
+    """Fail as a locked database.
+
+    Args:
+        *_args: Unused.
+        **_kwargs: Unused.
+
+    Returns:
+        Any: Never.
+
+    Raises:
+        StorageError: Always.
+    """
+    raise StorageError("the database is locked", retryable=True)
+
+
 def _bad_checksum(doc: dict[str, Any]) -> None:
     """Change a value behind the checksum's back.
 
@@ -174,23 +194,8 @@ def test_mpos010_a_walk_taken_by_half_is_taken_again(
     """
     nodes = TwoNodes(tmp_path)
     nodes.walk(Gi1=UP)
-
-    def locked(*_args: object) -> None:
-        """Fail as a locked database.
-
-        Args:
-            *_args: Unused.
-
-        Returns:
-            None
-
-        Raises:
-            StorageError: Always.
-        """
-        raise StorageError("metadata.db is locked", retryable=True)
-
     with monkeypatch.context() as once:
-        once.setattr(nodes.primary, "record_sets", locked)
+        once.setattr(nodes.primary, "record_sets", _locked)
         nodes.pull()
     assert nodes.sets() == {}
     nodes.pull()
@@ -219,23 +224,8 @@ def test_e84_up_and_down_follow_the_polls_of_the_peer(
     port = nodes.ports()["Gi1"]
     nodes.clock.advance(timedelta(seconds=300))
     fell = s.status(nodes.device.id, port.id, nodes.west.id, nodes.clock.now_utc())
-
-    def locked(*_args: object) -> None:
-        """Fail as a locked database.
-
-        Args:
-            *_args: Unused.
-
-        Returns:
-            None
-
-        Raises:
-            StorageError: Always.
-        """
-        raise StorageError("metadata.db is locked", retryable=True)
-
     with monkeypatch.context() as once:
-        once.setattr(nodes.primary, "record_stage1_status", locked)
+        once.setattr(nodes.primary, "record_stage1_status", _locked)
         nodes.pull([[fell]])
     assert nodes.ports()["Gi1"].lifecycle is ACTIVE
     nodes.pull()  # no new record: the noted one counts
@@ -243,11 +233,16 @@ def test_e84_up_and_down_follow_the_polls_of_the_peer(
     assert (found.lifecycle, found.inactive_since) == (INACTIVE, fell.timestamp)
 
 
-def test_e84_a_status_newer_than_the_walk_counts_after_it(tmp_path: Path) -> None:
+@pytest.mark.parametrize("busy", [False, True])
+def test_e84_a_status_newer_than_the_walk_counts_after_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, busy: bool
+) -> None:
     """E.6, E.84: the port fell after West walked it, and East takes the walk last: it is down.
 
     Args:
         tmp_path: West's state directory.
+        monkeypatch: Fails the read of the stored status once.
+        busy: Whether the telemetry store is busy at the first try of the walk.
 
     Returns:
         None
@@ -267,5 +262,264 @@ def test_e84_a_status_newer_than_the_walk_counts_after_it(tmp_path: Path) -> Non
     nodes.pull([[s.status(nodes.device.id, port.id, nodes.west.id, at)]])
     assert nodes.ports()["Gi1"].lifecycle is INACTIVE
     nodes.partner.spoil = None
+    if busy:
+        with monkeypatch.context() as once:
+            once.setattr(nodes.telemetry.changes, "status_log", _locked)
+            nodes.pull()
     nodes.pull()
     assert nodes.ports()["Gi1"].lifecycle is INACTIVE
+
+
+def test_e84_a_status_older_than_the_walk_does_not_count(tmp_path: Path) -> None:
+    """E.84 #6: after a long break the walk crosses first, then the old records page by page.
+
+    Args:
+        tmp_path: West's state directory.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    nodes = TwoNodes(tmp_path)
+    nodes.walk(Gi1=UP)
+    nodes.pull()
+    port = nodes.ports()["Gi1"]
+    fell = s.status(nodes.device.id, port.id, nodes.west.id, nodes.clock.now_utc() + MINUTE)
+    nodes.clock.advance(timedelta(hours=5))
+    nodes.walk(Gi1=UP)
+    nodes.pull([[fell]])
+    assert nodes.ports()["Gi1"].lifecycle is ACTIVE
+
+
+def test_mpos010_the_peer_moves_no_port_that_the_primary_reads(tmp_path: Path) -> None:
+    """ADR-024, E.84 #6: not after On at East, and not under the name of a device that is Off.
+
+    Args:
+        tmp_path: West's state directory.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    nodes = TwoNodes(tmp_path)
+    on = chosen((), nodes.east.id, CollectorMode.ON, s.T0)
+    own = nodes.another("edge2", poll_address="192.0.2.2", collector_choices=on)
+    held = s.interface(own.id)
+    with nodes.at_east() as uow:
+        uow.interfaces.add(held)
+        uow.commit()
+    nodes.walk(Gi1=UP)
+    nodes.pull()
+    port = nodes.ports()["Gi1"]
+    nodes.clock.advance(5 * MINUTE)
+    at = nodes.clock.now_utc()
+    nodes.pull([[s.status(nodes.device.id, held.id, nodes.west.id, at)]])
+    assert [i.lifecycle for i in nodes.ports(own).values()] == [ACTIVE]
+    nodes.change(nodes.at_east, collector_choices=on)
+    nodes.pull([[s.status(nodes.device.id, port.id, nodes.west.id, at)]])
+    assert nodes.ports()["Gi1"].lifecycle is ACTIVE
+
+
+def test_e84_without_a_choice_a_pull_reads_no_metadata(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """E.84, section "speed": a page with the status of many devices costs the primary no read.
+
+    Args:
+        tmp_path: West's state directory.
+        monkeypatch: Fails each unit of work of the handover.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    nodes = TwoNodes(tmp_path, CollectorMode.ON)
+    page = [s.status(new_id(DeviceId), new_id(InterfaceId), nodes.west.id, s.T0) for _ in range(50)]
+    monkeypatch.setattr(nodes.handover, "_uow", lambda: pytest.fail("read metadata"))
+    nodes.pull([page])
+
+
+def test_e84_the_status_of_all_ports_is_one_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """E.56, E.84: a walk asks the telemetry once, not once for each port.
+
+    Args:
+        tmp_path: West's state directory.
+        monkeypatch: Counts the reads.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    nodes, asked = TwoNodes(tmp_path), []
+    real = nodes.telemetry.changes.status_log
+
+    def counted(collector: Any, ports: Any, window: Any) -> Any:
+        """Count a read.
+
+        Args:
+            collector: The collector.
+            ports: The ports.
+            window: The window.
+
+        Returns:
+            Any: The store's answer.
+
+        Raises:
+            None
+        """
+        asked.append(len(ports))
+        return real(collector, ports, window)
+
+    monkeypatch.setattr(nodes.telemetry.changes, "status_log", counted)
+    nodes.walk(Gi1=UP, Gi2=UP, Gi3=DOWN)
+    nodes.pull()
+    assert asked == [3]
+
+
+@pytest.mark.parametrize(("error", "asked"), [
+    (ResponseTooLargeError("https://west.test/walk", 8), 1), (EgressError("http", "timed out"), 2),
+], ids=["too large", "slow"])  # fmt: skip
+def test_mpos010_one_walk_that_cannot_come_holds_up_no_other(
+    tmp_path: Path, error: EgressError, asked: int
+) -> None:
+    """MPOS-006, E.84 #5: the oldest walk fails, and the next device gets its interfaces.
+
+    Args:
+        tmp_path: West's state directory.
+        error: What the client raises for the first device.
+        asked: How often two pulls ask for that walk.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    nodes = TwoNodes(tmp_path)
+    nodes.walk(Gi1=UP)
+    nodes.clock.advance(MINUTE)
+    other = nodes.another("edge2", poll_address="192.0.2.2")
+    nodes.walk(other, Gi1=UP)
+
+    def spoil(doc: dict[str, Any]) -> None:
+        """Fail for the first device alone.
+
+        Args:
+            doc: The answer.
+
+        Returns:
+            None
+
+        Raises:
+            EgressError: For the first device.
+        """
+        if doc["walk"]["device_id"] == str(nodes.device.id):
+            raise error
+
+    nodes.partner.spoil = spoil
+    nodes.pull()
+    assert set(nodes.ports(other)) == {"Gi1"}
+    nodes.pull()
+    assert nodes.partner.asked.count(f"walks/{nodes.device.id}") == asked
+
+
+def test_mpos010_a_partner_that_is_gone_is_asked_twice(tmp_path: Path) -> None:
+    """E.84 #5: the second walk without an answer ends the pass, whatever else is listed.
+
+    Args:
+        tmp_path: West's state directory.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    nodes = TwoNodes(tmp_path)
+    nodes.walk(Gi1=UP)
+    for n in (2, 3):
+        nodes.walk(nodes.another(f"edge{n}", poll_address=f"192.0.2.{n}"), Gi1=UP)
+
+    def gone(_doc: object) -> None:
+        """Fail as a partner that is out of reach.
+
+        Args:
+            _doc: The answer that is not sent.
+
+        Returns:
+            None
+
+        Raises:
+            EgressError: Always.
+        """
+        raise EgressError("tcp", "cannot connect")
+
+    nodes.partner.spoil = gone
+    nodes.pull()
+    assert len(nodes.partner.asked) == 2
+
+
+def test_mpos010_a_walk_from_the_future_is_refused(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """E.84 #5: West's clock was ahead. Its walk would hide each later one until that time came.
+
+    Args:
+        tmp_path: West's state directory.
+        caplog: Captures the warning.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    nodes = TwoNodes(tmp_path)
+    nodes.handover._clock = ManualClock(nodes.clock.now_utc())
+    nodes.clock.advance(6 * MINUTE)
+    nodes.walk(Gi1=UP)
+    with caplog.at_level(logging.WARNING):
+        nodes.pull()
+        nodes.pull()
+    assert nodes.ports() == {}
+    assert caplog.text.count("the walk is from the future") == 1
+    nodes.handover._clock = nodes.clock  # the time is right again, and West walks once more
+    nodes.clock.advance(MINUTE)
+    nodes.walk(Gi1=UP)
+    nodes.pull()
+    assert set(nodes.ports()) == {"Gi1"}
+
+
+def test_mpos006_walks_that_cannot_be_read_stop_no_observation(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """MPOS-006, E.84 #7: West's folder of walks is no folder; its state still has its collectors.
+
+    Args:
+        tmp_path: West's state directory.
+        caplog: Captures the warning.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    nodes = TwoNodes(tmp_path)
+    (tmp_path / FOLDER).parent.mkdir()
+    (tmp_path / FOLDER).write_text("")
+    with caplog.at_level(logging.WARNING):
+        state = nodes.partner.get_json("observations/state")
+    assert [c["id"] for c in state["collectors"]] == [str(nodes.west.id)]
+    assert state["walks"] == []
+    assert "cannot read the walks" in caplog.text

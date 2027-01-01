@@ -86,6 +86,11 @@ HEALTH_SILENCE_US = round(DEFAULT_FRESHNESS.threshold_s(60) * US)
 E.3's defaults, not the ``freshness.*`` settings, so acceptance evidence does not
 change with a setting (E.51 #15)."""
 
+BESIDE_WINDOW = timedelta(days=1)
+"""Health reports read before the window, to know who ran when it began (E.95)."""
+LATE_RECORD_US = 120 * US
+"""A poll writes its record this long after its slot at the latest, or within its interval: it may
+start 30 s late and run 90 s (E.25, E.95)."""
 SPOOL_FULL_PCT = 95.0
 """A not-attempted poll while the spool was this full was refused for storage (E.24)."""
 

@@ -23,8 +23,8 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ### Fixed
 
-- `vakr check health` warns when a collector that has reported before does not run any more, from 3 minutes after its last report: stopped by a person, disabled, or masked and not started by a reboot. It names the command that starts it. Before, it said OK (OPS-001, Appendix E.95).
-- `vakr acceptance gaps` no longer calls a running collector stopped. While the database takes no results, the gaps are `storage` and the report is incomplete, with exit status 3. A poll that was lost while the collector ran is `unexplained`, and the report fails (MVP-ACC-10, Appendix E.95).
+- `vakr check health` warns when a collector that has reported before does not run any more, from 3 minutes after its last report: stopped by a person, disabled, or masked and not started by a reboot. It names the command that starts it. It also warns when systemd starts the collector in vain, and when the collector runs and sends no report. Before, it said OK. A retired collector that is stopped raises no alarm any more (OPS-001, MPOS-012, Appendix E.95).
+- `vakr acceptance gaps` no longer calls a running collector stopped. While the database takes no results, the gaps are `storage` and the report is incomplete, with exit status 3. A poll that was lost while the collector ran is `unexplained`, and the report fails. So does a time in which the host was suspended, which vakr can't tell from a loss (MVP-ACC-10, Appendix E.95).
 - Developers: a name with a mistake in `RESIL_SCENARIOS` stops `make resilience-test`. Before, the run tested the steady state alone and passed (MVP-ACC-06, Appendix E.92).
 - Developers: the nodes of the system tests take no kernel keys. Enough of them used up the keys of the host, and then Docker started no container of any project (Appendix E.91).
 

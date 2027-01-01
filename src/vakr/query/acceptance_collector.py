@@ -22,15 +22,16 @@ Safety:
     Pure lookups over data the caller read.
 
 Example:
-    >>> m = 1_000_000
-    >>> ev = CollectorEvidence.build([0, 60 * m, 400 * m], [], [], window=(0, 600 * m), local=True)
+    >>> m, none = 1_000_000, SpoolEvidence()
+    >>> ev = CollectorEvidence.build([0, 60 * m, 400 * m], [], none, window=(0, 600 * m),
+    ...                              local=True)
     >>> ev.silent(100 * m), ev.silent(30 * m), ev.silent(500 * m)
     (True, False, True)
-    >>> ev = CollectorEvidence.build([0, 60 * m, 120 * m], [], [], window=(0, 180 * m),
+    >>> ev = CollectorEvidence.build([0, 60 * m, 120 * m], [], none, window=(0, 180 * m),
     ...                              local=True, workers=["a", "a", "b"], boots=["x", "x", "y"])
     >>> ev.silent(30 * m), ev.silent(90 * m), ev.rebooted(90 * m, 60 * m)
     (False, True, True)
-    >>> ev = CollectorEvidence.build([0, 400 * m], [], [], window=(0, 400 * m), local=True,
+    >>> ev = CollectorEvidence.build([0, 400 * m], [], none, window=(0, 400 * m), local=True,
     ...                              workers=["a", "a"])
     >>> ev.silent(200 * m)
     False
@@ -41,8 +42,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 
-from vakr.query.acceptance_evidence import LossRange
-from vakr.query.acceptance_limits import HEALTH_SILENCE_US
+from vakr.query.acceptance_evidence import LossRange, SpoolEvidence
+from vakr.query.acceptance_limits import HEALTH_SILENCE_US, LATE_RECORD_US
 
 
 def _changes(reports: Sequence[int], marks: Sequence[object | None]) -> set[tuple[int, int]]:
@@ -92,9 +93,10 @@ class CollectorEvidence:
 
     @classmethod
     def build(
-        cls, reports: Sequence[int], full: Sequence[int], losses: Sequence[LossRange], *,
+        cls, reports: Sequence[int], full: Sequence[int], spool: SpoolEvidence, *,
         window: tuple[int, int], local: bool, workers: Sequence[object | None] = (),
-        boots: Sequence[object | None] = (), waiting: tuple[int, int] | None = None,
+        boots: Sequence[object | None] = (),
+        beside: tuple[object | None, object | None] = (None, None),
     ) -> CollectorEvidence:  # fmt: skip
         """Derive the silences from the health report times and the workers that wrote them.
 
@@ -102,18 +104,20 @@ class CollectorEvidence:
         between two reports is a restart, however short. Reports stored
         before this rule carry their worker too, so it explains them as well.
         One worker on both sides of a silence is no stop: a stalled one records
-        each slot that it missed (SCHED-017), so a slot with no record was lost.
+        each slot that it missed (SCHED-017), so a slot with no record was lost,
+        unless the host was suspended or its clock was set forward (E.95 #5).
 
         Args:
             reports: Health report times, sorted.
             full: Report times with a full spool, sorted.
-            losses: The collector's loss incidents.
+            spool: What its spool folder says: loss incidents, and what waits there.
             window: ``(start_us, end_us)``.
             local: Whether the collector is this node's.
             workers: The worker of each report, in the same order; empty when unknown.
             boots: The kernel boot of each report, in the same order; empty when
                 unknown. Reports stored before telemetry schema 5 have none.
-            waiting: The stretch of the records that wait in the spool, if any.
+            beside: The worker of the last report before the window and of the first one
+                after it, so that a window that cuts a silence reads as a longer one.
 
         Returns:
             CollectorEvidence: The evidence.
@@ -122,14 +126,14 @@ class CollectorEvidence:
             None
         """
         edges = [window[0], *reports, window[1]]
-        who = [None, *(workers or [None] * len(reports)), None]
+        who = [beside[0], *(workers or [None] * len(reports)), beside[1]]
         silent = {
             (a, b) for (a, x), (b, y) in pairwise(zip(edges, who, strict=True))
             if (b - a > HEALTH_SILENCE_US or (not reports and b > a)) and (x is None or x != y)
         }  # fmt: skip
         restarts, reboots = _changes(reports, workers), _changes(reports, boots)
-        return cls(tuple(sorted(silent | restarts)), tuple(full), tuple(losses), window[1], local,
-                   tuple(sorted(reboots)), waiting)  # fmt: skip
+        return cls(tuple(sorted(silent | restarts)), tuple(full), spool.losses, window[1], local,
+                   tuple(sorted(reboots)), spool.waiting)  # fmt: skip
 
     def _silence(self, at_us: int) -> tuple[int, int] | None:
         """Return the silence containing an instant, if any.
@@ -235,7 +239,7 @@ class CollectorEvidence:
 
         Args:
             at_us: The slot's time.
-            period_us: The slot's poll interval: a poll writes its record within it.
+            period_us: The slot's poll interval.
 
         Returns:
             bool: The collector wrote records then that the store has not taken.
@@ -245,7 +249,7 @@ class CollectorEvidence:
         """
         if self.waiting is None:
             return False
-        return self.waiting[0] - period_us <= at_us <= self.waiting[1]
+        return self.waiting[0] - max(period_us, LATE_RECORD_US) <= at_us <= self.waiting[1]
 
     def spool_full(self, at_us: int, within_us: int) -> bool:
         """Tell whether a health report within ``within_us`` of an instant showed a full spool.

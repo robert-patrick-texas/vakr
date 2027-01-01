@@ -1,6 +1,6 @@
 """Part of the ``collector`` health check: what the list of collectors knows (MPOS-012, MPOS-013).
 
-- WARNING on the node whose own collector is retired: it polls nothing.
+- WARNING on the node whose own collector is retired and runs: it polls nothing.
 - WARNING on the other node while a retired collector still sends health reports: a person must
   stop it. What it sends is stored (E.89).
 - WARNING on the primary while a collector that was added more than a day ago never reported: no
@@ -48,12 +48,13 @@ from vakr.query.settings import zone_from_config
 from vakr.query.text import display_zone, shown
 
 
-def retired_trouble(name: str, paths: InstallPaths) -> CheckResult | None:
+def retired_trouble(name: str, paths: InstallPaths, *, own_runs: bool = True) -> CheckResult | None:
     """Warn of a retired collector that still runs.
 
     Args:
         name: The check's name.
         paths: The install layout.
+        own_runs: Whether this node's collector runs, as far as anybody knows (E.95).
 
     Returns:
         CheckResult | None: The warning; ``None`` when there is none to give.
@@ -66,6 +67,8 @@ def retired_trouble(name: str, paths: InstallPaths) -> CheckResult | None:
         own = load_identity(identity_path(paths.state_dir)) if gone else None
         mine = [c.name for c in gone if c.id == own]
         running = mine or _running(gone, paths)
+        if mine and not own_runs:
+            return None  # nobody wants it to run, and it does not
     except MigrationError, StorageError, OSError, ValueError:
         return None
     if mine:

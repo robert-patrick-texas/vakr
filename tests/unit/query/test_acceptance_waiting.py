@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 from tests.unit.ingest.spool_testkit import COLLECTOR, interface_samples, run, spool_settings
-from tests.unit.query.acceptance_testkit import MINUTE, NOT_ATTEMPTED, OK, T0, Fleet
+from tests.unit.query.acceptance_testkit import MINUTE, NOT_ATTEMPTED, OK, T0, Fleet, SlotPlan
 from vakr.cli.acceptance_stores import _spool_reader
 from vakr.domain.errors import StorageError
 from vakr.domain.ids import WorkerId, new_id
@@ -102,6 +102,99 @@ def test_mvp_acc10_polls_that_wait_in_the_spool_are_no_stop_and_no_pass() -> Non
     assert (section.unexplained, report.verdict) == (0, Verdict.INCOMPLETE)
     evidence = next(c for c in section.checks if c.name == "evidence")
     assert "20 polls may still wait in the spool" in evidence.detail
+
+
+def test_mvp_acc10_what_waits_counts_whatever_the_node_calls_its_collector() -> None:
+    """MVP-ACC-10, E.95: the spool folder has the collector's ID, and its name may have changed.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    f = _silent_from(340)
+    f.waiting = (_us(340), _us(365))
+    assert f.queries(NOW, local="new-name").gaps(SIX_HOURS).verdict is Verdict.INCOMPLETE
+
+
+def test_mvp_acc10_a_slow_poll_as_the_lock_began_waits_too() -> None:
+    """MVP-ACC-10, E.95: a poll may start 30 s late and run 90 s, so its record comes later.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    f = _silent_from(340)
+    f.waiting = (_us(341.5), _us(365))  # the slot of minute 340 wrote 90 s later
+    assert _section(f.queries(NOW).gaps(SIX_HOURS))[1] == {("storage", 20, 340)}
+
+
+def test_mvp_acc10_a_stored_poll_whose_samples_wait_is_no_lost_sample() -> None:
+    """MVP-ACC-10, E.95: a full batch may end inside a poll: its record is stored first.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    f = Fleet(rollups=False)
+    device = f.device("core1")
+    f.interface(device, "Gi1")
+    split = SlotPlan(icmp=False, snmp=None, sampled=frozenset())
+    f.run(device, T0, 341, lambda k: split if k == 340 else OK)
+    f.health(T0, 340, worker=new_id(WorkerId))
+    lost = f.queries(NOW).gaps(SIX_HOURS)
+    assert lost.verdict is Verdict.FAIL  # with nothing in the spool, the samples are gone
+    f.waiting = (_us(340.2), _us(365))
+    section, rows = _section(f.queries(NOW).gaps(SIX_HOURS))
+    assert rows == {("storage", 1, 340), ("storage", 19, 341)}
+    assert section.verdict is Verdict.INCOMPLETE
+    detail = next(c for c in section.checks if c.name == "evidence").detail
+    assert "20 polls may still wait" in detail  # each poll once, not each of its subjects
+
+
+@pytest.mark.parametrize("edge", ["start", "end"])
+@pytest.mark.parametrize("restarted", [False, True])
+def test_mvp_acc10_a_window_that_cuts_a_silence_says_what_a_longer_one_says(
+    edge: str, restarted: bool
+) -> None:
+    """MVP-ACC-10, E.95: the worker on the other side of the edge counts.
+
+    Args:
+        edge: Which edge of the window lies in the silence.
+        restarted: Whether another worker reports after it.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    f = Fleet(rollups=False)
+    device, first = f.device("core1"), new_id(WorkerId)
+    second = new_id(WorkerId) if restarted else first
+    begin, silent, again, end = (-60, -10, 20, 365) if edge == "start" else (0, 350, 361, 365)
+    f.run(device, T0 + begin * MINUTE, silent - begin)
+    f.health(T0 + begin * MINUTE, silent - begin, worker=first)
+    f.run(device, T0 + again * MINUTE, end - again)
+    f.health(T0 + again * MINUTE, end - again, worker=second)
+    report = f.queries(NOW).gaps(SIX_HOURS)
+    cause = "collector_stopped" if restarted else "unexplained"
+    assert {c for c, _slots, _start in _section(report)[1]} == {cause}
+    assert report.verdict is (Verdict.PASS if restarted else Verdict.FAIL)
 
 
 def test_mvp_acc10_a_stop_after_the_last_record_that_waits_is_a_stop() -> None:
@@ -217,14 +310,16 @@ def test_e95_the_reader_finds_what_waits_in_a_real_spool(tmp_path: Path) -> None
     assert _spool_reader(None)(COLLECTOR) == SpoolEvidence()
 
 
-def test_e95_a_spool_that_cannot_be_read_is_an_error_and_no_pass(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("gone", [False, True], ids=["refused", "deleted meanwhile"])
+def test_e95_a_segment_that_cannot_be_read_is_an_error_and_no_pass(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gone: bool
 ) -> None:
     """E.95: a report that could not look does not say that nothing waits.
 
     Args:
         tmp_path: The spool root.
-        monkeypatch: Makes the folder unreadable, for root too.
+        monkeypatch: Makes the segment unreadable, for root too.
+        gone: Whether the ingester deleted it after the list was read, which is no error.
 
     Returns:
         None
@@ -232,21 +327,32 @@ def test_e95_a_spool_that_cannot_be_read_is_an_error_and_no_pass(
     Raises:
         None
     """
+    folder = tmp_path / str(COLLECTOR)
+    folder.mkdir()
+    (folder / "seg-00000000000000000001.spool").write_bytes(b"\x00" * 100)
+    opened = Path.open
 
-    def refuse(_folder: Path) -> None:
-        """Refuse the read.
+    def refuse(path: Path, *args: object, **kwargs: object) -> object:
+        """Refuse to open the segment.
 
         Args:
-            _folder: The folder.
+            path: The file.
+            *args: As ``Path.open``.
+            **kwargs: As ``Path.open``.
 
         Returns:
-            None
+            object: Any other file.
 
         Raises:
-            PermissionError: Always.
+            OSError: For the segment.
         """
-        raise PermissionError
+        if path.suffix == ".spool":
+            raise FileNotFoundError if gone else PermissionError
+        return opened(path, *args, **kwargs)  # ty: ignore[no-matching-overload]
 
-    monkeypatch.setattr("vakr.cli.acceptance_stores.waiting_us", refuse)
+    monkeypatch.setattr(Path, "open", refuse)
+    if gone:
+        assert _spool_reader(tmp_path)(COLLECTOR).waiting is None
+        return
     with pytest.raises(StorageError, match="cannot read the spool"):
         _spool_reader(tmp_path)(COLLECTOR)

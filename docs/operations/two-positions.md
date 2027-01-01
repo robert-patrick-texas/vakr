@@ -352,7 +352,8 @@ On the primary, as an admin:
 2. If the node still runs, stop its collector there: `sudo systemctl disable --now vakr-collector`. Then wait 10 minutes.
 3. Retire it: `sudo vakr collector retire west`. Or press **Retire** under **Collectors** on the Admin page.
 4. Read what the command says is left to do. vakr revokes the replication token with the collector's name, so its node gets no metadata any more. A token with another label stays. If that node uses it, revoke it with `sudo vakr replication token revoke LABEL` after the node has stopped. A node whose token you revoke so never hears that it is retired, and polls on.
-5. If no other node takes its place, run `sudo vakr setup --peer-url ''` here, and restart vakr: `sudo systemctl restart vakr.target`. Else `vakr check health` goes on reporting that the partner does not answer.
+5. Remove vakr from the old node, or take that node out of your monitoring. Its collector was stopped before you retired it, so it never heard of that, and `vakr check health` there goes on warning that it does not run.
+6. If no other node takes its place, run `sudo vakr setup --peer-url ''` here, and restart vakr: `sudo systemctl restart vakr.target`. Else `vakr check health` goes on reporting that the partner does not answer.
 
 vakr refuses, and says what to do first, when:
 

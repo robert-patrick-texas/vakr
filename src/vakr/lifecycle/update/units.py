@@ -19,13 +19,15 @@ Example:
     'exit code 78'
 """
 
+import time
 from dataclasses import dataclass
 
 from vakr.lifecycle.update.process import Runner
 
 PROPERTIES = (
     "--property=Id,ActiveState,SubState,UnitFileState,Result,ExecMainStatus,InvocationID,"
-    "ProtectHome,AmbientCapabilities,ProtectSystem,ReadWritePaths"
+    "ProtectHome,AmbientCapabilities,ProtectSystem,ReadWritePaths,Job,NRestarts,"
+    "ActiveEnterTimestampMonotonic"
 )
 
 
@@ -49,6 +51,9 @@ class Unit:
             ``cap_net_bind_service``; empty for none.
         protect_system: ``strict``, ``full``, ``yes`` or ``no``: which folders are read-only.
         writable: The unit's ``ReadWritePaths``, its drop-ins merged, separated by spaces.
+        job: The number of the job that waits for the unit or runs; empty for none.
+        restarts: How often systemd itself started it again since somebody did.
+        since: When it became active, microseconds of the monotonic clock.
     """
 
     state: str
@@ -61,6 +66,9 @@ class Unit:
     ambient: str = ""
     protect_system: str = ""
     writable: str = ""
+    job: str = ""
+    restarts: str = ""
+    since: str = ""
 
     @property
     def up(self) -> bool:
@@ -76,6 +84,53 @@ class Unit:
             None
         """
         return self.state in ("active", "reloading")
+
+    @property
+    def queued(self) -> bool:
+        """Say whether a unit that is down has a job in systemd's queue, as in a boot.
+
+        Args:
+            None
+
+        Returns:
+            bool: ``True`` while its start waits, such as for the network.
+
+        Raises:
+            None
+        """
+        return self.state == "inactive" and self.job not in ("", "0")
+
+    @property
+    def tries(self) -> int:
+        """Count the starts that systemd made itself.
+
+        Args:
+            None
+
+        Returns:
+            int: 0 also when systemd does not say.
+
+        Raises:
+            None
+        """
+        return int(self.restarts) if self.restarts.isdigit() else 0
+
+    @property
+    def active_s(self) -> float | None:
+        """Say for how long the unit has been active.
+
+        Args:
+            None
+
+        Returns:
+            float | None: Seconds; ``None`` when systemd does not say.
+
+        Raises:
+            None
+        """
+        if not self.since.isdigit() or self.since == "0":
+            return None
+        return time.monotonic() - int(self.since) / 1e6
 
     @property
     def starting(self) -> bool:
@@ -151,6 +206,6 @@ def read_units(
         values = dict(line.partition("=")[::2] for line in block.splitlines())
         keys = ("ActiveState", "UnitFileState", "Result", "ExecMainStatus", "SubState",
                 "InvocationID", "ProtectHome", "AmbientCapabilities", "ProtectSystem",
-                "ReadWritePaths")  # fmt: skip
+                "ReadWritePaths", "Job", "NRestarts", "ActiveEnterTimestampMonotonic")  # fmt: skip
         found[values.get("Id", "")] = Unit(*(values.get(key, "") for key in keys))
     return found

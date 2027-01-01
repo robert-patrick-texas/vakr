@@ -38,6 +38,7 @@ from vakr.query.acceptance_causes import (
     Run,
     icmp_cause,
     interface_cause,
+    or_waits,
     refine,
     runs,
 )
@@ -100,7 +101,7 @@ class GapScan:
         devices: Devices judged.
         interfaces: Interfaces judged.
         truncated: Reads cut short by a bound.
-        waiting: Slots whose record can still wait in the spool.
+        waiting: Each poll, by device and time, that may still wait in the spool.
     """
 
     backend: AcceptanceBackend
@@ -113,7 +114,7 @@ class GapScan:
     devices: int = 0
     interfaces: int = 0
     truncated: int = 0
-    waiting: int = 0
+    waiting: set[tuple[DeviceId, int]] = field(default_factory=set)
 
     def device(self, d: DeviceInput) -> None:
         """Judge one device, its ICMP target, and its interfaces.
@@ -137,17 +138,15 @@ class GapScan:
         self.truncated += marks.truncated
         slots = device_slots(marks.items, self.window)
         gaps = [i for i, s in enumerate(slots) if s.kind in DEVICE_GAP_KINDS]
-        causes = {i: device_cause(slots[i], self.evidence, d.evidence, quiet) for i in gaps}
-        self.waiting += sum(
-            cause is GapCause.STORAGE and slots[i].kind is SlotKind.NO_RECORD
-            for i, cause in causes.items() if self.evidence.local
-        )  # fmt: skip
-        for run in runs(gaps, causes.__getitem__):
+        found = runs(gaps, lambda i: device_cause(slots[i], self.evidence, d.evidence, quiet))
+        for run in found:
             self._row("device", d, (), slots, run)
         expected = expected_per_bucket(slots)
         if d.icmp:
             missing = self._missing(ObservationType.ICMP, d.id, slots, expected, active=True)
-            for run in runs(missing or [], lambda i: icmp_cause(slots[i])):
+            for run in runs(
+                missing or [], lambda i: or_waits(icmp_cause(slots[i]), slots[i], self.evidence)
+            ):
                 self._row("icmp", d, (), slots, run)
         if d.snmp:
             self._interfaces(d, slots, expected)
@@ -227,7 +226,8 @@ class GapScan:
                 Raises:
                     None
                 """
-                return interface_cause(slots[i], snmp.get(i), f, i in d)
+                cause = interface_cause(slots[i], snmp.get(i), f, i in d)
+                return or_waits(cause, slots[i], self.evidence)
 
             for run in runs(missing, cause_of):
                 cause = refine(run, slots, d.evidence)
@@ -255,6 +255,10 @@ class GapScan:
         """
         cause = refine(run, slots, d.evidence)
         last = slots[run.last]
+        if cause is GapCause.STORAGE:  # a record that is stored does not wait: the spool was full
+            self.waiting |= {(d.id, s.at_us) for s in slots[run.first : run.last + 1]
+                             if s.kind is not SlotKind.NOT_ATTEMPTED
+                             and self.evidence.waits(s.at_us, s.interval_s * US)}  # fmt: skip
         row = GapRow(kind, d.name, subjects, as_time(slots[run.first].at_us),
                      as_time(last.at_us + last.interval_s * US), run.slots, cause.value,
                      cause is not GapCause.UNEXPLAINED, CAUSE_TEXT[cause])  # fmt: skip
@@ -286,7 +290,7 @@ class GapScan:
         detail = (f"{counted(self.devices, 'device')} and {counted(self.interfaces, 'interface')} "
                   f"judged; {counted(self.truncated, 'read')} cut short by a bound")  # fmt: skip
         if self.waiting:
-            detail += (f"; {counted(self.waiting, 'poll')} may still wait in the spool; run "
+            detail += (f"; {counted(len(self.waiting), 'poll')} may still wait in the spool; run "
                        "the report again once the database has taken them")  # fmt: skip
         evidence = Check("evidence", Verdict.PASS if judged else Verdict.INCOMPLETE, detail)
         checks = (gaps, evidence)

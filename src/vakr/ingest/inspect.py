@@ -121,15 +121,15 @@ def oldest_unacked_us(directory: Path, acked: int) -> int | None:
         int | None: Epoch microseconds, or ``None`` if every record is acknowledged.
 
     Raises:
-        None
+        OSError: If a segment cannot be read: nobody can say then that nothing waits.
     """
     segments = list_segments(directory)
     start = [s for s in segments if s.first_seq <= acked + 1]
     for ref in segments[len(start) - 1 :] if start else segments:
         try:
             found = _first_after(ref.path, acked)
-        except OSError:
-            continue
+        except FileNotFoundError:
+            continue  # deleted by the ingester while we looked
         if found is not None:
             return found
     return None
@@ -154,7 +154,7 @@ def waiting_us(directory: Path) -> tuple[int, int] | None:
     for ref in reversed(list_segments(directory)):
         try:
             newest = max((h.append_us for h in _headers(ref.path)), default=None)
-        except OSError:
+        except FileNotFoundError:
             continue  # deleted by the ingester while we looked
         if newest is not None:
             return oldest, max(oldest, newest)

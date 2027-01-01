@@ -103,10 +103,10 @@ report.write_text(json.dumps(said | {"taken_us": said["taken_us"] - 600_000_000}
 PY
 gone="vakr-collector.service does not run, so no device is polled; the last report of the collector is 10 min old; run"
 check "stopped and disabled: it says so, and how to start it" \
-    stopped_says "$gone \`sudo systemctl enable --now vakr-collector.service\`"
-systemctl enable --quiet vakr-collector.service
+    stopped_says "$gone \`sudo systemctl enable --now vakr-collector.service vakr.target\`"
+systemctl enable --quiet vakr-collector.service vakr.target
 check "stopped and enabled" stopped_says "$gone \`sudo systemctl start vakr-collector.service\`"
-systemctl disable --quiet vakr-collector.service
+systemctl disable --quiet vakr-collector.service vakr.target
 systemctl mask --quiet vakr-collector.service
 check "masked" stopped_says "$gone \`sudo systemctl unmask vakr-collector.service\`, then"
 systemctl unmask --quiet vakr-collector.service

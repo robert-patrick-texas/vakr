@@ -24,6 +24,7 @@ Example: `<DelayGroupSection {view} number={0} />`
 	import CollectorSwitch from './CollectorSwitch.svelte';
 	import { deviceNotes } from './device-notes.ts';
 	import KeepRoom from './KeepRoom.svelte';
+	import { notPolledBy } from './not-polled.ts';
 	import { frameOf } from './page-frame.ts';
 	import { roomOf } from './rooms.ts';
 	import { sameScale } from './same-scale.svelte.ts';
@@ -104,7 +105,18 @@ Example: `<DelayGroupSection {view} number={0} />`
 		})
 	);
 	const group = $derived(answer && groupDelay(members, answer.rtt_unit, answer.window));
-	const silent = $derived(members.filter((m) => !group?.lines.some((l) => l.id === m.id)));
+	/** The devices without a line: this collector does not poll them, or they gave no reading. */
+	const silent = $derived(
+		members
+			.filter((m) => !group?.lines.some((l) => l.id === m.id))
+			.map(({ id, whole, position }) => ({
+				id,
+				whole,
+				line: position
+					? 'Not measured in this window.'
+					: notPolledBy(page().collectors, choice.who.slice(0, 1))
+			}))
+	);
 	$effect(() => {
 		if (group) scale?.note(number, group.highest);
 	});

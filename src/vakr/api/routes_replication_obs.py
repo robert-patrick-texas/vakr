@@ -1,15 +1,17 @@
 """Observation replication endpoints the other position pulls from (MPOS-004, MPOS-005, E.13).
 
 - ``GET /api/v1/replication/observations/state``: this node's role,
-  position, and newest promotion, and each of its own collectors with the
-  oldest and newest seq its replication log holds. Every node serves it,
+  position, and newest promotion, each of its own collectors with the
+  oldest and newest seq its replication log holds, and the list of its walks. Every node serves it,
   primary and peer alike; a primary that finds its partner a primary too
   reports two primaries (E.39).
 - ``GET /api/v1/replication/observations?collector=&after=&limit=&discards=``: one
   page of a local collector's observations after ``after``, oldest first,
   as checksummed envelopes (``vakr.replication.serving``).
+- ``GET /api/v1/replication/walks/{device_id}``: this node's newest discovery of
+  a device that the primary does not read (MPOS-010, ``vakr.replication.walks``).
 
-Both need a replication token with the ``replication_read`` scope; operator,
+All need a replication token with the ``replication_read`` scope; operator,
 kiosk, and anonymous callers are refused (``vakr.api.replication_auth``).
 
 Dependencies:
@@ -20,8 +22,8 @@ Safety:
     Read-only; every answer is ``no-store``.
 
 Example:
-    >>> sorted(r.path for r in router.routes)
-    ['/replication/observations', '/replication/observations/state']
+    >>> [r.path for r in router.routes][1:]
+    ['/replication/observations', '/replication/walks/{device_id}']
 """
 
 from typing import Annotated, Any
@@ -33,7 +35,7 @@ from vakr.api.context import ApiContext, call, get_context
 from vakr.api.errors import ApiError
 from vakr.api.replication_auth import ObservationReader
 from vakr.api.responses import view_response
-from vakr.domain.ids import CollectorId
+from vakr.domain.ids import CollectorId, DeviceId
 from vakr.replication.serving import MAX_FEED_LIMIT, ObservationSource
 
 router = APIRouter(tags=["replication"])
@@ -68,16 +70,19 @@ async def state(_: ObservationReader, context: Context) -> Any:
         context: The services.
 
     Returns:
-        JSONResponse: ``{role, position, discards, collectors: [...]}``; ``discards`` says
-        that the next route takes the parameter of that name (E.57).
+        JSONResponse: ``{role, position, discards, collectors: [...], walks: [...]}``;
+        ``discards`` says that the next route takes the parameter of that name (E.57), and
+        ``walks`` has ``[device, began]`` for each walk kept for the primary (MPOS-010).
 
     Raises:
         ApiError: 503 without an observation source.
     """
-    collectors = await call(_source(context).state)
+    source = _source(context)
+    collectors, walks = await call(source.state), await call(source.walks)
     node, promotion = context.node, await call(context.promotion)
     return view_response({"role": node.role, "position": node.position, "promotion": promotion,
-                          "discards": True, "collectors": collectors})  # fmt: skip
+                          "discards": True, "collectors": collectors,
+                          "walks": walks})  # fmt: skip
 
 
 @router.get("/replication/observations",
@@ -109,3 +114,24 @@ async def page(
     """
     found = await call(_source(context).page, CollectorId(collector), after, limit, discards)
     return view_response(found)
+
+
+@router.get("/replication/walks/{device_id}",
+            summary="This node's discovery of a device that the primary does not read "
+                    "(replication token)")  # fmt: skip
+async def walk(_: ObservationReader, context: Context, device_id: UUID) -> Any:
+    """Return the newest walk of one device (MPOS-010).
+
+    Args:
+        _: The partner node.
+        context: The services.
+        device_id: The device.
+
+    Returns:
+        JSONResponse: ``{walk, checksum}`` (``vakr.replication.walks``).
+
+    Raises:
+        NotFoundError: This node keeps no walk of it (404).
+        StorageError: The walk cannot be read (503).
+    """
+    return view_response(await call(_source(context).walk, DeviceId(device_id)))

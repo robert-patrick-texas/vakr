@@ -26,15 +26,18 @@ export class SectionChoice {
 	readonly #first: () => SectionView;
 	readonly #page: () => PageFrame;
 	readonly #next: CreateQueryResult<SectionView>;
+	readonly #traffic: boolean;
 
 	/**
 	 * Follow a section of the page's answer.
 	 *
 	 * @param first - Returns the section as the page's answer has it.
 	 * @param number - Returns its place on the page, from 0.
+	 * @param traffic - It draws interfaces alone, each from the collector that reads it.
 	 */
-	constructor(first: () => SectionView, number: () => number) {
+	constructor(first: () => SectionView, number: () => number, traffic = false) {
 		this.#first = first;
+		this.#traffic = traffic;
 		this.#page = frameOf();
 		this.#part = remembered('part', 0, () => this.#page().device?.device_id ?? '');
 		this.#who = remembered<string[] | null>('collectors', null);
@@ -97,10 +100,49 @@ export class SectionChoice {
 	 * @returns Collector UUIDs, in the order of the page.
 	 */
 	get who(): string[] {
-		const { collectors } = this.#page();
-		const giving = collectors.filter((c) => c.gives_data).map((c) => c.collector_id);
-		const mine = giving.filter((id) => this.#who.value?.includes(id));
-		return mine.length > 0 ? mine : this.view.collectors;
+		const mine = this.#mine;
+		return mine.length > 0 ? mine : this.own;
+	}
+
+	/**
+	 * The collectors that the section has when its reader chose none. Traffic comes from the one that
+	 * reads the device, so a section of it can have some from each (Appendix E.87 #6).
+	 *
+	 * @returns Collector UUIDs, in the order of the page.
+	 */
+	get own(): string[] {
+		const { collectors, interfaces } = this.view;
+		const marks = interfaces.map((r) => r.position ?? null);
+		if (!this.#traffic || marks.every((mark) => mark === null)) return collectors;
+		const reads = (c: PageFrame['collectors'][number]) =>
+			marks.includes(c.position) || (marks.includes(null) && collectors.includes(c.collector_id));
+		const found = this.#page().collectors.filter(reads);
+		// An empty mark is an interface that nobody reads: it adds no collector (E.87 #6).
+		return found.length > 0 ? found.map((c) => c.collector_id) : collectors;
+	}
+
+	/**
+	 * The reader's own choice, as far as it gives data.
+	 *
+	 * @returns Collector UUIDs; none when the reader chose nothing.
+	 */
+	get #mine(): string[] {
+		const giving = this.#page().collectors.filter((c) => c.gives_data);
+		return giving.map((c) => c.collector_id).filter((id) => this.#who.value?.includes(id));
+	}
+
+	/**
+	 * The one collector to ask for traffic: the one that the reader or the section chose.
+	 *
+	 * Nobody's choice stays null, and the API then reads each interface from the collector that reads its device
+	 * (Appendix E.87 #6).
+	 *
+	 * @returns Its UUID, or null.
+	 */
+	get collector(): string | null {
+		const mine = this.#mine;
+		if (mine.length === 0) return this.view.collector_id ?? null;
+		return mine.length === 1 ? (mine[0] ?? null) : null;
 	}
 
 	/**
@@ -109,15 +151,18 @@ export class SectionChoice {
 	 * @returns True after such a choice.
 	 */
 	get changed(): boolean {
-		return this.who.some((id) => !this.view.collectors.includes(id));
+		return this.who.some((id) => !this.own.includes(id));
 	}
 
 	/**
-	 * Draw other collectors.
+	 * Draw other collectors. Those of the section are no choice of the reader's: the way back to what the page
+	 * had first.
 	 *
 	 * @param who - Their UUIDs.
 	 */
 	choose = (who: string[]): void => {
-		this.#who.value = who;
+		const own = this.own;
+		const back = who.length === own.length && who.every((id) => own.includes(id));
+		this.#who.value = back ? null : who;
 	};
 }

@@ -84,6 +84,9 @@ class UtilizationRow:
         out_capacity_bps: What outbound traffic is measured against.
         out_capacity_source: Where that came from, such as ``ifHighSpeed``.
         coverage: Samples behind the scoring direction.
+        position: The collector that reads the device, where that is not the one of the view
+            (E.87); else ``None``.
+        collector_id: Its ID, likewise.
     """
 
     rank: int
@@ -99,6 +102,8 @@ class UtilizationRow:
     out_capacity_bps: int
     out_capacity_source: str
     coverage: CoverageView
+    position: str | None = None
+    collector_id: CollectorId | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,6 +124,8 @@ class ErrorRow:
         out_discards: Packets dropped outbound.
         discards_reason: Why a count is missing: ``not supported`` when the device has no
             such counter, else ``not measured``; ``None`` when both are there.
+        position: As for ``UtilizationRow``.
+        collector_id: Likewise.
     """
 
     rank: int
@@ -131,6 +138,8 @@ class ErrorRow:
     in_discards: int | None = None
     out_discards: int | None = None
     discards_reason: str | None = None
+    position: str | None = None
+    collector_id: CollectorId | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,13 +157,14 @@ class ExcludedRow:
 
 @dataclass(frozen=True, slots=True)
 class RankingView[Row: (UtilizationRow, ErrorRow)]:
-    """A ranking over one window from one collector.
+    """A ranking over one window, each interface from one collector.
 
     Attributes:
         kind: ``utilization`` or ``errors``.
         window: Window (aligned to the E.28 step) and zone.
         window_name: The ranking window, such as ``15m``.
-        collector_id: The collector whose samples were ranked.
+        collector_id: The collector whose samples were ranked; a row with a ``position`` of
+            its own has that one's.
         position: Its label.
         rows: Ranked rows, at most the requested limit.
         candidates: Interfaces that matched the filters.

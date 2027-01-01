@@ -188,7 +188,8 @@ class SqliteReader[E, I: UUID, F]:
                 self._spec.decode(row, {a: s.get(row["id"], frozenset()) for a, s in sets.items()})
                 for row in rows
             ]
-        except ValueError:  # ValidationError included: the stored row breaks a domain rule
+        # ValidationError is a ValueError; the others are a JSON column of another shape.
+        except KeyError, TypeError, ValueError:
             key = blob_to_uuid(rows[0]["id"]) if len(rows) == 1 else "in this list"
             raise StorageError(
                 f"a stored {self._spec.entity} ({key}) is not valid; run `vakr db status`",

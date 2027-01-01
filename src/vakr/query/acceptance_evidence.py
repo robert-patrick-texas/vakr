@@ -2,7 +2,8 @@
 
 A period without data is explained only by something vakr recorded
 (E.35): telemetry-loss incidents (STORE-007) and the inventory: when a
-device was added, its admin state, and audited inventory changes.
+device was added, its admin state, what a person chose for the collector
+(MPOS-009, E.86), and audited inventory changes.
 ``DeviceEvidence`` answers the questions the classifier asks about one
 instant; the collector's own activity is in ``acceptance_collector``.
 
@@ -19,10 +20,54 @@ Example:
 """
 
 from bisect import bisect_left
+from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import timedelta
 
+from vakr.domain.collector_choice import CollectorChoice, CollectorMode
 from vakr.domain.enums import AdminState
 from vakr.domain.source import POLLED
+from vakr.domain.timestamps import to_epoch_us
+from vakr.ports.telemetry.acceptance import PollMark
+from vakr.query.acceptance_limits import DEFAULT_INTERVAL_S, US
+from vakr.query.positions import SETTLES
+
+NEVER_US = 1 << 62
+"""Later than every time of a report."""
+NOTHING_UNASKED = (0, 0)
+"""The stretch without expected polls of a device for which nobody chose anything."""
+
+
+def unasked(choice: CollectorChoice | None, marks: Sequence[PollMark]) -> tuple[int, int]:
+    """Return the stretch in which a collector was not to poll a device, by what a person chose.
+
+    Only the last choice counts (E.86 #7). Before one of On or Ping only there is such a stretch
+    where the collector was Off until then, and it follows from the records: it begins at the last
+    one before the choice.
+
+    Args:
+        choice: The choice for that collector; ``None`` when nobody chose.
+        marks: Its poll records of the device, by scheduled time.
+
+    Returns:
+        tuple[int, int]: Start and end, epoch microseconds. From the choice on for Off. For On
+        and Ping only it ends when the collector must have heard of it and polled once, and it
+        begins with the choice where the collector polled until then.
+
+    Raises:
+        None
+    """
+    if choice is None:
+        return NOTHING_UNASKED
+    since_us = to_epoch_us(choice.since)
+    if choice.mode is CollectorMode.OFF:
+        return since_us, NEVER_US
+    interval_s = marks[0].interval_s if marks else DEFAULT_INTERVAL_S
+    end_us = since_us + int(SETTLES.total_seconds() + interval_s) * US
+    if choice.mode_then(choice.since - timedelta(microseconds=1)) is not CollectorMode.OFF:
+        return since_us, end_us
+    before = bisect_left(marks, since_us, key=lambda m: m.scheduled_us)
+    return marks[before - 1].scheduled_us if before else 0, end_us
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +117,7 @@ class DeviceEvidence:
         updated_us: When the record last changed.
         changes: Times of audited changes to the device or the whole inventory, sorted.
         maintenance: Its Maintenance mark now, from either layer (E.45 #10).
+        choice: What a person chose for the collector that is judged, if anything.
     """
 
     created_us: int
@@ -79,6 +125,7 @@ class DeviceEvidence:
     updated_us: int
     changes: tuple[int, ...]
     maintenance: bool = False
+    choice: CollectorChoice | None = None
 
     def offline_since(self, at_us: int) -> bool:
         """Tell whether the device polls nothing, or carries the mark, since before an instant.

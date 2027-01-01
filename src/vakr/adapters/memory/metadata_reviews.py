@@ -29,7 +29,8 @@ from vakr.domain.reviews import IdentityReview, ReviewState
 from vakr.domain.timestamps import to_epoch_us
 from vakr.ports.metadata.reviews import ReviewFilter
 
-COUNTED_TABLES = ("device", "interface", "site", "region", "tag", "group", "policy", "review")
+COUNTED_TABLES = ("device", "interface", "site", "region", "tag", "group", "policy", "review",
+                  "collector")  # fmt: skip
 """Tables whose changes can alter what a collector polls (``change_counter``)."""
 
 

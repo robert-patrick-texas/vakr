@@ -117,6 +117,10 @@ class DeviceEntry:
         reachability: Reachability strategy override (ICMP-006).
         address_family: Preferred family when a name resolves to both.
         uuid: Explicit UUID, if given.
+        collectors_off: Collectors that send the device nothing (MPOS-009).
+        collectors_ping_only: Collectors that only ping it.
+        collectors_on: Collectors that are On for it, where they start with another mode
+            (MPOS-013). One that no list names has its start mode.
         given: Fields the entry wrote; an import changes only these.
         managed_by: Owner an import row states (CSV ``managed_by``), if any.
     """
@@ -135,6 +139,9 @@ class DeviceEntry:
     reachability: ReachabilityStrategy | None = None
     address_family: AddressFamily | None = None
     uuid: UUID | None = None
+    collectors_off: tuple[str, ...] = ()
+    collectors_ping_only: tuple[str, ...] = ()
+    collectors_on: tuple[str, ...] = ()
     given: frozenset[str] = frozenset()
     managed_by: ManagedBy | None = None
 

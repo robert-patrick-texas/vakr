@@ -26,8 +26,9 @@
  * @packageDocumentation
  */
 import type { GraphView, Marker, Point, Series, Unit } from '#lib/api/types.ts';
+import { oneEach, readFrom } from './one-each.ts';
 import { epoch } from './series.ts';
-import { lacksOf, oneCollector, stepsOf, type Lack, type Part, type Steps } from './sum-steps.ts';
+import { lacksOf, stepsOf, type Lack, type Part, type Steps } from './sum-steps.ts';
 
 /** What a series of a sum rests on. */
 export interface Whole {
@@ -121,9 +122,23 @@ function gapMarkers(gaps: readonly Lack[]): Marker[] {
 }
 
 /**
- * Add up some metrics of interfaces that one collector measured.
+ * Say whose readings a sum has, in its label: `Inbound (east)`, or `Inbound (east and west)`.
  *
- * @param parts - The interfaces, of one collector (`oneCollector`).
+ * @param like - A series of the sum.
+ * @param inside - Every series in it.
+ * @returns The label and the position.
+ */
+function named(like: Series, inside: readonly Series[]): Pick<Series, 'label' | 'position'> {
+	const all = [...new Set(inside.flatMap(readFrom))].sort();
+	if (all.length < 2) return { label: like.label, position: all[0] ?? like.position };
+	const position = all.join(' and ');
+	return { label: like.label.replace(`(${like.position})`, `(${position})`), position };
+}
+
+/**
+ * Add up some metrics of interfaces.
+ *
+ * @param parts - The interfaces, each with one series of a metric (`oneEach`).
  * @param metrics - Such as `in_bps`, or both directions for one sum of them.
  * @returns The sum, with what each interface has; null when none has such a metric.
  */
@@ -144,6 +159,7 @@ export function totalOf(parts: readonly Part[], metrics: readonly string[]): Tot
 	const lacks = lacksOf(steps, epoch(end));
 	const series: SummedSeries = {
 		...like,
+		...named(like, inside),
 		points,
 		gaps: points.filter((p) => p.value === null).length,
 		resolutions: like.resolutions.map((r) => ({ ...r, bucket_seconds: steps.width })),
@@ -173,7 +189,7 @@ export function totalOf(parts: readonly Part[], metrics: readonly string[]): Tot
  *
  * Call it only when every request of the window has its answer. An interface whose answer is on its way
  * or failed would be named as one without a reading (`never`), and the sum would be too small with no
- * mark. The sum is of one collector, the first that has a graph: two of them never add up (MPOS-008).
+ * mark. Each interface counts once, from the collector that reads it (MPOS-008).
  *
  * @param parts - The interfaces, in the order of the reader; each one once.
  * @returns The sum; null while no interface has an answer.
@@ -182,7 +198,7 @@ export function sumOf(parts: readonly Part[]): SummedGraph | null {
 	const views = parts.flatMap(({ view }) => view ?? []);
 	const like = views.find((v) => v.available) ?? views[0];
 	if (!like) return null;
-	const same = oneCollector(parts);
+	const same = oneEach(parts);
 	const metrics = new Set(same.flatMap(({ view }) => view?.series.map((s) => s.metric) ?? []));
 	const series = [...metrics].flatMap((metric) => totalOf(same, [metric])?.series ?? []);
 	// A series with a unit of its own, such as the drops, never sets the unit of the others.

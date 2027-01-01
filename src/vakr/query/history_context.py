@@ -27,17 +27,18 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from vakr.domain.catalog import Collector
+from vakr.domain.errors import StorageError
 from vakr.domain.ids import CollectorId, DeviceId, InterfaceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device, Site
 from vakr.domain.paging import MAX_PAGE_LIMIT
 from vakr.domain.series import TimeWindow
-from vakr.logic.natural import natural_key
-from vakr.ports.metadata import MetadataUnitOfWork
+from vakr.ports.metadata import CollectorFilter, MetadataUnitOfWork
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.history_limits import RangePreset
 from vakr.query.history_views import WindowView
 from vakr.query.interface_rows import display_name
+from vakr.query.reads_from import in_order
 from vakr.query.settings import QuerySettings
 from vakr.query.snapshot import pages
 from vakr.query.zone import site_zone, zone_name
@@ -51,13 +52,31 @@ class Subject:
         device: The device.
         interface: The interface, for interface graphs.
         site: The interface's (override) or device's site, if any.
-        collectors: Every collector, in natural position order.
+        collectors: Every collector in use, in natural position order.
+        retired: The retired ones: what they read before is still shown (MPOS-012).
     """
 
     device: Device
     interface: Interface | None
     site: Site | None
     collectors: tuple[Collector, ...]
+    retired: tuple[Collector, ...] = ()
+
+    def counted_in(self, window: TimeWindow) -> tuple[Collector, ...]:
+        """Return the collectors that counted at some time of a window.
+
+        Args:
+            window: The window.
+
+        Returns:
+            tuple[Collector, ...]: Those in use, and those that were retired after its start, in
+            position order. Each one's figures end where ``counted_part`` says.
+
+        Raises:
+            None
+        """
+        gone = [c for c in self.retired if c.counted_at(window.start)]
+        return in_order((*self.collectors, *gone)) if gone else self.collectors
 
     @property
     def name(self) -> str:
@@ -104,9 +123,11 @@ def read_subject(
     if interface is not None and interface.annotation.site_override is not None:
         site_id = interface.annotation.site_override
     site = uow.sites.get(site_id) if site_id is not None else None
-    found, _ = pages(uow.collectors.list_page, MAX_PAGE_LIMIT)
-    ordered = sorted(found, key=lambda c: (natural_key(c.position), c.name, str(c.id)))
-    return Subject(device, interface, site, tuple(ordered))
+    every = CollectorFilter(include_retired=True)
+    found, _ = pages(lambda p: uow.collectors.list_page(p, every), MAX_PAGE_LIMIT)
+    ordered = in_order(found)
+    return Subject(device, interface, site, tuple(c for c in ordered if c.enabled),
+                   tuple(c for c in ordered if not c.enabled))  # fmt: skip
 
 
 def choose_collectors(
@@ -213,3 +234,18 @@ def pick_collector(
     if requested is not None:
         return next((c for c in collectors if c.id == requested), None)
     return next((c for c in collectors if c.name == local), collectors[0] if collectors else None)
+
+
+def telemetry_trouble(exc: StorageError) -> str:
+    """Name storage trouble for the reader; never a statement about the target.
+
+    Args:
+        exc: The storage error.
+
+    Returns:
+        str: Such as ``"telemetry unavailable: no telemetry database yet"``.
+
+    Raises:
+        None
+    """
+    return f"telemetry unavailable: {exc}"

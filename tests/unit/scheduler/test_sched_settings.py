@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 import vakr.scheduler
+from tests.unit.app.collector.col_fakes import CID
 from tests.unit.scheduler import sched_fakes, sched_simloop
 from tests.unit.scheduler.sched_fakes import RULE, device_id
 from tests.unit.scheduler.sched_simloop import START, new_clock
@@ -185,13 +186,13 @@ def test_targets_follow_overrides_admin_state_and_limits() -> None:
         _device(4, own_admin_state=AdminState.MAINTENANCE, poll_interval_s=300),
         _device(5, poll_interval_s=5, reachability=ReachabilityStrategy.SNMP_ONLY),
     ]
-    targets = targets_from_devices(devices, defaults)
+    targets = targets_from_devices(devices, defaults, CID)
     assert [t.device_id for t in targets] == [device_id(1), device_id(4), device_id(5)]
     assert targets[1].maintenance
     assert targets[1].effective_interval_s == 300
     assert (targets[2].configured_interval_s, targets[2].effective_interval_s) == (5, 30)
     assert targets[2].strategy is ReachabilityStrategy.SNMP_ONLY
-    assert target_for(devices[1], defaults) is None
+    assert target_for(devices[1], defaults, CID) is None
     assert clamp_interval(60) == 60
 
 

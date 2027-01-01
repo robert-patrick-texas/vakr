@@ -5,9 +5,10 @@
  *
  * `test` gives each spec file fresh servers (`servers.ts`): `baseURL` is the file's
  * `normal` server, the `degraded` fixture is its `no-telemetry` server, and `joined` its
- * `hirdir` server, `campus` the server with a large site and two collectors, and `groups` the one
- * with the routers and circuits of combined graphs, each started only for a test that asks for it. Sign-in goes through the API with the page's own cookie
- * jar, so every test starts signed in without typing (the sign-in page itself is covered
+ * `hirdir` server, `campus` the server with a large site and two collectors, `groups` the one
+ * with the routers and circuits of combined graphs, and `choice` the one with routers that one collector
+ * polls or only pings, each started only for a test that asks for it. Sign-in goes through the API with the
+ * page's own cookie jar, so every test starts signed in without typing (the sign-in page itself is covered
  * by `auth.spec.ts`).
  *
  * @packageDocumentation
@@ -24,7 +25,7 @@ export const OPERATOR = 'e2e-operator';
 let current: Fixtures | undefined;
 
 export const test = playwrightTest.extend<
-	{ normal: Server; degraded: Server; joined: Server; campus: Server; groups: Server },
+	Record<'normal' | 'degraded' | 'joined' | 'campus' | 'groups' | 'choice', Server>,
 	{ files: FileServers }
 >({
 	files: [
@@ -47,6 +48,7 @@ export const test = playwrightTest.extend<
 	joined: async ({ files }, use, info) => use(await files.get('hirdir', info.file)),
 	campus: async ({ files }, use, info) => use(await files.get('campus', info.file)),
 	groups: async ({ files }, use, info) => use(await files.get('groups', info.file)),
+	choice: async ({ files }, use, info) => use(await files.get('choice', info.file)),
 	baseURL: async ({ normal }, use) => use(normal.url),
 	// The API refuses a query parameter it does not declare (API-004): no page may send one.
 	page: async ({ page }, use) => {

@@ -14,7 +14,7 @@
  * @packageDocumentation
  */
 import { api, unwrap } from '#lib/api/client.ts';
-import type { OperationOut, OperationPage } from '#lib/api/types.ts';
+import type { OperationKind, OperationOut, OperationPage } from '#lib/api/types.ts';
 import { isActive } from '#lib/operations/words.ts';
 import { REFRESH } from './policy.ts';
 
@@ -39,16 +39,33 @@ export function operationQuery(id: string) {
 }
 
 /**
+ * The operations with these IDs, in one read, whatever other people ask for meanwhile.
+ *
+ * @param ids - Operation UUIDs, 1 to 100.
+ * @returns Query options.
+ */
+export function theseOperationsQuery(ids: readonly string[]) {
+	return {
+		queryKey: ['operations', ids] as const,
+		queryFn: () => unwrap(api.GET('/api/v1/operations', { params: { query: { id: [...ids] } } }))
+	};
+}
+
+/**
  * The newest operations, of one device or of all.
  *
  * @param device - Device UUID, or `null` for every device.
  * @param limit - Rows, 1 to 500.
+ * @param kind - Only rediscoveries or only checks; every kind when it is left out.
  * @returns Query options.
  */
-export function operationsQuery(device: string | null, limit: number) {
+export function operationsQuery(device: string | null, limit: number, kind?: OperationKind) {
 	return {
-		queryKey: ['operations', device, limit] as const,
-		queryFn: () => unwrap(api.GET('/api/v1/operations', { params: { query: { device, limit } } })),
+		queryKey: ['operations', device, limit, kind] as const,
+		queryFn: () =>
+			unwrap(
+				api.GET('/api/v1/operations', { params: { query: { device, limit, kind: kind ?? null } } })
+			),
 		refetchInterval: (q: { state: { data?: OperationPage } }) =>
 			q.state.data?.rows.some(isActive) ? REFRESH.operation : REFRESH.list
 	};

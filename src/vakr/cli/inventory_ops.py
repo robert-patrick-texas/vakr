@@ -42,6 +42,7 @@ from vakr.cli.inventory_support import EXIT_INVALID, EXIT_OK, emit, guarded, req
 from vakr.cli.operation_render import operation_lines, operation_row
 from vakr.cli.times import cli_zone
 from vakr.domain.paging import MAX_PAGE_LIMIT, PageRequest
+from vakr.inventory.reads import all_collectors
 from vakr.ports.metadata import OperationFilter
 from vakr.query.detail import find_device
 
@@ -97,8 +98,9 @@ def run_operations(args: argparse.Namespace) -> int:
         ops = service.page(PageRequest(limit=args.limit), where).items
         with sqlite_uow_factory(store)() as uow:
             names = {o.device_id: d.name for o in ops if (d := uow.devices.get(o.device_id))}
+            positions = {c.id: c.position for c in all_collectors(uow)}
     finally:
         store.close()
-    rows = [operation_row(o, names.get(o.device_id)) for o in ops]
-    emit(args, operation_lines(ops, names, cli_zone()), {"operations": rows})
+    rows = [operation_row(o, names.get(o.device_id), positions) for o in ops]
+    emit(args, operation_lines(ops, names, cli_zone(), positions), {"operations": rows})
     return EXIT_OK

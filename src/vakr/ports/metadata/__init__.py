@@ -17,7 +17,13 @@ Example:
 
 from vakr.ports.metadata.arrangement import DisplayRepository, PlaceRepository
 from vakr.ports.metadata.dashboards import DashboardRepository
-from vakr.ports.metadata.filters import AuditFilter, DeviceFilter, InterfaceFilter, NoFilter
+from vakr.ports.metadata.filters import (
+    AuditFilter,
+    CollectorFilter,
+    DeviceFilter,
+    InterfaceFilter,
+    NoFilter,
+)
 from vakr.ports.metadata.inventory_copy import InventoryCopyReader, InventoryStamp
 from vakr.ports.metadata.inventory_values import InventoryValueRepository
 from vakr.ports.metadata.keywords import KeywordRepository
@@ -44,6 +50,7 @@ from vakr.ports.metadata.users import LoginFailureRepository, UserFilter, UserRe
 __all__ = [
     "AuditFilter",
     "AuditRepository",
+    "CollectorFilter",
     "CollectorRepository",
     "DashboardRepository",
     "DeviceFilter",

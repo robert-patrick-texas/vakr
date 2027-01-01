@@ -135,9 +135,9 @@ describe('a device that is polled less often than the others (E.79 #2)', () => {
 });
 
 describe('the newest words of a device', () => {
-	const newest = (polls: (number | 'x' | null)[], live = true) => {
+	const newest = (polls: (number | 'x' | null)[], live = true, now = words.now) => {
 		const [line] = groupDelay([device('a', polls)], MS, window).lines;
-		return line && newestDelay(line, { ...words, live });
+		return line && newestDelay(line, { ...words, live, now });
 	};
 
 	it('gives a value of now alone, and an old one with its time', () => {
@@ -155,6 +155,8 @@ describe('the newest words of a device', () => {
 		expect(newest(down)).toBe('no answer since 10:02');
 		expect(newest(down, false)).toBe('no answer 10:02 to 10:10');
 		expect(newest(TEN.map(() => 'x'))).toBe('no answer since 10:00');
+		// The next day these words are no longer, so the key keeps its rows (E.79 #4).
+		expect(newest(down, true, at(24 * 60))).toMatch(/^no answer since \d\d-\d\d$/);
 	});
 });
 

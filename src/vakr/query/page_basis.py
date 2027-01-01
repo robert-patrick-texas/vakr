@@ -40,14 +40,18 @@ class PageBasis:
         device: Device | None,
         collector_id: CollectorId | None,
         about: PageAbout = PageAbout.SET,
+        *,
+        asked: CollectorId | None = None,
     ) -> None:
         """Bind the basis to one answer.
 
         Args:
             overview: The shared overview services.
             device: The device that a page for any device is open for.
-            collector_id: The position whose current values the page shows.
+            collector_id: The collector of the page: its name stands on it.
             about: What the page is about.
+            asked: The collector that a person asked for; ``None`` when nobody did. Each device
+                then has the figures of the collector that reads it (E.87 #6).
 
         Returns:
             None
@@ -58,7 +62,7 @@ class PageBasis:
         self.catalog = overview.catalog.for_one_answer()
         self.device = device
         self.about = about
-        self.collector_id = collector_id
+        self.collector_id, self.asked = collector_id, asked
         self.index: CatalogIndex = self.catalog.inventory()
         self.ports = PagePorts(self.index)
         self._overview = overview

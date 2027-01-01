@@ -160,7 +160,7 @@ Every plot shows the delay as the median of the last three polls, against the us
 
 ## Delay of a group
 
-One graph has the median delay of 1 to 8 devices, a line for each. vakr never makes an average of devices or of collectors, so the graph shows one collector at a time.
+One graph has the median delay of 1 to 8 devices, a line for each. vakr never makes an average of devices or of collectors, so the graph shows one collector at a time. A device that a person turned Off for that collector has no line, and the words under the graph say "Not polled by East".
 
 - **A line that stops** is a gap in the data, never a delay of 0. The thin ping strip of each device under the graph shows when it gave no answer.
 - **Each line has a number,** and the key has the same number before the name. So you can tell the lines apart without colour, also on a kiosk display and on paper.
@@ -218,8 +218,10 @@ On a page for any device they are the interfaces of that device. Interfaces chos
 Sections with a collector take `both`, or the name of a position such as `east`.
 
 - **One collector gives data:** the choice does not count, and nothing fails.
-- **Two give data:** `both` shows each one apart. vakr never joins two collectors into one line or one sum. Traffic is counted by each collector, so the traffic sections show one position at a time.
+- **Two give data:** `both` shows each one apart. vakr never joins two collectors into one line. Both count the same traffic, so a traffic section takes each interface from one of them.
 - **The chosen one is silent:** the section shows the other one, and a note says so.
+- **Only one of them reads a device:** with `both`, the section takes that device from the collector that reads it. Its name then has the collector, such as "Globex GLX-2002 (West)". So a sum has every circuit, also one that East cannot reach. Each circuit counts once.
+- **You choose East or West on the page:** every interface then comes from that one. What it does not read is not in the sum, and a line names it. Where the interfaces come from both, **East and West** goes back to that.
 
 With two, each section has **East**, **West** and **Both** beside its title (the names are those of your positions). A radar for both has two marks for a device with a line between them, and a map for both is two maps in which a site has the same place.
 

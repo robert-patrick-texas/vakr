@@ -50,7 +50,13 @@ from vakr.domain.inventory import Collector, Device, Group, ManagedBy, Site, Tag
 from vakr.domain.lifecycle import LifecycleTransition
 from vakr.domain.paging import Page, PageRequest
 from vakr.ports.metadata.base import EntityRepository, HandedOver, NamedRepository
-from vakr.ports.metadata.filters import AuditFilter, DeviceFilter, InterfaceFilter, NoFilter
+from vakr.ports.metadata.filters import (
+    AuditFilter,
+    CollectorFilter,
+    DeviceFilter,
+    InterfaceFilter,
+    NoFilter,
+)
 
 
 class DeviceRepository(NamedRepository[Device, DeviceId, DeviceFilter],
@@ -122,8 +128,12 @@ class PolicyRepository(NamedRepository[CollectionPolicy, PolicyId, NoFilter], Pr
     """Collection policies, listed in evaluation order ``(order, name, id)``."""
 
 
-class CollectorRepository(NamedRepository[Collector, CollectorId, NoFilter], Protocol):
-    """Collectors (polling positions)."""
+class CollectorRepository(NamedRepository[Collector, CollectorId, CollectorFilter], Protocol):
+    """Collectors (polling positions).
+
+    A list leaves out a retired one unless it is asked for (``CollectorFilter``). This is the
+    one place that does, so no reader can forget it (MPOS-012).
+    """
 
 
 class InterfaceRepository(EntityRepository[Interface, InterfaceId, InterfaceFilter],

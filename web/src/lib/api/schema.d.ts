@@ -124,6 +124,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/collectors/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every collector, the retired ones too (admin)
+         * @description List every collector with what it does now and how many devices it polls.
+         */
+        get: operations["records_api_v1_collectors_records_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/collectors/{collector_uuid}/health": {
         parameters: {
             query?: never;
@@ -138,6 +158,66 @@ export interface paths {
         get: operations["collector_health_api_v1_collectors__collector_uuid__health_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collectors/{collector_uuid}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a collector (admin; carries its version)
+         * @description Bring a retired collector back, with its old name and its choices.
+         */
+        post: operations["restore_api_v1_collectors__collector_uuid__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collectors/{collector_uuid}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retire a collector (admin; carries its version)
+         * @description Retire a collector that is gone for good; its history stays.
+         */
+        post: operations["retire_api_v1_collectors__collector_uuid__retire_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collectors/{collector_uuid}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set what a new device gets from a collector (admin; carries its version)
+         * @description Set what a device gets from a collector when it is added later; the others keep theirs.
+         */
+        post: operations["start_api_v1_collectors__collector_uuid__start_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -377,6 +457,46 @@ export interface paths {
          * @description Check a list of devices, or add them all in one change (E.45).
          */
         post: operations["add_many_api_v1_devices_batch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check devices now: one ping and one SNMP read (operator; asynchronous)
+         * @description Queue a check of 1 to 100 devices from one collector or from every one, all or none.
+         */
+        post: operations["check_api_v1_devices_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/collector": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set how a collector polls devices (operator; all or nothing)
+         * @description Set one collector to On, Ping only or Off for 1 to 500 devices (MPOS-009, E.88).
+         */
+        post: operations["set_collector_api_v1_devices_collector_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1602,6 +1722,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/replication/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How this node's part of a check stands (replication token)
+         * @description Describe operations that the other node asked for.
+         */
+        get: operations["follow_api_v1_replication_operations_get"];
+        put?: never;
+        /**
+         * Ask this node for its part of a check (replication token)
+         * @description Queue what the other node asks of this node's own collector.
+         */
+        post: operations["ask_api_v1_replication_operations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/replication/walks/{device_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * This node's discovery of a device that the primary does not read (replication token)
+         * @description Return the newest walk of one device (MPOS-010).
+         */
+        get: operations["walk_api_v1_replication_walks__device_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/search": {
         parameters: {
             query?: never;
@@ -2213,6 +2377,36 @@ export interface components {
             name: string;
         };
         /**
+         * CheckAnswerOut
+         * @description What one collector found in a check, or why it gave no answer (MPOS-011).
+         *
+         *     Attributes:
+         *         collector_id: The collector.
+         *         position: Its position, such as ``east``; its name where vakr knows no position.
+         *         asked_at: When it was asked (UTC).
+         *         ping: The ping: its time, or why there is none.
+         *         snmp: The SNMP read: its time and what the device says of itself, or why there is none.
+         *         error: Why the collector itself gave no answer. It says nothing of the device.
+         */
+        CheckAnswerOut: {
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /**
+             * Collector Id
+             * Format: uuid
+             */
+            collector_id: string;
+            /** Error */
+            error: string | null;
+            ping: components["schemas"]["PingAnswer"] | null;
+            /** Position */
+            position: string;
+            snmp: components["schemas"]["SnmpAnswer"] | null;
+        };
+        /**
          * CheckInfo
          * @description One readiness or health component.
          *
@@ -2228,6 +2422,22 @@ export interface components {
             name: string;
             /** Status */
             status: string;
+        };
+        /**
+         * CheckRequest
+         * @description Body of ``POST /api/v1/devices/check`` (MPOS-011, E.85).
+         */
+        CheckRequest: {
+            /**
+             * Collector
+             * @description The one collector to check from, by its name, position, or UUID; null: all.
+             */
+            collector?: string | null;
+            /**
+             * Devices
+             * @description Device UUIDs.
+             */
+            devices: string[];
         };
         /**
          * ChecksInfo
@@ -2249,6 +2459,29 @@ export interface components {
          * @enum {string}
          */
         CircuitType: "internet" | "mpls" | "point_to_point" | "dark_fiber" | "wavelength" | "voice" | "other";
+        /**
+         * CollectorChanged
+         * @description A collector after a change.
+         *
+         *     Attributes:
+         *         id: Its UUID.
+         *         name: Its name now.
+         *         version: Its version now.
+         *         notes: What the change did besides, and what is left to do, one sentence each.
+         */
+        CollectorChanged: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes: string[];
+            /** Version */
+            version: number;
+        };
         /**
          * CollectorCounts
          * @description The counts of what one collector sees, or all of them together (E.63 #14).
@@ -2285,6 +2518,12 @@ export interface components {
             spool: components["schemas"]["Reading"];
             state: components["schemas"]["Reading"];
         };
+        /**
+         * CollectorMode
+         * @description What one collector asks of one device.
+         * @enum {string}
+         */
+        CollectorMode: "on" | "ping" | "off";
         /**
          * CollectorOut
          * @description A collector (polling position) with its latest health (MPOL-006, OBS-002).
@@ -2324,6 +2563,82 @@ export interface components {
             page: components["schemas"]["PageInfo"];
         };
         /**
+         * CollectorRecord
+         * @description One collector, in use or retired.
+         *
+         *     Attributes:
+         *         id: Its UUID; every observation carries it.
+         *         name: Its name. A retired one has the day in it.
+         *         position: Its position, such as ``east``.
+         *         version: Its version; a change carries it.
+         *         own: Whether it is the collector of the node that answers.
+         *         standing: ``polls``, ``silent``, ``waits`` for its first report, ``late`` when that did
+         *             not come within a day, ``retired``, or ``unknown`` when vakr can't read the reports.
+         *         since: When it last reported, when it was retired, or when one that never reported was
+         *             added (UTC); ``null`` when that is not known, as for a report that is not kept.
+         *         reports: Whether it still runs: a retired one must be stopped.
+         *         devices_on: Devices that it polls with ping and SNMP; ``null`` for a retired one.
+         *         devices_ping: Devices that it only pings.
+         *         devices_off: Devices that it leaves alone.
+         *         starts: What a device gets from it that is added later: ``on``, ``ping`` or ``off``.
+         */
+        CollectorRecord: {
+            /** Devices Off */
+            devices_off: number | null;
+            /** Devices On */
+            devices_on: number | null;
+            /** Devices Ping */
+            devices_ping: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Own */
+            own: boolean;
+            /** Position */
+            position: string;
+            /** Reports */
+            reports: boolean;
+            /** Since */
+            since: string | null;
+            standing: components["schemas"]["CollectorStanding"];
+            starts: components["schemas"]["CollectorMode"];
+            /** Version */
+            version: number;
+        };
+        /**
+         * CollectorRecords
+         * @description Every collector.
+         *
+         *     Attributes:
+         *         rows: By name, the retired ones last.
+         */
+        CollectorRecords: {
+            /** Rows */
+            rows: components["schemas"]["CollectorRecord"][];
+        };
+        /**
+         * CollectorStanding
+         * @description What a collector does now, as its last report says.
+         * @enum {string}
+         */
+        CollectorStanding: "polls" | "silent" | "waits" | "late" | "retired" | "unknown";
+        /**
+         * CollectorStart
+         * @description The body of a change of the start mode.
+         *
+         *     Attributes:
+         *         mode: What a device gets that is added later: ``on``, ``ping`` or ``off``.
+         */
+        CollectorStart: {
+            mode: components["schemas"]["CollectorMode"];
+            /** Version */
+            version: number;
+        };
+        /**
          * CollectorTrouble
          * @description One collector's own account of its state.
          *
@@ -2348,6 +2663,17 @@ export interface components {
             reported_at: string;
             /** State */
             state: string;
+        };
+        /**
+         * CollectorVersion
+         * @description The body of a change: the version that the person saw (DB-003).
+         *
+         *     Attributes:
+         *         version: The collector's version.
+         */
+        CollectorVersion: {
+            /** Version */
+            version: number;
         };
         /**
          * CombinedIn
@@ -3145,6 +3471,24 @@ export interface components {
             total: number;
         };
         /**
+         * DeviceCollectors
+         * @description Body of ``POST /api/v1/devices/collector``: how one collector polls devices (MPOS-009).
+         */
+        DeviceCollectors: {
+            /**
+             * Collector
+             * @description A collector's name, position, or UUID. The choice for every other collector stays.
+             */
+            collector: string;
+            /**
+             * Devices
+             * @description Device UUIDs.
+             */
+            devices: string[];
+            /** @description on (ping and SNMP), ping (ping only), or off: nothing is sent. Off at every collector is refused. */
+            mode: components["schemas"]["CollectorMode"];
+        };
+        /**
          * DeviceCreate
          * @description Body of ``POST /api/v1/devices``.
          */
@@ -3359,6 +3703,16 @@ export interface components {
              * @description Fields that hirdir decides (META-020).
              */
             closed_fields: string[];
+            /**
+             * Collectors Off
+             * @description Collectors that send it nothing, by name; set with `/devices/collector` (MPOS-009).
+             */
+            collectors_off: string[];
+            /**
+             * Collectors Ping Only
+             * @description Collectors that only ping it.
+             */
+            collectors_ping_only: string[];
             /** Comment */
             comment: string;
             /**
@@ -3936,8 +4290,12 @@ export interface components {
          *         out_discards: Packets dropped outbound.
          *         discards_reason: Why a count is missing: ``not supported`` when the device has no
          *             such counter, else ``not measured``; ``None`` when both are there.
+         *         position: As for ``UtilizationRow``.
+         *         collector_id: Likewise.
          */
         ErrorRow: {
+            /** Collector Id */
+            collector_id?: string | null;
             coverage: components["schemas"]["CoverageView"];
             /** Discards Reason */
             discards_reason?: string | null;
@@ -3954,6 +4312,8 @@ export interface components {
             out_errors: number;
             /** Per Million */
             per_million: number | null;
+            /** Position */
+            position?: string | null;
             /** Rank */
             rank: number;
         };
@@ -4844,7 +5204,7 @@ export interface components {
          *     Attributes:
          *         interface: Identity and metadata.
          *         current: The list row with current values, or ``None`` when not found in the index.
-         *         position: Position whose values are shown.
+         *         position: Position whose values are shown; empty when nobody reads the device by SNMP.
          *         telemetry: ``ok``, or why current values are unavailable.
          *         generated_at: When the answer was computed.
          *         links_lost: How often the port lost its link in the last 24 hours, seen from any
@@ -4965,11 +5325,13 @@ export interface components {
          *
          *     Attributes:
          *         ref: The interface.
-         *         current: Current values from the shown position (rates, utilization, age).
+         *         current: Current values (rates, utilization, age) from ``position``, else the view's.
          *         addresses: IP interface addresses.
          *         if_index: The ``ifIndex`` from the last discovery, for display only: it can
          *             change after a device restarts and is never identity (invariant 6, E.45 #22).
          *         display_rank: A person's number, which orders it inside its tier (E.49).
+         *         position: The collector that reads the device, where that is not the one of the view
+         *             (E.87); empty where nobody reads it by SNMP; else ``None``.
          */
         InterfaceListRow: {
             /** Addresses */
@@ -4979,6 +5341,8 @@ export interface components {
             display_rank?: number | null;
             /** If Index */
             if_index?: number | null;
+            /** Position */
+            position?: string | null;
             ref: components["schemas"]["InterfaceRef"];
         };
         /**
@@ -4992,7 +5356,8 @@ export interface components {
          *         limit: Page size used.
          *         next_offset: Offset of the next page, or ``None`` on the last page.
          *         truncated: True when the inventory was larger than one index reads (E.29).
-         *         collector_id: Position whose current values are shown, if any.
+         *         collector_id: Position whose current values are shown, if any; a row with a
+         *             ``position`` of its own has that one's.
          *         position: Its label.
          *         telemetry: ``ok``, or why current values are unavailable.
          *         generated_at: When the view was computed (UTC).
@@ -6033,12 +6398,32 @@ export interface components {
             width: "full" | "half";
         };
         /**
+         * OperationBatch
+         * @description What one Discover now or Check now request for many devices did (E.48, E.85).
+         *
+         *     Attributes:
+         *         queued: The new operations, in request order.
+         *         waiting: The operations that were already queued or running.
+         */
+        OperationBatch: {
+            /** Queued */
+            queued: components["schemas"]["OperationOut"][];
+            /** Waiting */
+            waiting: components["schemas"]["OperationOut"][];
+        };
+        /**
+         * OperationKind
+         * @description What an operation does.
+         * @enum {string}
+         */
+        OperationKind: "rediscovery" | "check";
+        /**
          * OperationOut
          * @description One admin operation (API-011).
          *
          *     Attributes:
          *         id: Operation UUID; ``GET /api/v1/operations/{id}`` follows it.
-         *         kind: ``rediscovery``.
+         *         kind: ``rediscovery`` or ``check``.
          *         device_id: The device.
          *         device_name: Its current display name; ``null`` if it cannot be read.
          *         state: ``queued``, ``running``, ``succeeded``, ``failed``, ``expired``, or
@@ -6050,8 +6435,12 @@ export interface components {
          *         collector_id: The collector that ran it.
          *         result: What a succeeded rediscovery found and changed.
          *         error: Why a failed or expired operation did not succeed.
+         *         target_id: The one collector that was asked, if not every one.
+         *         answer: What each collector found in a succeeded check; empty otherwise.
          */
         OperationOut: {
+            /** Answer */
+            answer: components["schemas"]["CheckAnswerOut"][];
             /** Collector Id */
             collector_id: string | null;
             /**
@@ -6084,6 +6473,8 @@ export interface components {
             started_at: string | null;
             /** State */
             state: string;
+            /** Target Id */
+            target_id: string | null;
         };
         /**
          * OperationPage
@@ -6153,7 +6544,7 @@ export interface components {
         };
         /**
          * OperationState
-         * @description Where an operation is; see the module docstring for the transitions.
+         * @description Where an operation is.
          * @enum {string}
          */
         OperationState: "queued" | "running" | "succeeded" | "failed" | "expired" | "cancelled";
@@ -6244,6 +6635,28 @@ export interface components {
             t: string;
         };
         /**
+         * PartnerRequest
+         * @description Body of ``POST /api/v1/replication/operations``: what the other node asks (E.85).
+         */
+        PartnerRequest: {
+            /**
+             * Collector
+             * @description The collector that is meant, if one is.
+             */
+            collector?: string | null;
+            /**
+             * Devices
+             * @description Device UUIDs.
+             */
+            devices: string[];
+            kind: components["schemas"]["OperationKind"];
+            /**
+             * Requested By
+             * @description Who asked at that node.
+             */
+            requested_by: string;
+        };
+        /**
          * PathPoint
          * @description One 15-minute step of the recent path.
          *
@@ -6312,6 +6725,23 @@ export interface components {
             text: string | null;
             /** Value */
             value: number | null;
+        };
+        /**
+         * PingAnswer
+         * @description The ping of a check.
+         *
+         *     Attributes:
+         *         sent: Pings sent, 0 when vakr may not ping the address.
+         *         rtt_us: The time of the first answer in microseconds.
+         *         error: Why there is no answer, in operator words.
+         */
+        PingAnswer: {
+            /** Error */
+            error?: string | null;
+            /** Rtt Us */
+            rtt_us?: number | null;
+            /** Sent */
+            sent: number;
         };
         /**
          * PingGraphIn
@@ -6588,8 +7018,11 @@ export interface components {
          *     Attributes:
          *         collector_id: The collector.
          *         position: Its position label, such as ``east``.
-         *         status: That collector's E.2 result.
-         *         age: Age of its newest evidence.
+         *         status: That collector's E.2 result; "Off" in gray for one that is Off.
+         *         age: Age of its newest evidence; missing for one that is Off, whose last reading
+         *             says nothing any more.
+         *         mode: What a person chose for it: On, Ping only or Off (MPOS-009).
+         *         since: When that was chosen (UTC); ``None`` when nobody chose, so it is On.
          */
         PositionView: {
             age: components["schemas"]["Reading"];
@@ -6598,8 +7031,11 @@ export interface components {
              * Format: uuid
              */
             collector_id: string;
+            mode: components["schemas"]["CollectorMode"];
             /** Position */
             position: string;
+            /** Since */
+            since: string | null;
             status: components["schemas"]["StatusView"];
         };
         /**
@@ -6681,13 +7117,14 @@ export interface components {
         };
         /**
          * RankingView
-         * @description A ranking over one window from one collector.
+         * @description A ranking over one window, each interface from one collector.
          *
          *     Attributes:
          *         kind: ``utilization`` or ``errors``.
          *         window: Window (aligned to the E.28 step) and zone.
          *         window_name: The ranking window, such as ``15m``.
-         *         collector_id: The collector whose samples were ranked.
+         *         collector_id: The collector whose samples were ranked; a row with a ``position`` of
+         *             its own has that one's.
          *         position: Its label.
          *         rows: Ranked rows, at most the requested limit.
          *         candidates: Interfaces that matched the filters.
@@ -6739,13 +7176,14 @@ export interface components {
         };
         /**
          * RankingView
-         * @description A ranking over one window from one collector.
+         * @description A ranking over one window, each interface from one collector.
          *
          *     Attributes:
          *         kind: ``utilization`` or ``errors``.
          *         window: Window (aligned to the E.28 step) and zone.
          *         window_name: The ranking window, such as ``15m``.
-         *         collector_id: The collector whose samples were ranked.
+         *         collector_id: The collector whose samples were ranked; a row with a ``position`` of
+         *             its own has that one's.
          *         position: Its label.
          *         rows: Ranked rows, at most the requested limit.
          *         candidates: Interfaces that matched the filters.
@@ -6907,20 +7345,6 @@ export interface components {
              * @default false
              */
             without: boolean;
-        };
-        /**
-         * RediscoveryBatch
-         * @description What one Discover now request for many devices did (E.48).
-         *
-         *     Attributes:
-         *         queued: The new operations, in request order.
-         *         waiting: The operations that were already queued or running.
-         */
-        RediscoveryBatch: {
-            /** Queued */
-            queued: components["schemas"]["OperationOut"][];
-            /** Waiting */
-            waiting: components["schemas"]["OperationOut"][];
         };
         /**
          * ReferenceView
@@ -7381,6 +7805,8 @@ export interface components {
          *         height: ``low``, ``middle`` or ``high``.
          *         collectors: The collectors whose values to draw, each one apart; empty for a kind
          *             without that choice.
+         *         collector_id: The one collector that each interface is read from, where somebody chose
+         *             it; ``None`` where each has the one that reads its device (E.87 #6).
          *         notes: What a person should know, such as a chosen collector that gives no data, or
          *             why the section is empty.
          *         selection: Which devices it covers, for a kind with ``devices``.
@@ -7398,6 +7824,8 @@ export interface components {
          *         text: The text of a note.
          */
         SectionView: {
+            /** Collector Id */
+            collector_id?: string | null;
             /**
              * Collectors
              * @default []
@@ -8191,6 +8619,32 @@ export interface components {
             t: string;
         };
         /**
+         * SnmpAnswer
+         * @description The SNMP read of a check: one request for what the device says of itself.
+         *
+         *     Attributes:
+         *         rtt_us: The time of the answer in microseconds.
+         *         error: Why there is no answer, such as a wrong passphrase.
+         *         name: ``sysName``.
+         *         description: ``sysDescr``.
+         *         uptime_ticks: ``sysUpTime`` in hundredths of a second.
+         *         object_id: ``sysObjectID``, which has the maker's number.
+         */
+        SnmpAnswer: {
+            /** Description */
+            description?: string | null;
+            /** Error */
+            error?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Object Id */
+            object_id?: string | null;
+            /** Rtt Us */
+            rtt_us?: number | null;
+            /** Uptime Ticks */
+            uptime_ticks?: number | null;
+        };
+        /**
          * SourceChoice
          * @description Which tier a graph reads (10.6, STATE-005).
          * @enum {string}
@@ -8337,7 +8791,7 @@ export interface components {
          *         color: Display colour; never shown without ``icon`` and ``label``.
          *         icon: A shape that differs per meaning, so grayscale still reads.
          *         label: Operator text such as ``"Down"`` or ``"Unknown — collector degraded"``.
-         *         row: Matched Appendix E.2 row; ``None`` for a split composite.
+         *         row: Matched Appendix E.2 row; ``None`` for a split composite and a collector that is Off.
          *         severity: Sort rank within the bucket, lower is more severe.
          */
         StatusView: {
@@ -8420,13 +8874,13 @@ export interface components {
         };
         /**
          * TimelineView
-         * @description An interface's status timeline from one collector (12.5).
+         * @description An interface's status timeline (12.5), from two collectors over the time of a change.
          *
          *     Attributes:
          *         interface_id: The interface.
          *         subject: Display text, such as ``core1 Gi0/0/1``.
          *         window: Window and zone (at most the last 7 days of the request).
-         *         collector_id: The collector whose samples are shown, if any.
+         *         collector_id: The collector whose samples are shown, if any; of two the newer one.
          *         position: Its position label.
          *         segments: Segments in time order.
          *         truncated: True when more samples existed than one timeline reads.
@@ -8547,8 +9001,13 @@ export interface components {
          *         out_capacity_bps: What outbound traffic is measured against.
          *         out_capacity_source: Where that came from, such as ``ifHighSpeed``.
          *         coverage: Samples behind the scoring direction.
+         *         position: The collector that reads the device, where that is not the one of the view
+         *             (E.87); else ``None``.
+         *         collector_id: Its ID, likewise.
          */
         UtilizationRow: {
+            /** Collector Id */
+            collector_id?: string | null;
             coverage: components["schemas"]["CoverageView"];
             /** Direction */
             direction: string;
@@ -8569,6 +9028,8 @@ export interface components {
             out_p95_bps: number | null;
             /** Out P95 Pct */
             out_p95_pct: number | null;
+            /** Position */
+            position?: string | null;
             /** Rank */
             rank: number;
             /** Score Pct */
@@ -8648,6 +9109,9 @@ export interface components {
          *         outbound: Octets out.
          *         exact_from: From here on the octets are the counters' own; an older part of the
          *             window comes from 15-minute summaries. ``None``: no part is exact.
+         *         start: Start of the time in which this collector counted: the window's, or that of a
+         *             change to this collector (E.87 #5).
+         *         end: End of that time.
          */
         VolumePosition: {
             /**
@@ -8655,12 +9119,22 @@ export interface components {
              * Format: uuid
              */
             collector_id: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
             /** Exact From */
             exact_from: string | null;
             inbound: components["schemas"]["VolumeSide"];
             outbound: components["schemas"]["VolumeSide"];
             /** Position */
             position: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
         };
         /**
          * VolumeSide
@@ -8686,7 +9160,8 @@ export interface components {
          *     Attributes:
          *         interface_id: The interface.
          *         subject: Display text, such as ``core1 Gi0/0/1``.
-         *         positions: One entry for each collector shown; never added together.
+         *         positions: One entry for each collector shown, the newest first. Two whose times do not
+         *             overlap add up; any others counted the same octets, and never do.
          */
         VolumeView: {
             /**
@@ -9154,6 +9629,62 @@ export interface operations {
             };
         };
     };
+    records_api_v1_collectors_records_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectorRecords"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     collector_health_api_v1_collectors__collector_uuid__health_get: {
         parameters: {
             query?: never;
@@ -9194,6 +9725,246 @@ export interface operations {
             };
             /** @description no such collector */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    restore_api_v1_collectors__collector_uuid__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collector_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectorVersion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectorChanged"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such collector */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a stale version, or refused with the reason */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    retire_api_v1_collectors__collector_uuid__retire_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collector_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectorVersion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectorChanged"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such collector */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a stale version, or refused with the reason */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    start_api_v1_collectors__collector_uuid__start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collector_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectorStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectorChanged"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such collector */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a stale version, or refused with the reason */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10097,6 +10868,10 @@ export interface operations {
                 collector?: string | null;
                 /** @description Only devices in these states (E.62 #7). */
                 state?: components["schemas"]["StateFilter"][];
+                /** @description Only devices that one collector reaches now and another does not. */
+                reached_by_one?: boolean;
+                /** @description Only devices with a collector that is Off or only pings (MPOS-009). */
+                not_on_everywhere?: boolean;
             };
             header?: never;
             path?: never;
@@ -10298,6 +11073,162 @@ export interface operations {
             };
         };
     };
+    check_api_v1_devices_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckRequest"];
+            };
+        };
+        responses: {
+            /** @description every device already had one waiting */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationBatch"];
+                };
+            };
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationBatch"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description full: too many operations are active */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description nothing queued: each refused device, by field, or an unknown collector */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    set_collector_api_v1_devices_collector_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceCollectors"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkOut"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such device */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description managed by a file, a stale version, or a peer */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     reachabilities_api_v1_devices_history_reachability_get: {
         parameters: {
             query: {
@@ -10465,7 +11396,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RediscoveryBatch"];
+                    "application/json": components["schemas"]["OperationBatch"];
                 };
             };
             /** @description Successful Response */
@@ -10474,7 +11405,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RediscoveryBatch"];
+                    "application/json": components["schemas"]["OperationBatch"];
                 };
             };
             /** @description not signed in */
@@ -14043,6 +14974,10 @@ export interface operations {
                 collector?: string | null;
                 /** @description Only devices in these states (E.62 #7). */
                 state?: components["schemas"]["StateFilter"][];
+                /** @description Only devices that one collector reaches now and another does not. */
+                reached_by_one?: boolean;
+                /** @description Only devices with a collector that is Off or only pings (MPOS-009). */
+                not_on_everywhere?: boolean;
                 /** @description Only these devices, up to 100; repeat the parameter. */
                 device?: string[];
                 /** @description unusual: the worst first; delay: the highest first; name. */
@@ -14172,6 +15107,10 @@ export interface operations {
                 device?: string | null;
                 /** @description Repeatable. */
                 state?: components["schemas"]["OperationState"][];
+                /** @description Only this kind. */
+                kind?: components["schemas"]["OperationKind"] | null;
+                /** @description Repeatable: these operations alone. The other parameters then do not count. */
+                id?: string[];
                 /** @description Page size, 1 to 500. */
                 limit?: number;
                 /** @description `page.next_cursor` of the previous page. */
@@ -15147,6 +16086,182 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    follow_api_v1_replication_operations_get: {
+        parameters: {
+            query: {
+                id: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    ask_api_v1_replication_operations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    walk_api_v1_replication_walks__device_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;

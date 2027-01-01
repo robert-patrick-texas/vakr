@@ -65,6 +65,7 @@ class MemoryTelemetryStore:
         projected: Starts of the buckets the ranking projection lists (E.28).
         usual: The usual latency of each device at each collector (E.60).
         late: Buckets that got results late, and how many writes brought some (E.60 #24).
+        known: Every collector that ever sent an observation; retention leaves it (MPOS-013).
     """
 
     def __init__(
@@ -97,6 +98,7 @@ class MemoryTelemetryStore:
         self.projected: set[datetime] = set()
         self.usual: dict[tuple[CollectorId, DeviceId], UsualFigure] = {}
         self.late: dict[datetime, int] = {}
+        self.known: set[CollectorId] = set()
 
 
 class MemoryObservationWriter:
@@ -141,6 +143,7 @@ class MemoryObservationWriter:
             for observation in observations:
                 if observation.observation_id not in self._store.observations:
                     self._store.observations[observation.observation_id] = observation
+                    self._store.known.add(observation.collector_id)
                     inserted += 1
                     if isinstance(observation, InterfaceObservation):
                         self._store.projected.discard(bucket_start(observation.timestamp))
@@ -167,6 +170,20 @@ class MemoryCollectorHealthRepository:
             None
         """
         self._store = store
+
+    def known(self, collector_id: CollectorId) -> bool:
+        """Tell whether the store ever held an observation of a collector.
+
+        Args:
+            collector_id: The collector.
+
+        Returns:
+            bool: Also after retention took all of them.
+
+        Raises:
+            None
+        """
+        return collector_id in self._store.known
 
     def latest(self, collector_id: CollectorId) -> CollectorHealthObservation | None:
         """Return the newest health snapshot of a collector.

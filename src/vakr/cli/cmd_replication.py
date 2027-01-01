@@ -29,6 +29,7 @@ from datetime import datetime
 from uuid import UUID
 
 from vakr.adapters.sqlite.metadata import sqlite_uow_factory
+from vakr.auth.collector_tokens import ended_of
 from vakr.auth.replication_tokens import ReplicationTokenService
 from vakr.auth.tokens import REPLICATION_PREFIX
 from vakr.cli.common import SubParsers
@@ -40,10 +41,12 @@ from vakr.cli.inventory_support import (
     guarded,
     require_store,
 )
+from vakr.cli.replication_support import lifetime_days
 from vakr.cli.times import cli_zone
 from vakr.cli.user_support import cli_actor
 from vakr.config.loader import ConfigError, load_effective_config
 from vakr.config.node import TOKEN_FILE, NodeSettings, node_settings
+from vakr.domain.collector_retirement import name_before
 from vakr.domain.ids import KioskTokenId
 from vakr.domain.replication import ReplicationToken
 from vakr.paths import InstallPaths
@@ -103,26 +106,6 @@ def _usage(parser: argparse.ArgumentParser) -> int:
     return EXIT_USAGE
 
 
-def _days(text: str | None) -> int | None:
-    """Parse ``--lifetime`` (``90d`` or ``90``).
-
-    Args:
-        text: As typed.
-
-    Returns:
-        int | None: Days, or ``None`` for the default.
-
-    Raises:
-        ValueError: If it is not a whole number of days.
-    """
-    if text is None:
-        return None
-    digits = text.strip().removesuffix("d")
-    if not digits.isdigit():
-        raise ValueError("--lifetime must be a number of days, such as 365d")
-    return int(digits)
-
-
 @guarded
 def run_create(args: argparse.Namespace) -> int:
     """Issue a token and print it once with the install steps.
@@ -138,7 +121,7 @@ def run_create(args: argparse.Namespace) -> int:
     """
     from datetime import timedelta
 
-    days, zone = _days(args.lifetime), cli_zone()
+    days, zone = lifetime_days(args.lifetime), cli_zone()
     store = require_store()
     try:
         service = ReplicationTokenService(sqlite_uow_factory(store), SystemClock(), zone)
@@ -169,13 +152,19 @@ def run_list(args: argparse.Namespace) -> int:
     """
     store = require_store()
     try:
-        found = ReplicationTokenService(sqlite_uow_factory(store), SystemClock()).tokens()
+        factory = sqlite_uow_factory(store)
+        found = ReplicationTokenService(factory, SystemClock()).tokens()
+        with factory() as uow:
+            whose = {t.id: name_before(c) if (c := uow.collectors.get(key)) else str(key)
+                     for t in found if (key := ended_of(t)) is not None}  # fmt: skip
     finally:
         store.close()
     now, zone = SystemClock().now_utc(), cli_zone()
-    rows = [_token_row(t, now) for t in found]
-    lines = [f"{t.label}  expires {shown(t.expires_at, zone)}  last used "
-             f"{shown(t.last_used_at, zone)}  id {t.id}" for t in found]  # fmt: skip
+    rows = [_token_row(t, now) | {"ended_of": whose.get(t.id)} for t in found]
+    lines = [f"{t.label}  expires" if t.id not in whose else
+             f"ended, was of the collector {whose[t.id]}  since" for t in found]  # fmt: skip
+    lines = [f"{line} {shown(t.expires_at, zone)}  last used {shown(t.last_used_at, zone)}  "
+             f"id {t.id}" for line, t in zip(lines, found, strict=True)]  # fmt: skip
     lines = lines or ["no replication tokens"]
     emit(args, lines, {"replication_tokens": rows})
     return EXIT_OK

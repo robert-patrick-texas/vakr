@@ -75,6 +75,7 @@ _COUNTER = (
     " + (SELECT count(*) + coalesce(sum(version), 0) FROM device_group)"
     " + (SELECT count(*) + coalesce(sum(version), 0) FROM collection_policy)"
     " + (SELECT count(*) + coalesce(sum(version), 0) FROM identity_review)"
+    " + (SELECT count(*) + coalesce(sum(version), 0) FROM collector)"
 )
 
 

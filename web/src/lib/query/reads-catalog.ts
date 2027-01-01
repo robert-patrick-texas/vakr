@@ -105,6 +105,19 @@ export function collectorsQuery() {
 }
 
 /**
+ * Every collector, the retired ones too, for admins (MPOS-012).
+ *
+ * @returns Query options.
+ */
+export function collectorRecordsQuery() {
+	return {
+		queryKey: ['collector-records'] as const,
+		queryFn: () => unwrap(api.GET('/api/v1/collectors/records')),
+		refetchInterval: REFRESH.health
+	};
+}
+
+/**
  * The API's own health: components with reasons, the release, the start time.
  *
  * @returns Query options.

@@ -39,6 +39,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	import DataTable from './DataTable.svelte';
 	import DeviceName from './DeviceName.svelte';
 	import ErrorsCell from './ErrorsCell.svelte';
+	import FromCollector from './FromCollector.svelte';
 	import InterfaceMarks from './InterfaceMarks.svelte';
 	import Link from './Link.svelte';
 	import MarksKey from './MarksKey.svelte';
@@ -122,6 +123,7 @@ Example: `<InterfaceTable rows={page.rows} sort="priority" onSort={setSort} show
 	<div class={{ name: !tight }}>
 		<Link href={interfaceHref(r.ref.interface_id, keep)}>{r.ref.name}</Link>
 		<InterfaceMarks of={r.ref} />
+		<FromCollector position={r.position} />
 	</div>
 	{#if about}<div class="muted small">{about}</div>{/if}
 	{#if graph && !compact && r.addresses.length > 0}

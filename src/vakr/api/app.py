@@ -35,11 +35,14 @@ from vakr.api import (
     routes_annotations,
     routes_auth,
     routes_catalog,
+    routes_checks,
+    routes_collectors,
     routes_credentials,
     routes_dashboards,
     routes_delay,
     routes_devices,
     routes_devices_batch,
+    routes_devices_bulk,
     routes_display,
     routes_export,
     routes_hardware,
@@ -110,13 +113,14 @@ COMMON_ERRORS: Responses = {
     503: {"model": ErrorEnvelope, "description": "metadata database unavailable"},
 }
 _ROUTERS = (routes_health, routes_auth, routes_kiosk, routes_devices, routes_inventory,
+            routes_devices_bulk,
             routes_interfaces, routes_annotations, routes_interface_bulk, routes_identity,
             routes_catalog, routes_regions, routes_sites, routes_views, routes_export,
-            routes_pages, routes_dashboards, routes_operations,
+            routes_pages, routes_dashboards, routes_operations, routes_checks,
             routes_metrics, routes_replication, routes_replication_obs,
             routes_trouble, routes_devices_batch, routes_hardware, routes_keywords,
             routes_credentials, routes_delay, routes_history_sets, routes_display,
-            routes_site_board)  # fmt: skip
+            routes_site_board, routes_collectors)  # fmt: skip
 
 
 def create_app(context: ApiContext | None = None, *, web: WebMount | None = None) -> FastAPI:

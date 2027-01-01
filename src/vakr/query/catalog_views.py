@@ -74,11 +74,13 @@ class InterfaceListRow:
 
     Attributes:
         ref: The interface.
-        current: Current values from the shown position (rates, utilization, age).
+        current: Current values (rates, utilization, age) from ``position``, else the view's.
         addresses: IP interface addresses.
         if_index: The ``ifIndex`` from the last discovery, for display only: it can
             change after a device restarts and is never identity (invariant 6, E.45 #22).
         display_rank: A person's number, which orders it inside its tier (E.49).
+        position: The collector that reads the device, where that is not the one of the view
+            (E.87); empty where nobody reads it by SNMP; else ``None``.
     """
 
     ref: InterfaceRef
@@ -86,6 +88,7 @@ class InterfaceListRow:
     addresses: tuple[str, ...]
     if_index: int | None = None
     display_rank: int | None = None
+    position: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,7 +102,8 @@ class InterfaceListView:
         limit: Page size used.
         next_offset: Offset of the next page, or ``None`` on the last page.
         truncated: True when the inventory was larger than one index reads (E.29).
-        collector_id: Position whose current values are shown, if any.
+        collector_id: Position whose current values are shown, if any; a row with a
+            ``position`` of its own has that one's.
         position: Its label.
         telemetry: ``ok``, or why current values are unavailable.
         generated_at: When the view was computed (UTC).

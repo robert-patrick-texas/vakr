@@ -81,6 +81,12 @@ With two vakr nodes, each position evaluates the table independently and both re
 
 A position whose own result is row 3 (Unknown) has no usable evidence. It neither confirms an outage nor turns a healthy device amber. Its Unknown is shown only when no position has evidence. Admin rows (1 and 2) come from shared metadata and are the same at every position. If replication lags, row 1 wins.
 
+**A person may choose for each collector** whether it polls a device: On, Ping only or Off ([ADR-042](../adr/ADR-042-which-collector-polls.md), E.86).
+
+- A collector that is **Off** has no part in the status, from the moment of the choice on.
+- One of **Ping only** has the verdict of its pings. If it gets no answer and the other one does, the status is "Reachable from east only".
+- The label starts with "Ping: " while every position with usable evidence only pings. So a green "OK" always has SNMP behind it.
+
 ### Device list order
 
 The device list sorts by bucket (Attention, then Active, then Offline), then by severity, then by most recent state change, then by name in natural order, so `ge-0/0/2` comes before `ge-0/0/10` (blueprint 7.7). Severity from most to least severe is: Down, "Reachable from … only", Unknown, then rows 5 to 9 in table order, then OK, then Maintenance and Disabled. Colour is never the only cue: every status has a text label.
@@ -210,7 +216,7 @@ Flags are combinable and stored as one integer per observation. Bit positions ar
 | 21 | `REQUEST_SIZE_REDUCED` | SNMP requests made smaller: an answer was too large, or lost (SNMP-017). |
 | 22 | `RETRIED` | More than one SNMP attempt was needed (SNMP-018). |
 | 23 | `BASELINE_ELAPSED_INVALID` | No rate: identical or reversed timestamps. |
-| 24 | `PING` | Polled while the device was in the Ping state: ICMP only, SNMP missing by intent (E.44). |
+| 24 | `PING` | Polled while the device was in the Ping state, or by a collector that a person set to Ping only: ICMP only, SNMP missing by intent (E.44, E.86). |
 | 25 | `IN_DISCARDS_UNSUPPORTED` | The device has no counter of dropped inbound packets for this interface. They read "not supported", never 0, and every other value of the sample is good (E.57). |
 | 26 | `OUT_DISCARDS_UNSUPPORTED` | The same for outbound packets. |
 | 27 | `DISCARDS_DECREASE` | A counter of dropped packets went back. Its drops alone have no value; every other value of the sample is good (E.57). |

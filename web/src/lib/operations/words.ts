@@ -13,7 +13,7 @@
  * @packageDocumentation
  */
 import { some } from '#lib/format/counts.ts';
-import type { OperationOut, OperationResult, RediscoveryBatch } from '#lib/api/types.ts';
+import type { OperationOut, OperationResult, OperationBatch } from '#lib/api/types.ts';
 
 /** States of an operation that has not finished. */
 export const ACTIVE_STATES: ReadonlySet<string> = new Set(['queued', 'running']);
@@ -63,6 +63,6 @@ export function outcomeText(op: Pick<OperationOut, 'state' | 'result' | 'error'>
  * @param batch - The new operations and those already waiting.
  * @returns Such as `Queued 2 devices for discovery; 1 already waiting.`
  */
-export function batchText(batch: Pick<RediscoveryBatch, 'queued' | 'waiting'>): string {
+export function batchText(batch: Pick<OperationBatch, 'queued' | 'waiting'>): string {
 	return `Queued ${some(batch.queued.length, 'device')} for discovery; ${batch.waiting.length} already waiting.`;
 }

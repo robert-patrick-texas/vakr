@@ -43,6 +43,9 @@ comment = "Primary WAN router"
 # discovery_interval = "24h"  # rediscovery override, 30s to 30d
 # reachability = "icmp_gated" # icmp_gated | snmp_fallback | icmp_only | snmp_only
 # address_family = "ipv4"     # for a DNS name that resolves to both families
+# collectors_off = ["west"]   # with two collectors: these send it nothing
+# collectors_ping_only = []   # and these only ping it; every other one is On
+# collectors_on = []          # for a collector that starts Off or Ping only: On here
 # uuid = "..."                # keep this device's identity if you rename it
 
 [[devices]]
@@ -504,6 +507,45 @@ $ sudo vakr device state enabled edge1.example.net edge2.example.net   # back to
 
 **Who may set it.** An operator or an admin ([users](users.md)). A viewer and a kiosk display only look. Only an admin retires a device or takes a retired one up again.
 
+## Which collector polls a device
+
+With [two collectors](two-positions.md), both poll every device at first. On many networks only one of them can reach a device, and that is no fault. So you can say for each device and each collector (MPOS-009, [ADR-042](../adr/ADR-042-which-collector-polls.md), [E.88](../../tool-blueprint.md#e88-the-choice-of-a-collector-where-a-person-sets-it)):
+
+| Choice | In a command | What the collector sends |
+|---|---|---|
+| On | `on` | Ping and SNMP. This holds until you choose something else |
+| Ping only | `ping` | Ping, and no SNMP |
+| Off | `off` | Nothing |
+
+The [state of the device](#device-states) goes first: a disabled device is polled by no collector. vakr refuses Off at every collector: use Disabled for that.
+
+**Find the devices that need a choice.** On **Devices**, open **More filters** and tick **Reached by one collector only**. The list has each device that one collector reaches now while another one gets no answer. A device leaves the list when you turn the silent collector off. A device that answers the ping of both but SNMP of only one is not in this list. Filter by the state **Degraded** to find it: it says SNMP failing. Set that collector to Ping only. **Not On everywhere** lists the devices for which somebody made a choice.
+
+**Set it** in one of these ways. Each one changes the collector that you name, and leaves the other one as it is:
+
+- On the page of a device, open **Collectors**. Each collector has what it sees now, and its choice. Look that West answers before you turn East off.
+- On **Devices**, tick up to 500 devices and use **Collector** in the panel.
+- On the primary, run `vakr device collector`. A collector goes by its name or its position:
+
+```console
+$ sudo vakr device collector west off edge1.example.net edge2.example.net
+west off: 2 changed, 0 had it already
+$ sudo vakr device show edge1.example.net | grep collectors
+  collectors_off: west
+  collectors_ping_only: -
+```
+
+- With the API: `POST /api/v1/devices/collector` ([API](api.md)).
+- In a CSV or TOML import, and in `inventory.toml`: `collectors_off` and `collectors_ping_only`, two lists of collectors, and `collectors_on` (below). Give the name of a collector, as `vakr collector list` shows it. Its position works too, but a position can change, and then the entry names nobody: the stored choice stays, and the apply says so.
+
+**Who may set it:** an operator or an admin. Only an admin changes a retired device. **For a device of `inventory.toml` the file decides.** The page shows the choice and names the file, and every other way is refused. A file without the lists means On everywhere, or what the collector starts with. For a device of hirdir you choose in vakr.
+
+**A collector can start with Ping only or Off** ([adding a collector](two-positions.md#setting-up-the-primary), MPOS-013). Each device that you add gets that, in every way that adds one. For a device of `inventory.toml` that holds at each apply: a collector that no list of the device names has its start mode. Name it in `collectors_on` to turn it on. `sudo vakr collector start west on` changes the start mode, and says how many devices of the file the next apply can change. An export writes `collectors_on` only where a collector starts otherwise, so an old export stays as it is.
+
+**A file may name a collector that vakr doesn't know yet.** `vakr inventory apply` then applies the rest of the device and lists the choice as waiting. Until then the device keeps the choices that it has. Turn a collector off in the file only when the other one is known. Before that vakr refuses the file, because the device would be Off at every collector. A collector is known as soon as `vakr collector add` added it, before its node runs. Without that command it is known after its node's first copy of observations: apply the file again then. An import refuses such a name.
+
+**A choice belongs to the collector, not to its role.** It stays right when you [swap the roles](two-positions.md#swapping-the-roles-on-purpose). After you build a node again, see [Building a node again](two-positions.md#building-a-node-again).
+
 ## Adding and changing sites by hand
 
 An admin can add, change, retire, and restore sites on the **Sites** page of the web UI, through the API, or with `vakr site` on the node ([E.37](../../tool-blueprint.md#e37-manual-inventory-entry-m6), [E.50](../../tool-blueprint.md#e50-the-traceability-record-smaller-fixes-and-test-races)). The fields are those of a `[[sites]]` table, with the file's checks: `name` (unique in its region, retired sites included), `code` (optional; unique among all sites without regard to case), `region` (an existing region, by its name, code, path, or UUID), `time_zone` (an IANA name), and `description`.
@@ -627,17 +669,45 @@ queued manual rediscovery of edge1.example.net (operation 0190a3c4-...)
 queued manual rediscovery of edge2.example.net (operation 0190a3c5-...)
 ```
 
-The request answers at once; `vakr-collector` picks it up within about 5 seconds when a discovery slot is free, and runs the same discovery as a scheduled rediscovery, with the same identity rules as above. The device's next scheduled rediscovery is then a whole interval later. A second request while one is queued or running follows the first instead of queueing another.
+The request answers at once; `vakr-collector` picks it up within about 5 seconds when a discovery slot is free, and runs the same discovery as a scheduled rediscovery, with the same identity rules as above. The device's next scheduled rediscovery is then a whole interval later. A second request while one is queued or running follows the first instead of queueing another. A device that only the other collector reads is discovered there, and this node then takes what it found.
 
 | Situation | What you see |
 |---|---|
-| The device is disabled, retired or in the Ping state, has no SNMP credential, or is `icmp_only` | Refused with the reason (exit 1); nothing is queued |
+| The device is disabled, retired or in the Ping state, has no SNMP credential, is `icmp_only`, or is On at no collector | Refused with the reason (exit 1); nothing is queued |
 | No collector has reported lately | The command says so; the request waits and expires after 1 hour in which no collector claimed any request: "no collector picked this up within 1 h; is vakr-collector running?" (`--wait` exits 3 at once). Many devices wait their turn: the collector walks `discovery_concurrency` (2) at once, and nothing expires while it claims requests (Appendix E.48) |
 | The agent does not answer | `failed: the agent did not answer` (exit 1) |
 | `--timeout` (default 300 s, at most 3600 s) passes | `--wait` exits 3; the operation goes on |
 | The collector restarts during the walk | `failed: the collector restarted during the rediscovery` |
 
 `vakr inventory operations [DEVICE]` lists recent requests, newest first (`--json`, `--limit`, 1 to 500). Finished operations are kept for 30 days. Every request is audited with who asked (Appendix E.32).
+
+## Checking a device now
+
+A check shows what each collector gets from a device now: one ping, and one SNMP read of the name, the description, the uptime and the maker's number. Use it before you let a collector poll a device, or move a device from Ping to SNMP. It works for every device but a retired one, also where nothing polls it. It changes nothing.
+
+Operators and admins have **Check now** on the page of a device, and on the list of devices for the ticked rows (100 at most). With two collectors you can check from both or from one. On the node:
+
+```console
+$ sudo vakr device check edge1.example.net
+queued check of edge1.example.net (operation 0190a3c4-...)
+edge1.example.net: queued
+edge1.example.net: succeeded:
+  east: ping 0.90 ms; SNMP 12.0 ms: edge1, up 14 d 6 h, Cisco IOS Software, 1.3.6.1.4.1.9.1.2435
+  west: no ping (no answer to 3 pings); no SNMP (no answer from 192.0.2.1:161 within 2 s on any of 2 attempts)
+```
+
+`--from west` asks one collector, by its name or its position. The command waits for the answers, about 5 to 15 s. It exits 0 when every collector that was asked got a ping and an SNMP answer, 1 when any part has no answer, and 3 when no collector took the check.
+
+| What you see | What it means |
+|---|---|
+| `ping ... at ping 2` | The first ping had no answer. Routers often drop the first packet to a new neighbour |
+| `no ping (not sent: ...)` | This collector could not or may not ping the address. It says nothing of the device |
+| `no SNMP (... credential ...)` | The device has no credential, the collector's node does not have it, or the device refused it |
+| `no answer of this collector: the other node ...` | The other node could not be asked, or its collector is stopped. It says nothing of the device. Look at [two positions](two-positions.md#troubleshooting) |
+| `no answer of this collector: the other node does not know this device yet; ...` | You added the device a moment ago. The peer copies the inventory each minute: check again after that |
+| `no answer of this collector: this node has no other node to ask` | vakr knows a second collector, but this node has no address for its node. Set `node.peer_url`, or check from this collector alone with `--from` |
+
+You can ask on either node, also on a peer, and while the nodes can't reach each other. Each request is in the audit log as `device.check`, and the answers stay for 30 days in `vakr inventory operations` (Appendix E.85).
 
 ## Bulk import and export
 
@@ -707,8 +777,9 @@ edge1.example.net,Gi0/0/2,high,false,,,,,
 - The columns are the keys of `inventory.toml` (above), plus `uuid` and `managed_by`. `high_priority` may stand in for `interest`: `true` means `high`, and `false` means not marked.
 - **Don't import a CSV with an `interest` column from a release without the three tiers** (its `inventory.toml` was version 3 or older). There `primary` meant High priority, and `secondary` stood for every interface that nobody marked. A CSV has no version, so vakr can't tell. Export again, or delete the `interest` column.
 - **A column you leave out keeps what is stored.** A CSV with only `name` and `comment` changes comments and nothing else (name the kind: `--kind devices`).
+- **Collectors.** `collectors_off`, `collectors_ping_only` and `collectors_on` name [collectors](#which-collector-polls-a-device). A row with one of these columns also takes its collectors out of the other lists. A collector that no list of the device names after that has its start mode, which is On unless somebody set another. An unknown collector is refused.
 - **An empty cell clears the field**: no site or credential, no tags, the default interval, `false`, no mark. Every device needs an address, so `address` cannot be empty.
-- Separate tags and groups with `;`. Write booleans as `true` or `false`, and rates as plain digits, such as `100` or `1.54`. A spreadsheet may show a large number such as a `capacity_override_bps` of 100 Gb/s in scientific notation (`1E+11`), which is refused: format the column as text.
+- Separate tags, groups and collectors with `;`. Write booleans as `true` or `false`, and rates as plain digits, such as `100` or `1.54`. A spreadsheet may show a large number such as a `capacity_override_bps` of 100 Gb/s in scientific notation (`1E+11`), which is refused: format the column as text.
 - A cell that starts with `'` followed by `=`, `+`, `-`, or `@` is read without the `'`. Exports add it so a spreadsheet does not run such a cell as a formula.
 
 ### Exporting

@@ -19,12 +19,15 @@ from typing import Any
 import pytest
 
 from tests.unit.api.api_testkit import ApiKit
+from tests.unit.query.choice_testkit import choices
 from tests.unit.query.history_testkit import ETHERNET, minutes
 from vakr.api import routes_export
+from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.enums import InterestClass
 from vakr.domain.errors import ValidationError
 from vakr.domain.interfaces import InterfaceAnnotation
 from vakr.domain.users import Role
+from vakr.query.catalog_index import CatalogIndex, IndexCache
 
 UUID_TEXT = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
@@ -348,3 +351,74 @@ def test_api012_exports_are_attachments_with_bounds(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(routes_export, "export_view", too_big)
     refused = client.get(f"/api/v1/exports/interfaces/{iface.id}/history/traffic")
     assert (refused.status_code, refused.json()["fields"][0]["field"]) == (422, "range")
+
+
+@pytest.mark.parametrize(
+    ("modes", "asked", "position"),
+    [
+        ({}, None, "east"),
+        ({"east": CollectorMode.OFF}, None, "west"),
+        ({"east": CollectorMode.OFF}, "east", "east"),
+        ({"east": CollectorMode.OFF, "west": CollectorMode.PING}, None, ""),
+    ],
+)
+def test_mpos009_an_interface_names_the_collector_that_reads_it(
+    modes: dict[str, CollectorMode], asked: str | None, position: str
+) -> None:
+    """E.87 #2: the page names whose values it has, and nobody where no collector reads the device.
+
+    Args:
+        modes: What was chosen for the device.
+        asked: The collector that the person asked for.
+        position: The one that the answer names.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = ApiKit.create(positions=("east", "west"))
+    device = kit.fleet.device("sw", collector_choices=choices(kit.fleet, **modes))
+    port = kit.fleet.interface(device, "Gi1", if_type=ETHERNET)
+    params = {"collector": str(kit.fleet.collectors[asked].id)} if asked else {}
+    client = kit.socket_client(Role.VIEWER)
+    assert client.get(f"/api/v1/interfaces/{port.id}", params=params).json()["position"] == position
+
+
+def test_ui014_the_answer_for_one_interface_reads_the_inventory_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """E.61 #13, E.87 #2: the name of the collector costs no second look at the inventory.
+
+    Args:
+        monkeypatch: Counts the looks.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = ApiKit.create()
+    port = kit.fleet.interface(kit.fleet.device("sw"), "Gi1", if_type=ETHERNET)
+    client, real, looks = kit.socket_client(Role.VIEWER), IndexCache.get, []
+
+    def counted(self: IndexCache) -> CatalogIndex:
+        """Count one look.
+
+        Args:
+            self: The index.
+
+        Returns:
+            CatalogIndex: The inventory.
+
+        Raises:
+            None
+        """
+        looks.append(self)
+        return real(self)
+
+    monkeypatch.setattr(IndexCache, "get", counted)
+    assert client.get(f"/api/v1/interfaces/{port.id}").json()["position"] == "east"
+    assert len(looks) == 1

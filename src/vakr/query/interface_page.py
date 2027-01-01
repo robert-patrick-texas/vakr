@@ -37,6 +37,7 @@ from vakr.query.header_health import collector_trouble
 from vakr.query.interface_links import LinkRule, LinkSeen, link_view, sample_traffic
 from vakr.query.interface_rows import PING_STATE, interface_row, pinged
 from vakr.query.interface_status import NOTHING, read_marks, read_traffic, shown_down
+from vakr.query.read_by import NOBODY
 from vakr.query.settings import QuerySettings
 
 
@@ -171,6 +172,7 @@ class PortPage:
             interface, sample, read.position, shown_down(interface, self._marks.status, sample),
             ping=pinged(self._devices.get(interface.device_id)),
             freshness=read.settings.freshness, link=self.links[interface.id],
+            why=NOBODY if read.problem == NOBODY else None,
         )  # fmt: skip
 
 

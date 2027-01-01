@@ -18,6 +18,7 @@ WEST_INTER=${INTER_PREFIX}30
 EAST_DEV=${DEV_PREFIX}20
 WEST_DEV=${DEV_PREFIX}30
 SIM_DEV=${DEV_PREFIX}2
+ONE_SIDE_IP=${DEV_PREFIX}39 # below the fleet, whose first device is at .40
 PROBE=(/opt/vakr/venv/bin/python /mpos/probe.py)
 
 skip() { printf 'SKIP  %s (%s)\n' "$1" "$2"; }
@@ -112,6 +113,15 @@ poll_rows() {
     local own
     own=$(on "$1" "${PROBE[@]}" rows) || return 1
     awk -F'\t' '$1 == "obs_poll" {sum += $3} END {print sum + 0}' <<<"$own"
+}
+
+port_of() { on east "${PROBE[@]}" port "$1"; }
+discovered() {
+    # discovered DEVICE...: east knows at least one interface of each; the probe prints None for none.
+    local name port
+    for name in "$@"; do
+        port=$(port_of "$name") && [ -n "$port" ] && [ "$port" != None ] || return 1
+    done
 }
 
 # --- partitions and delay ------------------------------------------------------

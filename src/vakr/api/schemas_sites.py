@@ -41,6 +41,7 @@ from vakr.api.schemas_inventory import (
     notes,
     text_of,
 )
+from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.enums import ManagedByKind
 from vakr.domain.inventory import Site
 from vakr.domain.region_tree import RegionRef
@@ -171,6 +172,17 @@ class DeviceStates(BaseModel):
     devices: DeviceIds
     admin_state: Settable = Field(description="enabled (Active), maintenance, ping (ICMP "
                                   "only), or disabled. Retire with /devices/retire.")  # fmt: skip
+
+
+class DeviceCollectors(BaseModel):
+    """Body of ``POST /api/v1/devices/collector``: how one collector polls devices (MPOS-009)."""
+
+    model_config = _STRICT
+    devices: DeviceIds
+    collector: Reference = Field(description="A collector's name, position, or UUID. The choice "
+                                 "for every other collector stays.")  # fmt: skip
+    mode: CollectorMode = Field(description="on (ping and SNMP), ping (ping only), or off: "
+                                "nothing is sent. Off at every collector is refused.")  # fmt: skip
 
 
 class DeviceSelection(BaseModel):

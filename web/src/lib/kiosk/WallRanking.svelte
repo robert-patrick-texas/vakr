@@ -9,6 +9,7 @@ Example: `<WallRanking kind="errors" view={o.top_errors} />`
 	import type { ErrorRanking, UtilizationRanking } from '#lib/api/types.ts';
 	import { dropsText } from '#lib/format/drops.ts';
 	import { count, percent } from '#lib/format/units.ts';
+	import FromCollector from '#lib/components/FromCollector.svelte';
 	import MiddleCut from '#lib/components/MiddleCut.svelte';
 	import WallBlock from './WallBlock.svelte';
 
@@ -20,11 +21,13 @@ Example: `<WallRanking kind="errors" view={o.top_errors} />`
 		props.kind === 'utilization'
 			? props.view.rows.map((r) => ({
 					ref: r.interface,
+					position: r.position,
 					first: percent(r.in_p95_pct),
 					second: percent(r.out_p95_pct)
 				}))
 			: props.view.rows.map((r) => ({
 					ref: r.interface,
+					position: r.position,
 					first: count(r.errors),
 					second: dropsText(r)
 				}))
@@ -52,12 +55,13 @@ Example: `<WallRanking kind="errors" view={o.top_errors} />`
 			</tr>
 		</thead>
 		<tbody>
-			{#each rows as { ref, first, second } (ref.interface_id)}
+			{#each rows as { ref, position, first, second } (ref.interface_id)}
 				<tr data-fit>
 					<td class="cut">
 						<div class="both">
 							<MiddleCut text={ref.device} />
 							<span class="port">{ref.name}</span>
+							<FromCollector {position} />
 						</div>
 					</td>
 					<td class="num">{first}</td>

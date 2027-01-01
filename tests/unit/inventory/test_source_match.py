@@ -26,7 +26,7 @@ from tests.unit.inventory.source_worlds import NOW, World, steps, waits
 from tests.unit.replication.repl_testkit import open_store
 from vakr.domain.control import AuditEvent
 from vakr.domain.enums import AdminState
-from vakr.domain.ids import DeviceId
+from vakr.domain.ids import CollectorId, DeviceId, new_id
 from vakr.domain.interfaces import InterfaceAnnotation
 from vakr.domain.inventory import API_MANAGED, Device
 from vakr.domain.paging import PageRequest
@@ -105,7 +105,8 @@ class Collector:
             None
         """
         with self.world.uow() as uow:
-            return self.plan.replan(targets_from_devices(all_devices(uow), PollDefaults()), 0)
+            targets = targets_from_devices(all_devices(uow), PollDefaults(), new_id(CollectorId))
+            return self.plan.replan(targets, 0)
 
     def missed(self) -> bool:
         """Tell whether the change since the last look moved, stopped or started a poll.

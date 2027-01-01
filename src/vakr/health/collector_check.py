@@ -7,7 +7,9 @@ it, so ``vakr check health`` says what the Health page says:
 - OK: not an installed node, no report yet, a healthy collector, one that
   stopped cleanly, or a report older than ``STALE_S`` (the spool check
   warns about a collector that stopped without a clean stop);
-- WARNING: a degraded or overloaded collector, with its reasons;
+- WARNING: a degraded or overloaded collector, with its reasons; a retired
+  collector that still runs; and one that was added and never reported
+  (``vakr.health.retired_check``, MPOS-012, MPOS-013);
 - UNKNOWN: this account may not read the spool folder (E.73 #4).
 
 Collector trouble is the collector's condition, never a device's (invariant 2).
@@ -34,6 +36,7 @@ from vakr.domain.polls import TROUBLED
 from vakr.domain.timestamps import to_epoch_us
 from vakr.health.access import unread
 from vakr.health.model import CheckResult, Status
+from vakr.health.retired_check import late_trouble, retired_trouble
 from vakr.ingest.settings import SpoolSettings
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
@@ -122,6 +125,27 @@ def check_collector() -> CheckResult:
         return CheckResult(NAME, Status.OK, f"no {paths.state_dir}; not an installed vakr node")
     if (closed := unread(NAME, _spools(paths))) is not None:
         return closed
+    own = _own(paths)
+    found = [t for t in (retired_trouble(NAME, paths), late_trouble(NAME, paths)) if t is not None]
+    if not found:
+        return own
+    first = [] if own.status is Status.OK else [own]
+    return CheckResult(NAME, (first or found)[0].status,
+                       "; ".join(t.summary for t in (*first, *found)))  # fmt: skip
+
+
+def _own(paths: InstallPaths) -> CheckResult:
+    """Judge the collectors that run on this node by their own reports.
+
+    Args:
+        paths: The install layout.
+
+    Returns:
+        CheckResult: The worst one's result.
+
+    Raises:
+        None
+    """
     reports = read_reports(paths)
     if not reports:
         return CheckResult(NAME, Status.OK, "no report yet")

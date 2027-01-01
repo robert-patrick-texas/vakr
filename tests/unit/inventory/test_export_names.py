@@ -18,8 +18,9 @@ import pytest
 
 from tests.unit.inventory.bulk_fixtures import Seeded, plan_text, seeded
 from vakr.inventory.export_check import MAX_NAMED, require_importable
+from vakr.inventory.export_csv import export_csv
 from vakr.inventory.export_data import ExportError, ExportSet, load_export
-from vakr.inventory.export_render import export_csv, export_toml
+from vakr.inventory.export_render import export_toml
 from vakr.inventory.files import parse_inventory
 from vakr.inventory.parse import MAX_SITES
 

@@ -4,7 +4,8 @@
 
 - ``partner_clients`` builds the partner client the collector would use:
   the token in ``/etc/vakr/secrets/replication.token`` and the shared
-  egress settings (proxy, private CAs, strict TLS), 20 s timeout;
+  egress settings (proxy, private CAs, strict TLS), 20 s timeout unless
+  the caller names another;
 - ``audit_change`` appends the ``node.promote`` or ``node.demote`` audit
   record. The command runs as root (it writes ``/etc/vakr`` and restarts
   units), so the database write runs in a child process that becomes the
@@ -42,8 +43,9 @@ from vakr.config.commands import report
 from vakr.config.loader import EffectiveConfig
 from vakr.config.start_check import start_problem
 from vakr.domain.errors import DomainError
+from vakr.domain.ids import CollectorId
 from vakr.paths import InstallPaths
-from vakr.replication.client import PartnerClient, PartnerReader
+from vakr.replication.client import TIMEOUT_S, PartnerClient
 from vakr.replication.token_file import read_token, token_path
 from vakr.service.units import EX_CONFIG, SYSTEMCTL, UNITS
 from vakr.service.user import in_service_child
@@ -51,36 +53,42 @@ from vakr.service.user import in_service_child
 RESTART_TIMEOUT_S = 120
 
 
-def partner_clients(paths: InstallPaths, config: EffectiveConfig) -> Callable[[str], PartnerReader]:
+def partner_clients(
+    paths: InstallPaths, config: EffectiveConfig, timeout_s: float = TIMEOUT_S,
+    caller: CollectorId | None = None,
+) -> Callable[[str], PartnerClient]:  # fmt: skip
     """Return a builder of partner clients with this node's token and egress settings.
 
     Args:
         paths: The installation layout.
         config: The effective configuration.
+        timeout_s: Socket timeout of each request; less where a person waits.
+        caller: This node's own collector, when it is the collector that asks.
 
     Returns:
-        Callable[[str], PartnerReader]: URL to client; reads the token when called.
+        Callable[[str], PartnerClient]: URL to client; reads the token when called.
 
     Raises:
         None
     """
     from vakr.cli.cmd_tls import build_egress_settings
 
-    def build(url: str) -> PartnerReader:
+    def build(url: str) -> PartnerClient:
         """Build one client.
 
         Args:
             url: The partner's base URL.
 
         Returns:
-            PartnerReader: The client.
+            PartnerClient: The client.
 
         Raises:
             TokenFileError: If the token file is missing or unsafe.
             OSError, ValueError: If the egress settings cannot be built.
         """
         token = read_token(token_path(paths.secrets_dir))
-        return PartnerClient(url, token, build_egress_settings(paths, config))
+        return PartnerClient(url, token, build_egress_settings(paths, config), timeout_s,
+                             caller)  # fmt: skip
 
     return build
 

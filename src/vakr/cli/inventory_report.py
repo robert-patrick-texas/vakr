@@ -22,8 +22,8 @@ import sys
 from dataclasses import replace
 
 from vakr.adapters.sqlite.metadata import sqlite_uow_factory
-from vakr.app.collector.identity import identity_path, load_identity
 from vakr.cli.cmd_tls import build_egress_settings
+from vakr.cli.collector_support import own_collectors
 from vakr.cli.common import SubParsers
 from vakr.cli.inventory_pull import configured_source
 from vakr.cli.inventory_source import time_text
@@ -261,11 +261,7 @@ def _counted(config: EffectiveConfig, paths: InstallPaths) -> tuple[CollectorId,
     """
     if primaries(config, paths.state_dir) is None:
         return None
-    try:
-        own = load_identity(identity_path(paths.state_dir))
-    except (OSError, ValueError) as exc:
-        raise StorageUnavailableError(f"this node's collector is unknown: {exc}") from None
-    return (own,) if own is not None else ()
+    return own_collectors(paths)
 
 
 def _keep(**changes: str | int | tuple[str, ...] | None) -> None:

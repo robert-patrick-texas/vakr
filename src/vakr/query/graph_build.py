@@ -2,8 +2,9 @@
 
 Traffic and utilization graphs read ``in_bps``/``out_bps``, packet graphs
 ``in_pps``/``out_pps``, and error graphs the per-second rates of errors and,
-as series of their own, of dropped packets (E.57), each from every chosen
-position separately (MPOS-008). Utilization is the same read scaled by
+as series of their own, of dropped packets (E.57), from the collector that reads
+the device; over the time of a change each of the two has its own line
+(``graph_parts``, MPOS-008). Utilization is the same read scaled by
 ``100 / capacity``, each direction by its own (RATE-008), and only exists
 when the interface has a capacity (E.17 #15: a physical port, a
 port-channel, an interface of unknown type, or a capacity that a person
@@ -22,49 +23,26 @@ Safety:
     Reads are bounded by the window and the point cap.
 
 Example:
-    >>> [m.value for m, _ in METRICS[GraphKind.PACKETS]]
-    ['in_pps', 'out_pps']
+    >>> CAPACITY_NOTE.partition(" ")[0]
+    'Utilization'
 """
 
 from dataclasses import replace
 from datetime import datetime
-from functools import cache, partial
 
 from vakr.domain.series import Metric, TimeWindow
 from vakr.logic.circuit_capacity import DirectionalCapacity
 from vakr.ports.telemetry import TelemetryBackend
-from vakr.query.history_context import Subject, choose_collectors, interval_of
-from vakr.query.history_fetch import SeriesAsk, read_series
-from vakr.query.history_percentile import PercentileAsk, percentile_lines
-from vakr.query.history_requests import GraphKind, GraphRequest, plan_of
+from vakr.query.graph_lines import BASE, GraphLines
+from vakr.query.graph_parts import read_parts, why_none
+from vakr.query.history_context import Subject
+from vakr.query.history_percentile import percentile_lines
+from vakr.query.history_requests import GraphKind, GraphRequest
 from vakr.query.history_views import GraphView, ReferenceView, SeriesView, UnitView, WindowView
 from vakr.query.interface_capacity import capacity_of, no_capacity_reason
 from vakr.query.poll_intervals import IntervalReader, read_intervals
 from vakr.query.settings import QuerySettings
-from vakr.query.units import BITS, ERRORS, PACKETS, PERCENT, fixed, scaled, si_text
-
-METRICS: dict[GraphKind, tuple[tuple[Metric, str], ...]] = {
-    GraphKind.TRAFFIC: ((Metric.IN_BPS, "Inbound"), (Metric.OUT_BPS, "Outbound")),
-    GraphKind.UTILIZATION: ((Metric.IN_BPS, "Inbound"), (Metric.OUT_BPS, "Outbound")),
-    GraphKind.PACKETS: ((Metric.IN_PPS, "Inbound"), (Metric.OUT_PPS, "Outbound")),
-    GraphKind.ERRORS: (
-        (Metric.IN_ERRORS, "Input errors"),
-        (Metric.OUT_ERRORS, "Output errors"),
-        (Metric.IN_DISCARDS, "Input drops"),
-        (Metric.OUT_DISCARDS, "Output drops"),
-    ),
-}
-"""Metrics and legend words per graph kind, inbound first; drops never add to errors (E.57)."""
-
-WITH_P95 = frozenset({GraphKind.TRAFFIC, GraphKind.UTILIZATION})
-"""Graphs with the 95th percentile of the window: the rate, and its share of the capacity (E.72)."""
-
-_BASE = {
-    GraphKind.TRAFFIC: BITS,
-    GraphKind.PACKETS: PACKETS,
-    GraphKind.ERRORS: ERRORS,
-    GraphKind.UTILIZATION: PERCENT,
-}
+from vakr.query.units import BITS, PERCENT, fixed, scaled, si_text
 
 CAPACITY_NOTE = (
     "Utilization uses today's capacity for the whole window; capacity history is not kept."
@@ -99,9 +77,7 @@ def unavailable_graph(
     Raises:
         None
     """
-    unit = (
-        fixed(PERCENT, PERCENT, 1.0) if kind is GraphKind.UTILIZATION else scaled(_BASE[kind], [])
-    )
+    unit = fixed(PERCENT, PERCENT, 1.0) if kind is GraphKind.UTILIZATION else scaled(BASE[kind], [])
     subject_id = subject.interface.id if subject.interface else subject.device.id
     return GraphView(
         kind.value,
@@ -161,7 +137,22 @@ def _unit(kind: GraphKind, series: list[SeriesView]) -> UnitView:
     # Drops are in their own base unit: 2,000 of them a second must not make 0.05 errors read 0.
     own = (s for s in series if s.unit is None)
     values = (v for s in own for p in s.points for v in (p.value, p.high))
-    return scaled(_BASE[kind], values)
+    return scaled(BASE[kind], values)
+
+
+def _measured(series: list[SeriesView]) -> bool:
+    """Tell whether a collector has a reading.
+
+    Args:
+        series: Its series.
+
+    Returns:
+        bool: True when a point has a value.
+
+    Raises:
+        None
+    """
+    return any(p.value is not None for s in series for p in s.points)
 
 
 def interface_graph_view(
@@ -200,27 +191,16 @@ def interface_graph_view(
         return replace(
             base, available=False, reason=no_capacity_reason(iface) if iface else "not an interface"
         )
-    chosen = choose_collectors(
-        subject.collectors, request.collector_id, settings.local_collector, every=False
-    )
-    if not chosen:
-        return replace(base, available=False, reason="no such collector")
     scales: dict[Metric, float] = {}
     if kind is GraphKind.UTILIZATION and cap is not None:
         scales = {Metric.IN_BPS: 100.0 / cap.inbound.bps, Metric.OUT_BPS: 100.0 / cap.outbound.bps}
     window = TimeWindow(shown.start, shown.end)
-    horizon, rollups = backend.retention.native_horizon(), backend.capabilities.rollups
-    wanted = request.percentiles and kind in WITH_P95
-    p95 = PercentileAsk(now, _BASE[kind]) if wanted else None
-    series: list[SeriesView] = []
-    for c in chosen:
-        interval = interval_of(backend, subject.device, c, settings, now)
-        how = plan_of(request, window, interval, horizon=horizon, rollups=rollups)
-        every = cache(partial(intervals, backend, subject.device.id, c.id, window, interval))
-        for metric, label in METRICS[kind]:
-            ask = SeriesAsk(iface.id, c, metric, label, interval, every, scales.get(metric, 1.0),
-                            p95)  # fmt: skip
-            series.append(read_series(backend, ask, window, how, request.max_points))
+    read = GraphLines(backend, subject, kind, request, window, settings, now, intervals, scales)
+    parts = read_parts(subject, request.collector_id, settings.local_collector, window,
+                       read, _measured)  # fmt: skip
+    if not parts:
+        return replace(base, available=False, reason=why_none(subject, request.collector_id))
+    series = [s for one in parts for s in one]
     lines = _references(cap)
     notes = {GraphKind.UTILIZATION: (*(f"{r.label}." for r in lines), CAPACITY_NOTE),
              GraphKind.ERRORS: (ERRORS_NOTE, DROPS_NOTE)}  # fmt: skip

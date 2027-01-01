@@ -118,7 +118,9 @@ def _devices(scope: Scope) -> tuple[list[Change], int]:
             scope.problem(
                 f"{d.at}.{'uuid' if d.uuid else 'name'}", f"names the same device as {other}"
             )
-        elif changed := patch(device_pairs(scope.placed.worded(d, stored), stored), d.given):
+        elif changed := patch(
+            device_pairs(read := scope.placed.worded(d, stored), stored), read.given
+        ):
             owner = stored.managed_by
             if shut := closed("device", owner, changed_labels(owner, changed)):
                 why = file_conflict("device", stored.id, stored.managed_by, "change it")

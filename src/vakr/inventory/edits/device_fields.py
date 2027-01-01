@@ -21,7 +21,8 @@ from vakr.inventory.snapshot import StoredDevice
 DEVICE_KEYS = ("name", "address", "site", "credential", "tags", "groups", "comment",
                "admin_state", "interval", "discovery_interval", "reachability",
                "address_family")  # fmt: skip
-"""Device fields an edit may set: the ``[[devices]]`` keys but ``uuid``."""
+"""Device fields an edit may set: the ``[[devices]]`` keys but ``uuid``, and but the two lists of
+collectors, which have a change of their own (``DeviceBulkEditor.set_collector``)."""
 
 
 def parse_device(table: Mapping[str, Any], source: str = "device") -> DeviceEntry:
@@ -76,4 +77,6 @@ def device_table(stored: StoredDevice) -> dict[str, Any]:
         "discovery_interval": _duration(d.discovery_interval_s),
         "reachability": d.reachability.value if d.reachability else None,
         "address_family": d.address_family.value if d.address_family else None,
+        "collectors_off": list(stored.collectors_off),
+        "collectors_ping_only": list(stored.collectors_ping_only),
     }  # fmt: skip

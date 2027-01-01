@@ -8,7 +8,7 @@
  *
  * @packageDocumentation
  */
-import type { DelayCollector, DelayPosition, DelayRow, SpreadView } from '#lib/api/types.ts';
+import type { DelayPosition, DelayRow, SpreadView } from '#lib/api/types.ts';
 
 /** How a mark is drawn: its collector's own shape, a triangle, a cross, or a dashed ring. */
 export type MarkState = 'well' | 'trouble' | 'none' | 'apart';
@@ -225,14 +225,4 @@ export function drawnRows(
 	const known = (row: DelayRow) => views(row, who).some((p) => hasPlace(p, delayOnly));
 	const rest = normal ? sorted.filter((r) => !odd(r) && known(r)) : [];
 	return [...out, ...rest].slice(0, SCATTER_MOST);
-}
-
-/**
- * Name the collectors, the first letter large, for a button.
- *
- * @param c - The collector.
- * @returns Such as `East`.
- */
-export function collectorName(c: Pick<DelayCollector, 'position'>): string {
-	return c.position.charAt(0).toUpperCase() + c.position.slice(1);
 }

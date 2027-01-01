@@ -20,6 +20,7 @@ import sqlite3
 from contextlib import closing
 from datetime import timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -114,7 +115,13 @@ def test_e28_any_mix_of_projected_and_native_spans_is_exact(tmp_path: Path) -> N
         window = TimeWindow(s.T0 + start * s.MINUTE,
                             s.T0 + rng.randrange(start + 1, HOURS * 60 + 1) * s.MINUTE)  # fmt: skip
         for col in cols:
-            assert window_summaries(store, col, window) == expected(rows, col, window)
+            whole = window_summaries(store, col, window)
+            assert whole == expected(rows, col, window)
+            some = {x.interface_id for x in whole.items[::2]}
+            for few in (500, 0):  # named in the query, or read and dropped (E.87 #3)
+                with patch.object(ranking_parts, "FEW", few):
+                    part = window_summaries(store, col, window, only=some)
+                assert part.items == whole.items[::2]
     store.close()
 
 
@@ -220,3 +227,39 @@ def test_e28_payloads_round_trip_through_the_byte_order_path(
         [0.5],
         12.5,
     )
+
+
+def test_e87_a_ranking_of_a_few_ports_asks_once_and_names_them(tmp_path: Path) -> None:
+    """E.87 #3: ports that were never polled cost no statement each, and no payload is read in vain.
+
+    Args:
+        tmp_path: Directory for the database.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    store = open_store(tmp_path)
+    backend = SqliteTelemetry(store)
+    rows, cols = fleet()
+    write_all(backend, rows)
+    window = TimeWindow(s.T0, s.T0 + HOURS * 4 * BUCKET)
+    for bucket in backend.ranking_projection.unprojected(window):
+        backend.ranking_projection.project(bucket)
+    store.close()
+    polled = expected(rows, cols[0], window).items[0]
+    counts = []
+    for never in (1, 50):
+        store, asked = open_store(tmp_path), []  # a new one remembers no key
+        with store.reading() as conn:
+            conn.set_trace_callback(asked.append)
+        only = [polled.interface_id, *(new_id(InterfaceId) for _ in range(never))]
+        assert window_summaries(store, cols[0], window, only=only).items == (polled,)
+        store.close()
+        counts.append(len(asked))
+        stored = [sql for sql in asked if "FROM rank_iface" in sql]
+        assert stored
+        assert all("series_key IN (" in sql for sql in stored)
+    assert counts[0] == counts[1]

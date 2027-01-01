@@ -23,8 +23,9 @@ from vakr.domain.interfaces import Interface, InterfaceAnnotation
 from vakr.domain.ownership import API_MANAGED
 from vakr.inventory.edits.annotations import AnnotationEditor
 from vakr.inventory.errors import InventoryError
+from vakr.inventory.export_csv import export_csv
 from vakr.inventory.export_data import load_export
-from vakr.inventory.export_render import export_csv, export_toml
+from vakr.inventory.export_render import export_toml
 from vakr.inventory.reads import device_interfaces
 from vakr.inventory.service import InventoryService
 from vakr.policy.keywords import KeywordSet, packaged_keywords, parse_keywords

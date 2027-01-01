@@ -41,13 +41,15 @@ from vakr.domain.checks import (
     require_instance,
     require_int,
     require_name,
+    require_one_each,
     require_order,
     require_text,
     require_uuid,
     require_uuid_set,
 )
+from vakr.domain.collector_choice import CollectorChoice, CollectorMode
 from vakr.domain.enums import AddressFamily, AdminState, ReachabilityStrategy
-from vakr.domain.ids import DeviceId, GroupId, RegionId, SiteId, TagId
+from vakr.domain.ids import CollectorId, DeviceId, GroupId, RegionId, SiteId, TagId
 from vakr.domain.ownership import API_MANAGED, RECORD_FIXED_FIELDS, ManagedBy, require_record
 from vakr.domain.source import FromSource, marked, stricter
 from vakr.domain.timestamps import require_utc
@@ -150,6 +152,8 @@ class Device:
         version: Optimistic-concurrency version.
         hid: The key of the same device in hirdir, if it is known (META-016).
         from_source: What only an inventory source fills; empty without one.
+        collector_choices: What a person chose for a collector, at most one each (MPOS-009).
+            Read it by ``choice_at`` and ``mode_at``.
     """
 
     id: DeviceId
@@ -171,6 +175,7 @@ class Device:
     version: int = 1
     hid: UUID | None = None
     from_source: FromSource = field(default_factory=FromSource)
+    collector_choices: tuple[CollectorChoice, ...] = ()
 
     def __post_init__(self) -> None:
         """Validate the device.
@@ -202,7 +207,37 @@ class Device:
         require_order(self.created_at, self.updated_at, "updated_at")
         require_uuid(self.hid, "hid", optional=True)
         require_instance(self.from_source, FromSource, "from_source")
+        require_one_each(self.collector_choices, CollectorChoice, "collector", "collector_choices")
         require_record(self.version, self.managed_by)
+
+    def choice_at(self, collector_id: CollectorId) -> CollectorChoice | None:
+        """Return what a person chose for one collector.
+
+        Args:
+            collector_id: The collector.
+
+        Returns:
+            CollectorChoice | None: The choice with its time; ``None`` when nobody chose.
+
+        Raises:
+            None
+        """
+        return next((c for c in self.collector_choices if c.collector == collector_id), None)
+
+    def mode_at(self, collector_id: CollectorId) -> CollectorMode:
+        """Return what one collector asks of the device; its state goes before this (MPOS-009).
+
+        Args:
+            collector_id: The collector.
+
+        Returns:
+            CollectorMode: The mode; On when nobody chose.
+
+        Raises:
+            None
+        """
+        choice = self.choice_at(collector_id)
+        return CollectorMode.ON if choice is None else choice.mode
 
     @property
     def admin_state(self) -> AdminState:

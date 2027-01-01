@@ -45,7 +45,7 @@ Example: `<ErrorsChart view={graph} height={176} />`
 	const plot = $derived(Math.max(LEAST, (room - HEADING - TIMES) / 2));
 	/** So low that the axis of the library would have 0 alone. */
 	const low = $derived(plot < 100);
-	const upper = $derived(both ? plot : room - (parts.drops ? HEADING : 0));
+	const upper = $derived(both ? plot : Math.max(LEAST, room - (parts.drops ? HEADING : 0)));
 </script>
 
 <div {@attach legendLines((px) => (extra = px))}>

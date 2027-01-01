@@ -8,6 +8,7 @@ Example: `<WallPorts title="WAN circuits, fullest first" rows={o.wan.rows} total
 -->
 <script lang="ts">
 	import type { InterfaceListRow } from '#lib/api/types.ts';
+	import FromCollector from '#lib/components/FromCollector.svelte';
 	import MarksKey from '#lib/components/MarksKey.svelte';
 	import MiddleCut from '#lib/components/MiddleCut.svelte';
 	import PortCell from '#lib/components/PortCell.svelte';
@@ -56,13 +57,19 @@ Example: `<WallPorts title="WAN circuits, fullest first" rows={o.wan.rows} total
 			{#each rows as row (row.ref.interface_id)}
 				<tr data-fit>
 					{#if circuits}
-						<td class="cut"><MiddleCut text={row.ref.device} /></td>
+						<td class="cut">
+							<div class="named">
+								<MiddleCut text={row.ref.device} />
+								<FromCollector position={row.position} />
+							</div>
+						</td>
 						<td class="cut"><MiddleCut text={nameOf(row)} of="circuit" /></td>
 					{:else}
 						<td class="cut both">
 							<div>
 								<MiddleCut text={row.ref.device} />
 								<span class="port">{nameOf(row)}</span>
+								<FromCollector position={row.position} />
 							</div>
 						</td>
 					{/if}
@@ -82,6 +89,13 @@ Example: `<WallPorts title="WAN circuits, fullest first" rows={o.wan.rows} total
 		max-width: 0;
 		overflow: hidden;
 		white-space: nowrap;
+	}
+	.named {
+		display: flex;
+		gap: 0 0.4em;
+	}
+	.named > :global(.cut) {
+		flex: 0 1 auto;
 	}
 	.both {
 		width: 100%;

@@ -217,6 +217,12 @@ def test_rows_are_never_deleted_and_history_is_append_only(db: Path) -> None:
     [
         "UPDATE device SET address_family = 'bogus'",
         "UPDATE device SET created_at = -99999999999999999",  # before year 1
+        "UPDATE device SET collector_choices = '[{}]'",
+        "UPDATE device SET collector_choices = '[5]'",
+        # without the modes before it, which every stored choice has
+        "UPDATE device SET collector_choices = json_array(json_object('collector', "
+        "'00000000-0000-7000-8000-000000000001', 'mode', 'off', 'since', 0))",
+        "UPDATE device SET declared_members = '[{}]'",
     ],
 )
 def test_damaged_rows_are_storage_errors(db: Path, damage: str) -> None:

@@ -231,9 +231,8 @@ def require_enum(value: object, kind: type[Enum], field: str, *, optional: bool 
     Raises:
         ValidationError: If ``value`` is not a member of ``kind``.
     """
-    if value is None and optional:
-        return
-    if not isinstance(value, kind):
+    # Not through require_instance: one more call for each of the enums of an observation counts.
+    if not isinstance(value, kind) and not (optional and value is None):
         raise ValidationError(f"{field} must be a {kind.__name__}", field=field)
 
 
@@ -278,3 +277,24 @@ def require_unchanged(stored: object, incoming: object, fields: Iterable[str]) -
     if changed:
         names = ", ".join(changed)
         raise ValidationError(f"this update may not change {names}", field=changed[0])
+
+
+def require_one_each(values: object, kind: type, owner: str, field: str) -> None:
+    """Require a tuple of records with at most one for each owner.
+
+    Args:
+        values: Candidate records.
+        kind: Required class of each.
+        owner: The attribute that must differ, such as ``collector``.
+        field: Field name for the error message.
+
+    Returns:
+        None
+
+    Raises:
+        ValidationError: If it is no tuple of them, or an owner has two.
+    """
+    if not isinstance(values, tuple) or not all(isinstance(v, kind) for v in values):
+        raise ValidationError(f"{field} must be a tuple of {kind.__name__}", field=field)
+    if len({getattr(v, owner) for v in values}) != len(values):
+        raise ValidationError(f"{field} has a {owner} twice", field=field)

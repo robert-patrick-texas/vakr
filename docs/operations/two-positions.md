@@ -1,6 +1,6 @@
 # Two positions
 
-vakr can run as two complete nodes at two network vantage points, for example `east` and `west`. Each node polls every device from where it stands, stores what it sees, and serves the web UI, the TUI, and kiosk displays on its own. One node, the **primary**, owns inventory, accounts, and dashboards. The other, the **peer**, copies them from the primary every 60 seconds. During a partition both go on polling everything they can reach, and the peer works from its last-known copy (ADR-024, blueprint 27.5).
+vakr can run as two complete nodes at two network vantage points, for example `east` and `west`. Each node polls every device from where it stands, unless a person [chose otherwise for it](#a-device-that-one-collector-reads), stores what it sees, and serves the web UI, the TUI, and kiosk displays on its own. One node, the **primary**, owns inventory, accounts, and dashboards. The other, the **peer**, copies them from the primary every 60 seconds. During a partition both go on polling everything they can reach, and the peer works from its last-known copy (ADR-024, blueprint 27.5).
 
 Two things replicate:
 
@@ -12,8 +12,10 @@ Contents:
 - [Planning](#planning)
 - [Setting up the primary](#setting-up-the-primary)
 - [Setting up the peer](#setting-up-the-peer)
+- [The way back](#the-way-back)
 - [What a peer refuses](#what-a-peer-refuses)
 - [Observation replication](#observation-replication)
+- [A device that one collector reads](#a-device-that-one-collector-reads)
 - [During a partition](#during-a-partition)
 - [Losing the primary](#losing-the-primary)
 - [When the old primary comes back](#when-the-old-primary-comes-back)
@@ -21,6 +23,9 @@ Contents:
 - [Watching replication](#watching-replication)
 - [Rotating and revoking the token](#rotating-and-revoking-the-token)
 - [Taking the primary's records whole](#taking-the-primarys-records-whole)
+- [Two collectors of one name](#two-collectors-of-one-name)
+- [Retiring a collector](#retiring-a-collector)
+- [Building a node again](#building-a-node-again)
 - [Troubleshooting](#troubleshooting)
 
 ## Planning
@@ -30,7 +35,10 @@ Contents:
 | Which node is the primary | The one people use to change inventory, accounts, and dashboards. |
 | Positions | Short labels shown in every view, such as `east` and `west`: letters, digits, `.`, `_`, `-`, at most 32 characters. |
 | The primary's address | An `https://` URL the peer can reach, normally the primary's reverse proxy ([web access](web-access.md)). Plain HTTP is refused. |
-| TLS trust | The peer verifies the primary's certificate like any outbound HTTPS. A private CA goes in with `sudo vakr tls trust-ca` on the peer ([updates](updates.md)). |
+| The peer's address | An `https://` URL the primary can reach. The peer needs its own reverse proxy and certificate for it, as the primary has ([web access](web-access.md)). |
+| Firewall | Port 443 both ways: each node pulls from the other one. |
+| TLS trust | Each node verifies the other one's certificate like any outbound HTTPS. A private CA goes in with `sudo vakr tls trust-ca FILE`, on both nodes ([updates](updates.md#trusting-the-ca)). |
+| SNMP credentials | Each node has its own `/etc/vakr/secrets/credentials.toml`. The peer needs every credential that the devices name ([credentials](credentials.md)). Without it, it pings a device and reads nothing. |
 | Proxy | `network.https_proxy` and `network.no_proxy` apply, as for self-update. |
 | Release | Both nodes must run the same vakr release: the peer refuses metadata from another schema version. |
 | SNMP source addresses | Each node's own `snmp.source_ipv4` and `snmp.source_ipv6`, in its own `config.toml`, when the host has several network paths. Permit both nodes' addresses in each device's SNMP access list ([SNMP](snmp.md#port-context-and-source-address)). |
@@ -39,46 +47,89 @@ Configuration files stay node-local. Copy `/etc/vakr/policies.toml` and any `[in
 
 ## Setting up the primary
 
-The primary needs nothing new beyond `vakr-api` and its reverse proxy. Give it a position, and issue the peer's token:
+The primary needs nothing new beyond `vakr-api` and its reverse proxy. Give it a position, and start it. Its own collector must have run once before you add the other one. A node that ran alone had the name of its host as its position. Its collector takes the new one when it starts, and so does each section of a custom page that names it. `inventory.toml` stays yours: name a collector there by its name, not by its position, because a position can change:
 
 ```console
 $ sudo vakr setup --role primary --position east
 $ sudo systemctl restart vakr.target
-$ sudo vakr replication token create west
-created replication token west, expires 2027-10-22 10:40:12 EDT (id 0190...). It is shown once:
+```
+
+Then add the collector of the other position. Here it starts Off, so the new node polls no device until you [turn it on](inventory.md#which-collector-polls-a-device) for some:
+
+```console
+$ sudo vakr collector add west --start off
+Added the collector west at west (ID 0190a5d3-11c4-7e02-9a7f-6b1d2c3e4f50).
+It is Off for each device, until you turn it on.
+120 devices changed.
+
+Its replication token, which expires 2028-01-01 09:12:04 EST, is shown once:
 
     vkr_...
 
-On the partner node, put it alone in /etc/vakr/secrets/replication.token (mode 0640, owner root:vakr), then restart vakr.target there.
+On the node of west, with vakr installed and not started yet:
+  1. sudo vakr setup --role peer --position west --primary-url https://PRIMARY --collector-name west --collector-id 0190a5d3-11c4-7e02-9a7f-6b1d2c3e4f50
+  ...
 ```
 
-The token is printed exactly once. Copy it straight into the peer's file (next section); vakr never shows it again. `--lifetime 90d` shortens it, from 1 to 730 days, 365 by default.
+Keep that text until you have done its eight steps: the token is shown this one time.
 
-So that the primary also pulls the peer's observations, tell it where the peer is, and install a token the **peer** issued (`sudo vakr replication token create east` on the peer) in the primary's `/etc/vakr/secrets/replication.token`:
+| `--start` | What the new collector does |
+|---|---|
+| `on` (without the option) | It polls every device, and each one that you add later |
+| `ping` | It only pings each device, until you turn it on |
+| `off` | It leaves each device alone, until you turn it on |
 
-```toml
-[node]
-role = "primary"
-position = "east"
-peer_url = "https://vakr-west.example.net"
-```
+The choice is the collector's own for each device, and your other collector's stays. `--position` gives a position that is not the name. `--lifetime 90d` shortens the life of the token, from 1 to 730 days, 365 by default. vakr has two positions, so it refuses a second collector beside its own until you [retire](#retiring-a-collector) the first one. It also refuses a node that comes under another name or ID, and stores nothing from it. The `replication` part of `vakr check health` then says why.
 
-Without `peer_url` the primary replicates nothing, and its views show only its own collector.
+**What a new device gets.** A device that you add later gets the same start mode, also one from an import, from `inventory.toml` or from hirdir. Change that with `sudo vakr collector start west on`, or under **Collectors** on the Admin page. The devices of today keep what they have. vakr refuses Off while nobody would then poll a new device, or a device of `inventory.toml`. The message names what to write in the file.
+
+**Until the new node runs,** `vakr collector list` says that the collector waits for its first report. No device is judged by it. You can set it for your devices now: on the page of a device, for ticked rows, or in the file. If vakr has no report of it after a day, the list and `vakr check health` say so, with the time at which it was added.
 
 ## Setting up the peer
 
-Install the package as usual ([install](install.md)), with an empty inventory, then:
+1. **Install the package** as usual ([install](install.md)), with an empty inventory, and don't start vakr.
+2. **Trust your own CA, if you have one,** on both nodes: `sudo vakr tls trust-ca FILE`.
+3. **Do steps 1 to 4 that `vakr collector add` printed,** here with real addresses. PRIMARY and PEER are the addresses of the two web UIs:
+
+   ```console
+   $ sudo vakr setup --role peer --position west --primary-url https://vakr-east.example.net --collector-name west --collector-id ID
+   $ sudo install -D -m 0640 -o root -g vakr /dev/stdin /etc/vakr/secrets/replication.token
+   vkr_...
+   ^D
+   $ sudo vakr config edit credentials.toml
+   $ sudo systemctl enable --now vakr.target vakr-collector vakr-api
+   ```
+
+   Before the last one, copy `/etc/vakr/policies.toml` and any `[interface_classification]` keywords from the primary.
+
+Within a minute the peer has the devices of the primary. `vakr replication status` there says when it copied them.
+
+### The way back
+
+The primary must also get the observations of the peer. So the peer's web UI needs its own [reverse proxy and certificate](web-access.md), which the primary can reach on port 443. When `https://vakr-west.example.net` answers, do steps 5 to 8. On the peer:
 
 ```console
-$ sudo vakr setup --role peer --position west --primary-url https://vakr-east.example.net
-$ sudo install -m 0640 -o root -g vakr /dev/stdin /etc/vakr/secrets/replication.token
-vkr_...
-^D
-$ sudo systemctl enable --now vakr.target vakr-collector.service vakr-api.service
-$ sudo vakr check health
+$ sudo vakr replication token create east
 ```
 
-On a peer, `vakr setup` creates no admin account: accounts are copied from the primary, so the primary's users sign in on the peer with the same passwords. Within a minute of the collector starting, the peer holds the primary's inventory and polls it.
+On the primary, put that token in its file, and name the peer:
+
+```console
+$ sudo install -D -m 0640 -o root -g vakr /dev/stdin /etc/vakr/secrets/replication.token
+vkr_...
+^D
+$ sudo vakr setup --peer-url https://vakr-west.example.net
+$ sudo systemctl restart vakr.target
+$ sudo vakr collector list
+```
+
+Without `node.peer_url` the primary replicates nothing, and its views show only its own collector.
+
+On a peer, `vakr setup` creates no admin account: accounts are copied from the primary, so the primary's users sign in on the peer with the same passwords. Within a minute of the collector starting, the peer holds the primary's inventory, and polls what it may.
+
+**`vakr setup` refuses a node that has run under another ID,** and changes nothing. The message has the steps: stop vakr, move the identity file and `metadata.db` away, make a new database, and run the command again.
+
+**Without `vakr collector add`** the older way works too: `sudo vakr replication token create west` on the primary, and on the peer `sudo vakr setup --role peer --position west --primary-url URL` with the token in its file. The new collector then registers itself when the primary first pulls from it, and is On for every device.
 
 ## What a peer refuses
 
@@ -86,9 +137,9 @@ A peer's metadata is replaced at every pull, so local changes are refused, namin
 
 | Where | What is refused |
 |---|---|
-| API and web UI | Every change except sign-in, sign-out, kiosk display setup, and kiosk tokens: 409 `peer_read_only`, "this node is a peer; its primary is https://vakr-east.example.net: change metadata there (MPOS-003)". That covers sites, devices (one at a time or in bulk), interface annotations and tags, dashboards, identity-review decisions, and manual rediscovery. |
-| CLI | `vakr user add`, `passwd`, `disable`, `enable`, `role`; `vakr inventory apply`; `vakr inventory import --apply` (the dry run works); `vakr device add`, `set`, and `remove`; `vakr site add`, `set`, `rename`, `retire`, and `restore`; `vakr interface claim`, `annotate`, and `tag`; `vakr interface review map` and `new`; `vakr inventory rediscover` and `vakr device rediscover`. Each exits 1 with the same message. |
-| Discovery | The peer's collector still walks its devices, but writes nothing to metadata: interface identity belongs to the primary, and the peer polls with the interfaces it copied. |
+| API and web UI | Every change except sign-in, sign-out, kiosk display setup, kiosk tokens, and [checks](inventory.md#checking-a-device-now), which change no record: 409 `peer_read_only`, "this node is a peer; its primary is https://vakr-east.example.net: change metadata there (MPOS-003)". That covers sites, devices (one at a time or in bulk), collectors, interface annotations and tags, dashboards, identity-review decisions, and manual rediscovery. |
+| CLI | `vakr user add`, `passwd`, `disable`, `enable`, `role`; `vakr inventory apply`; `vakr inventory import --apply` (the dry run works); `vakr device add`, `set`, `state`, `collector`, and `remove`; `vakr site add`, `set`, `rename`, `retire`, and `restore`; `vakr collector add`, `start`, `retire`, and `restore`; `vakr interface claim`, `annotate`, and `tag`; `vakr interface review map` and `new`; `vakr inventory rediscover` and `vakr device rediscover`. Each exits 1 with the same message. |
+| Discovery | The peer's collector still walks its devices, but writes nothing to metadata: interface identity belongs to the primary, and the peer polls with the interfaces it copied. It keeps what it found only of a device that the primary does not read, for the primary to take ([below](#a-device-that-one-collector-reads)). |
 
 Kiosk tokens and sessions are each node's own: create a kiosk token on the node the display points at.
 
@@ -99,7 +150,7 @@ Every observation belongs to the collector that made it, so the two nodes never 
 - **Pulled from:** a peer pulls from `node.primary_url`, a primary from `node.peer_url`.
 - **Order and duplicates:** oldest first. A page is stored with its new cursor in one transaction, and observation UUIDs make every insert idempotent, so a replay or a crash in the middle stores nothing twice and skips nothing (MPOS-004).
 - **Pace:** at most 50,000 observations a pass, 10,000 a page. While the local spool holds more than 10,000 unacknowledged records, a pass stores at most half of what local ingestion stored since the previous one, so a backfill never starves local ingestion (E.13).
-- **Merging:** none. Latency, loss, jitter, and counters stay per collector; graphs show one series per position, and traffic graphs default to this node's collector (MPOS-008).
+- **Merging:** none. Latency, loss, jitter, and counters stay per collector; graphs show one series per position. Traffic graphs show this node's collector, and where that one does not read a device, the collector that does (MPOS-008, [E.87](../../tool-blueprint.md#e87-graphs-lists-and-sums-of-devices-that-one-collector-reads)).
 - **Retention:** replicated observations are ordinary rows of the partner's collector: they are rolled up and expire like local ones.
 - **Gaps:** if the partner's retention removed observations before this node could pull them, they are counted as gaps and reported in the `replication` check, never hidden (MPOS-005).
 
@@ -108,6 +159,29 @@ The log costs about 40 bytes per observation, about 3 GB per node over 30 days a
 A node rolled back onto schema 3 by a release that predates replication keeps polling, but it does not log what it ingests meanwhile, so the partner never receives those observations.
 
 While you update the two nodes one by one, a node on the release before dropped packets (telemetry schema 6, [E.57](../../tool-blueprint.md#e57-dropped-packets)) goes on copying from the updated one. The samples that it copies in that time have no dropped packets in its copy, and read "not measured" there. The node that polled them has them.
+
+## A device that one collector reads
+
+On many networks only one node can reach a device. That is no fault, so you choose for each device and each collector: **On** (ping and SNMP), **Ping only**, or **Off** (nothing is sent). Without a choice a collector is On. The device's own state goes first: a Disabled device is polled by nobody.
+
+Where the primary's collector is Ping only or Off and the peer's is On, the peer does the work that the primary does for every other device:
+
+1. The peer hears of the choice with its next copy of the metadata, within 60 seconds. It discovers the device within a minute after that, and then once a day. It reads the hardware too.
+2. It keeps what it found in `/var/lib/vakr/replication/walks/`, one file for each such device. It changes no metadata.
+3. The primary takes it at its next observation pull, within 30 seconds, and stores the interfaces by its own rules. So an interface keeps its identity when you change the choice later.
+4. The peer copies the interfaces back, and polls their traffic. The primary pulls the samples, as it does for every device.
+
+**Discover now** does not wait for the next pull: the primary takes what the peer found at once. If you press it in the first minute after the choice, it can end with "the other node does not know yet that it discovers this device". You need do nothing: the discovery then comes by itself.
+
+From the choice to the first traffic it takes about 3 to 6 minutes. After that, up and down of the ports follow the peer's polls.
+
+Keep the clocks of both nodes right. The primary refuses a discovery whose time is more than 5 minutes ahead of its own clock, and logs `replication.walk_failed`. Correct the peer's clock, then discover the device again. Without that, its next daily discovery counts. If the peer's clock is behind, a discovery made just after the primary's own one is not taken. Correct the clock, then discover the device again.
+
+The primary needs `node.peer_url` for this ([setting up the primary](#setting-up-the-primary)). Without it the device has no interfaces on either node.
+
+Both nodes need a release that knows the choice. Update the primary first, then the peer. Until the peer is updated, it polls on by its old copy.
+
+`sudo -u vakr vakr collector once DEVICE` on a node whose collector is Off for the device sends nothing and says so.
 
 ## During a partition
 
@@ -154,7 +228,8 @@ A partition needs nothing from you: the peer polls on with its last-known metada
 
    Then it rewrites `[node]` for you, in whichever file sets it (`config.toml` or a `conf.d` drop-in). It sets `role = "primary"`, removes `primary_url`, and sets `peer_url` to the old primary, so observations keep replicating both ways. A timestamped backup goes to `/var/lib/vakr/config-backups/`, and the old values go to `/var/lib/vakr/replication/node-role.json`. The audit gets a `node.promote` record. Only `vakr-collector` and `vakr-api` restart; `--no-restart` leaves that to you, and `--yes` skips the question.
 4. **Point people at the new primary.** Metadata edits are now accepted here. Accounts and their passwords are the ones replicated from the old primary. Sessions are node-local, so people who used the old primary sign in again here; kiosk displays pointed at the old primary need a kiosk token from this node.
-5. **Check:** `sudo vakr check health` and `vakr node status`. The `replication` check reports the observation lag towards the old primary, which grows while it is gone. That is expected.
+5. **Turn this node on where only the old primary polled.** A device that is Off or Ping only for this node's collector stays so, and nobody reads it while the old primary is gone. If this node can reach it, turn it on: `sudo vakr device collector west on DEVICE`, with this node's own collector. The filter **Not On everywhere** of the Devices list finds these devices. For devices added later: `sudo vakr collector start west on`.
+6. **Check:** `sudo vakr check health` and `vakr node status`. The `replication` check reports the observation lag towards the old primary, which grows while it is gone. That is expected.
 
 ## When the old primary comes back
 
@@ -164,9 +239,9 @@ When the old primary returns still configured as a primary, the two nodes would 
 - **`vakr status`, the TUI header, and the web UI health panel:** `TWO PRIMARIES`.
 - **`vakr node status`:** the same, as a `CRITICAL` line.
 
-It is node health only: every device keeps the state its evidence gives it (MPOS-006). The CRITICAL lasts while the partner's newest `primary` answer is at most 5 minutes old. If you switch the old primary off instead of demoting it, its last answer goes stale: after 5 minutes the check says WARNING, "partner east was last seen as a primary at T, and no newer answer has been recorded since", with T in the master time zone, and the health line says "the partner was last seen as a primary". Demote it before it rejoins (on the old primary itself, the check says to demote this node when the other one answers again), or, if it is gone for good, remove `node.peer_url` from this node's configuration. The CRITICAL comes back if it answers as a primary again (Appendix E.39). The old primary sees the conflict only through its own observation pull, so it needs its `peer_url`, as every two-position setup has. The new primary always sees it.
+It is node health only: every device keeps the state its evidence gives it (MPOS-006). The CRITICAL lasts while the partner's newest `primary` answer is at most 5 minutes old. If you switch the old primary off instead of demoting it, its last answer goes stale: after 5 minutes the check says WARNING, "partner east was last seen as a primary at T, and no newer answer has been recorded since", with T in the master time zone, and the health line says "the partner was last seen as a primary". Demote it before it rejoins (on the old primary itself, the check says to demote this node when the other one answers again), or, if it is gone for good, run `sudo vakr setup --peer-url ''` on this node and restart vakr. The CRITICAL comes back if it answers as a primary again (Appendix E.39). The old primary sees the conflict only through its own observation pull, so it needs its `peer_url`, as every two-position setup has. The new primary always sees it.
 
-With [hirdir as the inventory source](inventory.md#every-hour-by-itself), `vakr-inventory.timer` does nothing on the old primary until you demote it, and `vakr check health` says so there (`inventory_source`). If the new primary is gone for good and this node stays alone, remove `node.peer_url` from its configuration: the timer then works again. Until the old primary is demoted, the new one reports to hirdir only what it sees itself.
+With [hirdir as the inventory source](inventory.md#every-hour-by-itself), `vakr-inventory.timer` does nothing on the old primary until you demote it, and `vakr check health` says so there (`inventory_source`). If the new primary is gone for good and this node stays alone, run `sudo vakr setup --peer-url ''` here and restart vakr: the timer then works again. Until the old primary is demoted, the new one reports to hirdir only what it sees itself.
 
 Make the old primary a peer of the new one:
 
@@ -219,7 +294,7 @@ To move the primary role without a partition, demote first, then promote:
 | Self-metrics | `vakr_replication_metadata_age_seconds`, `vakr_replication_metadata_pulls_total{result}`, `vakr_replication_observation_lag_seconds`, `vakr_replication_backlog`, `vakr_replication_gaps_total`, `vakr_replication_observations_total{result}`, and `vakr_replication_observation_pulls_total{result}` ([self-metrics](metrics.md)). |
 | `vakr status`, the TUI header, the web UI health panel | A `replication` part of the health line: for example `replication east 42 s behind (backlog 0)`. |
 | Web UI and TUI headers | The position and role of the node you are looking at. |
-| Journal | `journalctl -u vakr-collector`: `replication.metadata_applied`, `replication.metadata_failed`, `replication.own_record_changed` (a site of the peer's own got another name or lost its code, or a region of its own was removed, because of the primary's records), `replication.observations`, `replication.observations_failed`, and, after a demotion, `replication.resync_done` events. |
+| Journal | `journalctl -u vakr-collector`: `replication.metadata_applied`, `replication.metadata_failed`, `replication.own_record_changed` (a site of the peer's own got another name or lost its code, or a region of its own was removed, because of the primary's records), `replication.observations`, `replication.observations_failed`, `replication.walk_taken` (the primary took the peer's discovery of a device), `replication.walk_failed`, `replication.walks_unavailable` (the folder of the discoveries or their list can't be read; `vakr-api` logs it too), `replication.lifecycle_unavailable`, and, after a demotion, `replication.resync_done` events. |
 
 The lag is the age of the newest partner observation held here. It grows during a partition, and also when the partner itself stops polling: both are node health. A lag never changes a device's state (MPOS-006).
 
@@ -229,7 +304,9 @@ The lag is the age of the newest partner observation held here. It grows during 
 2. On the peer, replace `/etc/vakr/secrets/replication.token` with the new token. It is read at every pull, so no restart is needed.
 3. On the primary, `sudo vakr replication token revoke west` once `vakr replication status` on the peer shows a recent success.
 
-`sudo vakr replication token list` shows labels, expiry, and last use, never the tokens. A revoked or expired token is refused at the peer's next pull.
+`sudo vakr replication token list` shows labels, expiry, and last use, never the tokens. The ended token of a retired collector stands there with the name of the collector. You need do nothing with it. A revoked or expired token is refused at the peer's next pull.
+
+With the token, the other node reads the metadata and the observations. It can also make this node [check a device](inventory.md#checking-a-device-now) that this node knows, and make a peer discover one: nothing else, and never another address.
 
 ## Taking the primary's records whole
 
@@ -257,17 +334,69 @@ Each node's collector record stays when a peer takes the primary's records, so t
 
 This also removes the peer's own sessions and kiosk tokens: sign in again, and create the kiosk tokens again.
 
+### Retiring a collector
+
+Retire a collector that is gone for good: a position that ends, or a node that you built again under a new ID. Nothing is deleted. Its history stays under its position, and its graphs keep their line until the moment you retire it. From then on no state, list, ranking, check, choice or report has it, also not one of a time in the past, and its name is free (MPOS-012, [E.89](../../tool-blueprint.md#e89-retiring-a-collector-and-bringing-it-back)).
+
+On the primary, as an admin:
+
+1. Look at the collectors:
+
+   ```console
+   $ sudo vakr collector list
+   NAME              POSITION  STATE                                 ON   PING ONLY  OFF  NEW DEVICES  ID
+   east (this node)  east      polls                                 118  2          0    on           0190a5d2-7b31-7c11-8c5e-2f6f0c9d1a22
+   west              west      silent since 2027-01-01 09:12:04 EST  97   0          23   off          0190a5d3-11c4-7e02-9a7f-6b1d2c3e4f50
+   ```
+
+2. If the node still runs, stop its collector there: `sudo systemctl disable --now vakr-collector`. Then wait 10 minutes.
+3. Retire it: `sudo vakr collector retire west`. Or press **Retire** under **Collectors** on the Admin page.
+4. Read what the command says is left to do. vakr revokes the replication token with the collector's name, so its node gets no metadata any more. A token with another label stays. If that node uses it, revoke it with `sudo vakr replication token revoke LABEL` after the node has stopped. A node whose token you revoke so never hears that it is retired, and polls on.
+5. If no other node takes its place, run `sudo vakr setup --peer-url ''` here, and restart vakr: `sudo systemctl restart vakr.target`. Else `vakr check health` goes on reporting that the partner does not answer.
+
+vakr refuses, and says what to do first, when:
+
+- it is the collector of this node;
+- it reported in the last 10 minutes;
+- a device would be left that no collector polls. The message has the number, up to ten names, and the command that turns another collector on for them. For a device of `inventory.toml`, change `collectors_off` in the file.
+
+**Look at the devices that only it polled.** vakr refuses to leave one in use without a collector. A retired device is not counted. When you take it up again, turn another collector on for it first: vakr refuses it otherwise, and says so. hirdir can bring such a device back by itself. The list of devices then shows it under **Attention** as "Unknown — Off at every collector".
+
+**To bring it back,** run `sudo vakr collector restore west`, or press **Restore**. It has its old name, and the choices that were made for it count again. When another collector has that name now, or the second position, retire that one first. Its token was revoked, so make a new one for its node: `sudo vakr collector add west`. Its node may run meanwhile. It has its files, so do step 2 of the printed ones alone. Do steps 7 and 8 too if you removed `node.peer_url` here.
+
+**If a retired collector still runs,** it polls nothing once it hears of it from the primary, within about a minute. It hears it by the token with its name, or by its next copy of the metadata with another one. Its log says so once, and `vakr check health` warns on its node. On the primary `vakr check health` warns while its reports come. Stop the service on that node, or restore the collector.
+
+### Building a node again
+
+The choices of [which collector polls a device](inventory.md#which-collector-polls-a-device) belong to the collector's own ID, in `/var/lib/vakr/collector/identity.json`. A node that you build again can have its old ID, and then it has its choices. The other node has its history, and shows it. The new node itself shows what it reads from now on.
+
+**If the node is lost,** let the primary give it its ID again. Its collector must have been silent for 10 minutes:
+
+1. On the primary: `sudo vakr collector add west`, with the name that `vakr collector list` shows. vakr changes no choice. It makes a new token, revokes the old one of that name, and prints the steps with the old ID. It names the other tokens in force: revoke the one that the lost node used.
+2. Do the steps as for a [new peer](#setting-up-the-peer). If vakr has started on the new node already, `vakr setup` says first how to make room.
+3. Look at a device with a choice: **Collectors** on its page shows it. `vakr replication status` on the node shows its newest copy of the metadata.
+
+Never start the old node again: both would have one ID, and their observations would mix.
+
+**If you have the old node,** you can also copy `/var/lib/vakr/collector/identity.json` from it before you build it again. Put the file in the same place before vakr starts there for the first time, with `sudo chown -R vakr:vakr /var/lib/vakr/collector`. Use the same `scheduler.collector_name` and `node.position` as before, and the old token.
+
+**If you want a new start,** [retire the old collector](#retiring-a-collector), and add one of the same name. The graphs then have two lines for the position, one for each collector.
+
 ## Troubleshooting
 
 | The `replication` check says | Why | What to do |
 |---|---|---|
+| `partner answered HTTP 403 collector_retired` | The primary retired this node's collector, and its token with it. | Nothing, if the node is gone for good: stop vakr on it. Else restore the collector, and [make a new token](#building-a-node-again). |
 | `no replication token at ...`, or `... file is readable by others` | The token file is missing or unsafe. | Install it as above: one line, mode 0640, owner `root:vakr`. |
 | `partner answered HTTP 401 unauthenticated` | The token is wrong, expired, or revoked, or was issued by another node. | Issue a new one on the primary. |
-| `certificate verify failed` | The peer does not trust the primary's certificate. | Trust its CA on the peer: `sudo vakr tls trust-ca FILE`. |
+| `certificate verify failed` | This node does not trust the other one's certificate. | Trust its CA here: `sudo vakr tls trust-ca FILE`. |
+| `the other node's collector ... is new here: vakr has two positions` | A node started under another name or ID than the one that was added. | Do the printed `vakr setup` step there. Or retire the collector that the message names. |
 | `the primary runs metadata schema N and this peer M` | The releases differ. | Update the other node to the same release. |
 | `node.primary_url names another peer` | The URL points at a peer. | Point it at the primary. |
 | `does not match the primary's digest` (once) | Metadata changed on the primary during the pull. | Nothing: the next pull copies it whole. |
+| Nothing, but the journal says `cannot take the discovery of device ... from the other node` | The peer discovered a device that the primary does not read, and the primary could not get or store it. The reason follows. | A busy or silent partner is asked again every 30 seconds. For another reason, look at the peer's journal: its next discovery of the device comes within a day, or at once with a new address. |
 | `two primaries: ...` (CRITICAL) | A promoted peer and a returning old primary are both primaries. | `sudo vakr node demote` on the node the message names ([when the old primary comes back](#when-the-old-primary-comes-back)). |
-| `partner ... was last seen as a primary at ...` (WARNING) | The old primary answered as a primary more than 5 minutes ago and has been silent since, for example it was switched off instead of demoted. | Demote it before it rejoins. If it is gone for good, remove `node.peer_url` here. |
+| `partner ... was last seen as a primary at ...` (WARNING) | The old primary answered as a primary more than 5 minutes ago and has been silent since, for example it was switched off instead of demoted. | Demote it before it rejoins. If it is gone for good, run `sudo vakr setup --peer-url ''` here and restart vakr. |
 | `this node's own device with name ... already exists` (or `local_user with username`, `tag`, `device_group`, `collection_policy`) | The peer holds a record that the primary doesn't have, and the primary has another one of that name. It can be left from a time when this node was not a peer. The copy stops, and the peer works on with its last copy. | [Take the primary's records whole](#taking-the-primarys-records-whole). |
-| `this node's own collector with name ... already exists` | The two nodes use one collector name. | Give the peer [another collector name](#two-collectors-of-one-name). |
+| `this node's own collector with name ... already exists` | The two nodes use one collector name, or this node was built again and the primary still has its old collector. | Give the peer [another collector name](#two-collectors-of-one-name), or [retire the old collector](#retiring-a-collector). |
+| `the partner's collector name ... is taken here` | The same, as the primary sees it. | As above. |

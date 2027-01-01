@@ -37,7 +37,8 @@ Example: `<InterfaceGraphs {view} number={4} />`
 	const page = frameOf();
 	const choice = new SectionChoice(
 		() => view,
-		() => number
+		() => number,
+		true
 	);
 	const rows = $derived(choice.view.interfaces);
 	const groups = $derived(
@@ -50,7 +51,7 @@ Example: `<InterfaceGraphs {view} number={4} />`
 	/** The room of a graph that has more than its drawing, before it is made. */
 	const rooms = $derived<Record<string, number>>({ errors: height + DROPS + 26, state: 190 });
 	const points = $derived(POINTS[view.width]);
-	const collector = $derived(choice.who[0] ?? null);
+	const collector = $derived(choice.collector);
 	// The device is in the page's own head, on a page for one device.
 	const nameOf = (r: InterfaceListRow) =>
 		page().device ? r.ref.name : `${r.ref.device} ${r.ref.name}`;
@@ -59,7 +60,7 @@ Example: `<InterfaceGraphs {view} number={4} />`
 </script>
 
 {#snippet who()}
-	<CollectorSwitch value={choice.who} onChoose={choice.choose} />
+	<CollectorSwitch value={choice.who} mix={choice.own} onChoose={choice.choose} />
 {/snippet}
 
 {#each rows as r (r.ref.interface_id)}

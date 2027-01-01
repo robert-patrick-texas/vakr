@@ -16,6 +16,7 @@ import pytest
 
 from vakr.app.collector import replication_loop
 from vakr.config.loader import EffectiveConfig
+from vakr.domain.ids import CollectorId, new_id
 from vakr.health.model import Status
 from vakr.health.replication_check import check_replication
 from vakr.paths import InstallPaths
@@ -40,7 +41,8 @@ def _service(paths: InstallPaths, config: dict) -> SimpleNamespace:
     Raises:
         None
     """
-    parts = SimpleNamespace(paths=paths, config=EffectiveConfig(config), uow_factory=None)
+    parts = SimpleNamespace(paths=paths, config=EffectiveConfig(config), uow_factory=None,
+                            collector=SimpleNamespace(id=new_id(CollectorId)))  # fmt: skip
     clock = ManualClock(datetime(2026, 10, 22, tzinfo=UTC))
     return SimpleNamespace(parts=parts, clock=clock, loops_stop=asyncio.Event())
 

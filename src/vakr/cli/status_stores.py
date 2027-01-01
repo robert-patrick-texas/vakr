@@ -41,6 +41,7 @@ from vakr.config.loader import ConfigError, EffectiveConfig, load_effective_conf
 from vakr.config.node import node_settings
 from vakr.domain.errors import StorageError
 from vakr.paths import InstallPaths
+from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.migrations import MigrationError
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query import QuerySettings, StatusQueries, settings_from_config
@@ -59,11 +60,15 @@ class StatusStores:
         queries: The query service.
         config: The effective configuration it was built from.
         close: Releases the stores' connections.
+        metadata: Opens a metadata unit of work.
+        telemetry: Opens a telemetry view; ``None`` when no store exists yet.
     """
 
     queries: StatusQueries
     config: EffectiveConfig
     close: Callable[[], None]
+    metadata: MetadataUnitOfWorkFactory
+    telemetry: Callable[[], TelemetryBackend] | None
 
 
 def load_config(paths: InstallPaths, command: str) -> EffectiveConfig:
@@ -179,5 +184,6 @@ def open_status(
             closer()
 
     reader = replication_reader(paths.state_dir, node_settings(config))
-    queries = StatusQueries(sqlite_uow_factory(meta), telemetry, settings, replication=reader)
-    return StatusStores(queries, config, close)
+    metadata = sqlite_uow_factory(meta)
+    queries = StatusQueries(metadata, telemetry, settings, replication=reader)
+    return StatusStores(queries, config, close, metadata, telemetry)

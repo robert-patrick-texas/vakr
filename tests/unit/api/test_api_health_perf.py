@@ -17,6 +17,8 @@ from datetime import datetime, timedelta
 
 from tests.contract import contract_samples as s
 from tests.unit.api.api_testkit import ApiKit
+from tests.unit.query.choice_testkit import choices
+from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.enums import AdminState, PollExecution
 from vakr.domain.users import Role
 from vakr.query.health_graphs import MAX_POINTS
@@ -65,3 +67,31 @@ def test_obs001_graphs_bounded_with_gaps_and_the_slowest_devices() -> None:
     week = client.get("/api/v1/health/performance", params={"range": "7d"}).json()
     assert all(len(x["points"]) <= MAX_POINTS for g in week["graphs"] for x in g["series"])
     assert client.get("/api/v1/health/performance", params={"range": "30d"}).status_code == 422
+
+
+def test_mpos009_a_collector_that_is_off_is_not_among_the_slowest_devices() -> None:
+    """MPOS-009, E.45 #42: East can't reach the device, so its last polls were slow; now it is Off.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = ApiKit.create(positions=("east", "west"))
+    fleet, now = kit.fleet, kit.fleet.clock.now_utc()
+    chosen = now - timedelta(days=5)
+    picked = choices(fleet, chosen, east=CollectorMode.OFF)
+    edge = fleet.device("edge-1.example.net", collector_choices=picked)
+    for position, ended, seconds in (("east", chosen, 9.0), ("west", now, 1.0)):
+        collector, start = fleet.collectors[position].id, ended - timedelta(seconds=seconds)
+        fleet.write(s.poll(edge.id, collector, start, execution=PollExecution.COMPLETE,
+                           started_at=start, completed_at=ended),
+                    s.icmp(edge.id, collector, start))  # fmt: skip
+    client = kit.socket_client(Role.OPERATOR)
+    rows = client.get("/api/v1/health/performance", params={"range": "1h"}).json()["devices"]
+    assert [(d["name"], d["position"], d["seconds"]) for d in rows] == [
+        ("edge-1.example.net", "west", 1.0)]  # fmt: skip

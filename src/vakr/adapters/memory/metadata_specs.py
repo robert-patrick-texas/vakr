@@ -21,13 +21,14 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
+from vakr.domain.catalog import Collector
 from vakr.domain.enums import AdminState, InterfaceLifecycle
 from vakr.domain.interest import interest_found
 from vakr.domain.interfaces import INTERFACE_FIXED_FIELDS, Interface
 from vakr.domain.inventory import DEVICE_FIXED_FIELDS, RECORD_FIXED_FIELDS, Device, Site
 from vakr.domain.paging import CursorKey
 from vakr.domain.regions import Region
-from vakr.ports.metadata.filters import DeviceFilter, InterfaceFilter
+from vakr.ports.metadata.filters import CollectorFilter, DeviceFilter, InterfaceFilter
 
 type Ref = tuple[str, UUID]
 """A reference to another record: ``(table, id)``."""
@@ -98,6 +99,22 @@ def _none(_record: Any) -> Iterable[Ref]:
     return ()
 
 
+def _collector_matches(collector: Collector, where: CollectorFilter | None) -> bool:
+    """Apply a ``CollectorFilter``; retired collectors are hidden by default.
+
+    Args:
+        collector: The collector.
+        where: The filter, or ``None``.
+
+    Returns:
+        bool: Whether the collector is listed.
+
+    Raises:
+        None
+    """
+    return collector.enabled or (where or CollectorFilter()).include_retired
+
+
 def _device_matches(device: Device, where: DeviceFilter | None) -> bool:
     """Apply a ``DeviceFilter``; retired devices are hidden by default.
 
@@ -154,7 +171,7 @@ def _interface_matches(interface: Interface, where: InterfaceFilter | None) -> b
 
 
 def _device_refs(device: Device) -> Iterable[Ref]:
-    """Return a device's site, tag, and group references.
+    """Return a device's site, tag, and group references, and the collectors of its choices.
 
     Args:
         device: The device.
@@ -166,7 +183,10 @@ def _device_refs(device: Device) -> Iterable[Ref]:
         None
     """
     site = [("site", device.site_id)] if device.site_id is not None else []
-    return [*site, *(("tag", t) for t in device.tags), *(("group", g) for g in device.groups)]
+    chosen = (("collector", c.collector) for c in device.collector_choices)
+    return [
+        *site, *(("tag", t) for t in device.tags), *(("group", g) for g in device.groups), *chosen,
+    ]  # fmt: skip
 
 
 def _interface_refs(interface: Interface) -> Iterable[Ref]:
@@ -233,4 +253,4 @@ GROUP = TableSpec("group", _by_name, _any, _none, RECORD_FIXED_FIELDS)
 POLICY = TableSpec(
     "policy", lambda p: (p.order, p.name, str(p.id)), _any, _none, RECORD_FIXED_FIELDS
 )
-COLLECTOR = TableSpec("collector", _by_name, _any, _none, RECORD_FIXED_FIELDS)
+COLLECTOR = TableSpec("collector", _by_name, _collector_matches, _none, RECORD_FIXED_FIELDS)

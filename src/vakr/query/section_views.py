@@ -156,6 +156,8 @@ class SectionView:
         height: ``low``, ``middle`` or ``high``.
         collectors: The collectors whose values to draw, each one apart; empty for a kind
             without that choice.
+        collector_id: The one collector that each interface is read from, where somebody chose
+            it; ``None`` where each has the one that reads its device (E.87 #6).
         notes: What a person should know, such as a chosen collector that gives no data, or
             why the section is empty.
         selection: Which devices it covers, for a kind with ``devices``.
@@ -184,6 +186,7 @@ class SectionView:
     width: Literal["full", "half"]
     height: Literal["low", "middle", "high"]
     collectors: tuple[CollectorId, ...] = ()
+    collector_id: CollectorId | None = None
     notes: tuple[str, ...] = ()
     selection: SelectionView | None = None
     per_site: Literal["one", "two", "all"] | None = None

@@ -38,6 +38,7 @@ from vakr.ports.metadata import InterfaceFilter, MetadataUnitOfWork
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.evidence import Judgement
 from vakr.query.labels import SNMP_NOT_POLLED, mark_stale
+from vakr.query.seen import polled_by
 from vakr.query.snapshot import Inventory, pages
 from vakr.query.system_facts import read_system, system_facts
 from vakr.query.text import milliseconds
@@ -263,6 +264,7 @@ def facts(
         ("Region", row.region),
         ("Tags", tags),
         ("Collector", row.collector),
+        *polled_by(device, row.positions),
         ("Reachability strategy", Reading(j.strategy.value, j.strategy.value)),
         ("Poll interval", Reading(interval, j.interval_s)),
         ("Last poll", row.last_poll),

@@ -4,9 +4,10 @@ A collector asks four things of inventory (it calls them through
 ``asyncio.to_thread``, because each one is a blocking metadata read or
 write):
 
-- ``devices()``: what to poll. Every position polls every enabled,
-  maintenance or Ping device in the MVP (27.5); disabled and retired ones
-  are never polled (7.5, E.44).
+- ``devices()``: what may be polled: every enabled, maintenance or Ping
+  device (27.5); disabled and retired ones are never polled (7.5, E.44).
+  One that a person turned off for this collector is among them: the
+  scheduler leaves it out, and its rules' tiers still count (E.84 #2).
 - ``change_counter()``: whether anything that affects polling changed, so a
   collector reloads plans only when needed (6.2). It is read from the
   metadata store, so a ``vakr inventory apply`` in another process is seen.
@@ -51,11 +52,10 @@ from vakr.domain.errors import ConflictError, DuplicateError, NotFoundError
 from vakr.domain.ids import CollectorId, DeviceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device
-from vakr.domain.source import POLLED
 from vakr.inventory.catalog_watch import CatalogWatch
 from vakr.inventory.discovery_report import CapabilityMemory, DiscoveryReport, audit_discovery
 from vakr.inventory.planning import PlanInputs, build_plan
-from vakr.inventory.reads import all_devices
+from vakr.inventory.retired_watch import PolledDevices
 from vakr.inventory.rule_tiers import record_rule_tiers
 from vakr.inventory.stage1_lifecycle import StatusEvidence, apply_stage1_status
 from vakr.logic.lifecycle_model import STALE_AFTER
@@ -86,8 +86,8 @@ class InventoryService:
 
         Args:
             uow_factory: Opens units of work on the metadata store.
-            collector_id: The collector this service serves. Every position
-                polls every device in the MVP; kept for assignment (SCHED-014).
+            collector_id: The collector this service serves. The scheduler, not this
+                service, obeys what a person chose for it (MPOS-009).
             policy: Collection rules, from ``policies.toml``.
             clock: Time source for audit records.
             keywords: Effective description keywords (``keywords_from_config``);
@@ -113,22 +113,23 @@ class InventoryService:
         self._epoch = 0
         self._caps = CapabilityMemory()
         self._catalog = CatalogWatch()
+        self._polled = PolledDevices(collector_id)
 
     def devices(self) -> tuple[Device, ...]:
-        """Return the devices this collector polls, ordered by ``(name, id)``.
+        """Return the devices that may be polled, ordered by ``(name, id)``.
 
         Args:
             None
 
         Returns:
-            tuple[Device, ...]: Enabled, maintenance and Ping devices.
+            tuple[Device, ...]: Enabled, maintenance and Ping devices, those among them that
+            are Off for this collector too; none once this collector is retired (MPOS-012).
 
         Raises:
             StorageError: If the store cannot be read.
         """
         with self._factory() as uow:
-            stored = all_devices(uow, include_retired=False)
-        return tuple(d for d in stored if d.admin_state in POLLED)
+            return self._polled.read(uow)
 
     def change_counter(self) -> int:
         """Return a number that grows when devices, interfaces, reviews, policy or models change.

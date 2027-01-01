@@ -31,7 +31,7 @@ from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.ports.telemetry.volumes import VolumeBackend, VolumeQuery
-from vakr.query.history_context import read_subject, window_view
+from vakr.query.history_context import read_subject, telemetry_trouble, window_view
 from vakr.query.history_grid import grid_request
 from vakr.query.history_limits import DEVICES_PER_REQUEST, GRAPHS_PER_REQUEST, VOLUME_MAX_SPAN
 from vakr.query.history_requests import GraphKind, GraphRequest, batch_request
@@ -233,5 +233,5 @@ class SetHistory:
             views = volume_views(self._volume_port(), found, window, request.collector_id,
                                  self._settings.local_collector)  # fmt: skip
         except StorageError as exc:
-            return replace(base, available=False, reason=f"telemetry unavailable: {exc}")
+            return replace(base, available=False, reason=telemetry_trouble(exc))
         return replace(base, interfaces=views)

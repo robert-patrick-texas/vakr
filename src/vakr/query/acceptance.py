@@ -30,6 +30,7 @@ from datetime import UTC, datetime, timedelta
 from typing import cast
 
 from vakr.domain.catalog import Collector
+from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.enums import InterfaceLifecycle, ReachabilityStrategy
 from vakr.domain.errors import StorageError, ValidationError
 from vakr.domain.inventory import Device
@@ -40,6 +41,7 @@ from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.ports.telemetry.acceptance import AcceptanceBackend
 from vakr.query.acceptance_coverage_scan import CoverageScan
+from vakr.query.acceptance_evidence import unasked
 from vakr.query.acceptance_gaps import GapScan
 from vakr.query.acceptance_inventory import AcceptanceInventory, interface_name, read_inventory
 from vakr.query.acceptance_limits import (
@@ -140,6 +142,9 @@ class AcceptanceQueries:
         chosen = [c for c in inv.collectors if only is None or c.name == only]
         if only is not None and not chosen:
             raise ValidationError(f"no collector is named {only!r}", field="collector")
+        if only is None and len(chosen) > 1:  # one that was added and has not started (MPOS-013)
+            known = self._backend().collector_health.known
+            chosen = [c for c in chosen if known(c.id)] or chosen
         return sorted(chosen, key=lambda c: c.name)
 
     def schedule(self, request: AcceptanceRequest) -> AcceptanceReport:
@@ -163,7 +168,9 @@ class AcceptanceQueries:
             tally = ScheduleTally()
             for device in sorted(inv.devices, key=lambda d: d.name):
                 marks = backend.acceptance.poll_marks(device.id, collector.id, window)
-                tally.add_device(device.name, marks.items, (start, end), REFERENCE_INTERVAL_S)
+                quiet = unasked(device.choice_at(collector.id), marks.items)
+                tally.add_device(device.name, marks.items, (start, end), REFERENCE_INTERVAL_S,
+                                 quiet)  # fmt: skip
             latest = backend.collector_health.latest(collector.id)
             interfaces = None if latest is None else latest.active_interfaces
             sections.append(judge(tally, collector.name, interfaces))
@@ -211,7 +218,7 @@ class AcceptanceQueries:
                 None if frontier is None else to_epoch_us(frontier),
             )
             for device in sorted(inv.devices, key=lambda d: d.name):
-                scan.device(inv.device_input(device, self._strategy))
+                scan.device(inv.device_input(device, self._strategy, collector.id))
             sections.append(scan.result(collector.name, request.limit, notes))
         return AcceptanceReport(
             "gaps",
@@ -273,11 +280,15 @@ class AcceptanceQueries:
             StorageError: If the store is unavailable.
         """
         mode = d.reachability or self._strategy
-        # Disabled, retired and Ping devices have no SNMP to judge (E.44).
-        if d.admin_state not in SNMP_POLLED or mode is ReachabilityStrategy.ICMP_ONLY:
+        choice = d.choice_at(scan.collector)
+        # Disabled, retired and Ping devices have no SNMP to judge (E.44), and neither has a
+        # device that this collector only pings or does not poll (E.86).
+        if (d.admin_state not in SNMP_POLLED or mode is ReachabilityStrategy.ICMP_ONLY
+                or d.mode_at(scan.collector) is not CollectorMode.ON):  # fmt: skip
             return
+        since = 0 if choice is None else to_epoch_us(choice.since)
         monitored = [(i.id, interface_name(i.if_name, i.if_descr, i.if_alias, str(i.id)),
-                      to_epoch_us(i.created_at))
+                      max(to_epoch_us(i.created_at), since))
                      for i in inv.interfaces.get(d.id, [])
                      if i.lifecycle is InterfaceLifecycle.ACTIVE]  # fmt: skip
         for iface, name, created in monitored:

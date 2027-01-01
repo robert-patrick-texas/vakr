@@ -1,12 +1,13 @@
-"""Current values of a cross-device interface list, from one position (12.5, E.59 #7, E.66).
+"""Current values of a cross-device interface list (12.5, E.59 #7, E.66, E.87).
 
 ``list_rows`` returns the reader of one request. It reads the newest samples of many ports in
 one read and builds rows with ``interface_page.PortPage``, so the global list says
 exactly what the device screen says about an interface. An order by traffic or by use reads
-the rates alone.
+the rates alone. The ports of a device that the collector of the answer does not read come
+from the one that does: one more read for each such collector, and none without a choice.
 
 Dependencies:
-    vakr.query.port_samples, interface_page, catalog_scope: The reads, the rows, refs.
+    vakr.query.port_samples, interface_page, list_ports: The reads, the states, the rows.
     vakr.query.interface_reads: What a list asks of a reader.
 
 Safety:
@@ -20,107 +21,39 @@ Example:
 
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
-from functools import cached_property, partial
+from functools import partial
 
 from vakr.domain.catalog import Collector
-from vakr.domain.ids import InterfaceId
+from vakr.domain.ids import CollectorId, InterfaceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.state import CurrentInterfaceState
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.ports.telemetry.query import PortRates
 from vakr.query.catalog_index import CatalogIndex
 from vakr.query.catalog_order import OK
-from vakr.query.catalog_scope import interface_ref
-from vakr.query.catalog_views import InterfaceListRow
-from vakr.query.detail_views import LinkView
 from vakr.query.interface_page import PageRead, PortPage
 from vakr.query.interface_reads import RowReader
+from vakr.query.list_ports import MixedPorts, ReadPorts
 from vakr.query.port_samples import SeenPorts
+from vakr.query.read_by import NOBODY, ReadBy
 from vakr.query.settings import QuerySettings
 from vakr.query.views import Reading
 
 _NO_COLLECTOR = "no collector has been registered yet"
 
 
-class _Ports:
-    """The ports of one read, with the names that a list of many devices shows."""
-
-    def __init__(self, index: CatalogIndex, samples: Mapping[InterfaceId, CurrentInterfaceState],
-                 page: Callable[[], PortPage]) -> None:  # fmt: skip
-        """Bind the read.
-
-        Args:
-            index: The inventory.
-            samples: The newest samples.
-            page: Reads what the states and the rows need beside them; called once at most.
-
-        Returns:
-            None
-
-        Raises:
-            None
-        """
-        self._index, self.samples, self._open = index, samples, page
-
-    @cached_property
-    def _page(self) -> PortPage:
-        """The states of the ports, read when first asked for.
-
-        Args:
-            None
-
-        Returns:
-            PortPage: The states.
-
-        Raises:
-            None
-        """
-        return self._open()
-
-    @property
-    def links(self) -> Mapping[InterfaceId, LinkView]:
-        """The state of each port now, by ID.
-
-        Args:
-            None
-
-        Returns:
-            Mapping[InterfaceId, LinkView]: One for each port that was read.
-
-        Raises:
-            None
-        """
-        return self._page.links
-
-    def row(self, interface: Interface) -> InterfaceListRow:
-        """Build the row of one port.
-
-        Args:
-            interface: One of the ports that were read.
-
-        Returns:
-            InterfaceListRow: Its row.
-
-        Raises:
-            KeyError: If the port was not read.
-        """
-        i = interface
-        return InterfaceListRow(interface_ref(self._index, i), self._page.row(i), i.addresses,
-                                i.if_index, i.annotation.display_rank)  # fmt: skip
-
-
 class _Reader:
-    """The ``RowReader`` of one request: one position's current values."""
+    """The ``RowReader`` of one request: the current values of each port from one collector."""
 
     def __init__(
-        self, telemetry: Callable[[], TelemetryBackend] | None, collector: Collector | None,
+        self, telemetry: Callable[[], TelemetryBackend] | None, by: ReadBy,
         now: datetime, settings: QuerySettings, seen: SeenPorts,
     ) -> None:  # fmt: skip
         """Bind the request; see ``list_rows``.
 
         Args:
             telemetry: Opens a telemetry view, or ``None``.
-            collector: The position, or ``None`` when none exists.
+            by: The collector of the answer, and the devices that another one reads.
             now: Reference time (UTC).
             settings: Bounds.
             seen: What the request, or the answer that it is part of, has read already.
@@ -131,13 +64,13 @@ class _Reader:
         Raises:
             None
         """
-        self._telemetry, self._collector, self._now = telemetry, collector, now
+        self._telemetry, self._by, self._now = telemetry, by, now
         self._settings, self._seen = settings, seen
-        self._states: dict[InterfaceId, CurrentInterfaceState] = {}
+        self._states: dict[CollectorId | None, dict[InterfaceId, CurrentInterfaceState]] = {}
 
     def __call__(
         self, index: CatalogIndex, interfaces: Sequence[Interface]
-    ) -> tuple[_Ports, Reading]:
+    ) -> tuple[ReadPorts | MixedPorts, Reading]:
         """Read the current values of some interfaces.
 
         Args:
@@ -150,18 +83,48 @@ class _Reader:
         Raises:
             None
         """
-        collector, states, problem = self._collector, self._states, _NO_COLLECTOR
+        groups = self._by.groups(interfaces)
+        read = [self._read(index, collector, mine) for collector, mine in groups]
+        if len(read) == 1:
+            return read[0]
+        trouble = next((r for _, r in read if r.value != OK.value), OK)
+        parts = [(ports, mine) for (ports, _), (_, mine) in zip(read, groups, strict=True)]
+        return MixedPorts(parts), trouble
+
+    def _read(
+        self, index: CatalogIndex, collector: Collector | None, interfaces: Sequence[Interface]
+    ) -> tuple[ReadPorts, Reading]:
+        """Read the current values of the interfaces of one collector.
+
+        Args:
+            index: The inventory.
+            collector: The collector; ``None`` when nobody reads them.
+            interfaces: The interfaces, in output order.
+
+        Returns:
+            tuple: What was read of them, and ``ok`` or why values are missing.
+
+        Raises:
+            None
+        """
+        states = self._states.setdefault(collector.id if collector else None, {})
+        telemetry = None
         if collector is not None:
             most = self._settings.limits.max_device_interfaces
-            found, problem = self._seen.read(
+            found, telemetry = self._seen.read(
                 self._telemetry, interfaces, collector.id, self._now, most
             )
             states.update(found)
+        elif self._by.usual is None:
+            telemetry = _NO_COLLECTOR
+        problem = NOBODY if collector is None and telemetry is None else telemetry
         page = PageRead(self._telemetry, collector, self._now, self._settings, problem,
                         index.collectors)  # fmt: skip
-        ports = _Ports(index, states,
-                       partial(PortPage, page, interfaces, index.devices, states))  # fmt: skip
-        return ports, _reading(problem)
+        # '' and None are two things: nobody reads these, or the collector of the view does.
+        other = None if collector == self._by.usual else collector.position if collector else ""
+        ports = ReadPorts(index, states, partial(PortPage, page, interfaces, index.devices, states),
+                          other)  # fmt: skip
+        return ports, _reading(telemetry)
 
     def rates(
         self, interfaces: Sequence[Interface]
@@ -177,13 +140,21 @@ class _Reader:
         Raises:
             None
         """
-        if self._collector is None:
+        if self._by.usual is None:
             return {}, _reading(_NO_COLLECTOR)
-        most = self._settings.limits.max_device_interfaces
-        rates, problem = self._seen.rates(
-            self._telemetry, interfaces, self._collector.id, self._now, most
-        )
-        return rates, _reading(problem)
+        most, trouble = self._settings.limits.max_device_interfaces, None
+        found: dict[InterfaceId, PortRates] = {}
+        groups = self._by.groups(interfaces)
+        for collector, mine in groups:
+            if collector is None:
+                continue
+            rates, problem = self._seen.rates(self._telemetry, mine, collector.id, self._now, most)
+            trouble = trouble or problem
+            if len(groups) == 1:
+                return rates, _reading(problem)
+            # What was read before may hold a port from a collector that no longer counts.
+            found |= {i.id: rates[i.id] for i in mine if i.id in rates}
+        return found, _reading(trouble)
 
 
 def _reading(problem: str | None) -> Reading:
@@ -203,16 +174,16 @@ def _reading(problem: str | None) -> Reading:
 
 def list_rows(
     telemetry: Callable[[], TelemetryBackend] | None,
-    collector: Collector | None,
+    by: ReadBy,
     now: datetime,
     settings: QuerySettings,
     seen: SeenPorts | None = None,
 ) -> RowReader:
-    """Return a reader of list rows with one position's current values, for one request.
+    """Return a reader of list rows with current values, for one request.
 
     Args:
         telemetry: Opens a telemetry view, or ``None``.
-        collector: The position, or ``None`` when none exists.
+        by: The collector of the answer, and the devices that another one reads.
         now: Reference time (UTC).
         settings: Bounds.
         seen: What one answer has read already, so that its lists read each port once.
@@ -226,4 +197,4 @@ def list_rows(
     # A request that reads again keeps what it has (E.59 #7), and the lists of one answer
     # share it (E.61 #13).
     known = SeenPorts() if seen is None else seen
-    return _Reader(telemetry, collector, now, settings, known)
+    return _Reader(telemetry, by, now, settings, known)

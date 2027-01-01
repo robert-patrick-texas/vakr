@@ -33,18 +33,18 @@ from vakr.app.collector.discovery import DiscoveryRunner
 from vakr.app.collector.discovery_due import PolledAs
 from vakr.app.collector.discovery_sets import SetReadingInventory
 from vakr.app.collector.discovery_start import read_polled_as, remember_reads
+from vakr.app.collector.peer_inventory import PeerInventory
 from vakr.app.collector.plans import PlanBook
-from vakr.app.collector.replication_loop import PeerInventory
 from vakr.app.collector.service import CollectorService
 from vakr.app.collector.timings import ServiceTimings
 from vakr.collectors.snmp import PollPlan
 from vakr.domain.enums import ReachabilityStrategy
 from vakr.domain.errors import StorageError
-from vakr.domain.ids import DeviceId
+from vakr.domain.ids import CollectorId, DeviceId, new_id
 from vakr.domain.inventory import Device
 from vakr.domain.object_sets import SYSTEM_SET
 from vakr.domain.set_values import ReadOutcome, SetRead, StoredSet
-from vakr.inventory.service_sets import SetReadingService
+from vakr.inventory.service_sets import SetContext, SetReadingService
 from vakr.inventory.source import seen
 from vakr.ports.clock import ManualClock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
@@ -59,14 +59,28 @@ NEW_KEY = UUID(int=7)
 class PrimaryInventory(LabInventory):
     """A lab inventory that reads object sets, as the primary's does (``SetReadingInventory``)."""
 
-    def set_context(self, device_id: DeviceId) -> None:
+    def reads_sets(self, device_id: DeviceId) -> bool:  # noqa: ARG002 - contract
+        """Read each device's sets, as a primary does.
+
+        Args:
+            device_id: The device.
+
+        Returns:
+            bool: True.
+
+        Raises:
+            None
+        """
+        return True
+
+    def set_context(self, device_id: DeviceId) -> SetContext:
         """Stand in for the primary's set context; never called here.
 
         Args:
             device_id: The device.
 
         Returns:
-            None
+            SetContext: Never.
 
         Raises:
             NotImplementedError: Always.
@@ -255,11 +269,11 @@ def test_e48_the_start_reads_many_devices_in_one_query(monkeypatch: pytest.Monke
     stored: dict[DeviceId, PolledAs] = {d.id: d.polled_as for d in devices[:3]}
     stored[devices[3].id] = ("192.0.2.99", NEW_KEY)
     factory, calls = _store(devices, stored), count_reads(monkeypatch)
-    assert read_polled_as(LabInventory(devices), factory) == stored  # devices[4]: no read
+    assert read_polled_as(PrimaryInventory(devices), factory) == stored  # devices[4]: no read
     assert calls == [5]
     monkeypatch.setattr(seen, "MAX_DEVICES_PER_READ", 2)
     calls.clear()
-    assert read_polled_as(LabInventory(devices), factory) == stored
+    assert read_polled_as(PrimaryInventory(devices), factory) == stored
     assert calls == [2, 2, 1]
 
 
@@ -310,8 +324,8 @@ def test_e48_only_the_primary_reads_and_a_failure_keeps_the_slots(
     assert "locked" not in caplog.text  # the type alone, as the collector's other warnings
 
 
-def test_e48_the_primary_service_reads_and_the_peer_wrapper_does_not() -> None:
-    """E.48 #7, E.46 #27: the start reads where discovery reads sets: the primary alone.
+def test_e48_the_start_reads_where_discovery_reads_sets() -> None:
+    """E.48 #7, E.46 #27, E.84: each device on a primary; on a peer none without a choice.
 
     Args:
         None
@@ -323,7 +337,10 @@ def test_e48_the_primary_service_reads_and_the_peer_wrapper_does_not() -> None:
         None
     """
     assert issubclass(SetReadingService, SetReadingInventory)
-    assert not isinstance(PeerInventory(object()), SetReadingInventory)
+    peer = PeerInventory(LabInventory([make_device(1)]), new_id(CollectorId))
+    assert isinstance(peer, SetReadingInventory)
+    assert read_polled_as(peer, memory_uow_factory()) == {}
+    assert not peer.reads_sets(make_device(1).id)
 
 
 def test_e48_the_service_gives_the_runner_its_reads_before_the_first_plan(

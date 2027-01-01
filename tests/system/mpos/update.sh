@@ -25,7 +25,6 @@ update_node() {
         [ "$(version_on "$1")" != "$old_version" ] &&
         on "$1" systemctl is-active --quiet vakr-collector.service vakr-api.service
 }
-port_of() { on east "${PROBE[@]}" port "$1"; }
 rates_of() { on "$1" "${PROBE[@]}" rates "$2" "$3"; }
 state_of() { on "$1" "${PROBE[@]}" state "$2"; }
 set_ping() {
@@ -39,13 +38,6 @@ if_rates() {
     # if_rates CHECK...: a check of metadata migration 0014, from a release that takes a lone
     # rate. From 0.10 on, a lone rate needs a port speed (E.41 #18), so nothing is left to fill.
     [ "$rates" = 0 ] || check "$@"
-}
-discovered() {
-    # discovered DEVICE...: east knows at least one interface of each; the probe prints None for none.
-    local name port
-    for name in "$@"; do
-        port=$(port_of "$name") && [ -n "$port" ] && [ "$port" != None ] || return 1
-    done
 }
 tiers_of() { on "$1" "${PROBE[@]}" tiers; }
 has_tier() { tiers_of "$1" | awk -F'\t' -v t="$2" -v n="$3" '$1 == t && $2 == n {ok = 1} END {exit !ok}'; }

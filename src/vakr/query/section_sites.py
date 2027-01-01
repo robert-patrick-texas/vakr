@@ -190,7 +190,8 @@ def selection_of(
     each: tuple[CollectorCounts, ...] = ()
     if section.look not in PLACES:
         delays = seen_by(basis, drawn)
-        latency = counts([delays[r.device_id] for r in rows])
+        seen = [delays[r.device_id] for r in rows]
+        latency = counts(seen_alone(seen, drawn[0].collector_id) if len(drawn) == 1 else seen)
         each = counted(basis, rows)
         if per_site is PerSite.ALL:
             unusual = SORTS[DelaySort.UNUSUAL]
@@ -211,7 +212,7 @@ def selection_of(
 
 def sites_of(
     basis: PageBasis, section: Section, selector: Selector, drawn: Sequence[DelayCollector],
-    offset: int = 0,
+    asked: CollectorId | None, offset: int = 0,
 ) -> tuple[dict[str, Any], Reading]:  # fmt: skip
     """Work out a graph for each site.
 
@@ -220,6 +221,7 @@ def sites_of(
         section: The definition.
         selector: Its devices.
         drawn: The collectors to draw.
+        asked: The one collector to read the circuits from, if somebody chose one.
         offset: Sites to pass over, for the next page.
 
     Returns:
@@ -235,7 +237,7 @@ def sites_of(
     leads = basis.finished([site.standing(PerSite.ONE, delays)[0] for site in shown])
     circuits, telemetry = {}, basis.standing.health.telemetry
     if section.look == "ping_wan":
-        circuits, read = _circuits(basis, {site.site_id for site in shown})
+        circuits, read = _circuits(basis, {site.site_id for site in shown}, asked)
         telemetry = read if read.value != OK.value else telemetry
     sites = []
     for found, lead in zip(shown, leads, strict=True):
@@ -251,12 +253,15 @@ def sites_of(
     return {"sites": tuple(sites), "total": len(every), "more": more}, telemetry
 
 
-def _circuits(basis: PageBasis, wanted: set[SiteId | None]) -> tuple[SiteCircuits, Reading]:
+def _circuits(
+    basis: PageBasis, wanted: set[SiteId | None], asked: CollectorId | None
+) -> tuple[SiteCircuits, Reading]:
     """Read the first WAN circuits of some sites, whatever device they are on.
 
     Args:
         basis: What the answer reads.
         wanted: The sites.
+        asked: The one collector to read, if somebody chose one.
 
     Returns:
         tuple[SiteCircuits, Reading]: For each site, its first rows and how many circuits it
@@ -276,7 +281,7 @@ def _circuits(basis: PageBasis, wanted: set[SiteId | None]) -> tuple[SiteCircuit
         lines.sort(key=lambda i: priority_key(index, i))
         first[key] = [i.id for i in lines[:MAX_SITE_CIRCUITS]]
     every = [i for ids in first.values() for i in ids]
-    read = basis.catalog.pinned(every, basis.collector_id)
+    read = basis.catalog.pinned(every, asked)
     rows = {e.interface_id: e.row for e in read.entries if e.row is not None}
     found = {key: (tuple(rows[i] for i in ids if i in rows), len(at[key]))
              for key, ids in first.items()}  # fmt: skip

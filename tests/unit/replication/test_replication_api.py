@@ -144,6 +144,9 @@ def test_mpos_t03_a_peer_refuses_metadata_writes_naming_the_primary(parts: ApiPa
             assert (answer.status_code, answer.json()["code"]) == (409, "peer_read_only"), url
             assert "https://vakr-east.example.net" in answer.json()["message"]
         assert client.post("/api/v1/kiosk-tokens", json={"label": "x"}).status_code == 401
+        # A check changes no metadata, so the guard lets it through to the sign-in (E.85).
+        check = client.post("/api/v1/devices/check", json={"devices": [ONE]})
+        assert check.status_code == 401
         wrong = {"username": "alice", "password": "nope"}
         assert client.post("/api/v1/auth/login", json=wrong).status_code != 409
         assert client.get("/api/v1/version").status_code == 401  # reads are as before

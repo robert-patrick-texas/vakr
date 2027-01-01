@@ -85,7 +85,7 @@ def test_icmp014_a_ping_device_is_polled_icmp_only(own: ReachabilityStrategy) ->
         None
     """
     device = make_device(1, own_admin_state=AdminState.PING, reachability=own)
-    target = target_for(device, PollDefaults())
+    target = target_for(device, PollDefaults(), CID)
 
     assert target is not None
     assert target.strategy is ReachabilityStrategy.ICMP_ONLY
@@ -113,7 +113,7 @@ def test_icmp014_other_states_keep_their_strategy() -> None:
     for state in ORDER:
         device = make_device(2, own_admin_state=state,
                              reachability=ReachabilityStrategy.SNMP_FALLBACK)  # fmt: skip
-        target = target_for(device, PollDefaults())
+        target = target_for(device, PollDefaults(), CID)
         if state in (AdminState.DISABLED, AdminState.RETIRED):
             assert target is None
         elif state is not AdminState.PING:
@@ -134,7 +134,7 @@ def test_meta025_every_poll_of_a_ping_device_carries_the_flag() -> None:
         None
     """
     device = make_device(3, own_admin_state=AdminState.PING)
-    target = target_for(device, PollDefaults())
+    target = target_for(device, PollDefaults(), CID)
     assert target is not None
 
     missed = missed_result(Miss(Slot(target, 0), MissReason.DRAINING), CID, T0)

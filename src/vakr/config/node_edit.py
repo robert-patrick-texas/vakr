@@ -1,7 +1,8 @@
 """Change ``[node]`` settings in the operator files, layer-aware and backed up (CFGM-002, E.39).
 
 ``vakr node promote`` and ``demote`` change ``node.role``,
-``node.primary_url``, and ``node.peer_url`` without a hand edit. The
+``node.primary_url``, and ``node.peer_url`` without a hand edit, and
+``vakr setup`` sets them and the collector's name (E.90). The
 settings may live in ``config.toml`` or in any ``conf.d/*.toml`` drop-in,
 so each key is changed where it takes effect:
 
@@ -46,6 +47,8 @@ from vakr.lifecycle.configmerge.model import Layer, read_layers
 from vakr.lifecycle.configmerge.tree import drop_if_empty, ensure_table, find_node
 
 NODE_KEYS = frozenset({"role", "position", "primary_url", "peer_url"})
+NAME_KEY = "scheduler.collector_name"
+"""The one key of another table that may change: a node's collector goes by its name (E.90)."""
 
 
 class NodeEditError(ValueError):
@@ -80,12 +83,28 @@ class NodeEdit:
         return [str(path) for path, _, _ in self.changes]
 
 
+def _place(key: str) -> tuple[str, str]:
+    """Return the table and the name of a key.
+
+    Args:
+        key: A ``[node]`` key, or ``NAME_KEY``.
+
+    Returns:
+        tuple[str, str]: Such as ``("node", "role")``.
+
+    Raises:
+        None
+    """
+    table, _, name = key.rpartition(".")
+    return table or "node", name
+
+
 def _sets(doc: tomlkit.TOMLDocument, key: str) -> bool:
-    """Tell whether a document sets ``node.<key>``.
+    """Tell whether a document sets a key.
 
     Args:
         doc: A parsed operator file.
-        key: A ``[node]`` key.
+        key: A ``[node]`` key, or ``NAME_KEY``.
 
     Returns:
         bool: ``True`` when it does.
@@ -93,8 +112,9 @@ def _sets(doc: tomlkit.TOMLDocument, key: str) -> bool:
     Raises:
         None
     """
-    table = find_node(doc, "node")
-    return isinstance(table, Mapping) and key in table
+    where, name = _place(key)
+    table = find_node(doc, where)
+    return isinstance(table, Mapping) and name in table
 
 
 def _target(docs: list[tuple[Path, tomlkit.TOMLDocument]], key: str, main: Path) -> Path:
@@ -123,7 +143,7 @@ def plan_node_edit(config_dir: Path, wanted: Mapping[str, str | None]) -> NodeEd
 
     Args:
         config_dir: ``/etc/vakr``.
-        wanted: ``[node]`` keys to set, or ``None`` to remove.
+        wanted: ``[node]`` keys, and ``NAME_KEY``, to set, or ``None`` to remove.
 
     Returns:
         NodeEdit: The checked change.
@@ -132,7 +152,7 @@ def plan_node_edit(config_dir: Path, wanted: Mapping[str, str | None]) -> NodeEd
         NodeEditError: For an unknown key, an unreadable file, or a result that
             does not validate; the message lists the problems.
     """
-    if unknown := set(wanted) - NODE_KEYS:
+    if unknown := set(wanted) - NODE_KEYS - {NAME_KEY}:
         raise NodeEditError(f"not a [node] setting: {', '.join(sorted(unknown))}")
     layout = project.layout(config_dir)
     try:
@@ -144,13 +164,14 @@ def plan_node_edit(config_dir: Path, wanted: Mapping[str, str | None]) -> NodeEd
         docs.insert(0, (layout.main_path, tomlkit.document()))
     by_path = dict(docs)
     for key, value in wanted.items():
+        table, name = _place(key)
         if value is None:
             for _, doc in docs:
                 if _sets(doc, key):
-                    del doc["node"][key]
-                    drop_if_empty(doc, "node")
+                    del doc[table][name]
+                    drop_if_empty(doc, table)
         else:
-            ensure_table(by_path[_target(docs, key, layout.main_path)], "node")[key] = value
+            ensure_table(by_path[_target(docs, key, layout.main_path)], table)[name] = value
     return _checked(layers, docs)
 
 

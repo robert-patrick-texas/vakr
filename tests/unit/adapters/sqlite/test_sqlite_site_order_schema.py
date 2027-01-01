@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from tests.contract import contract_samples as s
-from tests.unit.adapters.sqlite.sqlite_old_schema import filled_before
+from tests.unit.adapters.sqlite.sqlite_old_schema import filled_before, migrate_through
 from tests.unit.adapters.sqlite.sqlite_testkit import raw_rows, raw_write
 from vakr.adapters.sqlite.metadata import (
     METADATA_FILE,
@@ -61,8 +61,9 @@ def test_mig002_the_tables_start_empty_and_no_version_moves(tmp_path: Path) -> N
         uow.devices.add(device)
 
     filled_before(db, "site_order", fill, "site", "device")
-    assert [m.name for m in metadata_migrations(db).migrate()] == ["site_order"]
-    assert list(metadata_migrations(db).migrate()) == []
+    assert migrate_through(db, "site_order") == ("site_order",)
+    assert migrate_through(db, "site_order") == ()
+    metadata_migrations(db).migrate()  # the store below reads today's schema
     store = SqliteMetadataStore(db)
     with sqlite_uow_factory(store)() as uow:
         assert (uow.sites.get(site.id), uow.devices.get(device.id)) == (site, device)

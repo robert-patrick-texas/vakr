@@ -25,6 +25,7 @@ from functools import cache, partial
 from typing import cast
 
 from vakr.domain.catalog import Collector
+from vakr.domain.downsampling import cap_for, ladder_width
 from vakr.domain.enums import ObservationType
 from vakr.domain.ids import CollectorId, DeviceId
 from vakr.domain.observations import IcmpObservation
@@ -37,6 +38,7 @@ from vakr.query.history_markers import flag_names
 from vakr.query.history_requests import GraphRequest, Plan, plan_of
 from vakr.query.latency_views import PollCounts, PositionLatency, SmokeMode, SmokePoint
 from vakr.query.poll_intervals import read_intervals
+from vakr.query.reads_from import counted_part, is_off
 from vakr.query.settings import QuerySettings
 from vakr.query.snapshot import pages
 
@@ -209,6 +211,10 @@ def latency_positions(
 ) -> tuple[list[PositionLatency], bool]:
     """Read every chosen position's latency evidence, each separately (MPOS-008).
 
+    A collector that was Off for the whole window has none: it was not to poll the device, so
+    an empty graph with the word "gap" would be wrong (E.87 #7). The line of one that was retired
+    in the window ends there (MPOS-012).
+
     Args:
         backend: The telemetry view.
         subject: The device's inventory.
@@ -224,15 +230,17 @@ def latency_positions(
         StorageError: If the store cannot be read.
         ValidationError: If the store refuses the request.
     """
-    chosen = choose_collectors(subject.collectors, request.collector_id, "", every=True)
+    chosen = choose_collectors(subject.counted_in(window), request.collector_id, "", every=True)
+    if request.collector_id is None:
+        chosen = tuple(c for c in chosen if not is_off(subject.device, c.id, window))
     horizon, rollups = backend.retention.native_horizon(), backend.capabilities.rollups
     found = []
     for c in chosen:
         interval = interval_of(backend, subject.device, c, settings, now)
         how = plan_of(request, window, interval, horizon=horizon, rollups=rollups)
-        found.append(
-            position_latency(
-                backend, subject.device.id, c, window, how, request.max_points, interval
-            )
-        )
+        part, cap = counted_part(c, window), request.max_points
+        if part != window and not how.raw:  # the store takes the step from the cap
+            step_s = request.step_s or ladder_width(window.duration.total_seconds(), cap)
+            cap = min(cap, cap_for(part.duration.total_seconds(), step_s))
+        found.append(position_latency(backend, subject.device.id, c, part, how, cap, interval))
     return found, all(p.smoke_mode is SmokeMode.PROBES for p in found)

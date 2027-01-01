@@ -8,7 +8,8 @@ missing, never as 0 ms.
 
 Dependencies:
     vakr.collectors.icmp.cycle: The summarised cycle.
-    vakr.ports.icmp: Outcomes and collector faults.
+    vakr.collectors.icmp.words: What a collector fault means.
+    vakr.ports.icmp: Outcomes.
 
 Safety:
     Prints addresses and timings only; nothing here is secret.
@@ -19,10 +20,11 @@ Example:
 """
 
 from vakr.collectors.icmp.cycle import IcmpCycle
+from vakr.collectors.icmp.words import FAULTS
 from vakr.domain.enums import IcmpState
 from vakr.domain.plurals import counted
 from vakr.logic.icmp import SnmpPlan
-from vakr.ports.icmp import CollectorFault, ProbeOutcome, ProbeSample
+from vakr.ports.icmp import ProbeOutcome, ProbeSample
 
 EXIT_UNKNOWN = 3
 _EXIT = {
@@ -31,23 +33,6 @@ _EXIT = {
     IcmpState.UNREACHABLE: 2,
     IcmpState.UNKNOWN: EXIT_UNKNOWN,
 }
-FAULTS = {
-    CollectorFault.PERMISSION_DENIED: "this host refuses unprivileged ICMP to this user's"
-    " groups (net.ipv4.ping_group_range); run `vakr doctor` for the fix",
-    CollectorFault.FAMILY_UNSUPPORTED: "this host has no ICMP for this address family"
-    " (is IPv6 disabled?)",
-    CollectorFault.SOCKET_ERROR: "the ICMP socket failed",
-    CollectorFault.SOURCE_UNAVAILABLE: "the source address is not configured on this host",
-    CollectorFault.SOCKET_LIMIT: "too many different source addresses are in use",
-    CollectorFault.OVERLOADED: "the collector was too busy to send it on time",
-    CollectorFault.LOCAL_NO_ROUTE: "this host has no route to the target",
-    CollectorFault.LOCAL_POLICY: "a local firewall rule or broadcast restriction refused it",
-    CollectorFault.SEND_ERROR: "sending failed on this host",
-    CollectorFault.RECEIVE_OVERFLOW: "the collector's receive buffer overflowed, so replies"
-    " may have been dropped on this host",
-    CollectorFault.CANCELLED: "the cycle was cancelled",
-}
-"""What each collector fault means, for operators."""
 
 
 def fmt_ms(rtt_us: int | None) -> str:

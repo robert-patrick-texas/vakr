@@ -24,7 +24,7 @@ from tests.contract import contract_samples as samples
 from tests.unit.api.test_api_inventory_edits import fields_of, setup
 from vakr.api.schemas_inventory import Settable
 from vakr.api.schemas_sites import BulkOut, SiteRecordOut
-from vakr.cli import cmd_device_state
+from vakr.cli import device_options
 from vakr.config.node import NodeSettings
 from vakr.domain.enums import AdminState, DeviceForm
 from vakr.domain.interfaces import InterfaceAnnotation
@@ -335,4 +335,4 @@ def test_e44_the_api_and_the_cli_offer_the_same_states() -> None:
     Raises:
         None
     """
-    assert get_args(Settable) == tuple(s.value for s in SETTABLE) == cmd_device_state.STATES
+    assert get_args(Settable) == tuple(s.value for s in SETTABLE) == device_options.STATES

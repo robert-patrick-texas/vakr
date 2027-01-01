@@ -13,7 +13,9 @@ message beside its input:
 - ``SiteInUseError`` (E.37): 409 ``refused``, the message saying how many
   devices still name the site;
 - ``AddedElsewhereError`` (E.43 #16): 409 ``refused``, the message saying to
-  tick vakr's box in hirdir.
+  tick vakr's box in hirdir;
+- ``CollectorRefusedError`` (E.89): 409 ``refused``, the message saying what to
+  do before a collector can be retired or brought back.
 
 Every other failure (404, a stale version's 409 ``conflict``, storage) goes
 to the shared handlers unchanged.
@@ -36,6 +38,7 @@ from collections.abc import Callable
 from vakr.api.context import call
 from vakr.api.errors import ApiError, FieldProblem
 from vakr.inventory.edits.annotation_order import OrderChangedError
+from vakr.inventory.edits.collector_rules import CollectorRefusedError
 from vakr.inventory.edits.ownership import FileManagedError
 from vakr.inventory.edits.region_writes import RegionInUseError
 from vakr.inventory.edits.site_order import SiteOrderChangedError
@@ -95,5 +98,5 @@ async def edit_call[T](function: Callable[..., T], *args: object, **kwargs: obje
         why = "the device is not at this site" if exc.elsewhere else "the stored place differs"
         fields = [FieldProblem(f"body.seen.{i}", why) for i in exc.devices]
         raise ApiError(409, "conflict", str(exc), fields=fields) from None
-    except (SiteInUseError, RegionInUseError, AddedElsewhereError) as exc:
+    except (SiteInUseError, RegionInUseError, AddedElsewhereError, CollectorRefusedError) as exc:
         raise ApiError(409, "refused", str(exc)) from None

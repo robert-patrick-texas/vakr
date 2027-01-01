@@ -21,10 +21,20 @@ Example:
 """
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
-from vakr.domain.checks import require_bool, require_name, require_text, require_uuid
+from vakr.domain.checks import (
+    require_bool,
+    require_enum,
+    require_name,
+    require_text,
+    require_uuid,
+)
+from vakr.domain.collector_choice import CollectorMode
+from vakr.domain.errors import ValidationError
 from vakr.domain.ids import CollectorId, GroupId, TagId
 from vakr.domain.ownership import ManagedBy, require_record
+from vakr.domain.timestamps import require_utc
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,8 +118,11 @@ class Collector:
         name: Unique collector name; the natural key.
         position: Position label, such as ``east``, shown beside its data.
         managed_by: Owning source.
-        enabled: Whether the collector is expected to poll.
+        enabled: Whether the collector is expected to poll; a retired one is not.
         version: Optimistic-concurrency version.
+        retired_at: When a person retired it (UTC); ``None`` for one in use (MPOS-012).
+        starts: What it does with a device that says nothing of it, when the device is added
+            (MPOS-013). The device stores it as its own choice, so nothing else reads this.
     """
 
     id: CollectorId
@@ -118,6 +131,8 @@ class Collector:
     managed_by: ManagedBy
     enabled: bool = True
     version: int = 1
+    retired_at: datetime | None = None
+    starts: CollectorMode = CollectorMode.ON
 
     def __post_init__(self) -> None:
         """Validate the collector.
@@ -135,4 +150,40 @@ class Collector:
         require_name(self.name, "name")
         require_name(self.position, "position")
         require_bool(self.enabled, "enabled")
+        require_enum(self.starts, CollectorMode, "starts")
         require_record(self.version, self.managed_by)
+        if self.retired_at is not None:
+            require_utc(self.retired_at, "retired_at")
+            if self.enabled:
+                raise ValidationError("a retired collector is not enabled", field="enabled")
+
+    @property
+    def made_at(self) -> datetime | None:
+        """Return when its ID was made, which a UUIDv7 holds (MPOS-012, MPOS-013).
+
+        Args:
+            None
+
+        Returns:
+            datetime | None: The time (UTC); ``None`` for an ID of another kind.
+
+        Raises:
+            None
+        """
+        if self.id.version != 7:
+            return None
+        return datetime.fromtimestamp((self.id.int >> 80) / 1000, UTC)
+
+    def counted_at(self, at: datetime) -> bool:
+        """Tell whether what the collector read at a time counts (MPOS-012).
+
+        Args:
+            at: The time (UTC).
+
+        Returns:
+            bool: True for one in use, and for a retired one before it was retired.
+
+        Raises:
+            None
+        """
+        return self.enabled or (self.retired_at is not None and at < self.retired_at)

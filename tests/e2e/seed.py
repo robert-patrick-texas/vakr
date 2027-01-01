@@ -19,6 +19,8 @@ Scenarios:
   of ping rollups with the usual delay (``tests.e2e.campus``, E.60).
 - ``groups``: the fleet, four east and four west routers, and four internet circuits, for
   combined graphs; both collectors healthy (``tests.e2e.groups``, E.82).
+- ``choice``: the same, and the routers for which a person chose who polls them
+  (``tests.e2e.choice``, E.86, E.87).
 - ``hirdir``: the fleet, with hirdir as the inventory source, which manages a
   few of its records (``tests.e2e.joined``, META-020), and the hardware of
   three devices (``tests.e2e.hardware``, ADR-038).
@@ -35,7 +37,7 @@ Safety:
 
 Example:
     >>> SCENARIOS
-    ('normal', 'no-telemetry', 'hirdir', 'campus', 'groups')
+    ('normal', 'no-telemetry', 'hirdir', 'campus', 'groups', 'choice')
 """
 
 from dataclasses import dataclass
@@ -43,6 +45,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from tests.e2e.campus import CAMPUS_FLEET, CAMPUS_SITES, seed_usual
+from tests.e2e.choice import CHOICE_FLEET
 from tests.e2e.fleet import COLLECTORS, DEVICES, SITES
 from tests.e2e.groups import GROUP_FLEET, GROUP_SITES
 from tests.e2e.hardware import seed_hardware
@@ -57,6 +60,8 @@ from vakr.adapters.sqlite.metadata import (
     sqlite_uow_factory,
 )
 from vakr.adapters.sqlite.telemetry import TELEMETRY_FILE, telemetry_migrations
+from vakr.app.collector.checkpoint import save_checkpoint
+from vakr.app.collector.identity import FORMAT, identity_path
 from vakr.auth.accounts import UserAdmin
 from vakr.auth.passwords import Passwords
 from vakr.auth.settings import auth_settings_from_config
@@ -66,8 +71,9 @@ from vakr.domain.users import Role
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
 
-SCENARIOS = ("normal", "no-telemetry", "hirdir", "campus", "groups")
-LARGER = {"campus": (CAMPUS_FLEET, CAMPUS_SITES), "groups": (GROUP_FLEET, GROUP_SITES)}
+SCENARIOS = ("normal", "no-telemetry", "hirdir", "campus", "groups", "choice")
+LARGER = {"campus": (CAMPUS_FLEET, CAMPUS_SITES), "groups": (GROUP_FLEET, GROUP_SITES),
+          "choice": (CHOICE_FLEET, GROUP_SITES)}  # fmt: skip
 """Devices and sites of the scenarios with more than the fleet; both collectors give data there."""
 ADMIN_USER, OPERATOR_USER = "e2e-admin", "e2e-operator"
 DISPLAY_ZONE = "America/Chicago"
@@ -203,6 +209,8 @@ def build_install(
     devices, sites = LARGER.get(scenario, (DEVICES, SITES))
     seeded = seed_metadata(paths.state_dir, anchor, devices=devices, sites=sites)
     seeded.healthy = COLLECTORS if scenario in LARGER else seeded.healthy
+    node = {"format": FORMAT, "version": 1, "collector_id": str(seeded.collectors["east"].id)}
+    save_checkpoint(node, identity_path(paths.state_dir))
     if scenario == "hirdir":
         join_hirdir(paths.state_dir, seeded)
         seed_hardware(paths.state_dir, seeded)

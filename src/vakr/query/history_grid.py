@@ -30,7 +30,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Protocol
 
-from vakr.domain.downsampling import LADDER_S, ladder_width
+from vakr.domain.downsampling import LADDER_S, cap_for, ladder_width
 from vakr.domain.errors import ValidationError
 from vakr.domain.rollups import ROLLUP_BUCKET_SECONDS, bucket_start
 from vakr.domain.series import TimeWindow
@@ -38,22 +38,6 @@ from vakr.query.history_limits import BATCH_MAX_SPAN, GRID_LEAST_STEP_S, GRID_PO
 from vakr.query.history_requests import GraphRequest, SourceChoice, TimeRange
 from vakr.query.history_views import GridView
 from vakr.query.poll_intervals import PollIntervals
-
-
-def _cap(window: TimeWindow, step: int) -> int:
-    """Return the point cap for which the ladder gives a step, two spare points included.
-
-    Args:
-        window: The window.
-        step: The step in seconds.
-
-    Returns:
-        int: The cap.
-
-    Raises:
-        None
-    """
-    return int(-(-window.duration.total_seconds() // step)) + 2
 
 
 def grid_request(
@@ -78,15 +62,15 @@ def grid_request(
     least = max(fits, GRID_LEAST_STEP_S, ROLLUP_BUCKET_SECONDS if old else 0)
     for step in LADDER_S:
         whole = TimeWindow(bucket_start(window.start, step), window.end)
+        seconds = whole.duration.total_seconds()
         # The store takes its width from the cap, so only a step that the cap gives back counts.
-        if step >= least and ladder_width(whole.duration.total_seconds(),
-                                          _cap(whole, step)) == step:  # fmt: skip
+        if step >= least and ladder_width(seconds, cap_for(seconds, step)) == step:
             break
     # A page may send a grid's own start and end back, and its first step reaches back a little.
     if window.duration > BATCH_MAX_SPAN + timedelta(seconds=step):
         raise ValidationError("several graphs cover at most 7 days", field="range")
     fixed = replace(request, range=TimeRange(None, whole.start, whole.end),
-                    max_points=_cap(whole, step), step_s=step, percentiles=False)  # fmt: skip
+                    max_points=cap_for(seconds, step), step_s=step, percentiles=False)  # fmt: skip
     return fixed, GridView(whole.start, whole.end, step, preset.value if preset else None)
 
 

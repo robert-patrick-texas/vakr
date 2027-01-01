@@ -135,6 +135,26 @@ def labels(r: TableReader, key: str) -> tuple[str, ...]:
     return tuple(n for n in names if _LABEL.fullmatch(n))
 
 
+def names(r: TableReader, key: str) -> tuple[str, ...]:
+    """Read a list of names of other records, such as collectors, sorted and without repeats.
+
+    Args:
+        r: The table reader.
+        key: Key name.
+
+    Returns:
+        tuple[str, ...]: Names in code-point order.
+
+    Raises:
+        None
+    """
+    found = tuple(sorted({n.strip() for n in r.strings(key)}))
+    if any(not n or len(n) > MAX_NAME or _CONTROL.search(n) for n in found):
+        r.problem(key, f"each name must be 1-{MAX_NAME} characters on one line")
+        return ()
+    return found
+
+
 def enum_value[E: StrEnum](r: TableReader, key: str, kind: type[E]) -> E | None:
     """Read one value of a string enum.
 

@@ -1,7 +1,7 @@
 """Rows of the SQLite ``operation`` table: columns, statements, and record codecs (E.32).
 
 ``vakr.adapters.sqlite.metadata.operations`` reads and writes the table
-(migration ``0004``) with these constants and converters, kept apart so the
+(migrations ``0004`` and ``0025``) with these constants and converters, kept apart so the
 repository stays within the file-size limit.
 
 Dependencies:
@@ -16,13 +16,23 @@ Example:
     ('requested_at', 'id')
 """
 
+import json
 import sqlite3
+from dataclasses import asdict
 from datetime import datetime
 
-from vakr.adapters.sqlite.encoding import blob_to_uuid, decode_time, encode_time
+from vakr.adapters.sqlite.encoding import (
+    blob_to_uuid,
+    decode_time,
+    encode_time,
+    optional_blob,
+    optional_uuid,
+)
 from vakr.adapters.sqlite.metadata.paging import KeyOrder, Listing, Part
+from vakr.domain.check_answers import CheckAnswer, answer_from
 from vakr.domain.errors import StorageError
 from vakr.domain.ids import CollectorId, DeviceId, OperationId
+from vakr.domain.json_values import canonical_json
 from vakr.domain.operations import (
     FINISHED_STATES,
     Operation,
@@ -32,9 +42,9 @@ from vakr.domain.operations import (
 )
 
 COLUMNS = (
-    "id", "kind", "device_id", "state", "requested_by", "requested_at", "started_at",
+    "id", "kind", "device_id", "target_id", "state", "requested_by", "requested_at", "started_at",
     "finished_at", "collector_id", "interfaces", "new_interfaces", "renumbered", "missing",
-    "reviews_opened", "capability_changes", "partial", "duration_ms", "error", "version",
+    "reviews_opened", "capability_changes", "partial", "duration_ms", "answer", "error", "version",
 )  # fmt: skip
 LISTING = Listing(
     "operation",
@@ -49,7 +59,7 @@ INSERT = (
 UPDATE = (
     "UPDATE operation SET state = ?, started_at = ?, finished_at = ?, collector_id = ?, "
     "interfaces = ?, new_interfaces = ?, renumbered = ?, missing = ?, reviews_opened = ?, "
-    "capability_changes = ?, partial = ?, duration_ms = ?, error = ?, version = ? "
+    "capability_changes = ?, partial = ?, duration_ms = ?, answer = ?, error = ?, version = ? "
     "WHERE id = ? AND version = ?"
 )
 ACTIVE = ("queued", "running")
@@ -72,6 +82,56 @@ def _time(value: object) -> datetime | None:
     return None if value is None else decode_time(value)
 
 
+def _collector(value: object) -> CollectorId | None:
+    """Decode an optional collector ID.
+
+    Args:
+        value: Column value.
+
+    Returns:
+        CollectorId | None: The ID, or ``None``.
+
+    Raises:
+        StorageError: If it is not a stored ID.
+    """
+    found = optional_uuid(value)
+    return None if found is None else CollectorId(found)
+
+
+def _encode_answers(answers: tuple[CheckAnswer, ...]) -> str | None:
+    """Encode what each collector found in a check (MPOS-011).
+
+    Args:
+        answers: The answers.
+
+    Returns:
+        str | None: Canonical JSON, or ``None`` for none.
+
+    Raises:
+        None
+    """
+    found = [asdict(a) | {"collector_id": str(a.collector_id), "asked_at": encode_time(a.asked_at)}
+             for a in answers]  # fmt: skip
+    return canonical_json(found).decode() if found else None
+
+
+def _decode_answers(text: str | None) -> tuple[CheckAnswer, ...]:
+    """Decode what each collector found in a check.
+
+    Args:
+        text: The stored JSON, or ``None``.
+
+    Returns:
+        tuple[CheckAnswer, ...]: The answers.
+
+    Raises:
+        KeyError, TypeError: If a stored answer has other fields.
+        ValueError: If a stored value breaks a domain rule.
+    """
+    found = json.loads(text) if text else ()
+    return tuple(answer_from(a, decode_time(a["asked_at"])) for a in found)
+
+
 def decode(r: sqlite3.Row) -> Operation:
     """Decode an operation row.
 
@@ -90,7 +150,6 @@ def decode(r: sqlite3.Row) -> Operation:
             result = OperationResult(r["interfaces"], r["new_interfaces"], r["renumbered"],
                                      r["missing"], r["reviews_opened"], r["capability_changes"],
                                      bool(r["partial"]), r["duration_ms"])  # fmt: skip
-        collector = r["collector_id"]
         return Operation(
             id=OperationId(blob_to_uuid(r["id"])),
             kind=OperationKind(r["kind"]),
@@ -100,12 +159,14 @@ def decode(r: sqlite3.Row) -> Operation:
             requested_at=decode_time(r["requested_at"]),
             started_at=_time(r["started_at"]),
             finished_at=_time(r["finished_at"]),
-            collector_id=None if collector is None else CollectorId(blob_to_uuid(collector)),
+            collector_id=_collector(r["collector_id"]),
             result=result,
             error=r["error"],
             version=r["version"],
+            target_id=_collector(r["target_id"]),
+            answer=_decode_answers(r["answer"]),
         )
-    except TypeError, ValueError:
+    except KeyError, TypeError, ValueError:
         raise StorageError("a stored operation is not valid", retryable=False) from None
 
 
@@ -128,5 +189,5 @@ def changing(op: Operation) -> tuple[object, ...]:
                   res.capability_changes, int(res.partial), res.duration_ms)  # fmt: skip
     started = None if op.started_at is None else encode_time(op.started_at)
     finished = None if op.finished_at is None else encode_time(op.finished_at)
-    collector = None if op.collector_id is None else op.collector_id.bytes
-    return (op.state.value, started, finished, collector, *counts, op.error, op.version)
+    return (op.state.value, started, finished, optional_blob(op.collector_id), *counts,
+            _encode_answers(op.answer), op.error, op.version)  # fmt: skip

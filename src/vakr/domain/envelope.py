@@ -106,7 +106,7 @@ class ObservationEnvelope:
         require_utc(self.timestamp, "timestamp")
         require_int(self.quality, "quality", minimum=0, maximum=(1 << 63) - 1)
         json_values.require_json_object(self.payload, "payload")
-        if self.checksum != _checksum(_unsigned(dataclasses.asdict(self))):
+        if self.checksum != checksum_of(_unsigned(dataclasses.asdict(self))):
             raise ValidationError("envelope checksum does not match its content", field="checksum")
 
 
@@ -156,8 +156,8 @@ def _require_schema(version: object) -> None:
         )
 
 
-def _checksum(unsigned: dict[str, JsonValue]) -> str:
-    """Compute the envelope checksum.
+def checksum_of(unsigned: dict[str, JsonValue]) -> str:
+    """Compute the checksum of an envelope, or of a walk (E.84), without its checksum key.
 
     Args:
         unsigned: The wire dict without ``checksum``.
@@ -195,7 +195,7 @@ def seal(observation: Observation, batch_id: BatchId) -> ObservationEnvelope:
         "payload": codec.encode_payload(observation),
         "quality": int(observation.quality),
     }
-    return ObservationEnvelope(**fields, checksum=_checksum(_unsigned(fields)))
+    return ObservationEnvelope(**fields, checksum=checksum_of(_unsigned(fields)))
 
 
 def open_envelope(envelope: ObservationEnvelope) -> Observation:

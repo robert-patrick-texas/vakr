@@ -18,27 +18,31 @@ import { gzipSync } from 'node:zlib';
 const KIT = '.svelte-kit';
 
 /**
- * What loads later and does not count: ECharts, which weighs more than a page (E.31), and the three
- * sections that draw several subjects in one graph, which only a page with one of them loads. Each has a
- * chunk of its own.
+ * What loads later and does not count: ECharts, which weighs more than a page (E.31), the three
+ * sections that draw several subjects in one graph, which only a page with one of them loads, a check,
+ * which loads when somebody asks for one (E.85), and what is in the box Collectors, which loads when
+ * somebody opens it (E.88). Each has a chunk of its own.
  */
 const APART = new Set([
 	'src/lib/charts/echarts-timeline.ts',
+	'src/lib/components/CheckRun.svelte',
 	'src/lib/dashboards/BandsSection.svelte',
 	'src/lib/dashboards/CombinedSection.svelte',
-	'src/lib/dashboards/DelayGroupSection.svelte'
+	'src/lib/dashboards/DelayGroupSection.svelte',
+	'src/lib/inventory/CollectorRows.svelte'
 ]);
 
 /**
  * The most that each page may load, gzip bytes of script: its size before combined graphs, and
  * 3 kB. A custom page gets 6 kB, for what the sections of a group add to its frame. Raise one here and in E.82
- * when a page grows for a good reason.
+ * when a page grows for a good reason. The list of devices and the page of a device have their size before the
+ * choice of a collector, and 3 kB (E.87, E.88).
  */
 export const PAGE_BUDGETS = {
 	'/': 129_777,
-	'/devices/': 110_398,
+	'/devices/': 112_543,
 	'/interfaces/': 114_768,
-	'/devices/[id]/': 191_670,
+	'/devices/[id]/': 194_143,
 	'/interfaces/[id]/': 155_457,
 	'/dashboards/[id]/': 243_940
 };

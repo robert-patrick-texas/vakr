@@ -22,6 +22,7 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 	import { dropsText } from '#lib/format/drops.ts';
 	import { bitRate, count, perMillion, percent } from '#lib/format/units.ts';
 	import { inKiosk, scrollRegion } from '#lib/state/kiosk-context.ts';
+	import FromCollector from './FromCollector.svelte';
 	import Link from './Link.svelte';
 	import MiddleCut from './MiddleCut.svelte';
 	import OverCapacity from './OverCapacity.svelte';
@@ -56,6 +57,7 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 		<MiddleCut text={ref.device} />
 		<div class="value under">
 			<span>{ref.name}</span>
+			<FromCollector position={row.position} />
 			{#if row.coverage.valid < row.coverage.expected}<span class="muted">partial</span>{/if}
 			{#if 'in_p95_pct' in row}<OverCapacity use={[row.in_p95_pct, row.out_p95_pct]} />{/if}
 		</div>
@@ -63,6 +65,7 @@ Example: `<RankingTables kind="utilization" view={ranking} />`
 		<Link href={interfaceHref(ref.interface_id)}>
 			{ref.device} <span class="value">{ref.name}</span>
 		</Link>
+		<FromCollector position={row.position} />
 	{/if}
 {/snippet}
 

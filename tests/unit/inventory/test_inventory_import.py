@@ -326,7 +326,7 @@ def test_meta013_annotation_rows_classify_discovered_interfaces() -> None:
     assert [(c.name, c.details) for c in plan.changes] == [("edge1.example.net Gi0/0/1", (
         "interest: none -> primary", "carrier: none -> Example Carrier",
         "tags: none -> [isp, uplink]"))]  # fmt: skip
-    assert [(w.entry.ifname, w.reason) for w in plan.waiting] == [("Gi0/0/9", "not discovered yet")]
+    assert [(w.ifname, w.reason) for w in plan.waiting] == [("Gi0/0/9", "not discovered yet")]
     assert plan.unchanged == 1  # Gi0/0/0 is file-governed and already says so
     apply_raw(store.factory, raw, "notes.csv")
     with store.factory() as uow:

@@ -12,7 +12,7 @@ Example: `<GroupStrips {group} {silent} window={view.window} zone="UTC" />`
 	import type { WindowView } from '#lib/api/types.ts';
 	import DeviceName from '#lib/components/DeviceName.svelte';
 	import { plotName } from '#lib/plots/plot-names.svelte.ts';
-	import type { GroupDelay, Member } from './group-delay.ts';
+	import type { GroupDelay } from './group-delay.ts';
 	import { stepText, stripWords, type Strip } from './ping.ts';
 	import { PLOT_RIGHT, timeSpan } from './plot-area.ts';
 	import { plotRoom } from './plot-room.ts';
@@ -21,8 +21,8 @@ Example: `<GroupStrips {group} {silent} window={view.window} zone="UTC" />`
 
 	interface Props {
 		group: GroupDelay;
-		/** The devices without any reading in the window. */
-		silent: Pick<Member, 'id' | 'whole'>[];
+		/** The devices without any reading in the window, and why. */
+		silent: { id: string; whole: string; line: string }[];
 		/** Some devices have no strip and no words here, because they could not be read. */
 		unread?: boolean;
 		window: WindowView;
@@ -53,7 +53,7 @@ Example: `<GroupStrips {group} {silent} window={view.window} zone="UTC" />`
 	);
 	const said = $derived([
 		...strips.filter((s) => s.line),
-		...silent.map(({ id, whole }) => ({ key: id, whole, line: 'Not measured in this window.' }))
+		...silent.map(({ id, whole, line }) => ({ key: id, whole, line }))
 	]);
 </script>
 

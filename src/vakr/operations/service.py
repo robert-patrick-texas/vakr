@@ -1,7 +1,8 @@
 """Requesting and following admin operations: the API's and the CLI's side (DISC-003, API-011).
 
 ``OperationService.request_many`` is what the device list's **Discover now**,
-``POST /api/v1/devices/rediscovery`` and ``vakr device rediscover`` call;
+``POST /api/v1/devices/rediscovery`` and ``vakr device rediscover`` call, and
+with the kind ``check`` what **Check now** and ``vakr device check`` call (E.85);
 ``request_rediscovery`` is the same for one device, for ``POST
 /api/v1/devices/{uuid}/rediscovery`` and ``vakr inventory rediscover``. It
 checks that a collector would discover each device at all (all or none,
@@ -13,7 +14,7 @@ request, in one transaction (SEC-018). It never waits for the discovery
 queued (``cancel``, E.49).
 
 Requests and reads give stale queued operations up first (``expired`` after
-``PICKUP_LIMIT`` with no claim at all), so a stopped collector shows as such
+their ``PICKUP`` limit with no claim at all), so a stopped collector shows as such
 instead of as an operation queued forever.
 
 Dependencies:
@@ -38,20 +39,19 @@ from collections.abc import Sequence
 
 from vakr.domain.enums import ReachabilityStrategy
 from vakr.domain.errors import ConflictError, DuplicateError, NotFoundError, ValidationError
-from vakr.domain.ids import DeviceId, OperationId, new_id
-from vakr.domain.operations import Operation, OperationKind, OperationState
+from vakr.domain.ids import CollectorId, DeviceId, OperationId
+from vakr.domain.operations import Operation, OperationKind
 from vakr.domain.paging import Page, PageRequest
 from vakr.operations import limits
 from vakr.operations.batch import (
     Batch,
     BatchRefusedError,
-    audit_event,
     distinct,
+    queue_batch,
     queue_moving,
-    refusals,
 )
 from vakr.operations.cancel import cancel_queued
-from vakr.operations.rules import RefusedError, Requested, clean_actor
+from vakr.operations.rules import Ask, RefusedError, Requested, clean_actor
 from vakr.ports.clock import Clock
 from vakr.ports.metadata import MetadataUnitOfWorkFactory, OperationFilter
 
@@ -124,69 +124,57 @@ class OperationService:
         return Requested((done.queued or done.waiting)[0][0], created=bool(done.queued))
 
     def request_many(
-        self, device_ids: Sequence[DeviceId], *, actor: str, request_id: str | None = None
-    ) -> Batch:
-        """Queue a manual rediscovery of 1 to ``MAX_BATCH`` devices, all or none (E.48).
+        self, device_ids: Sequence[DeviceId], *, actor: str, request_id: str | None = None,
+        kind: OperationKind = OperationKind.REDISCOVERY, target_id: CollectorId | None = None,
+    ) -> Batch:  # fmt: skip
+        """Queue a rediscovery or a check of each device, all or none (E.48, E.85).
 
         Args:
-            device_ids: The devices; a repeated one counts once.
+            device_ids: The devices, 1 to ``limits.BATCH``; a repeated one counts once.
             actor: Who asks (SEC-018).
             request_id: API request ID for the audit record, if any.
+            kind: What is wanted.
+            target_id: The one collector that shall do it, if not every one.
 
         Returns:
             Batch: The new operations, and those already queued or running.
 
         Raises:
-            ValidationError: Fewer than 1 or more than ``MAX_BATCH`` devices.
-            BatchRefusedError: Any device is unknown or would not be discovered; nothing queued.
+            ValidationError: Fewer than 1 or too many devices.
+            BatchRefusedError: Any device is unknown or may not have it; nothing queued.
             RefusedError: The batch would pass ``MAX_ACTIVE``; nothing queued.
+            NotFoundError: If vakr knows no collector ``target_id``.
             StorageError: If the metadata store fails.
         """
-        if not 1 <= len(distinct(device_ids)) <= limits.MAX_BATCH:
-            raise ValidationError(f"name 1 to {limits.MAX_BATCH} devices", field="devices")
+        most = limits.BATCH[kind]
+        if not 1 <= len(distinct(device_ids)) <= most:
+            raise ValidationError(f"name 1 to {most} devices", field="devices")
         self.expire_stale()  # a stale operation must not keep its device from a new one
-        who = clean_actor(actor)
+        ask = Ask(kind, clean_actor(actor), request_id, target_id)
         try:
-            return self._batch(device_ids, who, request_id)
+            return self._batch(device_ids, ask)
         except DuplicateError, ConflictError:  # another writer won a race: its operation waits
-            return self._batch(device_ids, who, request_id)
+            return self._batch(device_ids, ask)
 
-    def _batch(self, device_ids: Sequence[DeviceId], actor: str, rid: str | None) -> Batch:
+    def _batch(self, device_ids: Sequence[DeviceId], ask: Ask) -> Batch:
         """Run one request in one unit of work.
 
         Args:
             device_ids: The devices, repeats included.
-            actor: The cleaned requester name.
-            rid: API request ID, if any.
+            ask: What is wanted, and who asks.
 
         Returns:
             Batch: What it did.
 
         Raises:
-            BatchRefusedError, RefusedError, StorageError: See ``request_many``.
+            BatchRefusedError, RefusedError, NotFoundError, StorageError: See ``request_many``.
             DuplicateError, ConflictError: If another request or a collector wrote first.
         """
-        kind, now = OperationKind.REDISCOVERY, self._clock.now_utc()
+        now = self._clock.now_utc()
         with self._factory() as uow:
-            found = {i: uow.devices.get(i) for i in distinct(device_ids)}
-            if refused := refusals(device_ids, found, self._default):
-                raise BatchRefusedError(refused)
-            devices = [d for d in found.values() if d is not None]
-            active = {d.id: uow.operations.active_for_device(d.id, kind) for d in devices}
-            fresh = [d for d in devices if active[d.id] is None]
-            if fresh and uow.operations.count_active() + len(fresh) > limits.MAX_ACTIVE:
-                raise RefusedError(f"{limits.MAX_ACTIVE} operations are already queued or "
-                                   "running; wait for some to finish (Appendix E.32)")  # fmt: skip
-            queued = []
-            for d in fresh:
-                op = Operation(new_id(OperationId), kind, d.id, OperationState.QUEUED, actor, now)
-                uow.operations.add(op)
-                queued.append((op, d.name))
-            done = Batch(tuple(queued), tuple((op, d.name) for d in devices
-                                              if (op := active[d.id]) is not None))  # fmt: skip
-            uow.audit.append(audit_event(done, devices, actor, rid, now))
-            old = now - limits.KEEP_FINISHED
-            uow.operations.purge_finished(before=old, keep=limits.MAX_FINISHED,
+            done = queue_batch(uow, device_ids, ask, self._default, now)
+            uow.operations.purge_finished(before=now - limits.KEEP_FINISHED,
+                                          keep=limits.MAX_FINISHED,
                                           limit=limits.PURGE_BATCH)  # fmt: skip
             uow.commit()
         return done
@@ -261,7 +249,7 @@ class OperationService:
             return uow.operations.list_page(page, where)
 
     def expire_stale(self) -> int:
-        """Give up queued operations when no collector claimed any within ``PICKUP_LIMIT``.
+        """Give up queued operations when no collector claimed any within their ``PICKUP`` limit.
 
         Args:
             None
@@ -272,20 +260,21 @@ class OperationService:
         Raises:
             StorageError: If the metadata store fails.
         """
-        now = self._clock.now_utc()
-        cutoff = now - limits.PICKUP_LIMIT
+        now, expired = self._clock.now_utc(), 0
         with self._factory() as uow:
-            stale = [o for o in uow.operations.queued(limit=limits.MAX_ACTIVE)
-                     if o.requested_at <= cutoff]  # fmt: skip
-            if not stale or queue_moving(uow, cutoff):
-                return 0
-            expired = 0
-            for op in stale:
-                try:
-                    uow.operations.update(op.expired(now, limits.EXPIRED_REASON))
-                    expired += 1
-                except ConflictError:  # a collector claimed it a moment ago
+            queued = uow.operations.queued(limit=limits.MAX_ACTIVE)
+            for kind, (limit, reason) in limits.PICKUP.items():
+                stale = [o for o in queued if o.kind is kind and o.requested_at <= now - limit]
+                if not stale or queue_moving(uow, now - limit):
                     continue
+                for op in stale:
+                    try:
+                        uow.operations.update(op.expired(now, reason))
+                        expired += 1
+                    except ConflictError:  # a collector claimed it a moment ago
+                        continue
+            if not expired:
+                return 0
             try:
                 uow.commit()
             except ConflictError:  # claimed meanwhile; the next read tries again

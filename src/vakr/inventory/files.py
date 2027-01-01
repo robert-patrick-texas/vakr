@@ -28,7 +28,7 @@ from pathlib import Path
 
 from vakr.config.records import RecordsError, read_bounded, tables
 from vakr.inventory.errors import InventoryError, Issue
-from vakr.inventory.model import InventoryFile
+from vakr.inventory.model import DeviceEntry, InventoryFile
 from vakr.inventory.parse import parse_document
 
 INVENTORY_FILE = "inventory.toml"
@@ -89,6 +89,26 @@ def read_raw(path: Path) -> bytes | None:
         return read_bounded(path)
     except RecordsError as exc:
         raise InventoryError(path.name, [Issue(exc.key, exc.reason)]) from None
+
+
+def filed_devices(path: Path) -> tuple[DeviceEntry, ...] | None:
+    """Return the devices of an inventory file as it is now (E.90 #3).
+
+    Args:
+        path: The file.
+
+    Returns:
+        tuple[DeviceEntry, ...] | None: Them; empty where there is no file, and ``None`` where it
+        can't be used: then no apply of it works either, and its own message says why.
+
+    Raises:
+        None
+    """
+    try:
+        found = read_inventory(path)
+    except InventoryError:
+        return None
+    return () if found is None else found.devices
 
 
 def read_inventory(path: Path) -> InventoryFile | None:

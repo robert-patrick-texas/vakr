@@ -31,8 +31,10 @@ from vakr.domain.ids import CollectorId, InterfaceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.paging import MAX_PAGE_LIMIT
 from vakr.query import InterfaceListRequest, InterfaceScope, InterfaceSort
+from vakr.query.catalog import CatalogQueries
 from vakr.query.catalog_views import InterfaceListRow, InterfaceListView
 from vakr.query.history_limits import SEARCH_TEXT_MAX
+from vakr.query.reads_from import reads_from
 from vakr.query.views import Reading
 
 MAX_SCAN = 2000
@@ -46,7 +48,7 @@ class InterfaceDetail:
     Attributes:
         interface: Identity and metadata.
         current: The list row with current values, or ``None`` when not found in the index.
-        position: Position whose values are shown.
+        position: Position whose values are shown; empty when nobody reads the device by SNMP.
         telemetry: ``ok``, or why current values are unavailable.
         generated_at: When the answer was computed.
         links_lost: How often the port lost its link in the last 24 hours, seen from any
@@ -91,12 +93,12 @@ def interface_out(iface: Interface) -> InterfaceOut:
 
 
 def _find_row(
-    context: ApiContext, iface: Interface, collector: CollectorId | None
+    catalog: CatalogQueries, iface: Interface, collector: CollectorId | None
 ) -> tuple[InterfaceListRow | None, InterfaceListView]:
     """Page through the interface's device, narrowed by its name, until its row appears.
 
     Args:
-        context: The services.
+        catalog: The lists, on the one inventory of this answer.
         iface: The interface.
         collector: Position whose values to show.
 
@@ -114,11 +116,36 @@ def _find_row(
     while True:
         request = InterfaceListRequest(needle, scope, InterfaceSort.NAME, offset,
                                        MAX_PAGE_LIMIT, collector)  # fmt: skip
-        view = context.overview.catalog.interface_list(request)
+        view = catalog.interface_list(request)
         row = next((r for r in view.rows if r.ref.interface_id == iface.id), None)
         if row is not None or view.next_offset is None or view.next_offset >= MAX_SCAN:
             return row, view
         offset = view.next_offset
+
+
+def _position(
+    catalog: CatalogQueries, iface: Interface, view: InterfaceListView, asked: CollectorId | None
+) -> str:
+    """Name the collector whose values an interface's page shows (E.83 #4).
+
+    Args:
+        catalog: The lists, on the one inventory of this answer.
+        iface: The interface.
+        view: The list that held its row; its collector is the usual one.
+        asked: The collector that a person asked for, if any.
+
+    Returns:
+        str: The position; empty when no collector reads the device by SNMP.
+
+    Raises:
+        StorageError: If the metadata store cannot be read.
+    """
+    index = catalog.inventory()
+    device = index.devices.get(iface.device_id)
+    if device is None:  # not in the bounded index, so it has no row either
+        return view.position
+    reader = reads_from(device, index.collectors, view.collector_id, asked)
+    return next((c.position for c in index.collectors if c.id == reader), "")
 
 
 def interface_detail(
@@ -141,6 +168,8 @@ def interface_detail(
         iface = uow.interfaces.get(interface_id)
     if iface is None:
         return None
-    row, view = _find_row(context, iface, collector)
-    return InterfaceDetail(interface_out(iface), row, view.position, view.telemetry,
+    catalog = context.overview.catalog.for_one_answer()
+    row, view = _find_row(catalog, iface, collector)
+    position = _position(catalog, iface, view, collector)
+    return InterfaceDetail(interface_out(iface), row, position, view.telemetry,
                            view.generated_at, context.history.links_lost(interface_id))  # fmt: skip

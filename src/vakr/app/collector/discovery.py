@@ -26,7 +26,7 @@ Example:
 
 import asyncio
 import contextlib
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Collection, Iterable
 
 from vakr.app.collector import discovery_due as due_rules
 from vakr.app.collector.discovery_attempt import FAILED, GONE, OK, Attempt, attempt
@@ -90,6 +90,7 @@ class DiscoveryRunner:
         self._intervals: dict[DeviceId, int] = {}
         self._outcomes: dict[DeviceId, Outcome] = {}
         self._running: dict[DeviceId, asyncio.Task[Attempt]] = {}
+        self._unwalked: set[DeviceId] = set()  # as of the last re-plan (rule 7)
         self._wake = asyncio.Event()
         self._stopping = False
 
@@ -124,15 +125,19 @@ class DiscoveryRunner:
         every = {t.device_id: t for t in targets}
         found = {d: t for d, t in every.items() if discoverable(t)}
         due, intervals = dict[DeviceId, float](), dict[DeviceId, int]()
+        unwalked: Collection[DeviceId] = getattr(self._inventory, "unwalked", ())
         for device_id, target in found.items():
             was, now = self._known.get(device_id, target.device), target.device
             walked = self.read_as.get(device_id, was.polled_as)  # held only for one not yet known
+            if device_id in unwalked and device_id not in self._unwalked:
+                walked = due_rules.NEVER
             interval = intervals[device_id] = due_rules.discovery_interval_s(now, self.config)
             moved = self._intervals.get(device_id, interval) != interval  # its own, or a reload's
             moved = moved and not self._outcomes.get(device_id, Outcome()).failures  # rule 1 stays
             keep = not moved and device_id in self._due and not due_rules.replaced(walked, now)
             due[device_id] = self._due[device_id] if keep else self._schedule(target, walked, moved)
         self._targets, self._due, self._intervals = found, due, intervals
+        self._unwalked = {d for d in unwalked if d in found}
         self._outcomes = {d: o for d, o in self._outcomes.items() if d in found}
         # Kept while a device is out of discovery, so a change made then is rule 5 on its return.
         known = {d: k for d, k in self._known.items() if d in every}
@@ -269,7 +274,9 @@ class DiscoveryRunner:
             outcome.failures += 1
             self.failed += 1
         if (current := self._targets.get(device_id)) is not None:  # a re-plan may have changed it
-            self._due[device_id] = self._schedule(current, target.device.polled_as)
+            lost = done.ok and device_id in getattr(self._inventory, "unwalked", ())  # rule 7
+            walked = due_rules.NEVER if lost else target.device.polled_as
+            self._due[device_id] = self._schedule(current, walked)
 
     async def _attempt(self, target: PollTarget) -> Attempt:
         """Walk the device, record an answered result, and adopt the new plan.

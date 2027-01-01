@@ -31,6 +31,8 @@ const RECORD: DeviceRecordOut = {
 	interval: '120s',
 	discovery_interval: null,
 	reachability: null,
+	collectors_off: [],
+	collectors_ping_only: [],
 	managed_by: 'api',
 	managed_by_source: 'api',
 	editable: true,

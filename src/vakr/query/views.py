@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
+from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.enums import AdminState, DeviceForm, StatusBucket, StatusColor
 from vakr.domain.ids import CollectorId, DeviceId
 
@@ -79,7 +80,7 @@ class StatusView:
         color: Display colour; never shown without ``icon`` and ``label``.
         icon: A shape that differs per meaning, so grayscale still reads.
         label: Operator text such as ``"Down"`` or ``"Unknown — collector degraded"``.
-        row: Matched Appendix E.2 row; ``None`` for a split composite.
+        row: Matched Appendix E.2 row; ``None`` for a split composite and a collector that is Off.
         severity: Sort rank within the bucket, lower is more severe.
     """
 
@@ -98,14 +99,19 @@ class PositionView:
     Attributes:
         collector_id: The collector.
         position: Its position label, such as ``east``.
-        status: That collector's E.2 result.
-        age: Age of its newest evidence.
+        status: That collector's E.2 result; "Off" in gray for one that is Off.
+        age: Age of its newest evidence; missing for one that is Off, whose last reading
+            says nothing any more.
+        mode: What a person chose for it: On, Ping only or Off (MPOS-009).
+        since: When that was chosen (UTC); ``None`` when nobody chose, so it is On.
     """
 
     collector_id: CollectorId
     position: str
     status: StatusView
     age: Reading
+    mode: CollectorMode
+    since: datetime | None
 
 
 @dataclass(frozen=True, slots=True)

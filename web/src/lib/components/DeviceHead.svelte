@@ -4,9 +4,9 @@ What tells one device from another, and what a person can do with it: the first 
 (12.4, UI-003, META-020; Appendix E.58 #2, #7, #8).
 
 The place stands above it all: region, site, device (E.62 #19). The first line has the name, the state and
-the actions. The second starts with since when a device is down and when it last answered. Then come the
-organization, the address, the tags and the comment, on one line whatever their length; **All facts** has
-the whole of each. An operator changes the tags and the comment where they stand (E.62 #23). **Set state** opens its box here, and what is in the box stays while it is closed. Where there is
+the actions. The second starts with since when a device is down and when it last answered. Then come who
+polls it, where a person set a collector to Off (E.86 #4), the organization, the address, the tags and the
+comment, on one line whatever their length; **All facts** has the whole of each. An operator changes the tags and the comment where they stand (E.62 #23). **Set state** opens its box here, and what is in the box stays while it is closed. Where there is
 no choice to make, for a viewer and for a retired device, the button reads **State**.
 
 Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(view)} {zone} />`
@@ -15,6 +15,8 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 	import { createQuery } from '@tanstack/svelte-query';
 	import { canAnnotate, canSetState } from '#lib/api/session.svelte.ts';
 	import type { DeviceAnswer, Reading } from '#lib/api/types.ts';
+	import { collectorName } from '#lib/format/collector-name.ts';
+	import { positionWords } from '#lib/format/status.ts';
 	import { downWords, sinceWords, type LastAnswer } from '#lib/format/since.ts';
 	import DeviceState from '#lib/inventory/DeviceState.svelte';
 	import NoteInPlace from '#lib/inventory/NoteInPlace.svelte';
@@ -46,12 +48,20 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 	const to = (href: string) => (kiosk ? undefined : href);
 	const row = $derived(detail.row);
 	const record = createQuery(() => deviceRecordQuery(deviceId));
-	/** From the device's own answer: the record behind the change in place may fail to load (E.58 #3). */
-	const comment = $derived(
-		String(
-			(detail.facts.find(([name]) => name === 'Comment')?.[1] as Reading | undefined)?.value ?? ''
-		)
+	// From the device's own answer: the record behind the change in place may fail to load (E.58 #3).
+	const fact = (label: string) =>
+		(detail.facts.find(([name]) => name === label)?.[1] as Reading | undefined)?.value ?? '';
+	const comment = $derived(String(fact('Comment')));
+	/** Only where a person set a collector to Off (E.86 #4). */
+	const polledBy = $derived(
+		fact('Polled by') &&
+			row.positions
+				.filter((p) => p.mode !== 'off')
+				.map(collectorName)
+				.join(' and ')
 	);
+	const said = (p: DeviceAnswer['row']['positions'][number]) =>
+		`${p.position}: ${positionWords(p)}`;
 	const settable = $derived(canSetState() && row.admin_state !== 'retired');
 	let stateOpen = $state(false);
 	let stateSeen = $state(false);
@@ -89,7 +99,7 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 					{settable ? 'Set state' : 'State'}
 				</button>
 				{#if canSetState()}
-					<button type="button" disabled={rediscovery.busy} onclick={rediscovery.ask}>
+					<button type="button" aria-disabled={rediscovery.busy} onclick={rediscovery.ask}>
 						Discover now
 					</button>
 				{/if}
@@ -106,6 +116,11 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 		{#if since}<b class="whole" data-testid="status-since">{since}</b>{/if}
 		{#if row.operator}
 			<b data-testid="organization" title={row.operator}>{row.operator}</b>
+		{/if}
+		{#if polledBy}
+			<span class="whole" data-testid="polled-by" title={row.positions.map(said).join(', ')}>
+				Polled by {polledBy}
+			</span>
 		{/if}
 		<span class="mono whole">{row.address}</span>
 		<span class="tags" title={row.tags.join(', ') || null}>
@@ -144,6 +159,10 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 		font-size: 1.45rem;
 		overflow-wrap: anywhere;
 	}
+	/* A long state, such as "Unknown — no fresh observation", is wider than a phone (WCAG 1.4.10). */
+	.first > :global(.status) {
+		white-space: normal;
+	}
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
@@ -172,6 +191,9 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 		.first,
 		.second {
 			flex-wrap: nowrap;
+		}
+		.first > :global(.status) {
+			white-space: nowrap;
 		}
 		.actions {
 			flex: none;

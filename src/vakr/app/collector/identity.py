@@ -17,6 +17,10 @@ exists, else a new UUID is made. A metadata record of the same name with a
 different UUID is a conflict the operator must resolve; the collector
 refuses to start rather than split its history.
 
+A retired collector (MPOS-012) is found by its UUID, under its new name, and
+is never registered anew. Its old name is free, so a node that was built
+again without its identity file gets a record of its own.
+
 Dependencies:
     vakr.ports.metadata: The collector repository, through a unit of work.
     vakr.app.collector.checkpoint: The atomic JSON write.
@@ -30,6 +34,8 @@ Example:
 """
 
 import json
+from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 from uuid import UUID
 
@@ -79,12 +85,32 @@ def load_identity(path: Path) -> CollectorId | None:
         OSError: If it exists but cannot be read.
     """
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
         return None
-    if not isinstance(data, dict) or data.get("format") != FORMAT:
-        raise ValueError(f"{path} is not a vakr collector identity file")
-    return CollectorId(UUID(str(data["collector_id"])))
+    try:
+        data = json.loads(text)
+        if data["format"] == FORMAT:
+            return CollectorId(UUID(str(data["collector_id"])))
+    except ValueError, KeyError, TypeError:
+        pass
+    raise ValueError(f"{path} is not a vakr collector identity file")
+
+
+def identity_record(collector_id: CollectorId, name: str) -> dict[str, object]:
+    """Return what the identity file holds.
+
+    Args:
+        collector_id: The collector.
+        name: Its name, for a person who reads the file.
+
+    Returns:
+        dict[str, object]: JSON values.
+
+    Raises:
+        None
+    """
+    return {"format": FORMAT, "version": 1, "collector_id": str(collector_id), "name": name}
 
 
 def ensure_collector(
@@ -155,6 +181,33 @@ def resolve_identity(
     known = load_identity(path)
     collector = ensure_collector(uow_factory, known, name, position)
     if known != collector.id:
-        data = {"format": FORMAT, "version": 1, "collector_id": str(collector.id), "name": name}
-        save_checkpoint(data, path)
+        save_checkpoint(identity_record(collector.id, name), path)
     return collector
+
+
+def retire_here(
+    uow_factory: MetadataUnitOfWorkFactory, collector_id: CollectorId, at: datetime
+) -> None:
+    """Retire this node's own collector in its own copy, as the primary said (MPOS-012, E.90).
+
+    The collector then plans for no device. When the primary restores it, and its node has a new
+    token, the next copy of the metadata brings the record as the primary has it.
+
+    Args:
+        uow_factory: Units of work on this node's metadata.
+        collector_id: This node's collector.
+        at: When the primary said so (UTC).
+
+    Returns:
+        None
+
+    Raises:
+        StorageError: If the metadata database is unavailable.
+    """
+    with uow_factory() as uow:
+        found = uow.collectors.get(collector_id)
+        if found is None or found.retired_at is not None:
+            return
+        uow.collectors.update(replace(found, enabled=False, retired_at=at),
+                              writer=found.managed_by)  # fmt: skip
+        uow.commit()

@@ -16,6 +16,7 @@ Example:
 import sqlite3
 from contextlib import closing
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 
@@ -311,5 +312,133 @@ def test_mpos005_a_partner_whose_log_restarted_is_read_again(tmp_path: Path) -> 
                                tmp_path / rec.FILE, ManualClock(k.T0), None)  # fmt: skip
     assert puller.pull_once(100) == 5
     assert writer.cursor(east) == 5
+    src.close()
+    dst.close()
+
+
+def test_mpos012_a_collector_that_the_partner_has_no_more_leaves_the_record(tmp_path: Path) -> None:
+    """MPOS-006, E.89: a node that was built again is no lag of its old collector, for good.
+
+    Args:
+        tmp_path: Directory for the stores.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    old, new = new_id(CollectorId), new_id(CollectorId)
+    dst, record = k.store_at(tmp_path / "east"), tmp_path / rec.FILE
+    clock = ManualClock(k.T0)
+    for name, collector in (("west", old), ("west-again", new)):
+        src = k.store_at(tmp_path / name)
+        k.backend(src).writer.write_batch(new_id(BatchId), k.minutes(collector, 1))
+        partner = k.FakePartner(k.source_for(src, collector))
+        ObservationPuller(partner, k.backend(dst).writer, record, clock, None).pull_once(100)
+        src.close()
+    status = rec.read_status(record)
+    assert status is not None
+    assert list(status.sources) == [str(new)]
+    assert k.backend(dst).writer.cursor(old) == 5  # what was pulled stays, and its cursor
+    dst.close()
+
+
+def test_mpos013_a_refused_collector_stores_nothing_and_stops_no_other(tmp_path: Path) -> None:
+    """MPOS-013, E.90 #6: a third one is refused; the known one comes on, and the record says why.
+
+    Args:
+        tmp_path: Directory for the stores.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    east, third, own = (new_id(CollectorId) for _ in range(3))
+    src, dst = k.store_at(tmp_path / "east"), k.store_at(tmp_path / "west")
+    k.backend(src).writer.write_batch(new_id(BatchId), [*k.minutes(east, 2), *k.minutes(third, 2)])
+    asked: list[str] = []
+
+    class Two(k.FakePartner):
+        """The other node, which serves two collectors."""
+
+        def get_json(self, path: str, query: Any = None) -> Any:
+            """Answer, with the third collector in the state too.
+
+            Args:
+                path: The endpoint.
+                query: Its parameters.
+
+            Returns:
+                Any: The answer.
+
+            Raises:
+                None
+            """
+            asked.append(f"{path} {(query or {}).get('collector', '')}".strip())
+            answer = super().get_json(path, query)
+            if path == "observations/state":
+                (known,) = answer["collectors"]
+                answer["collectors"] = [known | {"id": str(third), "name": "north"}, known]
+            return answer
+
+    class Walks:
+        """A handover that takes note of a call."""
+
+        def walks(self, *_: object) -> None:
+            """Note that the walks were asked for.
+
+            Args:
+                *_: The partner and its state.
+
+            Returns:
+                None
+
+            Raises:
+                None
+            """
+            asked.append("walks")
+
+        def follow(self, *_: object) -> None:
+            """Take a page.
+
+            Args:
+                *_: The page.
+
+            Returns:
+                None
+
+            Raises:
+                None
+            """
+
+    def register(source: dict[str, Any]) -> None:
+        """Refuse the third one.
+
+        Args:
+            source: The collector.
+
+        Returns:
+            None
+
+        Raises:
+            ValidationError: For the third.
+        """
+        if source["id"] == third:
+            raise ValidationError("vakr has two positions")
+
+    writer, record = k.backend(dst).writer, tmp_path / "west" / rec.FILE
+    partner, handover = Two(k.source_for(src, east)), cast(Any, Walks())
+    puller = ObservationPuller(partner, writer, record, ManualClock(k.T0), own, register, handover)
+    with pytest.raises(ObservationPullError, match="two positions"):
+        puller.pull_once(50_000)
+    assert ((writer.cursor(east) or 0) > 0, writer.cursor(third)) == (True, None)
+    assert asked == ["observations/state", f"observations {east}"]
+    status = rec.read_status(record)
+    assert status is not None
+    assert (list(status.sources), status.last_success_at) == ([str(east)], None)
+    assert status.last_error == "vakr has two positions"
     src.close()
     dst.close()

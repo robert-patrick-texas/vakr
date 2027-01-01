@@ -25,6 +25,7 @@ Example: `<WanTable rows={page.rows} position={page.position} sort={WAN_SORT} />
 	import DataTable from './DataTable.svelte';
 	import DeviceName from './DeviceName.svelte';
 	import ErrorsCell from './ErrorsCell.svelte';
+	import FromCollector from './FromCollector.svelte';
 	import Link from './Link.svelte';
 	import MarksKey from './MarksKey.svelte';
 	import PortCell from './PortCell.svelte';
@@ -64,7 +65,10 @@ Example: `<WanTable rows={page.rows} position={page.position} sort={WAN_SORT} />
 {#snippet port(r: Circuit)}
 	<div class="stacked">
 		<div><DeviceName id={r.ref.device_id} name={r.ref.device} /></div>
-		<div><Link href={interfaceHref(r.ref.interface_id, { from: '/wan' })}>{r.ref.name}</Link></div>
+		<div>
+			<Link href={interfaceHref(r.ref.interface_id, { from: '/wan' })}>{r.ref.name}</Link>
+			<FromCollector position={r.position} />
+		</div>
 	</div>
 {/snippet}
 {#snippet state(r: Circuit)}<PortCell current={r.current} />{/snippet}

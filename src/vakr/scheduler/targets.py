@@ -10,6 +10,10 @@ Devices in maintenance are still polled; their polls carry the
 whatever its own strategy, so SNMP polling and discovery stop; its polls
 carry the ``PING`` flag (E.44).
 
+Each target is one collector's. A person may choose for each device what a
+collector asks of it (MPOS-009, ADR-042): Off gives no target, and Ping only
+gives the target of a Ping device. The state of the device goes first.
+
 Intervals outside the policy limits of E.18 (30 s to 1 h) are clamped. The
 configured value stays on the poll record and the clamped value is the
 effective one, so the difference is visible instead of a device being
@@ -32,8 +36,9 @@ Example:
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from vakr.domain.enums import AdminState, ReachabilityStrategy, strategy_in_force
-from vakr.domain.ids import DeviceId
+from vakr.domain.collector_choice import CollectorMode, strategy_at
+from vakr.domain.enums import AdminState, ReachabilityStrategy
+from vakr.domain.ids import CollectorId, DeviceId
 from vakr.domain.inventory import Device
 from vakr.domain.source import POLLED
 from vakr.policy.settings import SETTING_LIMITS
@@ -66,12 +71,14 @@ class PollTarget:
         configured_interval_s: Interval from the device override or default.
         effective_interval_s: Interval in force after clamping (E.18).
         strategy: Reachability strategy in force (ICMP-006..014).
+        mode: What a person chose for this collector: On or Ping only (MPOS-009).
     """
 
     device: Device
     configured_interval_s: int
     effective_interval_s: int
     strategy: ReachabilityStrategy
+    mode: CollectorMode = CollectorMode.ON
 
     @property
     def device_id(self) -> DeviceId:
@@ -105,7 +112,7 @@ class PollTarget:
 
     @property
     def ping(self) -> bool:
-        """Report whether the device is in the Ping state (E.44).
+        """Report whether this collector only pings the device: its state, or a choice (E.44, E.84).
 
         Args:
             None
@@ -116,7 +123,7 @@ class PollTarget:
         Raises:
             None
         """
-        return self.device.admin_state is AdminState.PING
+        return self.device.admin_state is AdminState.PING or self.mode is CollectorMode.PING
 
 
 def clamp_interval(seconds: int) -> int:
@@ -134,43 +141,49 @@ def clamp_interval(seconds: int) -> int:
     return min(max(seconds, MIN_INTERVAL_S), MAX_INTERVAL_S)
 
 
-def target_for(device: Device, defaults: PollDefaults) -> PollTarget | None:
-    """Resolve one device into a poll target.
+def target_for(
+    device: Device, defaults: PollDefaults, collector_id: CollectorId
+) -> PollTarget | None:
+    """Resolve one device into one collector's poll target.
 
     Args:
         device: The inventory record.
         defaults: Configured defaults.
+        collector_id: The collector that polls.
 
     Returns:
         PollTarget | None: The target, or ``None`` for a disabled or
-        retired device, which is not polled (9.2). A Ping device's is
-        ``icmp_only`` (E.44).
+        retired device, which is not polled (9.2), and for one that is Off
+        for this collector (MPOS-009). It is ``icmp_only`` for a Ping device
+        (E.44), and where this collector only pings.
 
     Raises:
         None
     """
-    if device.admin_state not in POLLED:
+    mode = device.mode_at(collector_id)
+    if device.admin_state not in POLLED or mode is CollectorMode.OFF:
         return None
     configured = device.poll_interval_s or defaults.interval_s
-    strategy = strategy_in_force(device.admin_state, device.reachability or defaults.strategy)
-    return PollTarget(device, configured, clamp_interval(configured), strategy)
+    strategy = strategy_at(mode, device.admin_state, device.reachability or defaults.strategy)
+    return PollTarget(device, configured, clamp_interval(configured), strategy, mode)
 
 
 def targets_from_devices(
-    devices: Iterable[Device], defaults: PollDefaults
+    devices: Iterable[Device], defaults: PollDefaults, collector_id: CollectorId
 ) -> tuple[PollTarget, ...]:
-    """Resolve an inventory listing into poll targets.
+    """Resolve an inventory listing into one collector's poll targets.
 
     Args:
-        devices: Every device the collector is responsible for.
+        devices: The inventory.
         defaults: Configured defaults.
+        collector_id: The collector that polls.
 
     Returns:
-        tuple[PollTarget, ...]: Targets for enabled, maintenance and Ping
-        devices, in input order.
+        tuple[PollTarget, ...]: Targets for the enabled, maintenance and Ping
+        devices that are not Off for this collector, in input order.
 
     Raises:
         None
     """
-    resolved = (target_for(device, defaults) for device in devices)
+    resolved = (target_for(device, defaults, collector_id) for device in devices)
     return tuple(target for target in resolved if target is not None)

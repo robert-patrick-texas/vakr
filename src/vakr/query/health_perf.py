@@ -8,8 +8,9 @@ slowest requests (``vakr.metrics.requests``), which only its process knows.
 Slowest devices (E.45 #42): each polled device's latest poll from each
 collector, from its start to its end. A Disabled or Retired device is left
 out, since it is not polled; a Maintenance device is listed, since it is;
-a Ping device's time is its ICMP cycle alone. A poll that did not run has
-no time and is left out (invariant 2).
+a Ping device's time is its ICMP cycle alone. A collector that is Off for
+the device is left out too: its last poll is from before the choice
+(MPOS-009). A poll that did not run has no time and is left out (invariant 2).
 
 Dependencies:
     vakr.ports: Metadata and telemetry reads.
@@ -24,14 +25,15 @@ Example:
 """
 
 import heapq
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from vakr.domain.catalog import Collector
+from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.enums import ObservationType
 from vakr.domain.errors import StorageError
-from vakr.domain.ids import DeviceId
+from vakr.domain.ids import CollectorId, DeviceId
 from vakr.domain.observations import CollectorHealthObservation
 from vakr.domain.series import TimeWindow
 from vakr.domain.source import POLLED
@@ -110,6 +112,8 @@ def slowest_devices(inventory: Inventory, snapshot: TelemetrySnapshot,
         device, poll = devices.get(device_id), state.poll
         if device is None or device.admin_state not in POLLED or poll is None:
             continue
+        if device.mode_at(collector) is CollectorMode.OFF:
+            continue
         if poll.started_at is None or poll.completed_at is None:
             continue
         took = (poll.completed_at - poll.started_at) / timedelta(seconds=1)
@@ -142,6 +146,22 @@ class HealthQueries:
         self._metadata, self._telemetry = metadata, telemetry
         self._settings, self._clock = settings, clock
 
+    def last_reports(
+        self, collectors: Collection[CollectorId]
+    ) -> dict[CollectorId, datetime | None]:
+        """Say when collectors last reported; see ``last_reports``.
+
+        Args:
+            collectors: The collectors.
+
+        Returns:
+            dict[CollectorId, datetime | None]: The times.
+
+        Raises:
+            StorageError: If the store cannot be read, or there is none yet.
+        """
+        return last_reports(self._telemetry, collectors)
+
     def perf(self, range_key: str) -> HealthPerfView:
         """Build the graphs over one range, and the slowest devices now.
 
@@ -167,6 +187,32 @@ class HealthQueries:
         snapshot = read_telemetry(self._telemetry, inventory.collectors, now, self._settings)
         return HealthPerfView(window, health_graphs(found, window, now),
                               slowest_devices(inventory, snapshot))  # fmt: skip
+
+
+def last_reports(
+    telemetry: Callable[[], TelemetryBackend] | None, collectors: Collection[CollectorId]
+) -> dict[CollectorId, datetime | None]:
+    """Say when collectors last reported, retired ones too (MPOS-012).
+
+    Args:
+        telemetry: Opens a telemetry view; ``None`` when no store exists yet.
+        collectors: The collectors.
+
+    Returns:
+        dict[CollectorId, datetime | None]: The time of each one's newest health report (UTC);
+        ``None`` where retention took it. One that never sent anything is not there.
+
+    Raises:
+        StorageError: If the store cannot be read, or there is none yet.
+    """
+    if telemetry is None:
+        raise StorageError("no telemetry database yet", retryable=False)
+    health, found = telemetry().collector_health, dict[CollectorId, datetime | None]()
+    for i in collectors:
+        report = health.latest(i)
+        if report is not None or health.known(i):
+            found[i] = None if report is None else report.timestamp
+    return found
 
 
 def _reports(backend: TelemetryBackend, collector: Collector, window: TimeWindow

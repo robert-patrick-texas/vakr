@@ -1,12 +1,12 @@
 """Repository protocol for admin operations, and the unit-of-work part that exposes it (API-011).
 
-Operations are asynchronous admin requests, such as a manual rediscovery
+Operations are asynchronous admin requests, a manual rediscovery or a check
 (``vakr.domain.operations``). Every backend must reproduce, and
 ``tests/contract/contract_metadata_operations.py`` checks:
 
 - ``add`` raises ``DuplicateError`` for a reused ID and for a second active
-  operation of the same kind on one device (one active per device, E.32),
-  and ``NotFoundError`` for a device that does not exist;
+  operation of the same kind and target on one device (E.32, E.83), and
+  ``NotFoundError`` for a device or a target that does not exist;
 - ``update`` is a compare-and-set on ``version``: a stale record raises
   ``ConflictError``, from the call or from ``commit()``, so two collectors
   can never both claim one operation; a finished operation never changes;
@@ -43,10 +43,12 @@ class OperationFilter:
     Attributes:
         device_id: Only this device's, if set.
         states: Only these states; empty means every state.
+        kind: Only this kind, if set.
     """
 
     device_id: DeviceId | None = None
     states: frozenset[OperationState] = field(default_factory=frozenset)
+    kind: OperationKind | None = None
 
 
 class OperationRepository(Protocol):
@@ -63,8 +65,8 @@ class OperationRepository(Protocol):
 
         Raises:
             DuplicateError: If the ID is used, or the device already has an
-                active operation of this kind.
-            NotFoundError: If the device does not exist.
+                active operation of this kind and target.
+            NotFoundError: If the device or the target does not exist.
         """
         ...
 
@@ -82,12 +84,15 @@ class OperationRepository(Protocol):
         """
         ...
 
-    def active_for_device(self, device_id: DeviceId, kind: OperationKind) -> Operation | None:
-        """Return the device's queued or running operation of one kind.
+    def active_for_device(
+        self, device_id: DeviceId, kind: OperationKind, target_id: CollectorId | None = None
+    ) -> Operation | None:
+        """Return the device's queued or running operation of one kind and target.
 
         Args:
             device_id: The device.
             kind: The kind.
+            target_id: The collector that shall run it; ``None`` for one without a target.
 
         Returns:
             Operation | None: The active operation, or ``None``.

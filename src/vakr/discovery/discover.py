@@ -30,7 +30,7 @@ Example:
     'absent'
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 from vakr.discovery import mib
 from vakr.discovery.interfaces import build_interfaces
@@ -167,11 +167,15 @@ def _answer(got: Mapping[Oid, VarBind], name: str) -> VarBind | None:
     return vb if vb is not None and vb.present else None
 
 
-async def _system(session: SnmpSession) -> tuple[SystemFacts, SubtableResult]:
-    """Read the system group with one GET.
+async def read_system(
+    session: SnmpSession, names: Sequence[str] = tuple(mib.SYS_SCALARS)
+) -> tuple[SystemFacts, SubtableResult]:
+    """Read the system group, or a part of it, with one GET.
 
     Args:
         session: The open session.
+        names: The objects to ask for; every one by default. A check asks for four, which
+            fit in one request (MPOS-011).
 
     Returns:
         tuple[SystemFacts, SubtableResult]: The facts and their completeness.
@@ -179,7 +183,7 @@ async def _system(session: SnmpSession) -> tuple[SystemFacts, SubtableResult]:
     Raises:
         None
     """
-    result = await session.get(list(mib.SYS_SCALARS.values()), text=True)
+    result = await session.get([mib.SYS_SCALARS[name] for name in names], text=True)
     got = result.by_oid()
     texts = {n: None if (vb := _answer(got, n)) is None else vb.text() for n in _SYS_TEXT}
     uptime_vb, oid_vb = _answer(got, "sysUpTime"), _answer(got, "sysObjectID")
@@ -187,12 +191,12 @@ async def _system(session: SnmpSession) -> tuple[SystemFacts, SubtableResult]:
     object_id = None if oid_vb is None else oid_vb.object_id()
     object_text = None if object_id is None else format_oid(object_id)
     values = {**texts, "sysUpTime": uptime, "sysObjectID": object_text}
-    missing = tuple(name for name in mib.SYS_SCALARS if values[name] is None)
+    missing = tuple(name for name in names if values[name] is None)
     facts = SystemFacts(
         texts["sysDescr"], object_text, uptime,
         texts["sysContact"], texts["sysName"], texts["sysLocation"], missing,
     )  # fmt: skip
-    present = len(mib.SYS_SCALARS) - len(missing)
+    present = len(names) - len(missing)
     # A value that the agent said it does not have is missing; the read is whole (E.75).
     status = table_status(present, not result.complete)
     return facts, SubtableResult("system", status, present, (), result.error)
@@ -217,7 +221,7 @@ async def discover(
         None
     """
     started_at, started, before = clock.now_utc(), clock.monotonic(), session.stats
-    system, system_table = await _system(session)
+    system, system_table = await read_system(session)
     # An agent that ignored the system GET would cost a timeout per column.
     answered = (session.stats - before).responses > 0
     walker = _Walker(session, abandon_after, dead=not answered)

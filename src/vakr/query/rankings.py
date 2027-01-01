@@ -1,8 +1,9 @@
 """``RankingQueries``: top utilization and top errors over a window (12.2, DASH-003..005, UI-008).
 
 Both rankings come from one ``RankingQuery.window_summaries`` scan of one
-collector (MPOS-008: counters are never summed across collectors) and keep
-the E.17 #13 rules:
+collector (MPOS-008: counters are never summed across collectors). The
+interfaces of a device that it does not read come from a second, small scan
+of the collector that does (E.87 #3). They keep the E.17 #13 rules:
 
 - utilization ranks by the higher of the inbound and outbound nearest-rank
   p95 over the window, each divided by the capacity in its direction; on a tie
@@ -42,7 +43,6 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
-from vakr.domain.catalog import Collector
 from vakr.domain.errors import StorageError
 from vakr.domain.ids import CollectorId, InterfaceId
 from vakr.domain.interfaces import Interface
@@ -53,7 +53,7 @@ from vakr.ports.telemetry import TelemetryBackend
 from vakr.ports.telemetry.rankings import DropTotals, RankingScan
 from vakr.query.catalog_index import CatalogIndex, IndexCache
 from vakr.query.catalog_scope import InterfaceScope
-from vakr.query.history_context import pick_collector
+from vakr.query.history_context import telemetry_trouble
 from vakr.query.history_fetch import history_of
 from vakr.query.history_limits import (
     RANKING_ALIGN,
@@ -63,7 +63,8 @@ from vakr.query.history_limits import (
     align_down,
 )
 from vakr.query.kept import Kept
-from vakr.query.ranking_rows import beside, error_rows, utilization_rows
+from vakr.query.ranking_reads import with_drops, with_others
+from vakr.query.ranking_rows import error_rows, utilization_rows
 from vakr.query.ranking_views import (
     ErrorRow,
     RankingRequest,
@@ -71,6 +72,7 @@ from vakr.query.ranking_views import (
     UtilizationRow,
     empty_view,
 )
+from vakr.query.read_by import ReadBy, read_by
 from vakr.query.settings import QuerySettings
 
 
@@ -80,7 +82,7 @@ class _Context:
 
     Attributes:
         index: The inventory.
-        collector: The ranked collector, if any.
+        by: The ranked collector, and the devices that another one reads (E.87).
         window: The aligned window.
         scan: The scan, when it could be read.
         computed_at: When the scan ran.
@@ -88,7 +90,7 @@ class _Context:
     """
 
     index: CatalogIndex
-    collector: Collector | None
+    by: ReadBy
     window: TimeWindow
     scan: RankingScan | None
     computed_at: datetime | None
@@ -126,6 +128,7 @@ class RankingQueries:
         self._clock = clock or SystemClock()
         self._index = index or IndexCache(metadata, self._settings)
         self._scans = Kept[tuple, tuple[RankingScan, datetime]](RANKING_CACHE_ENTRIES)
+        self._mixed = Kept[tuple, RankingScan](RANKING_CACHE_ENTRIES)
         self._rows = Kept[tuple, tuple](RANKING_ROWS_KEPT)
         self._drops = Kept[tuple, Mapping[InterfaceId, DropTotals]](RANKING_ROWS_KEPT)
         self._chosen = Kept[tuple, Sequence[Interface]](1)  # one of an old inventory holds it
@@ -159,7 +162,7 @@ class RankingQueries:
         """
         request = request or RankingRequest()
         ctx = self._context(request, "utilization")
-        if ctx.scan is None or ctx.collector is None:
+        if ctx.scan is None:
             return ctx.base
         return self._ranked(utilization_rows, ctx, request)
 
@@ -177,10 +180,10 @@ class RankingQueries:
         """
         request = request or RankingRequest()
         ctx = self._context(request, "errors")
-        if ctx.scan is None or ctx.collector is None:
+        if ctx.scan is None:
             return ctx.base
         view = self._ranked(error_rows, ctx, request)
-        rows, notes = self._with_drops(ctx.collector.id, ctx.window, view.rows)
+        rows, notes = with_drops(self._drops, self._telemetry, ctx.by, ctx.window, view.rows)
         return replace(view, rows=rows, notes=notes)
 
     def _ranked(
@@ -190,7 +193,7 @@ class RankingQueries:
 
         Args:
             rank: ``utilization_rows`` or ``error_rows``.
-            ctx: The context, with a scan and its collector.
+            ctx: The context, with a scan.
             request: The scope and the limit.
 
         Returns:
@@ -199,45 +202,15 @@ class RankingQueries:
         Raises:
             None
         """
-        position = ctx.collector.position if ctx.collector else ""
-        key = (rank, ctx.collector and ctx.collector.id, position, ctx.window.start,
+        usual = ctx.by.usual
+        # A person who asked for this collector gets its rows alone (``others`` is empty then).
+        key = (rank, usual and (usual.id, usual.position), bool(ctx.by.others), ctx.window.start,
                ctx.window.end, ctx.computed_at, ctx.index.stamp, request.scope,
                request.limit)  # fmt: skip
         rows, (named, total), of = self._rows.get(key, lambda: rank(
-            ctx.index, ctx.scan, request, ctx.window, self._settings, position,
+            ctx.index, ctx.scan, request, ctx.window, self._settings, ctx.by,
             self.candidates(ctx.index, request.scope)))  # fmt: skip
         return replace(ctx.base, rows=rows, excluded=named, excluded_total=total, candidates=of)
-
-    def _with_drops(
-        self, collector: CollectorId, window: TimeWindow, rows: tuple[ErrorRow, ...]
-    ) -> tuple[tuple[ErrorRow, ...], tuple[str, ...]]:
-        """Put the packets dropped in the window beside the ranked errors (E.57 #15).
-
-        Args:
-            collector: The ranked collector.
-            window: The aligned window.
-            rows: The rows, in rank order; the order stays.
-
-        Returns:
-            tuple: The rows with their drops, and a note when drops could not be read.
-
-        Raises:
-            None
-        """
-        backend = self._telemetry
-        if not rows or backend is None:
-            return rows, ()
-        ids = [r.interface.interface_id for r in rows]
-        try:
-            found = self._drops.get(  # a read that fails is not kept
-                (collector, window.start, window.end, tuple(ids)),
-                lambda: history_of(backend()).discard_totals(collector, window, ids),
-            )
-        except StorageError as exc:
-            return rows, (f"Dropped packets are unavailable: {exc}",)
-        return tuple(
-            beside(r, found.get(i, DropTotals())) for r, i in zip(rows, ids, strict=True)
-        ), ()
 
     def _context(self, request: RankingRequest, kind: str) -> _Context:
         """Read the inventory, choose the collector, align the window, and scan.
@@ -258,24 +231,26 @@ class RankingQueries:
             align_down(now.timestamp(), RANKING_ALIGN[request.window]), UTC
         )
         window = TimeWindow(end - RANKING_SPANS[request.window], end)
-        collector = pick_collector(
-            index.collectors, request.collector_id, self._settings.local_collector
-        )
-        base = empty_view(kind, request, window, collector, index.truncated, now, self._settings)
-        if collector is None:
+        by = read_by(index, request.collector_id, self._settings.local_collector)
+        base = empty_view(kind, request, window, by.usual, index.truncated, now, self._settings)
+        if by.usual is None:
             reason = "no collector has been registered yet"
             return _Context(
-                index, None, window, None, None, replace(base, available=False, reason=reason)
+                index, by, window, None, None, replace(base, available=False, reason=reason)
             )
         try:
-            scan, at = self._scan(collector.id, window)
+            scan, at = self._scan(by.usual.id, window)
+            if by.others:
+                key = (by.usual.id, window.start, window.end, index.stamp)
+                scan = self._mixed.get(key, lambda: with_others(
+                    self._telemetry, index, by, window, scan))  # fmt: skip
         except StorageError as exc:
-            reason = f"telemetry unavailable: {exc}"
+            reason = telemetry_trouble(exc)
             return _Context(
-                index, collector, window, None, None, replace(base, available=False, reason=reason)
+                index, by, window, None, None, replace(base, available=False, reason=reason)
             )
         done = replace(base, computed_at=at, truncated=base.truncated or scan.truncated)
-        return _Context(index, collector, window, scan, at, done)
+        return _Context(index, by, window, scan, at, done)
 
     def _scan(self, collector: CollectorId, window: TimeWindow) -> tuple[RankingScan, datetime]:
         """Return the scan for one collector and aligned window, reusing a cached one.

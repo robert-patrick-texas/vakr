@@ -89,11 +89,13 @@ def test_e32_the_schema_keeps_one_active_and_finished_rows_final(tmp_path: Path)
         raw_write(db, "UPDATE operation SET error = 'other' WHERE state = 'failed'")
 
 
-def test_a_damaged_operation_row_is_a_storage_error(tmp_path: Path) -> None:
+@pytest.mark.parametrize("damage", ["started_at = 5", "answer = '[{}]'", "answer = '[5]'"])
+def test_a_damaged_operation_row_is_a_storage_error(tmp_path: Path, damage: str) -> None:
     """5.2 rule 2: a row that no longer decodes is a StorageError naming no SQL.
 
     Args:
         tmp_path: Directory for the database.
+        damage: What breaks the stored row, such as a queued one with a start time.
 
     Returns:
         None
@@ -109,7 +111,7 @@ def test_a_damaged_operation_row_is_a_storage_error(tmp_path: Path) -> None:
         uow.devices.add(device)
         uow.operations.add(queued)
         uow.commit()
-    raw_write(db, "UPDATE operation SET started_at = 5")  # queued with a start time
+    raw_write(db, f"UPDATE operation SET {damage}")  # noqa: S608  # constant test text
     with sqlite_uow_factory(store)() as uow, pytest.raises(StorageError) as caught:
         uow.operations.get(queued.id)
     store.close()

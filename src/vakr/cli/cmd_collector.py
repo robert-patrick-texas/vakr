@@ -13,6 +13,9 @@ exit status follows the Nagios convention: 0 OK, 1 warning, 2 critical
 (down), 3 unknown (collector-side trouble), and 78 when the configuration
 or database cannot be used.
 
+``add`` is in ``cmd_collector_add``; ``list``, ``start``, ``retire`` and ``restore``
+are in ``cmd_collector_retire`` (MPOS-012, MPOS-013).
+
 Dependencies:
     argparse, asyncio: Parsing and the event loop.
     vakr.app.collector: The service and the diagnostic cycle (imported on use,
@@ -31,12 +34,13 @@ import asyncio
 import logging
 import sys
 
+from vakr.cli import cmd_collector_add, cmd_collector_retire
 from vakr.cli.common import SubParsers
 from vakr.paths import InstallPaths
 
 
 def register(subparsers: SubParsers) -> None:
-    """Add ``collector`` with its ``run`` and ``once`` actions.
+    """Add ``collector`` with its actions.
 
     Args:
         subparsers: The top-level sub-parser collection.
@@ -47,7 +51,9 @@ def register(subparsers: SubParsers) -> None:
     Raises:
         None
     """
-    parser = subparsers.add_parser("collector", help="the headless collector service")
+    parser = subparsers.add_parser(
+        "collector", help="the headless collector service, and the list of collectors"
+    )
     actions = parser.add_subparsers(title="actions", metavar="ACTION", required=True)
     run = actions.add_parser("run", help="run the collector in the foreground (the service)")
     run.add_argument("--debug", action="store_true", help="also log debug messages")
@@ -61,6 +67,8 @@ def register(subparsers: SubParsers) -> None:
         )
     run.set_defaults(func=run_service)
     once.set_defaults(func=run_once)
+    cmd_collector_add.add_action(actions)
+    cmd_collector_retire.add_actions(actions)
 
 
 def run_service(args: argparse.Namespace) -> int:

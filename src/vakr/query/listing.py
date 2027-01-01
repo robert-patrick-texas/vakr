@@ -9,7 +9,9 @@ red devices and ``/dal`` finds a site. The state filter keeps the devices
 that one figure of the overview counts, such as those that are down. The 12.3 freshness filter keeps
 devices whose newest evidence is fresh, stale, or that were never
 observed; the collector filter keeps devices that collector (position)
-has evidence for.
+has evidence for. Two filters are about more than one collector (MPOS-009,
+E.88): the devices that one collector alone reaches now, and those that are not On at
+each one.
 
 Dependencies:
     vakr.logic.natural: Names in natural order.
@@ -29,6 +31,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from vakr.domain.checks import require_int
+from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.enums import StatusBucket, StatusColor
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import CollectorId
@@ -86,6 +89,8 @@ class DeviceListRequest:
         freshness: Only devices whose newest evidence is in these classes; empty means all.
         collector: Only devices this collector (position) has evidence for.
         states: Only devices in these states; empty means all.
+        reached_by_one: Only devices that one collector reaches now and another one does not.
+        not_on_everywhere: Only devices with a collector that is Off or only pings.
     """
 
     search: str = ""
@@ -97,6 +102,8 @@ class DeviceListRequest:
     freshness: frozenset[FreshnessFilter] = frozenset()
     collector: CollectorId | None = None
     states: frozenset[StateFilter] = frozenset()
+    reached_by_one: bool = False
+    not_on_everywhere: bool = False
 
     def __post_init__(self) -> None:
         """Validate the request.
@@ -173,11 +180,14 @@ def matches(row: DeviceRow, request: DeviceListRequest) -> bool:
     Raises:
         None
     """
-    if request.buckets and row.status.bucket not in request.buckets:
-        return False
-    if request.states and state_of(row.status) not in request.states:
-        return False
-    if request.freshness and freshness_of(row) not in request.freshness:
+    if (
+        (request.buckets and row.status.bucket not in request.buckets)
+        or (request.states and state_of(row.status) not in request.states)
+        or (request.freshness and freshness_of(row) not in request.freshness)
+        # Reached by one is the one state with no row of E.2: "Reachable from X only" (MPOS-007).
+        or (request.reached_by_one and row.status.row is not None)
+        or (request.not_on_everywhere and all(p.mode is CollectorMode.ON for p in row.positions))
+    ):
         return False
     # Every position has a verdict; only one with evidence (an age) has seen the device.
     if request.collector is not None and not any(

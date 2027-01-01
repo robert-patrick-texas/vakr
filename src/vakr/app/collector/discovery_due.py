@@ -37,6 +37,12 @@ The rules, in the order ``DiscoveryRunner`` applies them:
 6. **A changed interval**, the device's own or the default at a reload, puts
    the device on the grid of its new interval (rule 4) at once, spread over it.
    A device whose discoveries fail keeps its next try (rule 1).
+7. **A device that the primary does not read, on the peer** (MPOS-010): until a
+   walk of it is kept for the primary, it counts as never walked (``NEVER``),
+   so it is discovered within ``discovery_spread_s``, as by rule 5. It is so
+   once, when a person's choice or a start of the collector brings it. After
+   that its failures back off (rule 1), and its successes wait (rule 2). A walk
+   that began before the choice is not kept, so the device is walked once more.
 
 Outcomes are kept in memory only. After a restart the grid and the
 first-discovery spread take over again.
@@ -70,6 +76,8 @@ from vakr.scheduler.targets import PollTarget
 
 type PolledAs = tuple[str | None, UUID | None]
 """A device's poll address and hirdir key, as a read or a walk had them (E.46 #59)."""
+NEVER: PolledAs = (None, None)
+"""What no walk that counts was polled as: every device is ``replaced`` since (rule 7)."""
 _LIMIT = SETTING_LIMITS["discovery_interval"]
 MIN_DISCOVERY_S, MAX_DISCOVERY_S = int(_LIMIT.low), int(_LIMIT.high)
 DEFAULT_REDISCOVERY_S = 86_400.0

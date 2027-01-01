@@ -87,7 +87,6 @@ mpos_t05() {
         skip "west promoted, the conflict reported, east demoted and converged" "$NEEDS_PROMOTE"
         return 0
     fi
-    exec 3>&1
     check "west refuses to promote while east (the primary) answers" refuses_while_east_answers
     check "east (the primary) cut from west (the peer)" cut_nodes
     check "west refuses to promote while its collector could not read its credentials" \

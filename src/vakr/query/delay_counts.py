@@ -75,20 +75,22 @@ def _as_usual(row: DelayRow) -> bool:
 
 
 def seen_alone(rows: Sequence[DelayRow], collector: CollectorId) -> list[DelayRow]:
-    """Return what one collector sees of some devices.
+    """Return what one collector sees of the devices that are not Off for it.
 
     Args:
         rows: The devices.
         collector: The collector.
 
     Returns:
-        list[DelayRow]: The devices, each with that collector's view or none.
+        list[DelayRow]: Each with that collector's view alone. A device without one is Off for
+        the collector (MPOS-009), which is no missing reading (E.86 #1): every other device has
+        a view, also without a reading.
 
     Raises:
         None
     """
-    return [replace(r, positions=tuple(p for p in r.positions if p.collector_id == collector))
-            for r in rows]  # fmt: skip
+    return [replace(r, positions=(p,)) for r in rows for p in r.positions
+            if p.collector_id == collector]  # fmt: skip
 
 
 def counts(rows: Sequence[DelayRow]) -> DelayCounts:

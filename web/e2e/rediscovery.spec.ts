@@ -110,11 +110,12 @@ test('DISC-010, E.48: an operator requests, the page follows the operation to it
 	await settled(page);
 	const button = page.getByRole('button', { name: 'Discover now' });
 	const posted = page.waitForRequest('**/rediscovery');
-	await button.click();
+	await button.press('Enter');
 	expect((await posted).headers()['x-csrf-token']).toBeTruthy();
 	const status = page.getByTestId('rediscovery-status');
 	await expect(status).toHaveAttribute('data-state', /queued|running/);
 	await expect(button).toBeDisabled();
+	await expect(button).toBeFocused(); // UI-011: the keyboard keeps its place
 	await expect(status).toHaveAttribute('data-state', 'succeeded', { timeout: 15_000 });
 	await expect(status).toContainText(
 		'Succeeded: 24 interfaces, 1 new, 0 renumbered, 2 missing, 1 identity reviews opened in 1.8 s'

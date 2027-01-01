@@ -39,6 +39,11 @@ button,
 	display: inline-block;
 }
 
+/* Nothing to do now, and still in reach of the keyboard, as a `disabled` button is not (UI-011). */
+button[aria-disabled='true'] {
+	opacity: 0.65;
+}
+
 /* A choice as long as a region's path never makes the page wider than the screen: neither the
    box nor the label around it grows past the row. */
 label,

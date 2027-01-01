@@ -43,6 +43,7 @@ type Ref = tuple[str, UUID]
 
 REF_TABLES = {
     "site": "site", "region": "region", "tag": "tag", "group": "device_group", "device": "device",
+    "collector": "collector",
 }  # fmt: skip
 """Table of each entity a record can reference."""
 

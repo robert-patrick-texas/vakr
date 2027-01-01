@@ -32,6 +32,7 @@ Example:
 
 from dataclasses import dataclass, field
 
+from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.enums import CircuitType, InterestClass
 
 OK, DOWN, LOSS, STALE, DISABLED, RETIRED = "ok", "down", "loss", "stale", "disabled", "retired"
@@ -122,6 +123,8 @@ class DeviceSpec:
         kind: The type of its model that hirdir gives, or ``None`` (E.60 #17).
         delay_us: Added to each reply, so that the lines of several devices differ.
         history_h: Hours of polls of a device that answers.
+        choices: What a person chose, the oldest first: a collector's position, its mode, and the
+            minutes before the anchor at which it was chosen (MPOS-009).
     """
 
     name: str
@@ -134,6 +137,7 @@ class DeviceSpec:
     kind: str | None = None
     delay_us: int = 0
     history_h: int = 1
+    choices: tuple[tuple[str, CollectorMode, int], ...] = ()
 
 
 REGIONS = (

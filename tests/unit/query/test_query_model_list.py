@@ -29,8 +29,8 @@ from vakr.domain.hardware import DeclaredHardware
 from vakr.domain.model_catalog import ModelCatalog
 from vakr.domain.source import HIRDIR, FromSource
 from vakr.domain.users import Role
+from vakr.inventory.export_csv import export_csv
 from vakr.inventory.export_data import load_export
-from vakr.inventory.export_render import export_csv
 from vakr.inventory.source.bundle import read_bundle
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.query import DeviceListRequest

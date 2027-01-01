@@ -74,7 +74,7 @@ Example: `<InterfaceFacts detail={answer} />`
 		<dd>{dash(i.comment)}</dd>
 	</dl>
 </OpenPart>
-<OpenPart title="Current values" note="from {detail.position}">
+<OpenPart title="Current values" note={detail.position && `from ${detail.position}`}>
 	{#if c === null}
 		<p class="muted">
 			No current values: <ReadingText reading={detail.telemetry} />

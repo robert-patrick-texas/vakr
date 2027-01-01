@@ -228,3 +228,30 @@ def test_overview_incidents_reader_is_read_only_and_tolerant(tmp_path: Path) -> 
     assert list(read()) == []
     bad = incident_reader(EffectiveConfig({"spool": {"warning_pct": 99, "critical_pct": 1}}), paths)
     assert list(bad()) == []
+
+
+def test_mpos013_the_api_reads_the_inventory_file_as_it_is_now(tmp_path: Path) -> None:
+    """MPOS-013, E.90 #3: the Admin page's start mode looks at the file, where the node keeps it.
+
+    Args:
+        tmp_path: Test directory.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    paths = install(tmp_path, 8080)
+    parts = build_parts(paths, passwords=CHEAP)
+    try:
+        assert parts.context.filed() == ()
+        file = paths.config_dir / "inventory.toml"
+        file.write_text('config_version = 1\n[[devices]]\nname = "b"\naddress = "192.0.2.22"\n'
+                        'collectors_off = ["west"]\n')  # fmt: skip
+        found = [(e.name, e.collectors_off) for e in parts.context.filed() or ()]
+        assert found == [("b", ("west",))]
+        file.write_text("not toml [")
+        assert parts.context.filed() is None
+    finally:
+        parts.close()

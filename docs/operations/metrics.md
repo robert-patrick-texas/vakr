@@ -35,7 +35,7 @@ A Prometheus server elsewhere scrapes through the HTTPS reverse proxy ([web acce
 
 ```console
 $ sudo vakr kiosk create prometheus --lifetime 365d
-$ sudo install -m 0400 -o prometheus /dev/stdin /etc/prometheus/vakr.token   # paste the token, then Ctrl-D
+$ sudo install -D -m 0400 -o prometheus /dev/stdin /etc/prometheus/vakr.token   # paste the token, then Ctrl-D
 ```
 
 ```yaml

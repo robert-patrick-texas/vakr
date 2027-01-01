@@ -3,7 +3,7 @@
 ``CollectorOperations`` is what one collector does with the operation
 records: at start, operations this collector left ``running`` become
 ``failed`` (it restarted during them); each pass reads the oldest queued
-operations, giving up those no collector took within ``PICKUP_LIMIT``;
+operations, giving up those no collector took in time (``limits.PICKUP``);
 ``claim`` is the compare-and-set from ``queued`` to ``running`` that only
 one collector can win; ``finish`` records the result or the reason.
 ``result_of`` turns a discovery and its write into the counts the
@@ -34,7 +34,7 @@ from vakr.discovery.model import DiscoveryResult
 from vakr.discovery.reconcile.persist import inventory_complete
 from vakr.domain.errors import ConflictError, NotFoundError, ValidationError
 from vakr.domain.ids import CollectorId
-from vakr.domain.operations import Operation, OperationResult
+from vakr.domain.operations import CheckAnswer, Operation, OperationResult
 from vakr.domain.quality import Quality
 from vakr.operations import limits
 from vakr.operations.service import OperationService
@@ -115,7 +115,9 @@ class CollectorOperations:
                 left = uow.operations.running_on(self.collector_id, limit=limits.RECOVER_READ)
                 now = self._clock.now_utc()
                 for op in left:
-                    uow.operations.update(op.failed(now, limits.RESTART_REASON))
+                    uow.operations.update(
+                        op.failed(now, limits.RESTART_REASON.format(kind=op.kind.value))
+                    )
                 uow.commit()
             failed += len(left)
             if len(left) < limits.RECOVER_READ:
@@ -129,14 +131,15 @@ class CollectorOperations:
             None
 
         Returns:
-            tuple[Operation, ...]: At most ``PICKUP_READ``, oldest first.
+            tuple[Operation, ...]: Every one, oldest first, at most ``MAX_ACTIVE``: a check
+            must not wait behind hundreds of rediscoveries (E.85).
 
         Raises:
             StorageError: If the metadata store fails.
         """
         self._requests.expire_stale()
         with self._factory() as uow:
-            return uow.operations.queued(limit=limits.PICKUP_READ)
+            return uow.operations.queued(limit=limits.MAX_ACTIVE)
 
     def claim(self, op: Operation) -> Operation | None:
         """Take a queued operation for this collector, if no one else did first.
@@ -160,12 +163,15 @@ class CollectorOperations:
             return None
         return claimed
 
-    def finish(self, op: Operation, result: OperationResult | None, error: str | None) -> None:
+    def finish(
+        self, op: Operation, result: OperationResult | tuple[CheckAnswer, ...] | None,
+        error: str | None,
+    ) -> None:  # fmt: skip
         """Record how a claimed operation ended.
 
         Args:
             op: The running operation.
-            result: What a successful rediscovery found, or ``None``.
+            result: What a rediscovery or a check found, or ``None``.
             error: Why it failed, when ``result`` is ``None``.
 
         Returns:

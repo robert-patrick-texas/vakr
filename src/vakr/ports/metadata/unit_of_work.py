@@ -212,7 +212,7 @@ class MetadataUnitOfWork(
         """Return a number that grows whenever collection-relevant metadata changes.
 
         It covers devices, interfaces, sites, regions, tags, groups, policies,
-        and identity reviews: each record contributes one for existing plus its
+        identity reviews and collectors: each record contributes one for existing plus its
         ``version``. Records are never deleted and versions only grow, so
         the value is monotonic and identical for every process reading the
         same committed data; a collector compares it between cycles instead

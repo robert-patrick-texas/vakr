@@ -1,6 +1,6 @@
 # Two-position system tests
 
-`make mpos-test` runs MPOS-T01 to MPOS-T05 (blueprint 27.5), or MPOS-T06, against the packaged product: two complete vakr nodes, `east` and `west`, and a simulated IOS XE fleet, in containers, with traffic cut and delayed between them. It is opt-in and never part of `make check`. The design it tests is ADR-024, "two positions" (blueprint Appendix C and 27.5; M5 part A records it in `docs/adr/`).
+`make mpos-test` runs MPOS-T01 to MPOS-T05, MPOS-T07, MPOS-T08, MPOS-T11 and MPOS-T12 (blueprint 27.5), or MPOS-T06, against the packaged product: two complete vakr nodes, `east` and `west`, and a simulated IOS XE fleet, in containers, with traffic cut and delayed between them. It is opt-in and never part of `make check`. The design it tests is ADR-024, "two positions" (blueprint Appendix C and 27.5; M5 part A records it in `docs/adr/`).
 
 Contents:
 
@@ -43,7 +43,7 @@ Each check prints `PASS`, `FAIL`, or `SKIP` with the reason, as the package test
 
 | Container | Networks and addresses | What runs |
 |---|---|---|
-| `vakr-mpos-sim` | device network, `172.29.71.2` and one address per device from `172.29.71.40` | snmpsim, from the `uv.lock` wheel with its hash checked, answering every device's SNMP on its own address; the kernel answers ICMP |
+| `vakr-mpos-sim` | device network, `172.29.71.2` and one address per device from `172.29.71.40`, and `172.29.71.39` for MPOS-T07's device | snmpsim, from the `uv.lock` wheel with its hash checked, answering every device's SNMP on its own address; the kernel answers ICMP |
 | `vakr-mpos-east` | inter-position `172.29.70.20`, device `172.29.71.20` | the package, booted with systemd: `vakr-collector`, `vakr-api` |
 | `vakr-mpos-west` | inter-position `172.29.70.30`, device `172.29.71.30` | the same |
 
@@ -71,6 +71,46 @@ The tests run in this order after a warm-up in which both nodes must show every 
 | MPOS-T01 | Cut east from west, and west from half the devices, for `MPOS_PARTITION_SECONDS`. | East still shows every device Active. West shows the cut devices down from west, and the others Active. Both nodes kept polling. Each group of devices is one check, which names any device that fails. | Before the heal, each node's `vakr check health` is WARNING, with the replication lag past E.13's 5 minutes and short of its 30 (only for a cut of 300 to 1,500 s). After east-west heals (west's device cut kept for one window), west's composite for the cut devices reads "Reachable from east only". |
 | MPOS-T02 | Heal everything. | Neither node holds a duplicate observation UUID. | Each node holds at least every observation the other's collector had made when the backfill window began, family by family. Each node's observation pull record shows no error, no gap, and every partner collector within 300 s. Oldest-first order is the source log's seq order, asserted by `test_e13_budget_paces_a_backfill_oldest_first`: a packaged node's 50,000-observation pass drains a quick-mode backfill at once, so the harness checks the end state. |
 | MPOS-T03 | Cut east (the primary) from west (the peer) for `MPOS_HOLD_SECONDS`. | West kept polling with its last-known inventory. | West refuses an inventory edit with a message naming the primary. |
+
+MPOS-T07, a device that only west reaches (MPOS-009, MPOS-010, E.84), runs after MPOS-T03 with `MPOS_FEATURES=roles,replication`. Otherwise it prints one `SKIP` (`tests/system/mpos/one_side.sh`). It takes 5 to 12 minutes:
+
+| Step | Check |
+|---|---|
+| Drop on east what the device answers, and add the device on east | East reads "Reachable from west only". East sends to it, and knows no interface of it |
+| `vakr device collector east off` on east | East has its interfaces, which west discovered. The device's page on east shows west's traffic (`probe.py figures`). The run prints how long both took |
+| Wait one window (`MPOS_HOLD_SECONDS`) | East sent no packet to the device. It is active on east, and its state has no "Reachable from" |
+
+MPOS-T08, a check from both collectors (MPOS-011, E.85), runs after MPOS-T03 and needs `MPOS_FEATURES=roles,replication` (`tests/system/mpos/check.sh`):
+
+| Step | Check |
+|---|---|
+| `vakr device check` of one device, on east and then on west | Each node shows both answers with SNMP: east's ping in under 15 ms, west's in 45 to 90 ms. West, the peer, takes the command |
+| The same with `--from west` on east | Only west answers |
+| Cut east from half the devices | On each node, west still answers, and east says "no answer to 3 pings" |
+| Cut the nodes from each other | Each node answers for itself and says that the other node can't be reached, within a minute |
+| Heal | The record of the device has the version that it had: a check changes nothing |
+
+MPOS-T11, a collector is retired and restored (MPOS-012, E.89), runs after MPOS-T07 and needs `MPOS_FEATURES=roles,replication` (`tests/system/mpos/retire.sh`). vakr takes a stopped collector as gone after 10 minutes. The harness runs the commands that look at it through `soon.py`, which makes that 5 seconds in this one process. No option of vakr does so:
+
+| Step | Check |
+|---|---|
+| Add a device on east, and turn east off for it. `vakr collector retire west` and `retire east` on east, `retire west` on west | Each is refused: west still reports; a node can't retire its own; west is a peer, and names the primary |
+| Stop west's collector, and retire it | East still refuses: no collector would poll the device. The message has the command |
+| Turn east on for the device and west to Ping only, and retire west | No state on east names west. The graph of a device keeps west's line |
+| Start west's collector again | West says once in its log that it is retired, and polls nothing for 45 seconds. `vakr check health` warns on both nodes |
+| `vakr collector restore west` on east | West polls again, east names it again, and the device is still Ping only for west |
+
+MPOS-T12, a collector is added (MPOS-013, E.90), runs in two parts, with MPOS-T08 between them, because the first traffic takes minutes (`tests/system/mpos/add.sh`):
+
+| Step | Check |
+|---|---|
+| Retire west, and add it again on east with `--start off` | The command prints the steps and a token. A third collector is refused. The old token has another label, so east names it and does not revoke it |
+| Empty west's node, and run the printed steps there | Both nodes know one collector west, with the ID that was printed. West copies the fleet, and polls nothing for 45 seconds |
+| Turn west on for one device, and east off. Then MPOS-T08 | The device's page on east shows west's traffic. Every other device is Off at west |
+| Retire west, and start its collector again | Its token is revoked. West learns from the refusal that it is retired, and polls nothing |
+| Add west again, On for every device, and build its node | West has the new ID and shows every device Active. MPOS-T05 goes on with this pair |
+
+The two add 6 to 8 minutes to a run.
 
 MPOS-T05, losing the primary (ADR-024 decisions 23 to 30, E.39), runs last, and only with `MPOS_FEATURES=roles,replication,promote`. Otherwise it prints one `SKIP` (`tests/system/mpos/promote.sh`):
 

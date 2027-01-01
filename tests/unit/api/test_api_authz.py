@@ -40,6 +40,9 @@ LEVELS = {
     ("GET", "/api/v1/replication/metadata"): REPL,
     ("GET", "/api/v1/replication/observations/state"): REPL,
     ("GET", "/api/v1/replication/observations"): REPL,
+    ("GET", "/api/v1/replication/walks/{device_id}"): REPL,
+    ("POST", "/api/v1/replication/operations"): REPL,  # E.85
+    ("GET", "/api/v1/replication/operations"): REPL,  # E.85
     ("POST", "/api/v1/auth/login"): ANON,
     ("POST", "/api/v1/auth/logout"): ANON,
     ("GET", "/api/v1/auth/session"): VIEW,
@@ -61,6 +64,7 @@ LEVELS = {
     ("POST", "/api/v1/sites/{site_uuid}/devices/order"): STATE,  # E.60, SET_ORDER
     ("POST", "/api/v1/devices/{device_uuid}/rediscovery"): STATE,  # E.48
     ("POST", "/api/v1/devices/rediscovery"): STATE,  # E.48
+    ("POST", "/api/v1/devices/check"): STATE,  # E.85
     ("GET", "/api/v1/devices/{device_uuid}/record"): VIEW,
     ("GET", "/api/v1/devices/{device_uuid}/hardware"): VIEW,
     ("GET", "/api/v1/devices/{device_uuid}/hardware/history"): VIEW,
@@ -70,6 +74,7 @@ LEVELS = {
     ("POST", "/api/v1/devices/move"): ADMIN,
     ("POST", "/api/v1/devices/retire"): ADMIN,
     ("POST", "/api/v1/devices/state"): STATE,  # ADR-040
+    ("POST", "/api/v1/devices/collector"): STATE,  # ADR-042
     ("POST", "/api/v1/devices/batch"): ADMIN,  # E.45 #33
     ("GET", "/api/v1/credentials"): ADMIN,  # E.51: names, never a secret
     ("GET", "/api/v1/operations"): VIEW,
@@ -108,6 +113,10 @@ LEVELS = {
     ("GET", "/api/v1/groups"): VIEW,
     ("GET", "/api/v1/collectors"): VIEW,
     ("GET", "/api/v1/collectors/{collector_uuid}/health"): VIEW,
+    ("GET", "/api/v1/collectors/records"): ADMIN,  # MPOS-012, E.89
+    ("POST", "/api/v1/collectors/{collector_uuid}/retire"): ADMIN,
+    ("POST", "/api/v1/collectors/{collector_uuid}/restore"): ADMIN,
+    ("POST", "/api/v1/collectors/{collector_uuid}/start"): ADMIN,  # MPOS-013, E.90
     ("GET", "/api/v1/overview"): VIEW,
     ("GET", "/api/v1/rankings/utilization"): VIEW,
     ("GET", "/api/v1/rankings/errors"): VIEW,
@@ -144,6 +153,7 @@ QUERY = {
     "/api/v1/dashboards/{dashboard_uuid}/sections/{number}": {"version": "1"},
     "/api/v1/search": {"q": "core"},
     "/api/v1/device-lookup": {"key": "core"},
+    "/api/v1/replication/operations": {"id": str(uuid.uuid4())},
 }
 BODY = {"/api/v1/interfaces/{interface_uuid}/identity-resolution":
         {"review_id": str(uuid.uuid4()), "decision": "map"},
@@ -162,9 +172,17 @@ BODY = {"/api/v1/interfaces/{interface_uuid}/identity-resolution":
         "/api/v1/devices/move": {"devices": [str(uuid.uuid4())], "site": None},
         "/api/v1/devices/retire": {"devices": [str(uuid.uuid4())]},
         "/api/v1/devices/rediscovery": {"devices": [str(uuid.uuid4())]},
+        "/api/v1/devices/check": {"devices": [str(uuid.uuid4())]},
+        "/api/v1/replication/operations": {"kind": "check", "devices": [str(uuid.uuid4())],
+                                           "requested_by": "matrix"},
         "/api/v1/devices/state": {"devices": [str(uuid.uuid4())], "admin_state": "ping"},
+        "/api/v1/devices/collector": {"devices": [str(uuid.uuid4())], "collector": "east",
+                                      "mode": "ping"},
         "/api/v1/devices/batch": {"check_only": True,
                                   "devices": [{"name": "matrix-b", "address": "192.0.2.201"}]},
+        "/api/v1/collectors/{collector_uuid}/retire": {"version": 1},
+        "/api/v1/collectors/{collector_uuid}/restore": {"version": 1},
+        "/api/v1/collectors/{collector_uuid}/start": {"version": 1, "mode": "off"},
         "/api/v1/sites": {"name": "matrix-site"},
         "/api/v1/regions": {"name": "matrix-region"},
         "/api/v1/regions/{region_uuid}": {"version": 1},

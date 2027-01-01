@@ -32,6 +32,7 @@ from vakr.domain.series import TimeWindow
 from vakr.domain.timestamps import from_epoch_us, to_epoch_us
 from vakr.ports.telemetry.changes import ChangeBackend, ChangeQuery
 from vakr.query.event_read import US, EventRead, change_of, turn_text
+from vakr.query.history_context import telemetry_trouble
 from vakr.query.history_limits import EVENTS_SHOWN
 from vakr.query.link_events import link_events
 from vakr.query.outages import turns
@@ -67,7 +68,7 @@ def state_feeds(read: EventRead, snap: TelemetrySnapshot) -> tuple[EventFeed, Ev
         return (_feed("device_state", _device_events(read, changes, devices)),
                 _feed("link_state", link_events(read, changes, devices)))  # fmt: skip
     except StorageError as exc:
-        return _unread(f"telemetry unavailable: {exc}")
+        return _unread(telemetry_trouble(exc))
 
 
 def _unread(reason: str) -> tuple[EventFeed, EventFeed]:
@@ -129,12 +130,13 @@ def _device_events(
     # One threshold before the window every source has spoken, so its state at the start is known.
     before = timedelta(seconds=max(holds.values(), default=0.0))
     window = TimeWindow(read.window.start - before, read.window.end)
-    runs = sources.runs(asked, window, int(rule.threshold_s(default) * US))
+    holds_us = {device: int(hold * US) for device, hold in holds.items()}
+    runs = sources.runs(asked, window, int(rule.threshold_s(default) * US), holds_us)
     start = to_epoch_us(read.window.start)
     rows = []
     for d in asked:
         seen = runs.get(d.id, [])
-        for turn in turns([r for _, r in seen], int(holds[d.id] * US), to_epoch_us(read.now)):
+        for turn in turns([r for _, r in seen], holds_us[d.id], to_epoch_us(read.now)):
             if turn.at_us < start:
                 continue
             where = " or ".join(dict.fromkeys(seen[n][0] for n in turn.knew))

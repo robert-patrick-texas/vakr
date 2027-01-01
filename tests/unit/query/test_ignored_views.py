@@ -70,9 +70,13 @@ def test_mvp_acc_10_the_gaps_report_expects_nothing_of_an_ignored_interface() ->
         uow.commit()
     inv = read_inventory(fleet.uow, NOW - timedelta(days=1), audit=True)
     assert [i.if_name for i in inv.interfaces[device.id]] == ["Gi0/0/1"]
-    found = inv.device_input(device, ReachabilityStrategy.ICMP_GATED).interfaces
+    found = inv.device_input(
+        device, ReachabilityStrategy.ICMP_GATED, fleet.collectors["east"].id
+    ).interfaces
     assert [(i, e.name, e.created_us) for i, e in found] == [
         (port.id, "Gi0/0/1", to_epoch_us(cleared))]  # fmt: skip
     quiet = read_inventory(fleet.uow, NOW - timedelta(days=1), audit=False)
-    (only,) = quiet.device_input(device, ReachabilityStrategy.ICMP_GATED).interfaces
+    (only,) = quiet.device_input(
+        device, ReachabilityStrategy.ICMP_GATED, fleet.collectors["east"].id
+    ).interfaces
     assert only[1].created_us == to_epoch_us(port.created_at)

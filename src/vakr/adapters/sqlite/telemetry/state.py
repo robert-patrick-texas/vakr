@@ -246,6 +246,21 @@ class SqliteCollectorHealthRepository:
         """
         self._store = store
 
+    def known(self, collector_id: CollectorId) -> bool:
+        """Tell whether the store ever held an observation of a collector.
+
+        Args:
+            collector_id: The collector.
+
+        Returns:
+            bool: Whether it has a key, which no retention takes away.
+
+        Raises:
+            StorageError: If the store cannot be read.
+        """
+        with self._store.reading() as conn:
+            return find_key(conn, self._store.keys, "collector", collector_id) is not None
+
     def latest(self, collector_id: CollectorId) -> CollectorHealthObservation | None:
         """Return the newest retained health snapshot of a collector.
 

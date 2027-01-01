@@ -48,7 +48,7 @@ from vakr.domain.control import CollectionPolicy
 from vakr.domain.ids import CollectorId, GroupId, PolicyId, RegionId, SiteId, TagId
 from vakr.domain.inventory import Site
 from vakr.domain.regions import Region
-from vakr.ports.metadata.filters import NoFilter
+from vakr.ports.metadata.filters import CollectorFilter, NoFilter
 
 
 class MemoryUnitOfWork:
@@ -102,7 +102,7 @@ class MemoryUnitOfWork:
         self.policies: MemoryTable[CollectionPolicy, PolicyId, NoFilter] = MemoryTable(
             self._tx, specs.POLICY
         )
-        self.collectors: MemoryTable[Collector, CollectorId, NoFilter] = MemoryTable(
+        self.collectors: MemoryTable[Collector, CollectorId, CollectorFilter] = MemoryTable(
             self._tx, specs.COLLECTOR
         )
         self.audit = MemoryAuditRepository(self._tx)

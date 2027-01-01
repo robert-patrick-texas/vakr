@@ -31,6 +31,7 @@ from vakr.domain.ids import CollectorId
 from vakr.paths import InstallPaths
 from vakr.ports.metadata.unit_of_work import MetadataUnitOfWorkFactory
 from vakr.replication.serving import ObservationSource
+from vakr.replication.walk_store import WalkStore
 
 
 @dataclass(slots=True)
@@ -118,4 +119,5 @@ def observation_source(
             return ()
         return () if found is None else (found,)
 
-    return ObservationSource(local_ids, lazy.feed, uow_factory), lazy
+    walks = WalkStore(paths.state_dir)
+    return ObservationSource(local_ids, lazy.feed, uow_factory, walks), lazy

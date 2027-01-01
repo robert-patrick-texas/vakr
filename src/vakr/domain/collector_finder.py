@@ -4,6 +4,7 @@ The command line, `inventory.toml` and a CSV file name a collector in text.
 Its name is its key, so the exact name wins. A position, such as ``east``, is
 the word that every page shows, but two collectors may share one. So a
 position, or a name in other capitals, counts only where one collector fits.
+The API takes its UUID too, as it does for a site.
 
 Dependencies:
     vakr.domain.regions: How texts compare without regard to case.
@@ -35,7 +36,8 @@ def find_collector(text: str, collectors: Sequence[Collector]) -> Collector:
     """Return the collector that a text names.
 
     Args:
-        text: Its name, or a name or position in any capitals that fits no other collector.
+        text: Its name or its UUID, or a name or position in any capitals that fits no other
+            collector.
         collectors: Every collector that this node knows.
 
     Returns:
@@ -48,7 +50,7 @@ def find_collector(text: str, collectors: Sequence[Collector]) -> Collector:
     text = text.strip()
     shown = repr(text)[:_MAX_ECHO]
     for c in collectors:
-        if c.name == text:
+        if text in (c.name, str(c.id)):
             return c
     plain = fold_case(text)
     found = [c for c in collectors if plain in (fold_case(c.name), fold_case(c.position))]

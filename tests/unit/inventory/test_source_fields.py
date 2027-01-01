@@ -40,8 +40,9 @@ from vakr.inventory.edits.ownership import FileManagedError
 from vakr.inventory.edits.regions import RegionEditor
 from vakr.inventory.edits.sites import SiteEditor
 from vakr.inventory.errors import InventoryError
+from vakr.inventory.export_csv import export_csv
 from vakr.inventory.export_data import load_export
-from vakr.inventory.export_render import export_csv, export_toml
+from vakr.inventory.export_render import export_toml
 from vakr.inventory.import_apply import apply_import
 from vakr.inventory.import_file import parse_import
 from vakr.inventory.model import FILE_OWNER

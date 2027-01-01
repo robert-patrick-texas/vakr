@@ -6,7 +6,7 @@ META-009, DISC-003, E.37, E.44, E.48, ADR-040).
 An operator or an admin ticks devices in the table (or every one on the page, by the
 box in the table's head), and the panel shows (E.59 #11). They then give them one state: Active, Maintenance, Ping or Disabled. That is vakr's
 own state, open on every device, whatever its source; a stricter state of the
-source still counts. **Discover now** asks the collector to walk each selected
+source still counts. They also say how one collector polls them: On, Ping only or Off (`BulkCollector`, E.88). **Discover now** asks the collector to walk each selected
 device without waiting for its schedule (E.48): a device in Ping, Disabled or Retired, or with nothing
 to discover, refuses the whole request, named with its reason; a device that
 already waits is not asked twice. An admin also moves them to one site (or to no site), or
@@ -35,6 +35,7 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onClear={clear
 	import { filterOptions } from '#lib/query/options.svelte.ts';
 	import { STATE_CHOICES, refusalOf, type SettableState } from './edit-forms.ts';
 	import { sentences } from '#lib/format/sentences.ts';
+	import BulkCollector from './BulkCollector.svelte';
 	import SelectedAway from './SelectedAway.svelte';
 
 	/** Devices one change may name (E.37). */
@@ -80,7 +81,9 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onClear={clear
 			const at = /^devices\[(\d+)\](?:\.(.+))?$/.exec(key);
 			if (!at) return `${key}: ${text}`;
 			const name = labels[selected[Number(at[1])] ?? ''] ?? `device ${Number(at[1]) + 1}`;
-			return at[2] ? `${name}: ${at[2]}: ${text}` : `${name}: ${text}`;
+			// The lists of collectors are no fields of a form, and the message says it all.
+			const field = at[2]?.startsWith('collectors_') ? undefined : at[2];
+			return field ? `${name}: ${field}: ${text}` : `${name}: ${text}`;
 		});
 	}
 
@@ -207,6 +210,14 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onClear={clear
 		>
 			Set {selected.length}
 		</button>
+		<BulkCollector
+			{selected}
+			{ready}
+			collectors={options.value.collectors}
+			note="bulk-devices-note"
+			onDone={done}
+			onRefused={refuse}
+		/>
 		<button
 			type="button"
 			onclick={() => discover.mutate()}
@@ -237,9 +248,10 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onClear={clear
 	</form>
 	<p id="bulk-devices-note" class="muted note">
 		At most {MAX} devices per change, all or nothing. Set state works on every device; a stricter state
-		of the device's source still counts. Ping polls ICMP alone. Discover now walks each device's interfaces;
-		Ping, Disabled and Retired devices can't be discovered. {#if admin}Retiring stops polling and
-			keeps history. Devices that inventory.toml or hirdir manages move and retire only there.{/if}
+		of the device's source still counts. Ping polls ICMP alone. Collector changes one collector, and the
+		other one stays. Discover now walks each device's interfaces; Ping, Disabled and Retired devices can't
+		be discovered. {#if admin}Retiring stops polling and keeps history. Devices that inventory.toml
+			or hirdir manages move and retire only there.{/if}
 	</p>
 	<p id="bulk-devices-status" role="status" tabindex="-1" data-testid="bulk-devices-status">
 		{sentences(`${selected.length} selected.`, outcome)}

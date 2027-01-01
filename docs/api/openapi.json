@@ -3427,6 +3427,41 @@
         "title": "DeviceChoices",
         "type": "object"
       },
+      "DeviceCollectors": {
+        "additionalProperties": false,
+        "description": "Body of ``POST /api/v1/devices/collector``: how one collector polls devices (MPOS-009).",
+        "properties": {
+          "collector": {
+            "description": "A collector's name, position, or UUID. The choice for every other collector stays.",
+            "maxLength": 4383,
+            "minLength": 1,
+            "title": "Collector",
+            "type": "string"
+          },
+          "devices": {
+            "description": "Device UUIDs.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Devices",
+            "type": "array"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/CollectorMode",
+            "description": "on (ping and SNMP), ping (ping only), or off: nothing is sent. Off at every collector is refused."
+          }
+        },
+        "required": [
+          "devices",
+          "collector",
+          "mode"
+        ],
+        "title": "DeviceCollectors",
+        "type": "object"
+      },
       "DeviceCreate": {
         "additionalProperties": false,
         "description": "Body of ``POST /api/v1/devices``.",
@@ -4056,6 +4091,22 @@
             "title": "Closed Fields",
             "type": "array"
           },
+          "collectors_off": {
+            "description": "Collectors that send it nothing, by name; set with `/devices/collector` (MPOS-009).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Collectors Off",
+            "type": "array"
+          },
+          "collectors_ping_only": {
+            "description": "Collectors that only ping it.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Collectors Ping Only",
+            "type": "array"
+          },
           "comment": {
             "title": "Comment",
             "type": "string"
@@ -4298,6 +4349,8 @@
           "interval",
           "discovery_interval",
           "reachability",
+          "collectors_off",
+          "collectors_ping_only",
           "managed_by",
           "managed_by_source",
           "editable",
@@ -16917,6 +16970,30 @@
               "title": "State",
               "type": "array"
             }
+          },
+          {
+            "description": "Only devices that one collector reaches now and another does not.",
+            "in": "query",
+            "name": "reached_by_one",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only devices that one collector reaches now and another does not.",
+              "title": "Reached By One",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Only devices with a collector that is Off or only pings (MPOS-009).",
+            "in": "query",
+            "name": "not_on_everywhere",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only devices with a collector that is Off or only pings (MPOS-009).",
+              "title": "Not On Everywhere",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -17248,6 +17325,98 @@
         "summary": "Check devices now: one ping and one SNMP read (operator; asynchronous)",
         "tags": [
           "operations"
+        ]
+      }
+    },
+    "/api/v1/devices/collector": {
+      "post": {
+        "description": "Set one collector to On, Ping only or Off for 1 to 500 devices (MPOS-009, E.88).",
+        "operationId": "set_collector_api_v1_devices_collector_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceCollectors"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "no such device"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "managed by a file, a stale version, or a peer"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Set how a collector polls devices (operator; all or nothing)",
+        "tags": [
+          "devices"
         ]
       }
     },
@@ -24064,6 +24233,30 @@
               "maxItems": 6,
               "title": "State",
               "type": "array"
+            }
+          },
+          {
+            "description": "Only devices that one collector reaches now and another does not.",
+            "in": "query",
+            "name": "reached_by_one",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only devices that one collector reaches now and another does not.",
+              "title": "Reached By One",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Only devices with a collector that is Off or only pings (MPOS-009).",
+            "in": "query",
+            "name": "not_on_everywhere",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only devices with a collector that is Off or only pings (MPOS-009).",
+              "title": "Not On Everywhere",
+              "type": "boolean"
             }
           },
           {

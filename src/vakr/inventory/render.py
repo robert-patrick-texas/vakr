@@ -51,7 +51,7 @@ def plan_lines(plan: InventoryPlan) -> list[str]:
         plan: The plan.
 
     Returns:
-        list[str]: Summary, changes, and waiting annotations.
+        list[str]: Summary, changes, and what waits.
 
     Raises:
         None
@@ -59,8 +59,13 @@ def plan_lines(plan: InventoryPlan) -> list[str]:
     lines = [f"{plan.source}: {plan.summary}"]
     lines.extend(_change_line(c) for c in plan.changes)
     if plan.waiting:
-        lines.append(f"waiting ({counted(len(plan.waiting), 'annotation')} not applied yet):")
-        lines.extend(f"  {w.entry.device} {w.entry.ifname}: {w.reason}" for w in plan.waiting)
+        kinds = (("annotation", [w for w in plan.waiting if w.ifname is not None]),
+                 ("collector choice", [w for w in plan.waiting if w.ifname is None]))  # fmt: skip
+        for kind, waits in kinds:
+            if waits:
+                lines.append(f"waiting ({counted(len(waits), kind)} not applied yet):")
+                lines += [f"  {' '.join(filter(None, (w.device, w.ifname)))}: {w.reason}"
+                          for w in waits]  # fmt: skip
     return lines
 
 
@@ -109,8 +114,8 @@ def plan_dict(plan: InventoryPlan, findings: Findings | None = None) -> dict[str
         ],
         "waiting": [
             {
-                "device": w.entry.device,
-                "ifname": w.entry.ifname,
+                "device": w.device,
+                "ifname": w.ifname,
                 "reason": w.reason,
                 "interface_id": None if w.interface_id is None else str(w.interface_id),
             }

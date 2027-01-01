@@ -184,6 +184,7 @@ Guides: [API](operations/api.md), [metrics](operations/metrics.md), [acceptance]
 Guide: [two positions](operations/two-positions.md).
 
 - **Two complete nodes** at two vantage points, for example east and west. Each one polls every device and serves its own web UI, TUI, and kiosk displays.
+- **Choose which collector polls a device.** On, Ping only or Off, for each device and each collector.
 - **Metadata replication.** One node is the primary and owns inventory, accounts, and dashboards. The peer copies them from the primary every 60 seconds.
 - **Observation replication.** Each node pulls the other's observations. After a partition heals, both fill in the history the other collected, and nothing is duplicated.
 - **Per-position views.** Latency and traffic are never merged across positions, because the path differs. Each position is its own series on the graph.

@@ -74,6 +74,7 @@ LEVELS = {
     ("POST", "/api/v1/devices/move"): ADMIN,
     ("POST", "/api/v1/devices/retire"): ADMIN,
     ("POST", "/api/v1/devices/state"): STATE,  # ADR-040
+    ("POST", "/api/v1/devices/collector"): STATE,  # ADR-042
     ("POST", "/api/v1/devices/batch"): ADMIN,  # E.45 #33
     ("GET", "/api/v1/credentials"): ADMIN,  # E.51: names, never a secret
     ("GET", "/api/v1/operations"): VIEW,
@@ -171,6 +172,8 @@ BODY = {"/api/v1/interfaces/{interface_uuid}/identity-resolution":
         "/api/v1/replication/operations": {"kind": "check", "devices": [str(uuid.uuid4())],
                                            "requested_by": "matrix"},
         "/api/v1/devices/state": {"devices": [str(uuid.uuid4())], "admin_state": "ping"},
+        "/api/v1/devices/collector": {"devices": [str(uuid.uuid4())], "collector": "east",
+                                      "mode": "ping"},
         "/api/v1/devices/batch": {"check_only": True,
                                   "devices": [{"name": "matrix-b", "address": "192.0.2.201"}]},
         "/api/v1/sites": {"name": "matrix-site"},

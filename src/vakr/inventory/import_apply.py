@@ -30,6 +30,7 @@ from vakr.domain.enums import AuditOutcome
 from vakr.domain.ids import AuditEventId, DeviceId, InterfaceId, new_id
 from vakr.domain.inventory import Device
 from vakr.inventory.catalog import ensure_groups, ensure_tags
+from vakr.inventory.collectors import COLLECTOR_LISTS, choices_of
 from vakr.inventory.import_plan import import_snapshot, plan_import
 from vakr.inventory.model import (
     IMPORT_OWNER,
@@ -58,7 +59,7 @@ _DEVICE_ATTR = {
     "discovery_interval_s": "discovery_interval_s", "reachability": "reachability",
     "credential": "credential_ref", "comment": "comment", "tags": "tags", "groups": "groups",
 }  # fmt: skip
-"""Device record attribute of each device entry field."""
+"""Device record attribute of each device entry field; ``choices_of`` has the collectors."""
 
 
 @dataclass(slots=True)
@@ -138,14 +139,19 @@ def _device(run: _Run, change: Change, entry: DeviceEntry) -> UUID:
     Raises:
         DomainError: From the repository.
     """
+    read = run.placed.devices[entry.at]
     if change.record_id is None:
         device_id = DeviceId(entry.uuid or new_id(DeviceId))
         base = Device(device_id, entry.name, entry.address, IMPORT_OWNER, run.now, run.now,
                       address_family=entry.address_family)  # fmt: skip
         values = {attr: _device_value(run, entry, n) for n, attr in _DEVICE_ATTR.items()}
+        values["collector_choices"] = choices_of((), read, run.placed.collectors, run.now)
         return run.uow.devices.add(replace(base, **values)).id
     stored = found(run.uow.devices.get(DeviceId(change.record_id)), "device", change.record_id)
     values = {a: _device_value(run, entry, n) for n, a in _DEVICE_ATTR.items() if n in entry.given}
+    if read.given.intersection(COLLECTOR_LISTS):
+        values["collector_choices"] = choices_of(stored.collector_choices, read,
+                                                 run.placed.collectors, run.now)  # fmt: skip
     changed = replace(stored, **values, updated_at=max(run.now, stored.updated_at))
     return run.uow.devices.update(changed, writer=IMPORT_OWNER).id
 

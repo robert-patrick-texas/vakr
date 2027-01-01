@@ -55,17 +55,47 @@ class Change:
 
 @dataclass(frozen=True, slots=True)
 class Waiting:
-    """An annotation that cannot apply yet.
+    """An annotation, or a device's choice for a collector, that cannot apply yet.
 
     Attributes:
-        entry: The annotation.
+        entry: The annotation, or the device; the rest of the device is applied.
         reason: Why, with the command that resolves it when there is one.
         interface_id: The discovered interface, if there is exactly one.
     """
 
-    entry: AnnotationEntry
+    entry: AnnotationEntry | DeviceEntry
     reason: str
     interface_id: UUID | None = None
+
+    @property
+    def device(self) -> str:
+        """The name of the device it is about.
+
+        Args:
+            None
+
+        Returns:
+            str: The name as the entry writes it.
+
+        Raises:
+            None
+        """
+        return self.entry.name if isinstance(self.entry, DeviceEntry) else self.entry.device
+
+    @property
+    def ifname(self) -> str | None:
+        """The name of the interface it is about.
+
+        Args:
+            None
+
+        Returns:
+            str | None: The name; ``None`` for a choice for a collector.
+
+        Raises:
+            None
+        """
+        return None if isinstance(self.entry, DeviceEntry) else self.entry.ifname
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,7 +105,7 @@ class InventoryPlan:
     Attributes:
         source: The file name.
         changes: Changes in apply order.
-        waiting: Annotations that cannot apply yet, in file order.
+        waiting: What cannot apply yet: choices for a collector, then annotations, in file order.
         unchanged: Records already matching the file.
     """
 

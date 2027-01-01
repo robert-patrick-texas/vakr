@@ -17,18 +17,26 @@ Example:
     True
 """
 
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
+from vakr.domain.catalog import Collector
+from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.hidden import same_form
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device, ManagedBy, Site
 from vakr.domain.region_tree import RegionTree
-from vakr.inventory.catalog import group_names, tag_names
+from vakr.inventory.catalog import collector_names, group_names, tag_names
 from vakr.inventory.model import FILE_OWNER, InventoryFile
 from vakr.inventory.places import SiteNames
-from vakr.inventory.reads import all_devices, all_regions, all_sites, device_interfaces
+from vakr.inventory.reads import (
+    all_devices,
+    all_regions,
+    all_sites,
+    device_interfaces,
+    expected_collectors,
+)
 from vakr.ports.metadata import MetadataUnitOfWork
 
 
@@ -41,12 +49,16 @@ class StoredDevice:
         site: The text that names its site, if any (E.41).
         tags: Tag names, sorted.
         groups: Group names, sorted.
+        collectors_off: Collectors that are Off for it, by name, sorted (MPOS-009).
+        collectors_ping_only: Collectors that only ping it, by name, sorted.
     """
 
     device: Device
     site: str | None
     tags: tuple[str, ...]
     groups: tuple[str, ...]
+    collectors_off: tuple[str, ...] = ()
+    collectors_ping_only: tuple[str, ...] = ()
 
     @property
     def id(self) -> UUID:
@@ -94,6 +106,29 @@ class StoredDevice:
         return self.device.managed_by == FILE_OWNER
 
 
+def stored_device(uow: MetadataUnitOfWork, device: Device, sites: SiteNames,
+                  collectors: Sequence[Collector]) -> StoredDevice:  # fmt: skip
+    """Give a device the names of its site, tags, groups, and the collectors that are not On.
+
+    Args:
+        uow: The open unit of work.
+        device: The device.
+        sites: The names of the stored sites.
+        collectors: The collectors that are expected to poll.
+
+    Returns:
+        StoredDevice: The device with names.
+
+    Raises:
+        None
+    """
+    return StoredDevice(
+        device, sites.write(device.site_id), tag_names(uow, device.tags),
+        group_names(uow, device.groups), collector_names(collectors, device, CollectorMode.OFF),
+        collector_names(collectors, device, CollectorMode.PING),
+    )  # fmt: skip
+
+
 @dataclass(frozen=True, slots=True)
 class StoredInterface:
     """A stored interface with its device's name and its operator tags as names.
@@ -117,6 +152,7 @@ class Snapshot:
         devices: Every device, retired ones included.
         interfaces: Interfaces of file-managed or annotated devices.
         tree: The stored regions.
+        collectors: The collectors that are expected to poll.
     """
 
     def __init__(
@@ -125,6 +161,7 @@ class Snapshot:
         devices: tuple[StoredDevice, ...] = (),
         interfaces: tuple[StoredInterface, ...] = (),
         tree: RegionTree | None = None,
+        collectors: tuple[Collector, ...] = (),
     ) -> None:
         """Keep the records and index them by ID and name.
 
@@ -133,6 +170,7 @@ class Snapshot:
             devices: Every device.
             interfaces: Governable interfaces.
             tree: The stored regions; ``None`` when there are none.
+            collectors: The collectors that are expected to poll.
 
         Returns:
             None
@@ -141,7 +179,7 @@ class Snapshot:
             None
         """
         self.sites, self.devices, self.interfaces = sites, devices, interfaces
-        self.tree = tree or RegionTree(())
+        self.tree, self.collectors = tree or RegionTree(()), collectors
         self._sites: dict[UUID, Site] = {s.id: s for s in sites}
         # A name compares in NFC, so a name stored before E.49 in another form matches.
         self._devices: dict[UUID | str, StoredDevice] = {d.device.id: d for d in devices} | {
@@ -233,14 +271,12 @@ def load_snapshot(
     sites = all_sites(uow)
     tree = RegionTree(all_regions(uow))
     names = SiteNames(tree, sites)
-    devices = tuple(
-        StoredDevice(d, names.write(d.site_id), tag_names(uow, d.tags), group_names(uow, d.groups))
-        for d in all_devices(uow)
-    )  # fmt: skip
+    collectors = expected_collectors(uow)
+    devices = tuple(stored_device(uow, d, names, collectors) for d in all_devices(uow))
     annotated = {a.device for a in inventory.annotations} if inventory else set()
     interfaces = []
     for stored in devices:
         if stored.file_managed or stored.device.name in annotated or stored.id in also:
             for i in device_interfaces(uow, stored.device.id):
                 interfaces.append(StoredInterface(i, stored.device.name, tag_names(uow, i.tags)))
-    return Snapshot(sites, devices, tuple(interfaces), tree)
+    return Snapshot(sites, devices, tuple(interfaces), tree, collectors)

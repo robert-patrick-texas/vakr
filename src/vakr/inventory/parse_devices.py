@@ -28,6 +28,7 @@ from vakr.policy.reader import TableReader
 DEVICE_KEYS = frozenset({
     "name", "address", "site", "credential", "tags", "groups", "comment", "admin_state",
     "interval", "discovery_interval", "reachability", "address_family", "uuid",
+    "collectors_off", "collectors_ping_only",
 })  # fmt: skip
 
 
@@ -64,6 +65,8 @@ def parse_device(
         discovery_interval_s=fields.seconds(r, "discovery_interval", "discovery_interval"),
         reachability=fields.enum_value(r, "reachability", ReachabilityStrategy),
         address_family=family, uuid=fields.uuid_value(r, "uuid"),
+        collectors_off=fields.names(r, "collectors_off"),
+        collectors_ping_only=fields.names(r, "collectors_ping_only"),
         given=fields.given_fields(table, keys, DEVICE_KEYS),
     )  # fmt: skip
     return None if len(issues) > before else entry

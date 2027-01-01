@@ -50,11 +50,13 @@ from vakr.inventory.edits.device_writes import (
 )
 from vakr.inventory.edits.fields import changed_field, only_keys, over
 from vakr.inventory.edits.ownership import require_api_owner
-from vakr.inventory.edits.records import DeviceRecord, audit, stored_device, stored_places
+from vakr.inventory.edits.records import DeviceRecord, audit, stored_places
 from vakr.inventory.model import DeviceEntry
 from vakr.inventory.places import load_site_names
 from vakr.inventory.plan import device_diff, device_pairs
 from vakr.inventory.plan_model import diff
+from vakr.inventory.reads import expected_collectors
+from vakr.inventory.snapshot import stored_device
 from vakr.inventory.upstream import Upstream, require_own_add
 from vakr.inventory.validate import Checks
 from vakr.ports.clock import Clock
@@ -125,9 +127,10 @@ class DeviceEditor:
         """
         with self._metadata() as uow:
             device = uow.devices.get(device_id)
-            return (
-                DeviceRecord(stored_device(uow, device, load_site_names(uow))) if device else None
-            )
+            if device is None:
+                return None
+            collectors = expected_collectors(uow) if device.collector_choices else ()
+            return DeviceRecord(stored_device(uow, device, load_site_names(uow), collectors))
 
     def create(self, fields: Mapping[str, Any], *, actor: str, request_id: str | None = None
                ) -> DeviceRecord:  # fmt: skip
@@ -156,12 +159,13 @@ class DeviceEditor:
             warnings = checked(uow, entry, None, self._checks(), places)
             base = Device(DeviceId(new_id(DeviceId)), entry.name, entry.address, API_MANAGED,
                           now, now, address_family=entry.address_family)  # fmt: skip
-            device = uow.devices.add(record_of(uow, base, entry, now, sites))
+            device = uow.devices.add(record_of(uow, base, entry, now, places))
             require_open_site(uow, device)
             changes = ("created", *_created(entry))
             audit(uow, now, actor, "device.create", ("device", device.id),
                   f"{device.name}: {'; '.join(changes)}", request_id)  # fmt: skip
-            record = DeviceRecord(stored_device(uow, device, sites), changes, tuple(warnings))
+            record = DeviceRecord(stored_device(uow, device, sites, places.collectors), changes,
+                                  tuple(warnings))  # fmt: skip
             uow.commit()
         return record
 
@@ -198,7 +202,7 @@ class DeviceEditor:
                 require_not_retired([device], many=False)
             places = stored_places(uow)
             sites = places.site_names
-            stored = stored_device(uow, device, sites)
+            stored = stored_device(uow, device, sites, places.collectors)
             entry = parse_device(over(device_table(stored), only_keys(changes, DEVICE_KEYS)))
             entry = replace(entry, site=sites.same(entry.site))
             details = device_diff(entry, stored)
@@ -208,7 +212,7 @@ class DeviceEditor:
                 return DeviceRecord(stored)
             warnings = checked(uow, entry, device.id, self._checks(), places,
                                site_decided=device.managed_by.is_source)  # fmt: skip
-            record = store_change(uow, stored, entry, details, author, sites=sites,
+            record = store_change(uow, stored, entry, details, author, places=places,
                                   version=version, warnings=tuple(warnings))  # fmt: skip
             uow.commit()
         return record
@@ -236,10 +240,11 @@ class DeviceEditor:
             device = uow.devices.get(device_id)
             if device is None:
                 raise NotFoundError("device", device_id)
-            sites = load_site_names(uow)
+            places = stored_places(uow)
             if device.admin_state is AdminState.RETIRED:
-                return DeviceRecord(stored_device(uow, device, sites))
+                return DeviceRecord(
+                    stored_device(uow, device, places.site_names, places.collectors))  # fmt: skip
             require_api_owner("device", device, ["retired"], self._upstream)  # its owner retires it
-            record = store_retire(uow, device, author, sites=sites, version=version)
+            record = store_retire(uow, device, author, places=places, version=version)
             uow.commit()
         return record

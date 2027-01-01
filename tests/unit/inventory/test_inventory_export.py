@@ -23,8 +23,9 @@ from tests.unit.inventory.bulk_fixtures import CHECKS, Seeded, plan_text, seeded
 from vakr.config import project
 from vakr.domain.enums import AdminState, InterfaceLifecycle
 from vakr.inventory import export_data
+from vakr.inventory.export_csv import export_csv
 from vakr.inventory.export_data import ExportError, load_export
-from vakr.inventory.export_render import export_csv, export_toml, toml_string
+from vakr.inventory.export_render import export_toml, toml_string
 from vakr.inventory.plan import make_plan
 from vakr.inventory.reads import device_interfaces
 from vakr.inventory.render import plan_lines
@@ -150,6 +151,7 @@ def test_export_is_byte_identical_ordered_and_carries_uuids_and_owners() -> None
     devices = exported(store, "csv", "devices")
     assert devices.splitlines()[0] == ("name,uuid,managed_by,address,site,credential,admin_state,"
                                        "interval,discovery_interval,reachability,address_family,"
+                                       "collectors_off,collectors_ping_only,"
                                        "tags,groups,comment,observed_vendor,observed_pid,"
                                        "observed_serial_number,observed_catalog_entry_hid,"
                                        "observed_model")  # fmt: skip

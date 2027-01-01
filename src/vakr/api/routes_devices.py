@@ -135,7 +135,7 @@ async def devices(
         _: The caller (operator or admin).
         context: The services.
         scope: Place, tag, group, circuit, operator, admin-state, or ``hid`` filter, if any.
-        filters: Bucket, retired, freshness, and collector filters.
+        filters: Bucket, retired, freshness, state, and collector filters.
         search: Substring of name, address, site, or tag.
         sort: ``status`` (7.7), ``name``, ``site``, ``age``, or ``ours`` (E.60).
         limit: Page size.
@@ -149,7 +149,8 @@ async def devices(
     """
     request = DeviceListRequest(search, filters.buckets, sort, offset_of(cursor), limit,
                                 filters.include_retired, filters.freshness,
-                                filters.collector, filters.states)  # fmt: skip
+                                filters.collector, filters.states, filters.reached_by_one,
+                                filters.not_on_everywhere)  # fmt: skip
     if scope is None:
         view = await call(context.overview.device_list, request)
     else:

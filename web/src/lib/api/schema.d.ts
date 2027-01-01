@@ -403,6 +403,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/devices/collector": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set how a collector polls devices (operator; all or nothing)
+         * @description Set one collector to On, Ping only or Off for 1 to 500 devices (MPOS-009, E.88).
+         */
+        post: operations["set_collector_api_v1_devices_collector_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices/history/reachability": {
         parameters: {
             query?: never;
@@ -3261,6 +3281,24 @@ export interface components {
             total: number;
         };
         /**
+         * DeviceCollectors
+         * @description Body of ``POST /api/v1/devices/collector``: how one collector polls devices (MPOS-009).
+         */
+        DeviceCollectors: {
+            /**
+             * Collector
+             * @description A collector's name, position, or UUID. The choice for every other collector stays.
+             */
+            collector: string;
+            /**
+             * Devices
+             * @description Device UUIDs.
+             */
+            devices: string[];
+            /** @description on (ping and SNMP), ping (ping only), or off: nothing is sent. Off at every collector is refused. */
+            mode: components["schemas"]["CollectorMode"];
+        };
+        /**
          * DeviceCreate
          * @description Body of ``POST /api/v1/devices``.
          */
@@ -3475,6 +3513,16 @@ export interface components {
              * @description Fields that hirdir decides (META-020).
              */
             closed_fields: string[];
+            /**
+             * Collectors Off
+             * @description Collectors that send it nothing, by name; set with `/devices/collector` (MPOS-009).
+             */
+            collectors_off: string[];
+            /**
+             * Collectors Ping Only
+             * @description Collectors that only ping it.
+             */
+            collectors_ping_only: string[];
             /** Comment */
             comment: string;
             /**
@@ -10334,6 +10382,10 @@ export interface operations {
                 collector?: string | null;
                 /** @description Only devices in these states (E.62 #7). */
                 state?: components["schemas"]["StateFilter"][];
+                /** @description Only devices that one collector reaches now and another does not. */
+                reached_by_one?: boolean;
+                /** @description Only devices with a collector that is Off or only pings (MPOS-009). */
+                not_on_everywhere?: boolean;
             };
             header?: never;
             path?: never;
@@ -10603,6 +10655,84 @@ export interface operations {
                 };
             };
             /** @description nothing queued: each refused device, by field */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    set_collector_api_v1_devices_collector_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceCollectors"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkOut"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such device */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description managed by a file, a stale version, or a peer */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -14367,6 +14497,10 @@ export interface operations {
                 collector?: string | null;
                 /** @description Only devices in these states (E.62 #7). */
                 state?: components["schemas"]["StateFilter"][];
+                /** @description Only devices that one collector reaches now and another does not. */
+                reached_by_one?: boolean;
+                /** @description Only devices with a collector that is Off or only pings (MPOS-009). */
+                not_on_everywhere?: boolean;
                 /** @description Only these devices, up to 100; repeat the parameter. */
                 device?: string[];
                 /** @description unusual: the worst first; delay: the highest first; name. */

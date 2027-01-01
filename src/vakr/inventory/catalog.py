@@ -22,12 +22,16 @@ Example:
 
 from collections.abc import Iterable
 
-from vakr.domain.catalog import Group, Tag
+from vakr.domain.catalog import Collector, Group, Tag
+from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.ids import GroupId, TagId, new_id
+from vakr.domain.inventory import Device
 from vakr.domain.ownership import API_MANAGED, ManagedBy
 from vakr.ports.metadata import MetadataUnitOfWork
 
-__all__ = ["API_MANAGED", "ensure_groups", "ensure_tags", "group_names", "tag_names"]
+__all__ = [
+    "API_MANAGED", "collector_names", "ensure_groups", "ensure_tags", "group_names", "tag_names",
+]  # fmt: skip
 
 
 def ensure_tags(
@@ -114,3 +118,22 @@ def group_names(uow: MetadataUnitOfWork, ids: Iterable[GroupId]) -> tuple[str, .
         None
     """
     return tuple(sorted(g.name for i in ids if (g := uow.groups.get(i)) is not None))
+
+
+def collector_names(
+    collectors: Iterable[Collector], device: Device, mode: CollectorMode
+) -> tuple[str, ...]:
+    """Return the names of the collectors that a device has in one mode, sorted (MPOS-009).
+
+    Args:
+        collectors: The collectors that are expected to poll; any other one is left out.
+        device: The device.
+        mode: Ping only or Off; On is where nobody chose.
+
+    Returns:
+        tuple[str, ...]: Names in code-point order.
+
+    Raises:
+        None
+    """
+    return tuple(sorted(c.name for c in collectors if device.mode_at(c.id) is mode))

@@ -29,6 +29,7 @@ from vakr.domain.ids import AuditEventId, DeviceId, InterfaceId, new_id
 from vakr.domain.inventory import Device
 from vakr.domain.ownership import API_MANAGED
 from vakr.inventory.catalog import ensure_groups, ensure_tags
+from vakr.inventory.collectors import choices_of
 from vakr.inventory.errors import InventoryError
 from vakr.inventory.model import (
     FILE_OWNER,
@@ -112,6 +113,8 @@ def _device_record(run: _Run, entry: DeviceEntry, base: Device) -> Device:
         reachability=entry.reachability, credential_ref=entry.credential, comment=entry.comment,
         tags=ensure_tags(run.uow, entry.tags, FILE_OWNER, FROM_FILE),
         groups=ensure_groups(run.uow, entry.groups, FILE_OWNER, FROM_FILE),
+        collector_choices=choices_of(base.collector_choices, run.placed.devices[entry.at],
+                                     run.placed.collectors, run.now),
         updated_at=max(run.now, base.updated_at),
     )  # fmt: skip
 

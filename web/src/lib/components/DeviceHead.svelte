@@ -152,6 +152,10 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 		font-size: 1.45rem;
 		overflow-wrap: anywhere;
 	}
+	/* A long state, such as "Unknown — no fresh observation", is wider than a phone (WCAG 1.4.10). */
+	.first > :global(.status) {
+		white-space: normal;
+	}
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
@@ -180,6 +184,9 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 		.first,
 		.second {
 			flex-wrap: nowrap;
+		}
+		.first > :global(.status) {
+			white-space: nowrap;
 		}
 		.actions {
 			flex: none;

@@ -67,6 +67,8 @@ def list_query(request: DeviceListRequest) -> list[tuple[str, str]]:
     query += [("freshness", f.value) for f in sorted(request.freshness, key=lambda f: f.value)]
     if request.collector is not None:
         query.append(("collector", str(request.collector)))
+    query += [(name, "true") for name in ("reached_by_one", "not_on_everywhere")
+              if getattr(request, name)]  # fmt: skip
     if request.offset and (cursor := offset_cursor(request.offset)) is not None:
         query.append(("cursor", cursor))
     return query

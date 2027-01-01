@@ -5,6 +5,8 @@ each reference among all of them. ``validate`` reports its problems, the plan
 compares its records with the stored ones, and an apply writes them, so the
 three never read one text in two ways.
 
+It reads the collectors that each device names, too (``collectors``, E.88).
+
 Dependencies:
     vakr.inventory.placing_regions, placing_sites: The rules of each kind.
     vakr.inventory.places: References.
@@ -25,18 +27,22 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from uuid import UUID
 
+from vakr.domain.catalog import Collector
 from vakr.domain.hidden import same_form
 from vakr.domain.ids import RegionId, SiteId
 from vakr.domain.inventory import Site
 from vakr.domain.ownership import ManagedBy
 from vakr.domain.region_tree import RegionTree
 from vakr.domain.regions import Region, fold_case, join_path
+from vakr.inventory.collectors import read_names
 from vakr.inventory.errors import Issue
-from vakr.inventory.model import DeviceEntry, InventoryFile, SiteEntry
+from vakr.inventory.model import IMPORT_OWNER, DeviceEntry, InventoryFile, SiteEntry
+from vakr.inventory.ownership import locate_device
 from vakr.inventory.places import RegionNames, SiteNames, site_path
 from vakr.inventory.placing_match import Matcher, Scope, Spot
 from vakr.inventory.placing_regions import place_regions
 from vakr.inventory.placing_sites import check_sites, place_site, shared_names
+from vakr.inventory.plan_model import Waiting
 from vakr.inventory.snapshot import Snapshot, StoredDevice
 
 
@@ -55,6 +61,9 @@ class Placed:
         problems: Why the file can't be applied.
         warnings: Advice that does not block.
         repeats: How many regions and sites there will be of each name.
+        devices: Each device entry with the exact names of its collectors, by its location.
+        waiting: Choices for a collector that vakr does not know; a file's wait for it.
+        collectors: The collectors that are expected to poll.
     """
 
     regions: dict[str, Spot[Region]]
@@ -67,6 +76,9 @@ class Placed:
     problems: tuple[Issue, ...]
     warnings: tuple[Issue, ...]
     repeats: Counter[tuple[str, str]]
+    devices: dict[str, DeviceEntry]
+    waiting: tuple[Waiting, ...]
+    collectors: tuple[Collector, ...]
 
     def region_text(self, key: RegionId | None) -> str | None:
         """Name a region the way an export will.
@@ -99,19 +111,21 @@ class Placed:
         return site_path(self.tree, record)
 
     def worded(self, entry: DeviceEntry, stored: StoredDevice | None) -> DeviceEntry:
-        """Return a device entry with its site in the form a stored one has, to compare them.
+        """Return a device entry with its references in the form a stored one has, to compare them.
 
         Args:
             entry: The entry.
             stored: The stored device, if any.
 
         Returns:
-            DeviceEntry: The entry; another text for the site the device has is no change.
+            DeviceEntry: The entry; another text for the site or a collector of the device
+            is no change.
 
         Raises:
             None
         """
         key = self.device_sites.get(entry.at)
+        entry = self.devices.get(entry.at, entry)
         if key is None:
             return entry
         if stored is not None and stored.device.site_id == key:
@@ -173,6 +187,40 @@ def told_apart(before: str | None, after: str | None, key: UUID | None) -> str |
     return f"{after} ({key})" if after is not None and after == before else after
 
 
+def _read_collectors(
+    inv: InventoryFile, snapshot: Snapshot, owner: ManagedBy, problems: list[Issue]
+) -> tuple[dict[str, DeviceEntry], list[Waiting]]:
+    """Read the collectors that each device entry names (E.88).
+
+    A file is applied again and again, so a choice for a collector that is not there yet waits,
+    and the device keeps its choices. An import is done once, so the same text is a problem there.
+
+    Args:
+        inv: The parsed file.
+        snapshot: Stored records.
+        owner: ``FILE_OWNER`` or ``IMPORT_OWNER``.
+        problems: Problems are appended here.
+
+    Returns:
+        tuple[dict[str, DeviceEntry], list[Waiting]]: The entries by location, and what waits.
+
+    Raises:
+        None
+    """
+    entries: dict[str, DeviceEntry] = {}
+    waiting: list[Waiting] = []
+    for entry in inv.devices:
+        row = owner == IMPORT_OWNER
+        stored = locate_device(entry, snapshot.device_named)[0]
+        read = read_names(entry, snapshot.collectors, stored, row=row)
+        entries[entry.at] = read.entry
+        problems += [*read.problems, *(read.unknown if row else ())]
+        if not row:
+            waiting += [Waiting(entry, f"{i.path.rsplit('.', 1)[1]}: {i.reason}")
+                        for i in read.unknown]  # fmt: skip
+    return entries, waiting
+
+
 def place(inv: InventoryFile, snapshot: Snapshot, owner: ManagedBy) -> Placed:
     """Lay a file's regions and sites over the stored ones, and read every reference.
 
@@ -211,10 +259,12 @@ def place(inv: InventoryFile, snapshot: Snapshot, owner: ManagedBy) -> Placed:
             problems.append(Issue(f"{device.at}.site", why))
         unread = site_names.problem(device.site) is not None
         device_sites[device.at] = None if unread else site_names.read(device.site)
+    devices, waiting = _read_collectors(inv, snapshot, owner, problems)
     warnings = shared_names(spots, list(final.values()), regions.tree)
     repeats = Counter([*(("region", fold_case(r.name)) for r in regions.tree.regions),
                        *(("site", fold_case(s.name)) for s in final.values())])  # fmt: skip
     return Placed(
         regions.spots, spots, device_sites, regions.tree, names, RegionNames(snapshot.tree),
-        site_names, tuple(problems), tuple(warnings), repeats,
+        site_names, tuple(problems), tuple(warnings), repeats, devices, tuple(waiting),
+        snapshot.collectors,
     )  # fmt: skip

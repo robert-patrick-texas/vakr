@@ -38,6 +38,12 @@ DeviceStates = Annotated[
     list[StateFilter],
     Query(max_length=len(StateFilter), description="Only devices in these states (E.62 #7)."),
 ]
+ReachedByOne = Annotated[
+    bool, Query(description="Only devices that one collector reaches now and another does not.")
+]
+NotOnEverywhere = Annotated[
+    bool, Query(description="Only devices with a collector that is Off or only pings (MPOS-009).")
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +56,8 @@ class DeviceFilter:
         freshness: Only these freshness classes; empty means all.
         collector: Only devices this collector has evidence for.
         states: Only devices in these states; empty means all.
+        reached_by_one: Only devices that one collector alone reaches now (E.88).
+        not_on_everywhere: Only devices with a collector that is not On.
     """
 
     buckets: frozenset[StatusBucket]
@@ -57,6 +65,8 @@ class DeviceFilter:
     freshness: frozenset[FreshnessFilter]
     collector: CollectorId | None
     states: frozenset[StateFilter] = frozenset()
+    reached_by_one: bool = False
+    not_on_everywhere: bool = False
 
 
 def device_filter(
@@ -65,6 +75,8 @@ def device_filter(
     freshness: Annotated[list[FreshnessFilter], Query(max_length=3)] = [],  # noqa: B006
     collector: DeviceCollector = None,
     state: DeviceStates = [],  # noqa: B006
+    reached_by_one: ReachedByOne = False,
+    not_on_everywhere: NotOnEverywhere = False,
 ) -> DeviceFilter:
     """Read the state filters of the device list.
 
@@ -74,6 +86,8 @@ def device_filter(
         freshness: Only ``fresh``, ``stale``, or ``never`` observed devices (repeatable).
         collector: Only devices this collector (position) has evidence for.
         state: Only devices that these figures of the overview count (repeatable, E.62 #7).
+        reached_by_one: Only devices that one collector alone reaches now (E.88).
+        not_on_everywhere: Only devices with a collector that is Off or only pings.
 
     Returns:
         DeviceFilter: The filters.
@@ -82,7 +96,8 @@ def device_filter(
         None
     """
     return DeviceFilter(frozenset(bucket), include_retired, frozenset(freshness),
-                        collector_id(collector), frozenset(state))  # fmt: skip
+                        collector_id(collector), frozenset(state), reached_by_one,
+                        not_on_everywhere)  # fmt: skip
 
 
 @dataclass(frozen=True, slots=True)

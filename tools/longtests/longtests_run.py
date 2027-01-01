@@ -5,8 +5,8 @@
 Only a run that this module started is on the record, so a line always means the same:
 a clean tree, a package built from that commit, and the command of the configuration
 with none of the settings that a person may have in the environment. When the tree
-changed meanwhile, nobody knows what ran, so a pass is not written. A run that was
-stopped is not written at all.
+differs after the build, nothing runs, and when it differs after a test, its pass is not
+written: nobody knows what ran. A run that was stopped is not written at all.
 
 Dependencies:
     longtests_process: Starts and stops each command.
@@ -147,7 +147,7 @@ class Runner:
         """Find a file that a test takes beside the package.
 
         Args:
-            name: The environment variable that may name it.
+            name: The environment variable that names it, when it has no command to get it.
             need: What it is, and how to get it.
 
         Returns:
@@ -157,13 +157,13 @@ class Runner:
             RunError: If it is not there and cannot be fetched.
             StoppedError: If a signal came.
         """
-        if given := self.given.get(name):
-            if not (path := Path(given).expanduser()).is_file():
-                raise RunError(f"{name} names no file: {given}")
-            return str(path.absolute())
-        if not need.fetch:
+        if need.fetch:  # never from the environment: the record would not say so
+            return str(self._step(name.lower(), need.fetch, need.file))
+        if not (given := self.given.get(name)):
             raise RunError(f"set {name} to {need.what}")
-        return str(self._step(name.lower(), need.fetch, need.file))
+        if not (path := Path(given).expanduser()).is_file():
+            raise RunError(f"{name} names no file: {given}")
+        return str(path.absolute())
 
     def _ready(self, todo: Sequence[tuple[Test, str]]) -> list[tuple[Test, str]]:
         """Find the files that the tests take, and say which tests cannot run.
@@ -199,11 +199,13 @@ class Runner:
             bool: True when every one of them ran and passed.
 
         Raises:
-            RunError: If the build fails.
+            RunError: If the build fails, or the tree differs after it.
             StoppedError: If a signal came; the tests were stopped.
             OSError: If the record cannot be written.
         """
         package = self._step("build", self.config.build, self.config.package)
+        if self._moved():
+            raise RunError("the tree changed while the package was built, so nothing ran")
         self.values["package"] = str(package)
         with package.open("rb") as handle:
             digest = hashlib.file_digest(handle, "sha256").hexdigest()
@@ -225,6 +227,20 @@ class Runner:
                 self._stop(jobs)
         return passed == len(todo)
 
+    def _moved(self) -> bool:
+        """Tell whether the checkout is no longer the clean commit that the run started on.
+
+        Args:
+            None
+
+        Returns:
+            bool: True when it has changes, or is on another commit.
+
+        Raises:
+            GitError: If git fails.
+        """
+        return self.git.dirty() or self.git.head() != self.commit
+
     def _ended(self, job: Job, digest: str) -> bool:
         """Write the record of a test that ended, and say how it went.
 
@@ -241,7 +257,7 @@ class Runner:
         """
         seconds, passed = job.seconds(), job.process.returncode == 0
         ended = f"{job.name} ({job.size}), {length(seconds)}"
-        if passed and (self.git.dirty() or self.git.head() != self.commit):
+        if passed and self._moved():
             self.say(f"NOT COUNTED: {ended}: it passed, but the tree changed while it ran")
             return False
         append(
@@ -255,6 +271,7 @@ class Runner:
                 seconds=round(seconds),
                 package=digest,
                 log=str(job.log),
+                command=self.config.recipe(self.config.tests[job.name]),
             ),
         )
         if passed:

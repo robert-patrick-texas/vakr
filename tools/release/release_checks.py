@@ -65,7 +65,7 @@ def clean_tree(runner: Runner) -> Outcome:
         None
     """
     try:
-        status = runner.run(["git", "status", "--porcelain"]).stdout
+        status = runner.run(["git", "status", "--porcelain", "--untracked-files=normal"]).stdout
     except CommandError as exc:
         return Outcome("clean working tree", False, str(exc))
     changed = len(status.splitlines())

@@ -33,7 +33,8 @@ from types import FrameType
 
 STOP_SECONDS = 180.0
 """The longest wait for stopped tests to remove what they made."""
-STOPS = (signal.SIGINT, signal.SIGTERM)
+STOPS = (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)
+"""Ctrl-C, a stop, and a terminal that is gone: the tests must not run on without a record."""
 TAIL_LINES = 15
 
 
@@ -93,7 +94,9 @@ def clean(environ: Mapping[str, str], unset: Sequence[str]) -> dict[str, str]:
 
 
 def catch_stops() -> None:
-    """Turn the first Ctrl-C or TERM into ``StoppedError``, and ignore the next ones.
+    """Turn the first signal of ``STOPS`` into ``StoppedError``, and ignore the next ones.
+
+    ``nohup`` starts a program with SIGHUP ignored, and then it stays so.
 
     Args:
         None
@@ -123,7 +126,8 @@ def catch_stops() -> None:
         raise StoppedError(number)
 
     for each in STOPS:
-        signal.signal(each, stop)
+        if each != signal.SIGHUP or signal.getsignal(each) != signal.SIG_IGN:
+            signal.signal(each, stop)
 
 
 def start(

@@ -18,16 +18,23 @@ Example:
     '5f0c...'
 """
 
+import signal
 import subprocess
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from datetime import UTC, datetime
 from pathlib import Path
 
+import longtests
 import pytest
 from longtests_config import load_config
+from longtests_due import Judge, Verdict
 from longtests_git import Git
 from longtests_model import Config
-from longtests_record import Run, append
+from longtests_process import STOPS
+from longtests_record import Run, append, read
 
+NOW = datetime(2027, 1, 1, 3, 0, tzinfo=UTC)
+"""Two hours after each run that ``Lab.ran`` puts on the record."""
 CONFIG = """
 work = "out"
 record = "longtests.jsonl"
@@ -45,7 +52,7 @@ sizes = ["quick", "release", "night"]
 
 [tests.disk]
 what = "one node"
-command = ["sh", "-c", "echo disk; test -z \\"$LAB_SMALL\\""]
+command = ["sh", "-c", "echo disk; test -z \\"$LAB_SMALL\\"", "{package}"]
 
 [[areas]]
 name = "pages"
@@ -190,7 +197,7 @@ class Lab:
         return self.git.common_folder() / "longtests.jsonl"
 
     def ran(self, test: str, commit: str, result: str = "pass", size: str = "release") -> None:
-        """Put a run on the record.
+        """Put a run on the record, as the configuration of the working tree starts it.
 
         Args:
             test: The test.
@@ -204,8 +211,56 @@ class Lab:
         Raises:
             OSError: If it cannot be written.
         """
-        run = Run(test, size, commit, result, "2027-01-01T01:00:00+00:00", 60, "0" * 64, "x.log")
-        append(self.record, run)
+        config, start = self.config(), "2027-01-01T01:00:00+00:00"
+        command = config.recipe(config.tests[test])
+        append(self.record, Run(test, size, commit, result, start, 60, "0" * 64, "x.log", command))
+
+    def verdict(self, test: str, size: str = "release") -> Verdict:
+        """Judge one test against ``HEAD``.
+
+        Args:
+            test: The test.
+            size: The size asked for.
+
+        Returns:
+            Verdict: The size that it must run at, and the reason.
+
+        Raises:
+            GitError: If git fails.
+        """
+        config = self.config()
+        judge = Judge(config, self.git, read(self.record)[0], self.git.head())
+        return judge.verdict(config.tests[test], size, NOW)
+
+    def dues(self, size: str = "release") -> dict[str, str]:
+        """Judge both tests against ``HEAD``.
+
+        Args:
+            size: The size asked for.
+
+        Returns:
+            dict[str, str]: The size that each due test must run at.
+
+        Raises:
+            GitError: If git fails.
+        """
+        found = {name: self.verdict(name, size).size for name in self.config().tests}
+        return {name: due for name, due in found.items() if due}
+
+    def call(self, *args: str) -> int:
+        """Call the tool on this repository.
+
+        Args:
+            *args: Its arguments.
+
+        Returns:
+            int: Its exit status.
+
+        Raises:
+            None
+        """
+        where = ["--config", str(self.root / "longtests.toml"), "--root", str(self.root)]
+        return longtests.main([*where, *args])
 
 
 @pytest.fixture
@@ -224,3 +279,22 @@ def lab(tmp_path: Path) -> Lab:
     root = tmp_path / "lab"
     root.mkdir()
     return Lab(root)
+
+
+@pytest.fixture(autouse=True)
+def _signals() -> Iterator[None]:
+    """Give the signals back to pytest after a run took them.
+
+    Args:
+        None
+
+    Yields:
+        None
+
+    Raises:
+        None
+    """
+    before = {s: signal.getsignal(s) for s in STOPS}
+    yield
+    for number, handler in before.items():
+        signal.signal(number, handler)

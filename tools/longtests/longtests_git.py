@@ -81,6 +81,9 @@ class Git:
     def dirty(self) -> bool:
         """Tell whether the tree has a changed, staged or untracked file.
 
+        The options are spelled out, because a person's git may be set to hide such files,
+        and a build may pack them.
+
         Args:
             None
 
@@ -90,7 +93,8 @@ class Git:
         Raises:
             GitError: If git fails.
         """
-        return bool(self._run("status", "--porcelain").strip())
+        seen = ("--untracked-files=normal", "--ignore-submodules=none")
+        return bool(self._run("status", "--porcelain", *seen).strip())
 
     def holds(self, commit: str) -> bool:
         """Tell whether this clone has a commit.

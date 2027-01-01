@@ -37,6 +37,7 @@ import argparse
 import os
 import sys
 from collections.abc import Sequence
+from contextlib import suppress
 from pathlib import Path
 
 from longtests_config import ConfigError, load_config
@@ -53,6 +54,9 @@ DEFAULT_CONFIG = Path(__file__).with_name("longtests.toml")
 def say(line: str) -> None:
     """Print one line at once, so that a log shows how far a run is.
 
+    A terminal that is gone must not keep ``run`` from stopping its tests, so a line that
+    cannot be printed is dropped. The record and the logs hold the same.
+
     Args:
         line: The line, without the prefix.
 
@@ -62,7 +66,8 @@ def say(line: str) -> None:
     Raises:
         None
     """
-    print(f"longtests: {line}", flush=True)
+    with suppress(OSError):
+        print(f"longtests: {line}", flush=True)
 
 
 def judge_all(config: Config, git: Git, size: str) -> list[Verdict]:
@@ -85,7 +90,7 @@ def judge_all(config: Config, git: Git, size: str) -> list[Verdict]:
     if bad:
         say(f"line {bad} of {record} cannot be read, so it and the lines before it do not count")
     if git.dirty():
-        say("the tree has changes that are not committed; they are not compared")
+        say("the tree has changes that are not committed; only the map is read from them")
     judge = Judge(config, git, runs, git.head())
     verdicts = [judge.verdict(test, size) for test in config.tests.values()]
     for verdict in verdicts:

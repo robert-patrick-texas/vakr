@@ -3,9 +3,10 @@
 """Decide which long tests must run again, and say why.
 
 A test is not due when it passed, at the size asked for or a larger one, on a commit
-whose tree differs from the one under test only in paths that do not belong to it.
-The map says which paths belong to which test. A path that the map does not know
-belongs to every test. A later failure with the same code makes the test due again.
+whose tree differs from the one under test only in paths that do not belong to it, and
+it ran then as it would run now. The map says which paths belong to which test. A path
+that the map does not know belongs to every test. A failure with the same code makes the
+test due until it passes at the size that failed.
 
 The commit that passed need not be an ancestor: two trees are compared, so a pass on a
 branch counts after the merge, and a pass of ``main`` still counts after a run on a branch.
@@ -24,9 +25,10 @@ Example:
     True
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from itertools import islice
 
 import longtests_text as text
 from longtests_git import Git
@@ -180,24 +182,28 @@ class Judge:
             now: The time, for the age of a run; ``None`` means the clock.
 
         Returns:
-            Verdict: The size to run and the reason.
+            Verdict: The size to run and the reason. A failure can ask for a larger size than
+            ``size``: what only the night's run found, only the night's run can clear.
 
         Raises:
             GitError: If git fails.
         """
         now = now or datetime.now(UTC)
+        rank = self.config.sizes.index
         top = self.config.fit(test, size)
         areas = [*self.config.areas, *([p.area] if (p := self.config.packages) else [])]
         mine = [a for a in areas if a.size and (a.tests is None or test.name in a.tests)]
         levels = {top, *(self._need(test, a, top) for a in mine)}
-        for level in sorted(levels, key=self.config.sizes.index, reverse=True):
-            found = self._at(test, level, top, now)
-            if found.size:
-                return found
-        return self._at(test, top, top, now)
+        judged = [self._at(test, s, top, now) for s in sorted(levels, key=rank, reverse=True)]
+        found = next((v for v in judged if v.size), judged[0])
+        if not (failures := self._failures(test, top)):
+            return found
+        run, ran = max(failures, key=lambda f: rank(f[1]))
+        due = max(found.size or ran, ran, key=rank)
+        return Verdict(test, due, f"{found.reason} {text.failed(run, now)}")
 
     def _at(self, test: Test, level: str, top: str, now: datetime) -> Verdict:
-        """Judge one size of a test.
+        """Judge the passes of a test at one size.
 
         Args:
             test: The test.
@@ -211,43 +217,83 @@ class Judge:
         Raises:
             GitError: If git fails.
         """
-        rank = self.config.sizes.index
-        known = [s for s in self.config.sizes if rank(s) >= rank(level)]
-        passes = [
-            (number, run)
-            for number, run in enumerate(self.runs)
-            if run.test == test.name and run.passed and run.size in known
-            and self.changes(run.commit) is not None
-        ]  # fmt: skip
-        if not passes:
-            return Verdict(test, level, "No pass is on record for a commit that this clone holds.")
-        for number, run in list(reversed(passes))[:RECENT]:
-            if not self._of_test(test, run.commit, level, top):
+        newest = None
+        for run in islice(self._passes(test, level), RECENT):
+            newest = newest or run
+            if self._stands(test, run, level, top):
                 said = text.passed(run, now)
-                if failed := self._failed_since(test, number, level, top):
-                    return Verdict(test, level, f"{said} {text.failed(failed, now)}")
                 return Verdict(test, "", f"{said} Nothing that belongs to it changed since.")
-        newest = passes[-1][1]
-        changes = self._of_test(test, newest.commit, level, top) or ()
-        return Verdict(test, level, f"{text.passed(newest, now)} {text.changed(changes)}")
+        if newest is None:
+            return Verdict(test, level, "No pass is on record for a commit that this clone holds.")
+        changes = self._of_test(test, newest.commit, level, top)
+        why = text.changed(changes) if changes else "How it is built or started changed since."
+        return Verdict(test, level, f"{text.passed(newest, now)} {why}")
 
-    def _failed_since(self, test: Test, number: int, level: str, top: str) -> Run | None:
-        """Find a later failure of a test with the same code.
+    def _passes(self, test: Test, level: str, after: int = -1) -> Iterator[Run]:
+        """Give the passes of a test on commits that this clone holds, newest first.
 
         Args:
             test: The test.
-            number: The place of the pass in the record.
-            level: The size.
-            top: The size asked for.
+            level: The smallest size that counts.
+            after: A place in the record; only later runs are given.
 
-        Returns:
-            Run | None: The newest such failure. One whose commit this clone does not hold
-            counts, because nobody can say that its code was different.
+        Yields:
+            Run: A pass at ``level`` or a larger size.
 
         Raises:
             GitError: If git fails.
         """
-        later = [r for r in self.runs[number + 1 :] if r.test == test.name and not r.passed]
-        return next(
-            (r for r in reversed(later) if not self._of_test(test, r.commit, level, top)), None
-        )
+        enough = self.config.sizes[self.config.sizes.index(level) :]
+        for run in reversed(self.runs[after + 1 :]):
+            fits = run.test == test.name and run.passed and run.size in enough
+            if fits and self.changes(run.commit) is not None:
+                yield run
+
+    def _stands(self, test: Test, run: Run, level: str, top: str) -> bool:
+        """Tell whether a pass holds for the commit under test.
+
+        Args:
+            test: The test.
+            run: A pass.
+            level: The size.
+            top: The size asked for.
+
+        Returns:
+            bool: True when it ran as the configuration says now, on the same code.
+
+        Raises:
+            GitError: If git fails.
+        """
+        same = run.command == self.config.recipe(test)
+        return same and self._of_test(test, run.commit, level, top) == ()
+
+    def _failures(self, test: Test, top: str) -> list[tuple[Run, str]]:
+        """Find the failures with the same code that no later pass has answered.
+
+        A pass answers a failure when it ran at the same size or a larger one. Every
+        failure is looked at, however old: a smaller run that passed since proves nothing.
+
+        Args:
+            test: The test.
+            top: The size asked for.
+
+        Returns:
+            list[tuple[Run, str]]: Each failure with its size, newest first. One whose commit
+            this clone does not hold counts, because nobody can say that its code was
+            different. A size that the test no longer has counts as ``top``.
+
+        Raises:
+            GitError: If git fails.
+        """
+        found = []
+        for number, run in reversed(list(enumerate(self.runs))):
+            if run.test != test.name or run.passed:
+                continue
+            ran = run.size if run.size in test.sizes else top
+            level = min(ran, top, key=self.config.sizes.index)
+            if self._of_test(test, run.commit, level, top):
+                continue  # another code failed
+            later = self._passes(test, ran, number)
+            if not any(self._stands(test, p, level, top) for p in later):
+                found.append((run, ran))
+        return found

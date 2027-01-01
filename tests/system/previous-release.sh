@@ -4,15 +4,16 @@
 #
 # Usage: tests/system/previous-release.sh DEB DIR
 #   DEB  the package under test; the newest published release before its version is taken
-#   DIR  the package goes to DIR/from, with its signature and checksum verified
+#   DIR  a folder in the repository; the package goes to DIR/from, with its signature and
+#        checksum verified
 #
 # The resilience test updates from the same release, so its prepare_update does the work.
 set -euo pipefail
 
 [ $# = 2 ] || { echo "usage: previous-release.sh DEB DIR" >&2; exit 2; }
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
-# shellcheck disable=SC2034  # WORK: update.sh reads it
-WORK=$2
+# shellcheck disable=SC2034  # WORK: update.sh reads it, and removes what it holds by that path
+WORK=${2#"$(pwd -P)"/}
 # shellcheck source=tests/system/resilience/update.sh
 . tests/system/resilience/update.sh
 prepare_update "$1"

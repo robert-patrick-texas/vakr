@@ -280,7 +280,7 @@ hirdir-test:
 	DEB=$(DEB) HIRDIR_DEB=$(HIRDIR_DEB) HIRDIR_KEEP=$(HIRDIR_KEEP) tests/system/hirdir/run.sh
 
 # The long tests by their record (QG-016, Appendix E.93). long-due says which of them must run
-# again for HEAD and why, and exits 1 when one must; the release asks the same. long-run
+# again for HEAD and why, and fails when one must; the release asks the same. long-run
 # builds the package from HEAD, runs those side by side and writes the record: the tree must
 # be clean and stay so. LONG_ALL=1 runs every one, LONG_SIZE=night takes the night's sizes,
 # and HIRDIR_DEB names hirdir's package. See docs/development/long-tests.md.
@@ -293,4 +293,4 @@ long-due:
 	@$(LONGTESTS) due $(if $(LONG_SIZE),--size $(LONG_SIZE))
 
 long-run:
-	@$(LONGTESTS) run $(if $(LONG_SIZE),--size $(LONG_SIZE)) $(if $(filter 1,$(LONG_ALL)),--all)
+	@$(LONGTESTS) run $(if $(LONG_SIZE),--size $(LONG_SIZE)) $(if $(LONG_ALL),--all)

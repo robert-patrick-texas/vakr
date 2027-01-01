@@ -15,13 +15,15 @@ size = "release"
 # another package, and the record would then call it a whole run. The first three carry
 # the settings of `make long-run` itself into the make of a test.
 unset = ["MAKEFLAGS", "MFLAGS", "MAKEOVERRIDES", "DEB", "VERSION_OVERRIDE", "MPOS_*", "RESIL_*", "HIRDIR_*"]
-# Builds the package under test from the commit, and what it leaves.
-build = ["packaging/build-deb.sh", "{work}/package"]
+# Builds the package under test from the commit, and what it leaves. Once VERSION is
+# released, the script gives the package the next patch version: see there for the reason.
+build = ["tests/system/build-candidate.sh", "{work}/package"]
 package = "{work}/package/vakr_*_amd64.deb"
 
 # --- The long tests -------------------------------------------------------------------
 # {package} is the package under test, {size} the size, and any other name a [needs] table.
-# A test with no sizes has one, `size` above, and runs it whatever size is asked for.
+# A test with no sizes has one, `size` above, and runs it whatever size is asked for. A
+# pass counts only while its command, the build and `unset` stay as they were when it ran.
 
 [tests.two-positions]
 what = "two collectors: partitions, promotion, a check from both, adding and retiring one"
@@ -40,8 +42,8 @@ command = ["make", "resilience-test", "DEB={package}"]
 what = "a pair of nodes that takes its inventory from the real hirdir"
 command = ["make", "hirdir-test", "DEB={package}", "HIRDIR_DEB={HIRDIR_DEB}"]
 
-# A file that a test takes beside the package: the environment variable names it, or
-# `fetch` gets it and leaves `file`.
+# A file that a test takes beside the package: `fetch` gets it and leaves `file`, or, with
+# no `fetch`, the environment variable of that name says where it is.
 [needs.HIRDIR_DEB]
 what = "hirdir's package"
 

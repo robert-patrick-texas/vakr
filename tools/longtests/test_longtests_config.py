@@ -44,6 +44,8 @@ HERE = Path(longtests.__file__).parent
         ('sizes = ["quick", "release", "night"]\n\n', 'sizes = ["big"]\n', "unknown size: big"),
         ("{package};", "{PARTNER};", r"no \[needs.PARTNER\] table"),
         ("{package};", "{package;", r"\[tests.pair\]: command"),
+        ("{size} {package};", "{size};", r"\[tests.pair\]: command has no {package}"),
+        ("{size} {package};", "{package};", r"\[tests.pair\]: command has no {size}"),
         ('lock = "app.lock"', "", "lock must be a non-empty string"),
         ('what = "two nodes"', "what = 1", "what must be a non-empty string"),
         ("[[areas]]", "[areas", "cannot read it"),
@@ -108,7 +110,7 @@ def test_qg016_the_record_keeps_each_run_on_a_line_of_its_own(tmp_path: Path) ->
     """
     path = tmp_path / "record.jsonl"
     assert read(path) == ([], 0)
-    run = Run("a", "release", "c" * 40, "pass", "2027-01-01T01:00:00+00:00", 5, "d", "l")
+    run = Run("a", "release", "c" * 40, "pass", "2027-01-01T01:00:00+00:00", 5, "d", "l", "x")
     append(path, run)
     append(path, run)
     assert read(path) == ([run, run], 0)
@@ -134,7 +136,8 @@ def test_qg016_a_line_with_another_form_is_not_a_run(change: dict[str, Any]) -> 
         None
     """
     good = {"test": "a", "size": "release", "commit": "c", "result": "pass", "seconds": 1,
-            "start": "2027-01-01T01:00:00+00:00", "package": "d", "log": "l"}  # fmt: skip
+            "start": "2027-01-01T01:00:00+00:00", "package": "d", "log": "l",
+            "command": "x"}  # fmt: skip
     assert len(parse([json.dumps(good)])[0]) == 1
     assert parse([json.dumps(good), json.dumps({**good, **change})]) == ([], 2)
     assert parse([json.dumps(good), "[]"]) == ([], 2)

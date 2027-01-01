@@ -129,12 +129,8 @@ def _tests(data: Mapping[str, Any], sizes: tuple[str, ...], size: str) -> dict[s
             command=_list(table, "command", where),
             sizes=tuple(s for s in sizes if s in own),
         )
-        try:
-            needs = test.needs()
-        except ValueError as exc:
-            raise ConfigError(f"{where}: command: {exc}") from exc
-        if missing := [n for n in needs if n not in data.get("needs", {})]:
-            raise ConfigError(f"{where}: no [needs.{missing[0]}] table")
+        if problem := test.problem(data.get("needs", {})):
+            raise ConfigError(f"{where}: {problem}")
         tests[name] = test
     return tests
 

@@ -4,7 +4,7 @@
 
 The record lives in git's common folder, so every worktree of a clone shares it and
 git never tracks it. It only grows. A line says which test ran, at which size, on
-which commit and package, how it ended, and where its log is.
+which commit and package, how it was started, how it ended, and where its log is.
 
 A record that is wrong must cost time and never hide a fault. So a line that cannot
 be read makes every line before it worthless: it may have been the failure.
@@ -43,6 +43,7 @@ class Run:
         seconds: How long it took.
         package: SHA-256 of the package under test.
         log: Path of its log.
+        command: How it was built and started (``Config.recipe``).
     """
 
     test: str
@@ -53,6 +54,7 @@ class Run:
     seconds: int
     package: str
     log: str
+    command: str
 
     @property
     def passed(self) -> bool:
@@ -104,7 +106,7 @@ def _run_of(line: str) -> Run:
     if not isinstance(data, dict):
         raise TypeError("not an object")
     run = Run(**data)
-    texts = (run.test, run.size, run.commit, run.result, run.package, run.log)
+    texts = (run.test, run.size, run.commit, run.result, run.package, run.log, run.command)
     if not all(isinstance(t, str) for t in texts) or run.result not in (PASS, FAIL):
         raise ValueError("not a run")
     run.started()

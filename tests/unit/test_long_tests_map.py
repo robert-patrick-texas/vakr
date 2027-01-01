@@ -28,7 +28,7 @@ from pathlib import Path
 import pytest
 from longtests_config import load_config
 from longtests_due import UNKNOWN
-from longtests_model import Area
+from longtests_model import Area, patterns
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src"
@@ -46,6 +46,17 @@ ROOTS = {  # the code that runs in the long tests, and the tests that it belongs
     "vakr.cli.inventory_pull": EVERY,
     "vakr.cli.inventory_sync": frozenset({"hirdir"}),  # vakr-inventory.service: the report too
 }
+TAKEN_OUT = patterns(  # of a folder with a long test, and read by `make package-test` alone
+    [
+        "packaging/README.md",
+        "packaging/container/github-update-inner.sh",
+        "packaging/container/install-test.sh",
+        "packaging/container/systemd-*.sh",
+        "packaging/github-update-test.sh",
+        "packaging/package-test.sh",
+        "packaging/tests/**",
+    ]
+)
 
 
 def belongs(path: str, areas: tuple[Area, ...] = CONFIG.areas) -> frozenset[str]:
@@ -68,6 +79,9 @@ def belongs(path: str, areas: tuple[Area, ...] = CONFIG.areas) -> frozenset[str]
 @cache
 def imports(module: str) -> tuple[tuple[str, str, str], ...]:
     """List what a module imports.
+
+    It sees the statements alone, not ``importlib.import_module("vakr...")``. On 2027-01-01
+    only ``cli/main.py`` and ``cli/cmd_acceptance.py`` import that way, and no root here.
 
     Args:
         module: Its dotted name.
@@ -263,7 +277,8 @@ def test_qg016_each_line_of_the_map_names_a_file() -> None:
 def test_qg016_an_exception_takes_no_long_test_away() -> None:
     """The first area decides, so a path that two areas hold must not lose a test of the second.
 
-    An area with no long test is left out: it is there to take paths out of a folder.
+    A few paths are taken out of a folder with a long test on purpose. ``TAKEN_OUT`` names
+    them a second time: add a path there only after you looked for a long test that reads it.
 
     Args:
         None
@@ -279,13 +294,17 @@ def test_qg016_an_exception_takes_no_long_test_away() -> None:
     lost = []
     for path in (p.relative_to(ROOT).as_posix() for p in files):
         holds = [EVERY if a.tests is None else {*a.tests} for a in CONFIG.areas if a.holds(path)]
-        if holds and holds[0] and (missing := set().union(*holds) - holds[0]):
+        missing = set().union(*holds) - holds[0] if holds else set()
+        if missing and (holds[0] or not TAKEN_OUT.match(path)):
             lost.append(f"{path}: {', '.join(sorted(missing))}")
     assert lost == []
 
 
 def test_qg016_the_release_before_comes_from_the_resilience_test() -> None:
     """``previous-release.sh`` leans on two things of ``update.sh``; a long test would find it late.
+
+    The package under test comes from ``build-candidate.sh``, which looks for the newest
+    release as ``update.sh`` does. ``test_build_candidate.py`` has the rest.
 
     Args:
         None
@@ -302,3 +321,4 @@ def test_qg016_the_release_before_comes_from_the_resilience_test() -> None:
     assert 'prepare_update "$1"' in script
     assert "prepare_update() {" in update
     assert '"$WORK/from"' in update
+    assert CONFIG.build[0] == "tests/system/build-candidate.sh"

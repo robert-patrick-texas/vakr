@@ -16,51 +16,9 @@ Example:
     $ uv run pytest tools/longtests/test_longtests_due.py
 """
 
-from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from longtests_due import Judge
-from longtests_record import read
-
-NOW = datetime(2027, 1, 1, 3, 0, tzinfo=UTC)
-
-
-def dues(lab: Any, size: str = "release") -> dict[str, str]:
-    """Judge both tests of the lab against its ``HEAD``.
-
-    Args:
-        lab: The repository.
-        size: The size asked for.
-
-    Returns:
-        dict[str, str]: The size that each due test must run at.
-
-    Raises:
-        None
-    """
-    config = lab.config()
-    judge = Judge(config, lab.git, read(lab.record)[0], lab.git.head())
-    found = {n: judge.verdict(t, size, NOW).size for n, t in config.tests.items()}
-    return {name: due for name, due in found.items() if due}
-
-
-def reason(lab: Any, test: str) -> str:
-    """Return the reason for one test.
-
-    Args:
-        lab: The repository.
-        test: The test.
-
-    Returns:
-        str: The sentences.
-
-    Raises:
-        None
-    """
-    config = lab.config()
-    judge = Judge(config, lab.git, read(lab.record)[0], lab.git.head())
-    return judge.verdict(config.tests[test], "release", NOW).reason
 
 
 def passed(lab: Any) -> None:
@@ -91,8 +49,8 @@ def test_qg016_a_new_clone_has_no_record_so_everything_is_due(lab: Any) -> None:
     Raises:
         None
     """
-    assert dues(lab) == {"pair": "release", "disk": "release"}
-    assert reason(lab, "pair") == "No pass is on record for a commit that this clone holds."
+    assert lab.dues() == {"pair": "release", "disk": "release"}
+    assert lab.verdict("pair").reason == "No pass is on record for a commit that this clone holds."
 
 
 @pytest.mark.parametrize(
@@ -137,9 +95,9 @@ def test_qg016_what_a_change_makes_due(
         None
     """
     passed(lab)
-    assert dues(lab) == {}
+    assert lab.dues() == {}
     lab.commit(files)
-    assert dues(lab) == expected
+    assert lab.dues() == expected
 
 
 def test_qg016_the_reason_names_the_age_the_commit_and_the_paths(lab: Any) -> None:
@@ -156,9 +114,9 @@ def test_qg016_the_reason_names_the_age_the_commit_and_the_paths(lab: Any) -> No
     """
     passed(lab)
     at = f"It passed 2 h ago (release) at {lab.first[:12]}."
-    assert reason(lab, "pair") == f"{at} Nothing that belongs to it changed since."
+    assert lab.verdict("pair").reason == f"{at} Nothing that belongs to it changed since."
     lab.commit({"copy/a.py": "2", "copy/b.py": "2", "core/a.py": "2"})
-    assert reason(lab, "pair") == (
+    assert lab.verdict("pair").reason == (
         f"{at} Changed since, of its paths: 3, such as copy/a.py (copying); "
         "core/a.py (the map does not know it)."
     )
@@ -178,11 +136,11 @@ def test_qg016_a_pass_counts_for_its_size_and_the_smaller_ones(lab: Any) -> None
     """
     lab.ran("disk", lab.first)
     lab.ran("pair", lab.first, size="quick")
-    assert dues(lab) == {"pair": "release"}
-    assert dues(lab, "quick") == {}
+    assert lab.dues() == {"pair": "release"}
+    assert lab.dues("quick") == {}
     lab.ran("pair", lab.first, size="night")
-    assert dues(lab) == {}
-    assert dues(lab, "night") == {}  # disk has one size, which is enough at night
+    assert lab.dues() == {}
+    assert lab.dues("night") == {}  # disk has one size, which is enough at night
 
 
 def test_qg016_a_quick_run_settles_a_shipped_package_and_nothing_more(lab: Any) -> None:
@@ -200,34 +158,9 @@ def test_qg016_a_quick_run_settles_a_shipped_package_and_nothing_more(lab: Any) 
     passed(lab)
     newer = lab.commit({"app.lock": "ships one 2\n"})
     lab.ran("pair", newer, size="quick")
-    assert dues(lab) == {}
+    assert lab.dues() == {}
     lab.commit({"copy/a.py": "2"})
-    assert dues(lab) == {"pair": "release"}
-
-
-def test_qg016_a_later_failure_with_the_same_code_makes_it_due(lab: Any) -> None:
-    """The same code passed and then failed: run it again. Another code's failure says nothing.
-
-    Args:
-        lab: The repository.
-
-    Returns:
-        None
-
-    Raises:
-        None
-    """
-    passed(lab)
-    broken = lab.commit({"copy/a.py": "broken"})
-    lab.ran("pair", broken, "fail")
-    lab.commit({"copy/a.py": "1"})
-    assert dues(lab) == {}
-    lab.ran("pair", lab.commit({"pages/a.py": "3"}), "fail")
-    assert dues(lab) == {"pair": "release"}
-    assert "It failed 2 h ago (release)" in reason(lab, "pair")
-    assert reason(lab, "pair").endswith("with the same code: x.log")
-    lab.ran("pair", lab.git.head())
-    assert dues(lab) == {}
+    assert lab.dues() == {"pair": "release"}
 
 
 def test_qg016_a_commit_that_this_clone_lacks_proves_nothing(lab: Any) -> None:
@@ -245,7 +178,7 @@ def test_qg016_a_commit_that_this_clone_lacks_proves_nothing(lab: Any) -> None:
     lab.ran("pair", "f" * 40)
     lab.ran("disk", lab.first)
     lab.ran("disk", "f" * 40, "fail")
-    assert dues(lab) == {"pair": "release", "disk": "release"}
+    assert lab.dues() == {"pair": "release", "disk": "release"}
 
 
 def test_qg016_a_run_on_a_branch_does_not_undo_a_pass_of_main(lab: Any) -> None:
@@ -263,9 +196,9 @@ def test_qg016_a_run_on_a_branch_does_not_undo_a_pass_of_main(lab: Any) -> None:
     passed(lab)
     lab.checkout("-b", "side")
     lab.ran("pair", lab.commit({"copy/a.py": "side"}))
-    assert dues(lab) == {}
+    assert lab.dues() == {}
     lab.checkout("main")
-    assert dues(lab) == {}
+    assert lab.dues() == {}
 
 
 def test_qg016_a_line_that_cannot_be_read_voids_what_came_before(lab: Any) -> None:
@@ -284,4 +217,38 @@ def test_qg016_a_line_that_cannot_be_read_voids_what_came_before(lab: Any) -> No
     with lab.record.open("a", encoding="utf-8") as handle:
         handle.write('{"test": "pair", "result": "fa')
     lab.ran("disk", lab.first)
-    assert dues(lab) == {"pair": "release"}
+    assert lab.dues() == {"pair": "release"}
+
+
+def test_qg016_a_pass_counts_only_while_the_test_runs_the_same_way(lab: Any) -> None:
+    """A corrected command, build or ``unset`` list ends what the older runs proved.
+
+    The file that holds them is on the map with no long test, as vakr's own is.
+
+    Args:
+        lab: The repository.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    passed(lab)
+    text = (lab.root / "longtests.toml").read_text(encoding="utf-8")
+    text = text.replace('paths = ["pages/**", "*.md"]', 'paths = ["pages/**", "*.toml"]')
+    lab.commit({"longtests.toml": text})
+    assert lab.dues() == {}
+    for old, new, due in (
+        ("echo disk;", "echo whole disk;", {"disk": "release"}),
+        ("mkdir -p {work}/pkg &&", "mkdir -p {work}/pkg;", {"pair": "release", "disk": "release"}),
+        ('unset = ["LAB_*"]', 'unset = ["LAB_*", "X"]', {"pair": "release", "disk": "release"}),
+    ):
+        lab.commit({"longtests.toml": text.replace(old, new)})
+        assert lab.dues() == due
+    assert lab.verdict("disk").reason == (
+        f"It passed 2 h ago (release) at {lab.first[:12]}. "
+        "How it is built or started changed since."
+    )
+    lab.commit({"longtests.toml": text})
+    assert lab.dues() == {}

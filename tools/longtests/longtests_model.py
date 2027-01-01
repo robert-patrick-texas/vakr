@@ -21,7 +21,7 @@ Example:
 import glob
 import re
 import string
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 BUILT_IN = frozenset({"work", "package", "size"})
@@ -44,6 +44,21 @@ class Test:
     command: tuple[str, ...]
     sizes: tuple[str, ...]
 
+    def placeholders(self) -> tuple[str, ...]:
+        """Name every placeholder of the command.
+
+        Args:
+            None
+
+        Returns:
+            tuple[str, ...]: The names, each one once.
+
+        Raises:
+            ValueError: If a placeholder is malformed.
+        """
+        fields = [f for part in self.command for _, f, _, _ in string.Formatter().parse(part) if f]
+        return tuple(dict.fromkeys(fields))
+
     def needs(self) -> tuple[str, ...]:
         """Name the files that the command takes beside the package under test.
 
@@ -56,8 +71,31 @@ class Test:
         Raises:
             ValueError: If a placeholder is malformed.
         """
-        fields = [f for part in self.command for _, f, _, _ in string.Formatter().parse(part) if f]
-        return tuple(dict.fromkeys(f for f in fields if f not in BUILT_IN))
+        return tuple(name for name in self.placeholders() if name not in BUILT_IN)
+
+    def problem(self, needs: Collection[str]) -> str:
+        """Say why a pass of this command would say more than what ran.
+
+        Args:
+            needs: The names of the ``[needs]`` tables.
+
+        Returns:
+            str: The first mistake in the command, or ``""``.
+
+        Raises:
+            None
+        """
+        try:
+            used = self.placeholders()
+        except ValueError as exc:
+            return f"command: {exc}"
+        if missing := [name for name in self.needs() if name not in needs]:
+            return f"no [needs.{missing[0]}] table"
+        if "package" not in used:
+            return "command has no {package}, so it tests something else"
+        if len(self.sizes) > 1 and "size" not in used:
+            return "command has no {size}, so every size runs the same"
+        return ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,7 +104,7 @@ class Need:
 
     Attributes:
         what: What the file is, for a person.
-        fetch: Argument list that gets it when the environment names none; may be empty.
+        fetch: Argument list that gets it; empty when the environment names the file.
         file: Glob pattern of the file that ``fetch`` leaves.
     """
 
@@ -176,6 +214,23 @@ class Config:
         """
         rank = self.sizes.index(size)
         return next((s for s in reversed(test.sizes) if self.sizes.index(s) <= rank), test.sizes[0])
+
+    def recipe(self, test: Test) -> str:
+        """Write how a test runs, so that the record can say how it ran.
+
+        Args:
+            test: The test.
+
+        Returns:
+            str: The variables it does not get, the build, the files it takes and its own
+            command, with the placeholders as they stand in the file.
+
+        Raises:
+            KeyError: If the command names a file that ``needs`` does not have.
+        """
+        fetched = (self.needs[name].fetch for name in test.needs())
+        steps = (("unset", *self.unset), self.build, *fetched, test.command)
+        return "; ".join(" ".join(step) for step in steps if step)
 
 
 def patterns(globs: Sequence[str]) -> re.Pattern[str]:

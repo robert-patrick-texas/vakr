@@ -260,7 +260,7 @@ mpos-test:
 	MPOS_FEATURES=$(MPOS_FEATURES) MPOS_DEVICES=$(MPOS_DEVICES) \
 	MPOS_PARTITION_SECONDS=$(MPOS_PARTITION_SECONDS) \
 	MPOS_OLD_DEB=$(MPOS_OLD_DEB) MPOS_UPDATE_FIRST=$(MPOS_UPDATE_FIRST) \
-	MPOS_KEEP=$(MPOS_KEEP) tests/system/mpos/groups.sh
+	MPOS_KEEP=$(MPOS_KEEP) exec tests/system/mpos/groups.sh
 
 # Opt-in resilience system tests, MVP-ACC-06 and MVP-ACC-07 (blueprint 27.6, Appendix
 # E.36): one systemd node and a simulated fleet survive a self-update from the previous
@@ -278,4 +278,4 @@ resilience-test:
 # HIRDIR_DEB names hirdir's package. See docs/development/hirdir-tests.md. Not part of `make check`.
 .PHONY: hirdir-test
 hirdir-test:
-	DEB=$(DEB) HIRDIR_DEB=$(HIRDIR_DEB) HIRDIR_KEEP=$(HIRDIR_KEEP) tests/system/hirdir/run.sh
+	DEB=$(DEB) HIRDIR_DEB=$(HIRDIR_DEB) HIRDIR_KEEP=$(HIRDIR_KEEP) exec tests/system/hirdir/run.sh

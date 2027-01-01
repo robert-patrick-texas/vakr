@@ -37,7 +37,10 @@ names_no_west() {
 }
 polls_of() {
     # polls_of COLLECTOR: how many polls west has stored of that collector.
-    on west "${PROBE[@]}" rows | awk -F'\t' -v c="$1" '$1 == "obs_poll" && $2 == c {n = $3} END {print n + 0}'
+    # Nothing when west can't say: no number, so that it never reads as no polls.
+    local rows
+    rows=$(on west "${PROBE[@]}" rows) || return 1
+    awk -F'\t' -v c="$1" '$1 == "obs_poll" && $2 == c {n = $3} END {print n + 0}' <<<"$rows"
 }
 polled_since() { [ "$(polls_of "$1")" -gt "$2" ]; }
 warns_of_it() { told "$1" "$2" vakr check health; }

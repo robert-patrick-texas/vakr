@@ -148,14 +148,14 @@ done
 
 for part in phases one_side check retire add promote update; do
     # shellcheck source=/dev/null  # shellcheck reads each of these files alone
-    . "tests/system/mpos/$part.sh"
+    . "tests/system/mpos/$part.sh" || exit 2
 done
 case $group in
-    cut) mpos_t04; mpos_t01; mpos_t02 ;;
-    side) mpos_t07; mpos_t05 ;;
-    retire) mpos_t11 ;;
-    add) mpos_t12_first; mpos_t08; mpos_t12_second ;;
-    update-*) mpos_t06 ;;
+    cut) run_tests mpos_t04 mpos_t01 mpos_t02 ;; # mpos_t01 runs mpos_t03
+    side) run_tests mpos_t07 mpos_t05 ;;
+    retire) run_tests mpos_t11 ;;
+    add) run_tests mpos_t12_first mpos_t08 mpos_t12_second ;;
+    update-*) run_tests mpos_t06 ;;
     *) fail "the group $group is known" ;;
 esac
 finish "mpos-test $group"

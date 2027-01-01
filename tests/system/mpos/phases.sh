@@ -88,19 +88,36 @@ covers() {
         $2 == c {seen++; if ((have[$1] + 0) < $3) bad++} END {exit !(seen && !bad)}' \
         <(echo "$now") <(echo "$2")
 }
-replication_clean() {
-    # replication_clean NODE: its observation pull record shows no error, no gap, and every
-    # partner collector within 300 s (E.13's warning threshold) of its newest observation.
-    on "$1" cat /var/lib/vakr/replication/observation-pull.json | python3 -c '
+pull_record() { on "$1" cat /var/lib/vakr/replication/observation-pull.json; }
+pulls_of() {
+    # pulls_of NODE: how many of its observation pulls succeeded, and how many failed.
+    pull_record "$1" | python3 -c '
+import json, sys
+pulls = json.load(sys.stdin)["pulls"]
+print(pulls["ok"], pulls["failed"])'
+}
+pulled_on() {
+    # pulled_on NODE BEFORE: two more pulls succeeded since pulls_of printed BEFORE, and the newest
+    # observation of every partner collector is younger than the hold, so they bring what is new.
+    pull_record "$1" | python3 -c '
 import json, sys
 from datetime import UTC, datetime
-r = json.load(sys.stdin)
+r, before, limit = json.load(sys.stdin), int(sys.argv[1]), int(sys.argv[2])
 now = datetime.now(UTC)
-ok = r["last_error"] is None and r["sources"] and all(
-    s["gaps"] == 0 and s["newest_ts"]
-    and (now - datetime.fromisoformat(s["newest_ts"])).total_seconds() < 300
+new = r["sources"] and all(
+    s["newest_ts"] and (now - datetime.fromisoformat(s["newest_ts"])).total_seconds() < limit
     for s in r["sources"].values())
-sys.exit(0 if ok else 1)'
+sys.exit(0 if new and r["pulls"]["ok"] >= before + 2 else 1)' "${2% *}" "$quiet"
+}
+replication_clean() {
+    # replication_clean NODE BEFORE: no pull failed since pulls_of printed BEFORE, and the record
+    # shows no error and no gap.
+    pull_record "$1" | python3 -c '
+import json, sys
+r, before = json.load(sys.stdin), int(sys.argv[1])
+ok = r["last_error"] is None and r["pulls"]["failed"] == before and r["sources"] and all(
+    s["gaps"] == 0 for s in r["sources"].values())
+sys.exit(0 if ok else 1)' "${2#* }"
 }
 peer_refuses_edit() {
     # MPOS-T03: an inventory edit on the peer is refused, and the refusal names the primary.
@@ -164,7 +181,7 @@ mpos_t01() {
         check "west's health is WARNING: $lag_what" wait_until 120 lag_warns west
     fi
 
-    mpos_t03
+    run_tests mpos_t03
 
     section "MPOS-T01: east-west healed, and what west then says of the devices it can't reach"
     # The composite needs east's evidence on west, which cannot cross a cut link,
@@ -189,7 +206,7 @@ mpos_t03() {
 
 mpos_t02() {
     section "MPOS-T02: connectivity restored; backfill both ways, no duplicate observations"
-    local east_c west_c east_snap west_snap
+    local east_c west_c east_snap west_snap east_pulls west_pulls
     if has_feature replication; then
         east_c=$(own_collector east)
         west_c=$(own_collector west)
@@ -199,13 +216,18 @@ mpos_t02() {
             wait_until "$limit" covers west "$east_snap" "$east_c"
         check "east holds every observation west's collector had made" \
             wait_until "$limit" covers east "$west_snap" "$west_c"
-        # A fixed time: two more pulls must store nothing twice, count no gap, and not fail.
+        # A fixed time: two more pulls must store nothing twice, count no gap, and not fail. That
+        # they came is a check of its own, because pulls that stopped do nothing wrong either.
+        east_pulls=$(pulls_of east)
+        west_pulls=$(pulls_of west)
         hold "$quiet" "two more pulls"
+        check "west pulled twice more, and has what is new" wait_until "$quiet" pulled_on west "$west_pulls"
+        check "east pulled twice more, and has what is new" wait_until "$quiet" pulled_on east "$east_pulls"
         # Oldest first is the seq order of the source's log (test_e13_budget_paces_a_backfill_
         # oldest_first); a packaged node's 50,000-observation pass drains this backfill at once,
-        # so here the end state is checked: caught up, no error, no gap.
-        check "west's backfill of east finished: no error, no gap, caught up" replication_clean west
-        check "east's backfill of west finished: no error, no gap, caught up" replication_clean east
+        # so here the end state is checked: no error, no gap.
+        check "west's backfill of east finished: no pull failed, no gap" replication_clean west "$west_pulls"
+        check "east's backfill of west finished: no pull failed, no gap" replication_clean east "$east_pulls"
     else
         skip "west holds every observation east's collector had made" "$NEEDS_B"
         skip "east holds every observation west's collector had made" "$NEEDS_B"

@@ -265,6 +265,36 @@ def test_e91_a_stop_ends_each_group_and_cleans_up(
     assert not (harness / "dist/mpos-test" / str(run.pid) / "work").exists()
 
 
+def test_e91_a_stop_of_make_reaches_the_groups(harness: Path) -> None:
+    """E.91 #2: TERM to ``make mpos-test`` alone stops the groups too, and make waits for them.
+
+    Args:
+        harness: The harness with a ``docker`` that writes.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    log = harness / "log"
+    settings = environment(harness, MPOS_GROUPS="cut", FAKE_cut="wait")
+    with subprocess.Popen(  # noqa: S603 - this checkout's Makefile
+        ["make", "-f", REPO / "Makefile", "mpos-test"],  # noqa: S607
+        cwd=harness, env=settings, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    ) as make:  # fmt: skip
+        deadline = time.monotonic() + 30
+        while "started cut" not in log.read_text(encoding="utf-8"):
+            assert time.monotonic() < deadline, "the group did not start"
+            time.sleep(0.05)
+        make.send_signal(signal.SIGTERM)
+        assert make.wait(timeout=30) != 0
+    said = log.read_text(encoding="utf-8").splitlines()
+    assert "stopped cut" in said
+    assert said[-1].startswith("image rm vakr-systemd-test:run-")
+    assert not list(harness.glob("dist/mpos-test/*/work"))
+
+
 def test_e91_a_network_is_made_and_never_looked_for_first(harness: Path) -> None:
     """E.91 #2: the first /24 that Docker gives is taken; with none left the reason is shown.
 

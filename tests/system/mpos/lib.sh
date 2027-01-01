@@ -138,6 +138,14 @@ hold() {
     return 0
 }
 
+run_tests() {
+    # run_tests TEST...: each test in turn. One that is not there fails, and is no silent pass.
+    local test
+    for test in "$@"; do
+        if declare -F "$test" >/dev/null; then "$test"; else fail "the test $test is there"; fi
+    done
+}
+
 # --- what a node reports -------------------------------------------------------
 
 status_of() { on "$1" "${PROBE[@]}" status; }

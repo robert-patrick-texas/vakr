@@ -53,6 +53,10 @@ mpos_t08() {
     fi
     local device=${names[0]} version found began
     version=$(record_version "$device")
+    # West polled nothing for a while, so it may have forgotten the device's hardware address. To ask
+    # for it takes one more round trip, 60 ms here. A packet before the check does that.
+    on_sh west "echo >/dev/udp/${CUT_IPS[0]}/9"
+    sleep 1
     for node in east west; do
         found=$(answers_of "$node" "$device")
         echo "      $device, asked on $node (collector, ping ms, SNMP ms, trouble):"

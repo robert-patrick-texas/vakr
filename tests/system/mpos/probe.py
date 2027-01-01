@@ -78,7 +78,7 @@ def status_rows() -> list[dict[str, Any]]:
     Raises:
         ValueError: If the output is not the status document.
     """
-    argv = ["/usr/bin/vakr", "status", "--json"]
+    argv = ["/usr/bin/vakr", "status", "--json", "--limit", "500"]  # 101 devices, 100 a page
     done = subprocess.run(argv, capture_output=True, text=True, check=False)  # noqa: S603
     return json.loads(done.stdout)["devices"]
 

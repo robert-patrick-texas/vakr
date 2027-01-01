@@ -39,7 +39,7 @@ def test_qg016_a_later_failure_with_the_same_code_makes_it_due(lab: Any) -> None
     lab.ran("pair", lab.commit({"pages/a.py": "3"}), "fail")
     assert lab.dues() == {"pair": "release"}
     assert "It failed 2 h ago (release)" in lab.verdict("pair").reason
-    assert lab.verdict("pair").reason.endswith("with the same code: x.log")
+    assert lab.verdict("pair").reason.endswith("and did not pass at that size since: x.log")
     lab.ran("pair", lab.git.head())
     assert lab.dues() == {}
 
@@ -64,6 +64,31 @@ def test_qg016_only_the_size_that_failed_clears_a_failure(lab: Any) -> None:
     assert lab.dues() == lab.dues("quick") == {"pair": "night"}
     assert "It failed 2 h ago (night)" in lab.verdict("pair").reason
     lab.ran("pair", lab.commit({"pages/a.py": "2"}), size="night")
+    assert lab.dues() == {}
+
+
+def test_qg016_a_change_does_not_clear_a_failure_of_a_larger_size(lab: Any) -> None:
+    """The night failed, then a path of the test changed, then the release's size passed.
+
+    Nothing of this ran the night's size again, and only that size finds its fault.
+
+    Args:
+        lab: The repository.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    lab.ran("disk", lab.first)
+    lab.ran("pair", lab.first)
+    lab.ran("pair", lab.first, "fail", size="night")
+    changed = lab.commit({"copy/a.py": "2"})
+    assert lab.dues() == {"pair": "night"}
+    lab.ran("pair", changed)
+    assert lab.dues() == lab.dues("quick") == {"pair": "night"}
+    lab.ran("pair", changed, size="night")
     assert lab.dues() == {}
 
 

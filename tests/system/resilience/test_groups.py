@@ -197,13 +197,11 @@ def test_a_group_removes_its_own_containers_and_network_alone(tmp_path: Path) ->
     Raises:
         None
     """
-    gone = '[ "$1 $2" = "network inspect" ] && exit 1; exit 0'
-    assert shell(tmp_path, "remove_all", gone).returncode == 0
+    assert shell(tmp_path, "remove_all").returncode == 0
     calls = (tmp_path / "calls").read_text(encoding="utf-8").splitlines()
     assert calls == [
         "rm --force vakr-acc06-7-stops-node vakr-acc06-7-stops-sim",
         "network rm vakr-acc06-7-stops-net",
-        "network inspect vakr-acc06-7-stops-net",
     ]
 
 

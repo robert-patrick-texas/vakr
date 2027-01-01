@@ -40,12 +40,11 @@ RUN=${1:?} GROUP=${2:?} scenarios=${3:?} deb=${4:?}
 devices=${RESIL_DEVICES:-8}
 outage=${RESIL_OUTAGE:-180}
 wants() { [[ ",$scenarios," == *",$1,"* ]]; }
-stopped=0
 
 cleanup() {
     local status=$?
     trap '' INT TERM
-    if [ "$failures" -gt 0 ] && [ "$stopped" = 0 ]; then collect_logs; fi
+    if [ "$failures" -gt 0 ] && [ "$status" -lt 128 ]; then collect_logs; fi
     if [ "${RESIL_KEEP:-0}" = 1 ]; then
         echo "resilience: $NODE, $SIM and the network $NETWORK kept (RESIL_KEEP=1)"
     else
@@ -54,8 +53,8 @@ cleanup() {
     fi
 }
 trap cleanup EXIT
-trap 'trap "" INT TERM; stopped=1; exit 130' INT
-trap 'trap "" INT TERM; stopped=1; exit 143' TERM
+trap 'trap "" INT TERM; exit 130' INT
+trap 'trap "" INT TERM; exit 143' TERM
 
 section "setup: package, fleet, containers"
 mkdir -p "$WORK/wheels"

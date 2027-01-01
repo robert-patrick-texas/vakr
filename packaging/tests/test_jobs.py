@@ -1,10 +1,10 @@
 # ruff: noqa: S101 - pytest assertions (the repo's tests/** ignore does not reach here)
 """Jobs of the test scripts that run side by side: ``packaging/container/jobs.sh`` (E.92).
 
-``make package-test`` and ``make resilience-test`` start their parts with these functions. A part
-that failed must fail the run, each log must be printed, and a run that is stopped must stop its
-parts at once, also one that is in the middle of a long ``sleep``: only then can it remove its
-containers in time.
+``make package-test``, ``make resilience-test`` and ``make mpos-test`` start their parts with these
+functions. A part that failed must fail the run, each log must be printed, and a run that is
+stopped must stop its parts at once, also one that is in the middle of a long ``sleep``: only then
+can it remove its containers in time.
 
 Dependencies:
     pytest; bash and setsid.

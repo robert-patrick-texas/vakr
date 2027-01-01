@@ -69,7 +69,8 @@ def failed(run: Run, now: datetime) -> str:
         None
     """
     ago = age((now - run.started()).total_seconds())
-    return f"It failed {ago} ago ({run.size}) at {run.commit[:12]} with the same code: {run.log}"
+    what = f"It failed {ago} ago ({run.size}) at {run.commit[:12]}"
+    return f"{what} and did not pass at that size since: {run.log}"
 
 
 def changed(changes: Sequence[tuple[str, Area]]) -> str:

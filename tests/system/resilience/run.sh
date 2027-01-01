@@ -23,8 +23,6 @@
 #   RESIL_FROM         the release S0 updates from (default: the newest published
 #                      release before the package)
 #   RESIL_KEEP         1 keeps the containers and the run's image tag, for debugging
-#   RESIL_NET_BASE     the first two octets of the networks (default 172.29.); each
-#                      group takes the first free /24 from .86 to .95
 # See docs/development/resilience-tests.md.
 set -uo pipefail
 
@@ -37,7 +35,6 @@ RUN=$$
 work=dist/resilience-test/run-$RUN
 # shellcheck disable=SC2034  # both are read in jobs.sh
 JOBS_BY=resilience JOBS_LOGS=$work
-image=vakr-systemd-test:run-$RUN
 
 scenarios=${RESIL_SCENARIOS:-update,restart,reboot,storage,power}
 scenarios=${scenarios//[[:space:]]/} # "update, storage" names two
@@ -48,7 +45,7 @@ cleanup() {
     stop_jobs
     rm -rf "dist/resilience-test/run-${RUN:?}/package"
     if [ "${RESIL_KEEP:-0}" = 1 ]; then
-        echo "resilience: image $image kept (RESIL_KEEP=1)"
+        echo "resilience: image $IMAGE kept (RESIL_KEEP=1)"
     else
         docker image rm "vakr-systemd-test:run-${RUN:?}" >/dev/null 2>&1 || true
     fi
@@ -68,7 +65,7 @@ fi
 [ -f "$deb" ] || { echo "resilience: no package at '${deb}'"; exit 2; }
 # This run's own tag: a build elsewhere that moves the shared tag must not take the
 # image this run's containers start from (a tag of its own per build, as package-test).
-docker build --quiet --tag vakr-systemd-test --tag "$image" - \
+docker build --quiet --tag vakr-systemd-test --tag "$IMAGE" - \
     <packaging/container/Dockerfile.systemd >/dev/null || exit 2
 
 groups=()

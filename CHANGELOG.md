@@ -16,7 +16,7 @@ This is work for developers, and nothing changes in what vakr does. The long sys
 ### Changed
 
 - Developers: `make mpos-test` runs its tests in groups side by side, each on two nodes of its own: 11 minutes, not 55 (MPOS-T01 to MPOS-T12, Appendix E.91). A release's run cuts the nodes for 330 s with a poll each 30 s; `MPOS_SIZE=night` has the cut of 10 minutes. `MPOS_GROUPS` picks groups, `MPOS_UPDATE_FIRST=both` runs both orders of an update, and `MPOS_FEATURES` is every feature now. `MPOS_HOLD_SECONDS` is gone.
-- Developers: `make resilience-test` uses two nodes side by side, 10 minutes, not 17, and `make package-test` two, 4 minutes, not 5.5 (MVP-ACC-06, MVP-ACC-07, PKG-002 to PKG-005, Appendix E.92). `RESIL_NET_BASE` replaces `RESIL_NET_PREFIX`.
+- Developers: `make resilience-test` uses two nodes side by side, 10 minutes, not 17, and `make package-test` two, 4 minutes, not 5.5 (MVP-ACC-06, MVP-ACC-07, PKG-002 to PKG-005, Appendix E.92). `RESIL_NET_PREFIX` is gone: each group takes a free network by itself.
 - Developers: two runs of any system test can go on one host, `make hirdir-test` included, and a run that is stopped removes its containers, networks and image (Appendix E.91).
 - Developers: a dependency that comes out after the release commit no longer stops the release. The release names it, and the next one takes it (TOOLS-002, TOOLS-005, ADR-036, Appendix E.94).
 - Developers: CI runs the browser tests in five jobs (WEB-T01 to WEB-T12, Appendix E.94).

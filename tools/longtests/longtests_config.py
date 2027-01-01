@@ -119,13 +119,12 @@ def _tests(data: Mapping[str, Any], sizes: tuple[str, ...], size: str) -> dict[s
     tests = {}
     for name, table in data["tests"].items():
         where = f"[tests.{name}]"
-        _known(table, {"what", "command", "sizes"}, where)
+        _known(table, {"command", "sizes"}, where)
         own = _list(table, "sizes", where, empty=True) or (size,)
         if unknown := [s for s in own if s not in sizes]:
             raise ConfigError(f"{where}: unknown size: {', '.join(unknown)}")
         test = Test(
             name=name,
-            what=_text(table, "what", where),
             command=_list(table, "command", where),
             sizes=tuple(s for s in sizes if s in own),
         )

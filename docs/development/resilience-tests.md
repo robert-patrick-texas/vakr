@@ -29,7 +29,6 @@ $ make resilience-test DEB=... RESIL_SCENARIOS=restart,power   # some scenarios 
 | `RESIL_SCENARIOS` | `update,restart,reboot,storage,power` | Which scenarios run. Each group runs its own, in this order, and a group with none of them does not run. A name with a mistake, or a list without commas, stops the run. Without `update`, the node installs the package under test directly. |
 | `RESIL_FROM` | the newest published release before the package | The release S0 installs first and updates from |
 | `RESIL_KEEP` | 0 | 1 keeps the containers and networks afterwards, to look inside with `docker exec`, and the run's image tag `vakr-systemd-test:run-<run>`. The run prints their names: remove them by name when done |
-| `RESIL_NET_BASE` | `172.29.` | The first two octets of the device networks |
 
 The two groups:
 

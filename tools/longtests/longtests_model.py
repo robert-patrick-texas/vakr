@@ -34,13 +34,11 @@ class Test:
 
     Attributes:
         name: Its name in the record and on the command line.
-        what: What it is, for a person.
         command: Argument list that runs it, with placeholders.
         sizes: The sizes it has, smallest first.
     """
 
     name: str
-    what: str
     command: tuple[str, ...]
     sizes: tuple[str, ...]
 

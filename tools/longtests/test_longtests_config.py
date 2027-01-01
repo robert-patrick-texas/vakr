@@ -47,7 +47,7 @@ HERE = Path(longtests.__file__).parent
         ("{size} {package};", "{size};", r"\[tests.pair\]: command has no {package}"),
         ("{size} {package};", "{package};", r"\[tests.pair\]: command has no {size}"),
         ('lock = "app.lock"', "", "lock must be a non-empty string"),
-        ('what = "two nodes"', "what = 1", "what must be a non-empty string"),
+        ('work = "out"', "work = 1", "work must be a non-empty string"),
         ("[[areas]]", "[areas", "cannot read it"),
     ],
 )

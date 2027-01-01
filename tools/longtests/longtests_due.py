@@ -5,8 +5,8 @@
 A test is not due when it passed, at the size asked for or a larger one, on a commit
 whose tree differs from the one under test only in paths that do not belong to it, and
 it ran then as it would run now. The map says which paths belong to which test. A path
-that the map does not know belongs to every test. A failure with the same code makes the
-test due until it passes at the size that failed.
+that the map does not know belongs to every test. A failure with the same code, or at a
+size above the one asked for, makes the test due until it passes at the size that failed.
 
 The commit that passed need not be an ancestor: two trees are compared, so a pass on a
 branch counts after the merge, and a pass of ``main`` still counts after a run on a branch.
@@ -268,10 +268,10 @@ class Judge:
         return same and self._of_test(test, run.commit, level, top) == ()
 
     def _failures(self, test: Test, top: str) -> list[tuple[Run, str]]:
-        """Find the failures with the same code that no later pass has answered.
+        """Find the failures that no later pass at the same size or a larger one has answered.
 
-        A pass answers a failure when it ran at the same size or a larger one. Every
-        failure is looked at, however old: a smaller run that passed since proves nothing.
+        A failure of other code says nothing, unless it ran at a size above ``top``: no run
+        of ``top`` can find it again. Every failure is looked at, however old.
 
         Args:
             test: The test.
@@ -291,9 +291,10 @@ class Judge:
                 continue
             ran = run.size if run.size in test.sizes else top
             level = min(ran, top, key=self.config.sizes.index)
-            if self._of_test(test, run.commit, level, top):
+            larger = ran != level  # no run of the size asked for can find it again
+            if not larger and self._of_test(test, run.commit, level, top):
                 continue  # another code failed
             later = self._passes(test, ran, number)
-            if not any(self._stands(test, p, level, top) for p in later):
+            if not any(larger or self._stands(test, p, level, top) for p in later):
                 found.append((run, ran))
         return found

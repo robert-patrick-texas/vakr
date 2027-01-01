@@ -47,7 +47,7 @@ longtests looks at the passes of the test at the size asked for or a larger one,
 2. a changed path belongs to it. A renamed file counts under both of its names;
 3. a changed path is not on the map. Such a path belongs to every test;
 4. it runs in another way now: its command, the build, the command that gets a file for it, or `unset` changed since;
-5. it failed with the same code, and did not pass since at the size that failed or a larger one. Then that size is due, also when a smaller one was asked for. The reason names the log.
+5. it failed with the same code, and did not pass since at the size that failed or a larger one. Then that size is due, also when a smaller one was asked for. The reason names the log. A failure at a larger size than the one asked for stays, whatever changed since: no run of the smaller size can find it again.
 
 Uncommitted work is not compared; the output says when there is some. Only the map itself is read from the working tree, so you can see what a change of it does before you commit it.
 
@@ -86,7 +86,7 @@ Ctrl-C, TERM or the loss of the terminal stops every process of every test. long
 | `sizes`, `size` | Every size, smallest first, and the one that counts when none is asked for |
 | `unset` | Patterns of environment variables that no build and no test inherits |
 | `build`, `package` | Argument list that builds the package under test, and the pattern of the file it leaves |
-| `[tests.NAME]` | `what` it is, its `command`, and its `sizes`. Without `sizes` it has one, `size`. The command must use `{package}`, and with several sizes `{size}` too |
+| `[tests.NAME]` | Its `command` and its `sizes`. Without `sizes` it has one, `size`. The command must use `{package}`, and with several sizes `{size}` too |
 | `[needs.NAME]` | A file that a command takes beside the package: `what` it is. `fetch` gets it and leaves `file`. Without `fetch`, the environment variable `NAME` says where it is |
 | `[[areas]]` | One part of the map: `name`, `paths`, `tests`, and an optional `size` that is enough for a change there |
 | `[packages]` | How a changed lock file is read (below) |

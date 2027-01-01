@@ -1,5 +1,6 @@
 # Jobs that run side by side on the host, each with a log of its own. Sourced by
-# packaging/package-test.sh and tests/system/resilience/run.sh, which set two names first:
+# packaging/package-test.sh, tests/system/resilience/run.sh and tests/system/mpos/groups.sh,
+# which set two names first:
 #   JOBS_BY    the word before each line these functions print
 #   JOBS_LOGS  the folder of the logs; each job writes $JOBS_LOGS/<name>.log
 # shellcheck shell=bash

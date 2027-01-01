@@ -44,6 +44,7 @@ ROOTS = {  # the code that runs in the long tests, and the tests that it belongs
     "vakr.replication": EVERY,
     "vakr.inventory.source": EVERY,
     "vakr.cli.inventory_pull": EVERY,
+    "vakr.health": EVERY,  # `vakr check health`, which every long test asks
     "vakr.cli.inventory_sync": frozenset({"hirdir"}),  # vakr-inventory.service: the report too
 }
 TAKEN_OUT = patterns(  # of a folder with a long test, and read by `make package-test` alone

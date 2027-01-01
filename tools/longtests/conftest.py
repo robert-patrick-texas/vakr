@@ -46,12 +46,10 @@ build = ["sh", "-c", "mkdir -p {work}/pkg && cp core/a.py {work}/pkg/app_1.deb"]
 package = "{work}/pkg/app_*.deb"
 
 [tests.pair]
-what = "two nodes"
 command = ["sh", "-c", "echo pair {size} {package}; exit $(cat pair.exit)"]
 sizes = ["quick", "release", "night"]
 
 [tests.disk]
-what = "one node"
 command = ["sh", "-c", "echo disk; test -z \\"$LAB_SMALL\\"", "{package}"]
 
 [[areas]]

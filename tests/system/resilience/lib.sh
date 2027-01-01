@@ -12,7 +12,6 @@
 # shellcheck shell=bash
 
 # shellcheck disable=SC2034  # these are group.sh's and scenarios.sh's too
-NET_BASE=${RESIL_NET_BASE:-172.29.}
 NODE=vakr-acc06-${RUN-}-${GROUP-}-node
 SIM=vakr-acc06-${RUN-}-${GROUP-}-sim
 NETWORK=vakr-acc06-${RUN-}-${GROUP-}-net
@@ -71,22 +70,16 @@ probe_vakr() { docker exec "$NODE" runuser -u vakr -- "$PY" /acc06/probe.py "$@"
 
 make_network() {
     # make_network: create the group's network, and set NET_PREFIX, NODE_IP and SIM_IP.
-    NET_PREFIX=$(free_network "$NETWORK" "${NET_BASE%.}" 86 95) || return 1
+    NET_PREFIX=$(free_network "$NETWORK" 172.29 86 95) || return 1
     NODE_IP=${NET_PREFIX}20 SIM_IP=${NET_PREFIX}2
 }
 
 remove_all() {
-    # remove_all: remove this group's containers and network, and nothing else. A command
-    # that was stopped can leave a container that docker still starts: the network then
-    # stays in use, so try again.
-    for _ in 1 2 3 4 5; do
-        docker rm --force "vakr-acc06-${RUN:?}-${GROUP:?}-node" "vakr-acc06-${RUN:?}-${GROUP:?}-sim" \
-            >/dev/null 2>&1
-        docker network rm "vakr-acc06-${RUN:?}-${GROUP:?}-net" >/dev/null 2>&1
-        docker network inspect "$NETWORK" >/dev/null 2>&1 || return 0
-        sleep 1
-    done
-    echo "resilience: $NETWORK is still there; remove it by name"
+    # remove_all: remove this group's containers and network, and nothing else.
+    docker rm --force "vakr-acc06-${RUN:?}-${GROUP:?}-node" "vakr-acc06-${RUN:?}-${GROUP:?}-sim" \
+        >/dev/null 2>&1
+    docker network rm "vakr-acc06-${RUN:?}-${GROUP:?}-net" >/dev/null 2>&1
+    return 0
 }
 
 remove_packages() {

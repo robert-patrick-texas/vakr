@@ -1,6 +1,7 @@
-# Shared helpers for the in-container package tests (install-test.sh,
-# systemd-test.sh, systemd-upgrade-test.sh). Sourced, not executed. Each check prints PASS or FAIL and
-# a failure is counted rather than aborting, so one run reports every problem.
+# Shared helpers for the package tests in a container (install-test.sh, systemd-test.sh,
+# systemd-upgrade-test.sh), and for the host scripts that boot a node. Sourced, not executed.
+# Each check prints PASS or FAIL and a failure is counted rather than aborting, so one run
+# reports every problem.
 # shellcheck shell=bash
 
 export DEBIAN_FRONTEND=noninteractive

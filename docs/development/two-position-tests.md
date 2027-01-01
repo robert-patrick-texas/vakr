@@ -45,7 +45,7 @@ $ make mpos-test MPOS_OLD_DEB=dist/vakr_<old>_amd64.deb MPOS_UPDATE_FIRST=both  
 | `night` | 100 | each 60 s | 600 s |
 | `quick` | 8 | each 30 s | 120 s, so the warning of the lag is not checked |
 
-The other groups always have 8 devices, each polled each 30 s.
+The other groups have 8 devices, unless `MPOS_DEVICES` sets another number, each polled each 30 s.
 
 The **Two positions** GitHub workflow (`.github/workflows/mpos.yml`) runs the quick size by hand only (Actions → Two positions → Run workflow).
 

@@ -301,7 +301,7 @@ resilience-test:
 	RESIL_SCENARIOS="$(RESIL_SCENARIOS)" RESIL_KEEP=$(RESIL_KEEP) exec tests/system/resilience/run.sh
 
 # Opt-in system test with the real hirdir, CFG-025 (Appendix E.43): a pair of nodes takes
-# its inventory from hirdir's own package and reports to it. About 14 minutes with DEB given.
+# its inventory from hirdir's own package and reports to it. About 17 minutes with DEB given.
 # HIRDIR_DEB names hirdir's package. See docs/development/hirdir-tests.md. Not part of `make check`.
 .PHONY: hirdir-test
 hirdir-test:

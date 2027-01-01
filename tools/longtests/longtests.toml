@@ -25,21 +25,21 @@ package = "{work}/package/vakr_*_amd64.deb"
 # A test with no sizes has one, `size` above, and runs it whatever size is asked for. A
 # pass counts only while its command, the build and `unset` stay as they were when it ran.
 
+# Two collectors: partitions, promotion, a check from both, adding and retiring one.
 [tests.two-positions]
-what = "two collectors: partitions, promotion, a check from both, adding and retiring one"
 command = ["make", "mpos-test", "DEB={package}", "MPOS_SIZE={size}", "MPOS_FEATURES=roles,replication,promote"]
 sizes = ["quick", "release", "night"]
 
+# The update of a pair from the release before, in both orders.
 [tests.pair-update]
-what = "the update of a pair from the release before, in both orders"
 command = ["make", "mpos-test", "DEB={package}", "MPOS_OLD_DEB={MPOS_OLD_DEB}", "MPOS_UPDATE_FIRST=both", "MPOS_SIZE=quick", "MPOS_FEATURES=roles,replication"]
 
+# A self-update, a restart, a reboot, a full store and a power loss, with every poll accounted for.
 [tests.resilience]
-what = "a self-update, a restart, a reboot, a full store and a power loss, with every poll accounted for"
 command = ["make", "resilience-test", "DEB={package}"]
 
+# A pair of nodes that takes its inventory from the real hirdir.
 [tests.hirdir]
-what = "a pair of nodes that takes its inventory from the real hirdir"
 command = ["make", "hirdir-test", "DEB={package}", "HIRDIR_DEB={HIRDIR_DEB}"]
 
 # A file that a test takes beside the package: `fetch` gets it and leaves `file`, or, with
@@ -59,26 +59,29 @@ file = "{work}/previous/from/vakr_*_amd64.deb"
 # cost time and never hide a fault.
 
 [[areas]]
-name = "code of the pages that a collector, the copy or the pull runs"
+name = "code of the pages that a collector, the copy, the pull or the health check runs"
 # tests/unit/test_long_tests_map.py follows the imports, and names a module that is
 # missing here. Take one out only when that test still passes.
 tests = "every"
 paths = [
-    "src/vakr/api/settings.py", "src/vakr/query/catalog_index.py", "src/vakr/query/detail_views.py",
+    "src/vakr/api/settings.py", "src/vakr/query/acceptance_limits.py",
+    "src/vakr/query/catalog_index.py", "src/vakr/query/detail_views.py",
     "src/vakr/query/evidence.py", "src/vakr/query/from_json.py",
     "src/vakr/query/from_json_leaves.py", "src/vakr/query/hardware_identity_views.py",
     "src/vakr/query/hardware_model.py", "src/vakr/query/hardware_views.py",
+    "src/vakr/query/health_graphs.py", "src/vakr/query/health_perf.py",
     "src/vakr/query/history_context.py", "src/vakr/query/history_limits.py",
     "src/vakr/query/history_parts.py", "src/vakr/query/history_views.py",
     "src/vakr/query/interface_capacity.py", "src/vakr/query/interface_drops.py",
     "src/vakr/query/interface_links.py", "src/vakr/query/interface_order.py",
     "src/vakr/query/interface_rows.py", "src/vakr/query/interface_status.py",
-    "src/vakr/query/jsonable.py", "src/vakr/query/labels.py", "src/vakr/query/positions.py",
-    "src/vakr/query/read_by.py", "src/vakr/query/reads_from.py", "src/vakr/query/seen.py",
-    "src/vakr/query/settings.py", "src/vakr/query/snapshot.py", "src/vakr/query/storage_status.py",
-    "src/vakr/query/text.py", "src/vakr/query/views.py", "src/vakr/query/zone.py",
-    # The report to hirdir reads these two, and another long test is about each of them.
-    "src/vakr/api/schemas_collectors.py", "src/vakr/query/acceptance_limits.py",
+    "src/vakr/query/jsonable.py", "src/vakr/query/labels.py", "src/vakr/query/listing.py",
+    "src/vakr/query/positions.py", "src/vakr/query/read_by.py", "src/vakr/query/reads_from.py",
+    "src/vakr/query/seen.py", "src/vakr/query/settings.py", "src/vakr/query/snapshot.py",
+    "src/vakr/query/source.py", "src/vakr/query/storage_status.py", "src/vakr/query/text.py",
+    "src/vakr/query/views.py", "src/vakr/query/zone.py",
+    # The report to hirdir reads it, and the two-position test is about it.
+    "src/vakr/api/schemas_collectors.py",
 ]
 
 [[areas]]
@@ -89,10 +92,9 @@ paths = [
     "src/vakr/query/detail.py", "src/vakr/query/device_order.py", "src/vakr/query/device_places.py",
     "src/vakr/query/device_rows.py", "src/vakr/query/hardware_memory.py",
     "src/vakr/query/hardware_rows.py", "src/vakr/query/header_health.py",
-    "src/vakr/query/health_graphs.py", "src/vakr/query/health_perf.py",
-    "src/vakr/query/interface_page.py", "src/vakr/query/listing.py",
-    "src/vakr/query/port_samples.py", "src/vakr/query/reach_sources.py",
-    "src/vakr/query/service.py", "src/vakr/query/status_since.py", "src/vakr/query/system_facts.py",
+    "src/vakr/query/interface_page.py", "src/vakr/query/port_samples.py",
+    "src/vakr/query/reach_sources.py", "src/vakr/query/service.py",
+    "src/vakr/query/status_since.py", "src/vakr/query/system_facts.py",
 ]
 
 [[areas]]

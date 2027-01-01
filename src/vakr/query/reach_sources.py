@@ -6,7 +6,9 @@ those results, for many devices at once, one read for each collector and kind.
 
 A collector that only pings a device (MPOS-009) says nothing of its SNMP from
 the moment of the choice on, so its pings count, whatever the strategy. What
-its SNMP said before still counts for the time before. One that is Off is
+its SNMP said before still counts for the time before. Its pings are asked for
+after every choice, because it may have been Ping only until then; a poll of
+``snmp_only`` holds no ping that could say something false. One that is Off is
 asked too: it knew something until then (Appendix E.86).
 
 Dependencies:
@@ -91,7 +93,7 @@ class ReachSources:
         for collector in self.collectors:
             by_kind: dict[ObservationType, list[DeviceId]] = {}
             for d, kinds in proof:
-                pinged = d.mode_at(collector.id) is CollectorMode.PING
+                pinged = d.choice_at(collector.id) is not None
                 for kind in dict.fromkeys((*kinds, ObservationType.ICMP)) if pinged else kinds:
                     by_kind.setdefault(kind, []).append(d.id)
             for kind, ids in by_kind.items():
@@ -159,14 +161,14 @@ class ReachSources:
             StorageError: If the store cannot be read.
         """
         found: dict[DeviceId, list[tuple[str, tuple[ReachRun, ...]]]] = {}
-        choices = {d.id: d.collector_choices for d in devices if d.collector_choices}
+        by_id = {d.id: d for d in devices}
         for collector, kind, ids in self.asked(devices):
             read = self.changes.reach_runs(kind, collector.id, ids, window, gap_us)
             for device, runs in read.items():
-                off = next((c for c in choices.get(device, ())
-                            if c.collector == collector.id and c.mode is CollectorMode.OFF),
-                           None)  # fmt: skip
-                known = runs if off is None else _until(runs, off, holds_us[device])
+                choice = by_id[device].choice_at(collector.id)
+                known = runs
+                if choice is not None and choice.mode is CollectorMode.OFF:
+                    known = _until(runs, choice, holds_us[device])
                 found.setdefault(device, []).append((collector.position, known))
         return found
 

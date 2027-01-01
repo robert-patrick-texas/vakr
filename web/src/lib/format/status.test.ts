@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from 'vitest';
-import { positionWords, statusWords } from './status.ts';
+import { positionsNamed, positionWords, statusWords } from './status.ts';
 
 describe('E.59 #5: the words of a narrow state column', () => {
 	it('shows the reason of a degraded device alone, and says Degraded to a screen reader', () => {
@@ -62,5 +62,19 @@ describe('E.86 #4: what one collector sees, with the choice for it', () => {
 		] as const) {
 			expect(positionWords({ mode, status } as never)).toBe(words);
 		}
+	});
+
+	it('names every collector where a person chose, also one without a reading', () => {
+		const line = (mode: 'on' | 'ping' | 'off', value: number | null) => ({ mode, age: { value } });
+		const both = [line('on', 20), line('on', 30)];
+		expect(positionsNamed(both)).toEqual(both);
+		expect(positionsNamed([line('on', null), line('on', 20)])).toEqual([]);
+		for (const chosen of [
+			[line('off', null), line('on', null)],
+			[line('on', null), line('ping', 20)]
+		]) {
+			expect(positionsNamed(chosen)).toEqual(chosen);
+		}
+		expect(positionsNamed([line('ping', 20)])).toEqual([]);
 	});
 });

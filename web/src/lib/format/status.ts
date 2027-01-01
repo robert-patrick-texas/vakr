@@ -45,6 +45,21 @@ export function statusWords(status: Pick<StatusView, 'color' | 'label'>): Status
 }
 
 /**
+ * Pick the collectors that a list names under the state of a device (E.86 #4).
+ *
+ * @param positions - Each collector's entry of a device's row.
+ * @returns Every one where a person chose for a collector, because the state then rests on some of
+ * them alone; else those with a reading. None where that is one, which the state says already.
+ */
+export function positionsNamed<
+	T extends { mode: DeviceRow['positions'][number]['mode']; age: { value?: unknown } }
+>(positions: readonly T[]): readonly T[] {
+	const chosen = positions.some((p) => p.mode !== 'on');
+	const named = chosen ? positions : positions.filter((p) => p.age.value !== null);
+	return named.length > 1 ? named : [];
+}
+
+/**
  * Say in a list what one collector sees of a device, and what a person chose for it (E.86 #4).
  *
  * @param position - The collector's entry of a device's row.

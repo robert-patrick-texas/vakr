@@ -90,8 +90,10 @@ export function noneWords(s: Scatter): string {
 	const { counts: c, look, rows, who } = s;
 	const delay = look === 'usual';
 	// A loss or jitter does not matter to "against usual", but each delay must have been compared.
+	// Nothing is known of no device: a person may have set this collector to Off for all of them.
 	const known =
 		c !== null &&
+		c.devices > 0 &&
 		(allUsual(c) ||
 			(delay && c.no_answer + c.no_reading + c.usual_unknown + c.quiet + c.far === 0));
 	if (known) return delay ? 'No device is far from its usual delay.' : 'No device stands out.';

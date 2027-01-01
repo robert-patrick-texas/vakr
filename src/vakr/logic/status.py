@@ -140,7 +140,8 @@ class PositionStatus:
     Attributes:
         position: Position label, such as ``"east"`` (27.5 item 8).
         status: That collector's E.2 result.
-        ping_only: A person chose Ping only for it, so it knows nothing of SNMP (MPOS-009).
+        ping_only: What it knows comes from pings alone by a person's choice, so it knows
+            nothing of SNMP (MPOS-009).
     """
 
     position: str

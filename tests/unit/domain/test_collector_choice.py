@@ -16,8 +16,9 @@ from tests.contract import contract_samples as s
 from tests.contract.contract_metadata_operations import RESULT, operation
 from tests.contract.contract_samples import T0
 from vakr.domain.check_answers import CheckAnswer, PingAnswer, SnmpAnswer
-from vakr.domain.collector_choice import CollectorChoice, CollectorMode, chosen
+from vakr.domain.collector_choice import CollectorChoice, CollectorMode, chosen, strategy_at
 from vakr.domain.collector_finder import find_collector
+from vakr.domain.enums import AdminState, ReachabilityStrategy
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import CollectorId, DeviceId, new_id
 from vakr.domain.operations import OperationKind
@@ -42,6 +43,25 @@ def test_mpos009_a_device_that_says_nothing_is_on_everywhere() -> None:
     assert s.device().choice_at(EAST) is None
     device = s.device(collector_choices=chosen((), WEST, CollectorMode.PING, T0))
     assert (device.mode_at(EAST), device.mode_at(WEST)) == (CollectorMode.ON, CollectorMode.PING)
+
+
+@pytest.mark.parametrize("own", list(ReachabilityStrategy))
+def test_mpos009_ping_only_polls_as_the_state_ping_does(own: ReachabilityStrategy) -> None:
+    """MPOS-009, ICMP-014: one rule says with what a collector polls: the state, and the choice.
+
+    Args:
+        own: The device's own strategy.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    alone = ReachabilityStrategy.ICMP_ONLY
+    assert strategy_at(CollectorMode.PING, AdminState.ENABLED, own) is alone
+    assert strategy_at(CollectorMode.ON, AdminState.PING, own) is alone
+    assert strategy_at(CollectorMode.ON, AdminState.ENABLED, own) is own
 
 
 def test_mpos009_a_choice_keeps_its_time_until_it_changes() -> None:

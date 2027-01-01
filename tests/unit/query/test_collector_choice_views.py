@@ -168,10 +168,16 @@ def test_mpos009_the_list_of_positions_names_what_is_off() -> None:
         "Off",
         StatusColor.GRAY,
     )
-    assert (east.age.value, east.age.reason) == (None, "Off: not polled by east")
+    assert (east.age.value, east.age.reason) == (None, "Off: its readings do not count")
     assert (west.status.label, west.mode) == ("OK", ON)
     assert dict(view.facts)["Polled by"].text == "west"
     assert "Polled by" not in dict(other.facts)
+    fleet.device("idle", own_admin_state=AdminState.DISABLED, poll_address="192.0.2.8",
+                 collector_choices=choices(fleet, east=OFF))  # fmt: skip
+    idle = fleet.queries().device_detail("idle")
+    assert idle is not None
+    assert idle.row.positions[0].status.label == "Off"
+    assert "Polled by" not in dict(idle.facts)  # West polls no disabled device
     printed = [line.split() for line in render_detail(view).splitlines()]
     assert ["east", "Off"] in printed
     assert ["Polled", "by", "west"] in printed
@@ -266,13 +272,52 @@ def test_mpos009_a_green_ok_has_snmp_behind_it() -> None:
     ping(fleet, own, "west")
 
     assert row_of(fleet, "stale").status.label == "Ping: OK"
-    assert row_of(fleet, "stale").collector.text == "east"
+    assert row_of(fleet, "stale").collector.text == "west"
     assert row_of(fleet, "turned").status.label == "Ping: OK"
     assert row_of(fleet, "own").status.label == "Ping: OK"
 
 
+@pytest.mark.parametrize("ago", [3 * 3600, None], ids=["stopped", "never read"])
+def test_mpos009_a_fresh_ping_counts_more_than_an_old_reading(ago: float | None) -> None:
+    """E.86 #5: East stopped and West's ping is lost, so the row says so, and not "0.0% (stale)".
+
+    The ports are still East's: it is set to On, so they say why it gives nothing.
+
+    Args:
+        ago: Seconds since East's last reading.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = two()
+    d = fleet.device("d", collector_choices=choices(fleet, west=PING))
+    port = fleet.interface(d, "Gi0/1")
+    if ago is not None:
+        fleet.sample(port, ago=ago)
+        fleet.poll(d, ago=ago)
+    ping(fleet, d, "west", LOST)
+
+    view = fleet.queries().device_detail("d")
+
+    assert view is not None
+    row = view.row
+    assert (row.status.label, row.collector.text) == ("Ping: Down", "west")
+    assert (row.icmp.text, row.loss.value) == ("unreachable", 100)
+    assert row.freshness.text == "fresh"
+    (line,) = view.interfaces
+    reasons = (line.in_rate.reason, line.link.reason)
+    assert "Ping: SNMP not polled" not in reasons
+    if ago is None:
+        assert line.in_rate.reason == "no sample from east"
+    else:
+        assert "(stale)" in line.in_rate.text
+
+
 def test_mpos009_ports_say_that_nobody_reads_them() -> None:
-    """E.86 #5: West pings alone, so a port has no rate and the reason names the choice.
+    """E.86 #5: West pings alone, so a port has no rate, in the words of the state Ping.
 
     Args:
         None
@@ -289,7 +334,7 @@ def test_mpos009_ports_say_that_nobody_reads_them() -> None:
     ping(fleet, d, "west")
     view = fleet.queries().device_detail("d")
     assert view is not None
-    assert view.interfaces[0].link.reason == "Ping only at west: SNMP not polled"
+    assert view.interfaces[0].link.reason == "Ping: SNMP not polled"
     assert view.interfaces[0].in_rate.value is None
     assert view.row.status.label == "Ping: OK"
 
@@ -316,11 +361,12 @@ def test_mpos009_the_latency_of_a_device_leaves_out_what_is_off() -> None:
     assert (view.counts.no_answer, view.counts.no_reading) == (0, 0)
 
 
-def test_mpos009_ping_only_says_nothing_of_snmp_in_the_events() -> None:
-    """E.86 #8: its pings count for a device that is known by SNMP elsewhere.
+@pytest.mark.parametrize("then", [None, ON, OFF])
+def test_mpos009_ping_only_says_nothing_of_snmp_in_the_events(then: CollectorMode | None) -> None:
+    """E.86 #6: its pings count for a device that is known by SNMP elsewhere, also afterwards.
 
     Args:
-        None
+        then: What a person chose for West 10 minutes ago, after Ping only.
 
     Returns:
         None
@@ -329,10 +375,11 @@ def test_mpos009_ping_only_says_nothing_of_snmp_in_the_events() -> None:
         None
     """
     fleet = two()
+    since = NOW - (timedelta(hours=2) if then is None else timedelta(minutes=10))
     d = fleet.device("d", reachability=ReachabilityStrategy.SNMP_ONLY,
-                     collector_choices=choices(fleet, NOW - timedelta(hours=2), west=PING,
+                     collector_choices=choices(fleet, since, west=then or PING,
                                                east=OFF))  # fmt: skip
-    for minute in range(60, 0, -1):
+    for minute in range(60, 0 if then is None else 10, -1):
         ping(fleet, d, "west", LOST if 20 <= minute <= 30 else IcmpState.REACHABLE, ago=60 * minute)
     assert told(feed(fleet, "device_state")) == [
         ("d", 19, "came back after 11 min"),

@@ -32,7 +32,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from vakr.domain.collector_choice import CollectorMode
+from vakr.domain.collector_choice import CollectorMode, strategy_at
 from vakr.domain.enums import (
     CollectorState,
     Freshness,
@@ -40,7 +40,6 @@ from vakr.domain.enums import (
     PollExecution,
     ReachabilityStrategy,
     SnmpState,
-    strategy_in_force,
 )
 from vakr.domain.inventory import Device
 from vakr.domain.observations import (
@@ -214,9 +213,7 @@ def judge(
     poll = state.poll if state is not None else None
     icmp, snmp = _same_poll(state) if state is not None else (None, None)
     strategy = poll.reachability if poll else device.reachability or settings.strategy
-    if mode is CollectorMode.PING:
-        strategy = ReachabilityStrategy.ICMP_ONLY
-    strategy = strategy_in_force(device.admin_state, strategy)
+    strategy = strategy_at(mode, device.admin_state, strategy)
     interval = poll.effective_interval_s if poll else device.poll_interval_s
     interval = interval or settings.default_interval_s
     collector = _collector_condition(state, icmp, snmp, reported)

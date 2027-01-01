@@ -25,7 +25,6 @@ Example:
 from collections.abc import Callable, Collection, Sequence
 from datetime import datetime
 
-from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.ids import CollectorId
 from vakr.domain.inventory import Device
 from vakr.ports.clock import Clock, SystemClock
@@ -58,7 +57,7 @@ from vakr.query.positions import (
     newest,
     settled,
 )
-from vakr.query.seen import Seen, shown
+from vakr.query.seen import Seen, read_ports_of, shown
 from vakr.query.settings import QuerySettings
 from vakr.query.snapshot import Inventory, TelemetrySnapshot, read_inventory, read_telemetry
 from vakr.query.status_since import with_since
@@ -158,13 +157,11 @@ class StatusQueries:
         row, seen = self._row(device, inv, snap, now)
         row = self._finished([row], inv, now)[0]
         best = shown(seen)
+        reader, unread = read_ports_of(device, inv.collectors, best)
         states, problem = {}, snap.detail
-        if best.collector is not None and snap.available:
-            states, problem = SeenPorts().read(self._telemetry, interfaces, best.collector.id, now,
-                                               cap)  # fmt: skip
-        pinged = best.collector if best.mode is CollectorMode.PING else None
-        unasked = f"Ping only at {pinged.position}: SNMP not polled" if pinged else None
-        page = PageRead(self._telemetry, best.collector, now, self._settings, problem or unasked,
+        if reader is not None and snap.available:
+            states, problem = SeenPorts().read(self._telemetry, interfaces, reader.id, now, cap)
+        page = PageRead(self._telemetry, reader, now, self._settings, problem or unread,
                         inv.collectors)  # fmt: skip
         table = page_rows(page, sorted(interfaces, key=order_key), {device.id: device}, states)
         state = best.judgement.state

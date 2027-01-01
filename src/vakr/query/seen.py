@@ -6,16 +6,17 @@ has no judgement here. The list of positions still names it, as Off
 
 Dependencies:
     vakr.query.evidence, labels, text, views: Judgement, words, formats, models.
+    vakr.query.reads_from: The one rule for who reads a device by SNMP.
     vakr.domain: The collectors, and the choice for each.
 
 Safety:
-    Pure. A row takes its figures from a collector that reads SNMP by what a
-    person chose, never by what was seen last: the port figures would come and
-    go with each ping of the other one.
+    Pure. While a collector that reads SNMP has a fresh reading, a row takes its
+    figures from it and not from one that only pings: the port figures would
+    come and go with each ping of the other one.
 
 Example:
-    >>> polled_by(())
-    ''
+    >>> OFF_VIEW.label
+    'Off'
 """
 
 from collections.abc import Iterable, Sequence
@@ -23,12 +24,15 @@ from dataclasses import dataclass
 
 from vakr.domain.catalog import Collector
 from vakr.domain.collector_choice import CollectorMode
-from vakr.domain.enums import StatusBucket, StatusColor
+from vakr.domain.enums import Freshness, StatusBucket, StatusColor
 from vakr.domain.inventory import Device
+from vakr.domain.source import POLLED
 from vakr.logic.natural import natural_key
 from vakr.logic.status_table import ROW_SEVERITY
 from vakr.query.evidence import Judgement
+from vakr.query.interface_rows import PING_STATE
 from vakr.query.labels import status_view
+from vakr.query.reads_from import reads_from
 from vakr.query.text import age_text
 from vakr.query.views import PositionView, Reading, StatusView, missing
 
@@ -67,14 +71,14 @@ def in_position_order(seen: list[Seen]) -> list[Seen]:
 
 
 def shown(seen: list[Seen]) -> Seen:
-    """Pick the position whose details a row shows: the newest evidence of one that reads SNMP.
+    """Pick the position whose details a row shows: the newest evidence.
 
     Args:
         seen: Every position's judgement, at least one, in position order.
 
     Returns:
         Seen: Newest ``observed_at``; ties and no evidence go to the first position. One that
-        only pings counts where no other has evidence (E.86 #5).
+        only pings counts where no other has fresh evidence (E.86 #5).
 
     Raises:
         None
@@ -83,8 +87,35 @@ def shown(seen: list[Seen]) -> Seen:
     if not dated:
         return seen[0]
     reading = [pair for pair in dated if pair[1].mode is CollectorMode.ON]
+    if any(s.judgement.freshness is not Freshness.STALE for _, s in reading):
+        dated = reading
     # max() keeps the first of equal keys, so ties go to the earlier position.
-    return max(reading or dated, key=lambda pair: pair[0])[1]
+    return max(dated, key=lambda pair: pair[0])[1]
+
+
+def read_ports_of(
+    device: Device, collectors: Sequence[Collector], best: Seen
+) -> tuple[Collector | None, str | None]:
+    """Say whose samples the ports of a device's page show (E.86 #5).
+
+    Args:
+        device: The device.
+        collectors: Every collector, in position order.
+        best: The position whose details the row shows.
+
+    Returns:
+        tuple[Collector | None, str | None]: That collector. Where it only pings, the one that
+        is set to On, because its last samples and its trouble explain the ports. And why no
+        collector reads them, if none does.
+
+    Raises:
+        None
+    """
+    if best.mode is not CollectorMode.PING:
+        return best.collector, None
+    reader = reads_from(device, collectors, None)
+    found = next((c for c in collectors if c.id == reader), None)
+    return (found, None) if found else (best.collector, PING_STATE)
 
 
 def position_views(
@@ -127,7 +158,7 @@ def _view(device: Device, collector: Collector, judgement: Judgement | None) -> 
         None
     """
     choice = device.choice_at(collector.id)
-    status, age = OFF_VIEW, missing(f"Off: not polled by {collector.position}")
+    status, age = OFF_VIEW, missing("Off: its readings do not count")
     if judgement is not None:
         status, age = status_view(judgement.status), missing("no observation from this position")
         if judgement.state is not None:
@@ -143,20 +174,26 @@ def _view(device: Device, collector: Collector, judgement: Judgement | None) -> 
     )
 
 
-def polled_by(positions: Sequence[PositionView]) -> str:
-    """Name the collectors that poll a device, where a person set another one to Off.
+def polled_by(device: Device, positions: Sequence[PositionView]) -> tuple[tuple[str, Reading], ...]:
+    """Name the collectors that poll a device, where a person set another one to Off (E.86 #4).
 
     Args:
+        device: The device.
         positions: Every collector's line.
 
     Returns:
-        str: Such as ``east``; empty where no collector is Off, because then all of them poll.
+        tuple[tuple[str, Reading], ...]: The fact ``Polled by``, such as ``east``. Nothing where
+        no collector is Off, because then all of them poll, nor where none polls: that is so for
+        a disabled and a retired device.
 
     Raises:
         None
     """
     polling = [p.position for p in positions if p.mode is not CollectorMode.OFF]
-    return " and ".join(polling) if len(polling) < len(positions) else ""
+    if device.admin_state not in POLLED or not polling or len(polling) == len(positions):
+        return ()
+    who = " and ".join(polling)
+    return (("Polled by", Reading(who, who)),)
 
 
 def position_text(position: PositionView, aged: str) -> str:

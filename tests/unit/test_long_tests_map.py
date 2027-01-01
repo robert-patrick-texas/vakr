@@ -260,6 +260,30 @@ def test_qg016_each_line_of_the_map_names_a_file() -> None:
     assert dead == []
 
 
+def test_qg016_an_exception_takes_no_long_test_away() -> None:
+    """The first area decides, so a path that two areas hold must not lose a test of the second.
+
+    An area with no long test is left out: it is there to take paths out of a folder.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    tops = ("src", "tests", "packaging", "tools", "contract")
+    files = [p for top in tops for p in (ROOT / top).rglob("*") if p.is_file()]
+    lost = []
+    for path in (p.relative_to(ROOT).as_posix() for p in files):
+        holds = [EVERY if a.tests is None else {*a.tests} for a in CONFIG.areas if a.holds(path)]
+        if holds and holds[0] and (missing := set().union(*holds) - holds[0]):
+            lost.append(f"{path}: {', '.join(sorted(missing))}")
+    assert lost == []
+
+
 def test_qg016_the_release_before_comes_from_the_resilience_test() -> None:
     """``previous-release.sh`` leans on two things of ``update.sh``; a long test would find it late.
 

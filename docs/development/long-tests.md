@@ -39,7 +39,8 @@ The map is `tools/longtests/longtests.toml`. The first area in it that holds a p
 | `inventory/source/`, `contract/netops/`, `tests/system/hirdir/` | `hirdir` |
 | A Python package that the `.deb` ships, in `uv.lock`; the interpreter of the package | `two-positions`, and its quick size is enough |
 | Pages, lists and graphs (`query/`, `dashboards/`, `tui/`, their routes, `web/`), documents, `VERSION`, `CHANGELOG.md`, `.github/`, unit and browser tests, a package of the tests, the lint or the web build | none |
-| Anything else, such as `domain/`, `logic/`, `config/`, `ports/`, a migration of the metadata, or a path that is not on the map | every long test |
+| The package test alone (`packaging/package-test.sh`, `packaging/tests/` and its scripts in `packaging/container/`) | none |
+| Anything else, such as `domain/`, `logic/`, `config/`, `ports/`, a migration of the metadata, the other scripts in `packaging/container/`, or a path that is not on the map | every long test |
 
 So a change of shared code makes all four due, and that happens in nearly every release. What the record saves is the second and the third round: when the long tests passed on the commit before the release commit, the release commit makes nothing due, and neither does a test dependency that comes out that afternoon.
 
@@ -47,6 +48,7 @@ So a change of shared code makes all four due, and that happens in nearly every 
 
 - **A new module of the pages is used by a collector, the copy or the pull.** `tests/unit/test_long_tests_map.py` follows the imports and fails. Add the module to one of the first two areas; the failure names it.
 - **A folder moves.** The same file fails for a line that holds no path.
+- **You add an exception above a folder.** It must not take a test away from a path. The same file fails when it does.
 - **You take a path away from a test.** Look at what the test proves, not only at what it imports. A line that is wrong in this direction hides a fault, and nothing else will tell you.
 
 [The tool's README](../../tools/longtests/README.md) has the record, the rules for a doubt, and every key of the file.

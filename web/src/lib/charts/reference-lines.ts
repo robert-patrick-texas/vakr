@@ -13,7 +13,7 @@
 import type uPlot from 'uplot';
 import type { Palette } from './palette.ts';
 import { isPercentile } from './percentile.ts';
-import { backgroundOf } from './picture-menu.ts';
+import { backgroundOf, BEHIND_WORDS } from './picture-menu.ts';
 
 /** One line, in the display unit; `kind` is that of the API's reference. */
 export interface ReferenceLine {
@@ -27,8 +27,6 @@ export interface ReferenceLine {
 /** The look of each sort of line, in CSS pixels. */
 const CAPACITY = { dash: [2, 4], width: 1 };
 const PERCENTILE = { dash: [12, 3, 2, 3], width: 1.5 };
-/** Opacity of the page's colour behind a label. */
-const BEHIND_WORDS = 0.8;
 /** The narrowest plot with long labels, in CSS pixels, and the most figures that have one. */
 const [LONG_FROM, LONG_FIGURES] = [480, 2];
 

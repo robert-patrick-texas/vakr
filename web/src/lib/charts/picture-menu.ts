@@ -44,6 +44,9 @@ export function openPictureMenu(over: HTMLElement, signal: AbortSignal): void {
 	);
 }
 
+/** How much of the page's colour stands behind words on a drawing: lines pass faintly under them. */
+export const BEHIND_WORDS = 0.8;
+
 /**
  * Find the colour that a person sees behind an element.
  *

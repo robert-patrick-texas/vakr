@@ -4,7 +4,7 @@ The delay of up to eight devices from one collector, a line for each (Appendix E
 MPOS-008, UI-010, WEB-T09).
 
 The key beside the heading names the devices, each with a sample of its line and its delay at the page's
-mark, or its newest one. Pointing at a name makes its line thick and the others faint. A line stops where its
+mark, or its newest one. The number before a name stands on its line too. Pointing at a name makes its line thick and the others faint. A line stops where its
 device gave no answer or was not measured; the key says which, and `GroupStrips` shows it.
 
 Example: `<GroupDelayGraph {group} rtt={view.rtt_unit} window={view.window} now={view.generated_at} name="East routers" />`
@@ -115,15 +115,19 @@ Example: `<GroupDelayGraph {group} rtt={view.rtt_unit} window={view.window} now=
 		line-height: 1.5rem;
 	}
 	/* Each name keeps its place whatever stands after it, so the graph under the key never moves. A column has
-	   the room of the longest name, of the sample before it, and of the words after it: "no answer since 13:20", or
+	   the room of the longest name, of the number and the sample before it, and of the words after it: "no answer since 13:20", or
 	   the longest newest words, which in a past window have two dates. */
 	.graph :global(.u-legend tbody) {
 		display: grid;
 		grid-template-columns: repeat(
 			auto-fill,
-			minmax(min(100%, calc(var(--name) + max(14em, var(--newest) + 3.2em))), 1fr)
+			minmax(min(100%, calc(var(--name) + max(14.9em, var(--newest) + 4.1em))), 1fr)
 		);
 		text-align: left;
+	}
+	.graph :global(.line-number) {
+		width: 0.65em;
+		margin-right: 0.25em;
 	}
 	.graph :global(.u-legend .u-series) {
 		overflow: hidden;

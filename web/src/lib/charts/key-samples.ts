@@ -19,6 +19,8 @@ export interface LineSample {
 	dash: readonly number[];
 	/** The colour of its peaks, where the graph has them. */
 	peak: string | null;
+	/** The number that stands on the line too (`line-numbers.ts`). */
+	number?: number;
 }
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -75,7 +77,14 @@ export function drawSample(line: LineSample): SVGElement {
 export function sampleHook(lines: readonly LineSample[]): (u: uPlot) => void {
 	return (u) => {
 		const rows = u.root.querySelectorAll('.u-legend .u-series');
-		for (const line of lines)
-			rows[line.series]?.querySelector('.u-marker')?.replaceChildren(drawSample(line));
+		for (const line of lines) {
+			const marker = rows[line.series]?.querySelector('.u-marker');
+			marker?.replaceChildren(drawSample(line));
+			if (line.number === undefined) continue;
+			const number = document.createElement('span');
+			number.className = 'line-number';
+			number.textContent = `${line.number} `; // the space parts it from the name when it is read aloud
+			marker?.before(number);
+		}
 	};
 }

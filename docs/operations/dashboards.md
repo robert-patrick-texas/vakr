@@ -163,6 +163,7 @@ Every plot shows the delay as the median of the last three polls, against the us
 One graph has the median delay of 1 to 8 devices, a line for each. vakr never makes an average of devices or of collectors, so the graph shows one collector at a time.
 
 - **A line that stops** is a gap in the data, never a delay of 0. The thin ping strip of each device under the graph shows when it gave no answer.
+- **Each line has a number,** and the key has the same number before the name. So you can tell the lines apart without colour, also on a kiosk display and on paper.
 - **Point at a name in the key** to make its line thick and the others faint. Four colours are drawn solid, and then dashed.
 - **More than 8 devices:** the graph has the first 8 in our order. A line says how many are left out, and **Next** shows them, 8 at a time. The section has no number of rows to set.
 

@@ -361,6 +361,8 @@ def test_systemd_test_nodes_set_the_icmp_range() -> None:
     Docker leaves ``net.ipv4.ping_group_range`` at the kernel default when it
     runs in a user namespace, and the collector's startup check then fails in
     the node, so each script that boots one passes ``ICMP_RANGE_OPT``.
+    ``NO_KEYS_OPT`` keeps the nodes from using up the kernel's keys, after which no
+    container of the host starts (E.91 #7).
 
     Args:
         None
@@ -369,11 +371,14 @@ def test_systemd_test_nodes_set_the_icmp_range() -> None:
         None
 
     Raises:
-        AssertionError: If a node's ``docker run`` lacks the option, or a script
+        AssertionError: If a node's ``docker run`` lacks an option, or a script
             that boots a node is not one of the five known ones.
     """
     testlib = (PKG / "container" / "testlib.sh").read_text(encoding="utf-8")
     assert 'ICMP_RANGE_OPT=(--sysctl "net.ipv4.ping_group_range=0 65535")' in testlib
+    profile = "packaging/container/no-kernel-keys.json"
+    assert f'NO_KEYS_OPT=(--security-opt "seccomp=$PWD/{profile}")' in testlib
+    assert (REPO / profile).is_file()
     booting = set()
     for script in sorted([*PKG.rglob("*.sh"), *(REPO / "tests" / "system").rglob("*.sh")]):
         text = script.read_text(encoding="utf-8").replace("\\\n", " ")
@@ -385,7 +390,7 @@ def test_systemd_test_nodes_set_the_icmp_range() -> None:
         booting.add(script.relative_to(REPO).as_posix())
         assert ". packaging/container/testlib.sh" in text, script.name
         for node in nodes:
-            assert '"${ICMP_RANGE_OPT[@]}"' in node, script.name
+            assert '"${ICMP_RANGE_OPT[@]}" "${NO_KEYS_OPT[@]}"' in node, script.name
     assert booting == {
         "packaging/package-test.sh",
         "packaging/github-update-test.sh",

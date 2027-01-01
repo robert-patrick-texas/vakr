@@ -70,17 +70,9 @@ probe() { docker exec "$NODE" "$PY" /acc06/probe.py "$@"; }
 probe_vakr() { docker exec "$NODE" runuser -u vakr -- "$PY" /acc06/probe.py "$@"; }
 
 make_network() {
-    # make_network: create the group's network on the first free /24, and set NET_PREFIX,
-    # NODE_IP and SIM_IP. Docker itself refuses a subnet that another network has, so two
-    # runs that start together never share one: nothing looks first and takes it later.
-    local third said=""
-    for third in {86..95}; do
-        NET_PREFIX=$NET_BASE$third.
-        NODE_IP=${NET_PREFIX}20 SIM_IP=${NET_PREFIX}2
-        said=$(docker network create --subnet "${NET_PREFIX}0/24" "$NETWORK" 2>&1) && return 0
-    done
-    echo "resilience: none of ${NET_BASE}86.0/24 to ${NET_BASE}95.0/24 is free: $said"
-    return 1
+    # make_network: create the group's network, and set NET_PREFIX, NODE_IP and SIM_IP.
+    NET_PREFIX=$(free_network "$NETWORK" "${NET_BASE%.}" 86 95) || return 1
+    NODE_IP=${NET_PREFIX}20 SIM_IP=${NET_PREFIX}2
 }
 
 remove_all() {

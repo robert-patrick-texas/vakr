@@ -101,7 +101,7 @@ class ReleaseConfig:
         long_tests_check: Command run in preflight that must exit 0, so no
             long test is due for the commit (QG-016); empty skips the check.
         update_check: Command run in preflight that must exit 0, so every
-            dependency is current at release time or held by a recorded
+            dependency is current at the release commit or held by a recorded
             exception (TOOLS-005); empty skips the check.
         notes: Release-note layout and generated tables; ``None`` publishes
             the changelog section unchecked and unchanged.

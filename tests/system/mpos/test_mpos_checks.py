@@ -22,7 +22,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[3]
 PARTS = ("packaging/container/testlib.sh", *(
-    f"tests/system/mpos/{name}.sh" for name in ("lib", "phases", "retire")))  # fmt: skip
+    f"tests/system/mpos/{name}.sh" for name in ("lib", "phases", "retire", "promote")))  # fmt: skip
 SETUP = 'on() { [ -n "$SAID" ] && printf "%s\\n" "$SAID"; }; quiet=70'
 
 
@@ -134,6 +134,27 @@ def test_e91_no_answer_is_not_no_polls() -> None:
     assert harness(script, "obs_if\tc1\t4\t4").stdout == "PASS  west polled nothing\n"
     assert harness(script, "obs_poll\tc1\t3\t3").stdout == "FAIL  west polled nothing\n"
     assert harness(script).stdout == "FAIL  west polled nothing\n"
+
+
+def test_mpos_t05_a_node_that_gives_no_answer_reports_no_end_of_the_conflict() -> None:
+    """MPOS-T05: "no longer reports two primaries" and "the resync is done" need an answer.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    clear = 'health_clear_of west "two primaries"'
+    assert harness(clear, "VAKR OK - 30 checks").returncode == 0
+    assert harness(clear, "VAKR CRITICAL - replication: two primaries").returncode != 0
+    assert harness(clear, "Error response from daemon: no such container").returncode != 0
+    assert harness(clear).returncode != 0
+    assert harness("no_resync_pending", "anything").returncode == 0
+    assert harness("no_resync_pending").returncode != 0
 
 
 def test_e91_a_test_that_is_not_there_fails() -> None:

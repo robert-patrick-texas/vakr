@@ -6,8 +6,8 @@
 export DEBIAN_FRONTEND=noninteractive
 failures=0
 
-# The docker option every systemd test node starts with. The five host scripts
-# that boot one source this file for it: packaging/package-test.sh,
+# The docker options every systemd test node starts with. The five host scripts
+# that boot one source this file for them: packaging/package-test.sh,
 # packaging/github-update-test.sh, the run.sh of tests/system/hirdir and
 # tests/system/mpos, and tests/system/resilience/group.sh. The collector's
 # startup check opens an unprivileged ping socket (ADR-023, ICMP-012), so the
@@ -21,6 +21,12 @@ failures=0
 # 2147483647.
 # shellcheck disable=SC2034  # used by the scripts that source this file
 ICMP_RANGE_OPT=(--sysctl "net.ipv4.ping_group_range=0 65535")
+# systemd takes two kernel keys for each service it starts, and goes on without them where it may
+# not. The kernel gives one user 200 by default, and no container starts once they are used up:
+# eight booted nodes did that to every project on a host where Docker runs in an unprivileged
+# container. vakr uses no keys, so a node may ask for none. (The host scripts start at the root.)
+# shellcheck disable=SC2034  # used by the scripts that source this file
+NO_KEYS_OPT=(--security-opt "seccomp=$PWD/packaging/container/no-kernel-keys.json")
 
 pass() { printf 'PASS  %s\n' "$*"; }
 fail() {
@@ -81,6 +87,26 @@ write_inventory() {
     chmod 0640 /etc/vakr/secrets/credentials.toml
     printf '[[devices]]\nname = "lab-rtr1"\naddress = "192.0.2.1"\ncredential = "lab-v2c"\n' \
         >/etc/vakr/inventory.toml
+}
+
+# What the system tests with nodes of their own share, on the host.
+free_network() {
+    # free_network NAME BASE FIRST LAST: make the docker network NAME on the first free /24 from
+    # BASE.FIRST.0 to BASE.LAST.0, BASE being two octets, and print its first three octets. Docker
+    # refuses one that overlaps, so two runs never share one: nothing looks first and takes it later.
+    # Each test has a range of its own: hirdir 74 to 85, resilience 86 to 95, two positions 100 to 163.
+    local third said=""
+    for ((third = $3; third <= $4; third++)); do
+        said=$(docker network create --subnet "$2.$third.0/24" "$1" 2>&1) && { echo "$2.$third."; return 0; }
+    done
+    echo "none of $2.$3.0/24 to $2.$4.0/24 is free: $said" >&2
+    return 1
+}
+remove_for_good() {
+    # remove_for_good STATUS: the test's own remove_all, and after a stop (130 or 143) again for
+    # 5 s. Docker still makes the container of a `docker run` that the stop cut off.
+    remove_all
+    [ "$1" -lt 128 ] || for _ in 1 2 3 4 5; do sleep 1; remove_all; done
 }
 
 finish() {

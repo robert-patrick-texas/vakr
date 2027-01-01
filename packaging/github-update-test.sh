@@ -25,7 +25,7 @@
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-# For ICMP_RANGE_OPT, the systemd node's ICMP range.
+# For ICMP_RANGE_OPT and NO_KEYS_OPT, which a systemd node starts with.
 # shellcheck source=packaging/container/testlib.sh
 . packaging/container/testlib.sh
 TO=${TO:-$(cat VERSION)}
@@ -54,6 +54,7 @@ name=vakr-github-update-$run
 # image this run's containers start from (a tag of its own per build, as package-test).
 image=vakr-systemd-test:run-$run
 cleanup() {
+    trap '' INT TERM # a second signal must not cut this short
     docker rm --force "vakr-github-update-${run:?}" >/dev/null 2>&1 || true
     docker image rm "vakr-systemd-test:run-${run:?}" >/dev/null 2>&1 || true
 }
@@ -61,8 +62,8 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 docker build --quiet --tag vakr-systemd-test --tag "$image" - <packaging/container/Dockerfile.systemd >/dev/null
-docker run --detach --name "$name" --privileged --cgroupns=private "${ICMP_RANGE_OPT[@]}" \
-    --tmpfs /run --tmpfs /run/lock -v "$PWD/packaging/container:/test:ro" \
+docker run --detach --name "$name" --privileged --cgroupns=private \
+    "${ICMP_RANGE_OPT[@]}" "${NO_KEYS_OPT[@]}" --tmpfs /run --tmpfs /run/lock -v "$PWD/packaging/container:/test:ro" \
     "$image" >/dev/null
 for _ in $(seq 60); do
     state=$(docker exec "$name" systemctl is-system-running 2>/dev/null || true)

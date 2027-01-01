@@ -24,9 +24,9 @@ layout and followed by generated lines-of-code and versions tables (VER-005..007
 project-specific comes from ``release.toml`` (section 29).
 
 Dependencies:
-    release_config, release_checks, release_currency, release_longtests, release_artifacts,
-    release_contents, release_publish, release_notes, release_version, release_proc: Sibling
-        modules; standard library only.
+    release_config, release_checks, release_currency, release_artifacts, release_contents,
+    release_publish, release_notes, release_version, release_proc: Sibling modules;
+        standard library only.
     External: git, gh (authenticated), ssh-keygen, the build command, cloc
         when ``[notes]`` is configured, and the ``build_tools`` it names.
 
@@ -57,7 +57,6 @@ import release_contents as contents
 import release_currency as currency
 import release_notes
 from release_config import ConfigError, ReleaseConfig, load_config
-from release_longtests import long_tests_done
 from release_notes_config import NotesError
 from release_proc import CommandError, Runner
 from release_publish import changelog_notes, publish, publish_commands
@@ -108,7 +107,7 @@ def preflight(
         ),
         *([release_notes.layout_outcome(cfg, notes)] if cfg.notes else []),
         *checks.toolchain(runner, cfg.build_tools, cfg.node_version_file),
-        *([long_tests_done(runner, cfg.long_tests_check)] if cfg.long_tests_check else []),
+        *([currency.long_tests_done(runner, cfg.long_tests_check)] if cfg.long_tests_check else []),
         *([currency.updates_current(runner, cfg.update_check)] if cfg.update_check else []),
     ]
 

@@ -65,6 +65,7 @@ epoch=$(git log -1 --format=%ct)
 
 stage=$(mktemp -d)
 cleanup() {
+    trap '' INT TERM # a second signal must not cut this short
     docker rm --force "$container" >/dev/null 2>&1 || true
     docker image rm "$run_tag" >/dev/null 2>&1 || true
     rm -rf "${stage:?}"

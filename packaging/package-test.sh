@@ -6,7 +6,7 @@
 #  2. Build release N from VERSION and a test release N+1 (next patch
 #     version, via VERSION_OVERRIDE) into dist/package-test/, side by side.
 #     N+1 skips lintian: it differs from N only in its version, and N is
-#     linted here (or by `make deb`, when CI passes PACKAGE_TEST_DEB_N).
+#     linted here (or by `make deb`, when PACKAGE_TEST_DEB_N names its package).
 #     Then, beside steps 3 and 4, release N's assets and the members of its
 #     package are checked as a release checks them (QG-011,
 #     `tools/release/release.py --check-contents`).
@@ -38,7 +38,7 @@
 #
 # Environment:
 #   PACKAGE_TEST_DEB_N    use this already-built release-N package instead of
-#                         building one (CI passes the `make deb` output). Its
+#                         building one, such as the one of `make deb`. Its
 #                         folder must hold the build's other assets, the field
 #                         kit and the SBOM, as `make deb` leaves them
 #   PACKAGE_TEST_SYSTEMD  1 (default) runs step 4; 0 skips it
@@ -48,7 +48,7 @@
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-# For ICMP_RANGE_OPT, the systemd nodes' ICMP range.
+# For ICMP_RANGE_OPT and NO_KEYS_OPT, which each systemd node starts with.
 # shellcheck source=packaging/container/testlib.sh
 . packaging/container/testlib.sh
 # shellcheck source=packaging/container/jobs.sh
@@ -82,6 +82,7 @@ upgrade_node=vakr-systemd-upgrade-$run
 systemd_tag=vakr-systemd-test:run-$run
 
 cleanup() {
+    trap '' INT TERM # a second signal must not cut this short
     # Remove the test containers first: a docker CLI attached to one ends
     # only when it is gone. Background jobs ignore Ctrl-C, so stop them
     # here; build-deb.sh removes its build container when stopped.
@@ -98,7 +99,8 @@ boot_node() {
     # boot_node NAME: start a systemd node. systemd as PID 1 needs a privileged
     # container with its own cgroup tree.
     docker run --detach --name "$1" --privileged --cgroupns=private \
-        "${ICMP_RANGE_OPT[@]}" --tmpfs /run --tmpfs /run/lock "${mounts[@]}" "$systemd_tag" >/dev/null
+        "${ICMP_RANGE_OPT[@]}" "${NO_KEYS_OPT[@]}" --tmpfs /run --tmpfs /run/lock \
+        "${mounts[@]}" "$systemd_tag" >/dev/null
 }
 
 run_on_node() {

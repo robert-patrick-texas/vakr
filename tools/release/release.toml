@@ -45,9 +45,10 @@ ci_ignore_checks = ["Dependabot"]
 # paths that do not belong to it. Must exit 0. Absent or empty: no check.
 long_tests_check = ["uv", "run", "tools/longtests/longtests.py", "due"]
 # Run when the release starts, not only while it is prepared: vakr ships on the
-# newest release of every dependency, however recently it was published, unless
-# that release failed vakr's tests and is held by a recorded exception
-# (ADR-036, TOOLS-005). Must exit 0. Absent or empty: no check.
+# newest release of every dependency at the release commit, unless that release
+# failed vakr's tests and is held by a recorded exception (ADR-036, TOOLS-005).
+# The tool adds `--since` and the committer time of HEAD. What came out after that
+# goes into the next release. Must exit 0. Absent or empty: no check.
 update_check = ["uv", "run", "tools/check-updates/check_updates.py", "--gate"]
 # Artifacts to checksum, sign, and attach. Placeholders: {package}, {version}
 # (as in VERSION), {pep440}, {deb_version}, {tag}. Each required pattern must

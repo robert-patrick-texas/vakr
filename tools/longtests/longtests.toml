@@ -120,8 +120,10 @@ paths = ["packaging/Dockerfile"]
 name = "what every long test starts with, and how the package is put together"
 tests = "every"
 paths = [
+    "packaging/build-deb.sh",
     "packaging/container/*.sh",
     "packaging/container/Dockerfile.systemd",
+    "packaging/container/no-kernel-keys.json",
     "tests/system/mpos/simdata.py",
 ]
 

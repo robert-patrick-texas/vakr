@@ -56,7 +56,12 @@ health_says() {
     out=$(on "$1" vakr check health 2>&1)
     grep -qi -- "$2" <<<"$out"
 }
-health_clear_of() { ! health_says "$1" "$2"; }
+health_clear_of() {
+    # health_clear_of NODE TEXT: vakr check health answers, and its output does not contain TEXT.
+    local out
+    out=$(on "$1" vakr check health 2>&1)
+    grep -q '^VAKR ' <<<"$out" && ! grep -qi -- "$2" <<<"$out"
+}
 demote_east() {
     local out
     out=$(on east vakr node demote --yes 2>&1) || { shown <<<"$out"; return 1; }
@@ -77,7 +82,7 @@ devices = [d for d in r["discarded"] if d["table"] == "device" and d["change"] =
 ok = devices and r["edits_total"] >= 1 and r["backup"] and r["fork_at"]
 sys.exit(0 if ok else 1)'
 }
-no_resync_pending() { ! on east test -e /var/lib/vakr/replication/resync.json; }
+no_resync_pending() { on east test ! -e /var/lib/vakr/replication/resync.json; }
 
 mpos_t05() {
     section "MPOS-T05: the primary lost: promote west, two primaries reported, demote east, converge"

@@ -23,11 +23,12 @@ import pytest
 
 HERE = Path(__file__).parent
 ROOT = HERE.parents[2]
+TESTLIB = ROOT / "packaging/container/testlib.sh"
 EVERY = "update,restart,reboot,storage,power"
 
 
 def shell(tmp_path: Path, script: str, docker: str = "exit 1") -> subprocess.CompletedProcess[str]:
-    """Run ``script`` after ``lib.sh``, as run 7's group ``stops``, with a stand-in ``docker``.
+    """Run ``script`` after the libraries, as run 7's group ``stops``, with a stand-in ``docker``.
 
     Args:
         tmp_path: Holds the stand-in, and ``calls``, the arguments of each call.
@@ -44,7 +45,7 @@ def shell(tmp_path: Path, script: str, docker: str = "exit 1") -> subprocess.Com
     fake.write_text(f'#!/bin/bash\necho "$*" >>"{tmp_path}/calls"\n{docker}\n', encoding="utf-8")
     fake.chmod(0o755)
     return subprocess.run(  # noqa: S603 - fixed commands on this checkout's script
-        ["/bin/bash", "-c", f'RUN=7 GROUP=stops; . "{HERE}/lib.sh"; {script}'],
+        ["/bin/bash", "-c", f'RUN=7 GROUP=stops; . "{TESTLIB}"; . "{HERE}/lib.sh"; {script}'],
         env={**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"},
         capture_output=True, text=True, check=False,
     )  # fmt: skip
@@ -180,7 +181,7 @@ def test_no_free_network_is_told_with_dockers_reason(tmp_path: Path) -> None:
     """
     ran = shell(tmp_path, "make_network", 'echo "Pool overlaps"; exit 1')
     assert ran.returncode == 1
-    assert "Pool overlaps" in ran.stdout
+    assert "Pool overlaps" in ran.stderr
     assert len((tmp_path / "calls").read_text(encoding="utf-8").splitlines()) == 10
 
 

@@ -25,7 +25,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[3]
 MPOS = "tests/system/mpos"
 NEEDED = (f"{MPOS}/groups.sh", f"{MPOS}/lib.sh", "packaging/container/jobs.sh",
-          "packaging/container/Dockerfile.systemd")  # fmt: skip
+          "packaging/container/testlib.sh", "packaging/container/Dockerfile.systemd")  # fmt: skip
 DOCKER = """#!/bin/bash
 echo "$*" >>"$FAKE_LOG"
 if [ "$1 $2" = "network create" ] && [[ " ${FAKE_TAKEN:-} " == *" $4 "* ]]; then
@@ -114,7 +114,7 @@ def run_groups(harness: Path, **settings: str) -> tuple[int, list[str], str]:
 
 
 def library(harness: Path, script: str, **settings: str) -> subprocess.CompletedProcess[str]:
-    """Run a few lines of bash with the harness's ``lib.sh``.
+    """Run a few lines of bash with the harness's ``lib.sh``, after the shared ``testlib.sh``.
 
     Args:
         harness: The folder of ``harness``.
@@ -128,7 +128,7 @@ def library(harness: Path, script: str, **settings: str) -> subprocess.Completed
         None
     """
     return subprocess.run(  # noqa: S603 - a fixed command
-        ["/bin/bash", "-c", f"set -u; . {MPOS}/lib.sh; {script}"],
+        ["/bin/bash", "-c", f"set -u; . packaging/container/testlib.sh; . {MPOS}/lib.sh; {script}"],
         cwd=harness,
         env=environment(harness, **settings),
         check=False,
@@ -308,9 +308,9 @@ def test_e91_a_network_is_made_and_never_looked_for_first(harness: Path) -> None
         None
     """
     taken = [f"172.29.{third}.0/24" for third in range(100, 164)]
-    made = library(harness, "free_network one", FAKE_TAKEN=" ".join(taken[:2]))
+    made = library(harness, "free_network one 172.29 100 163", FAKE_TAKEN=" ".join(taken[:2]))
     assert (made.returncode, made.stdout) == (0, "172.29.102.\n")
-    none = library(harness, "free_network two", FAKE_TAKEN=" ".join(taken))
+    none = library(harness, "free_network two 172.29 100 163", FAKE_TAKEN=" ".join(taken))
     assert (none.returncode, none.stdout) == (1, "")
     assert "Pool overlaps" in none.stderr
 

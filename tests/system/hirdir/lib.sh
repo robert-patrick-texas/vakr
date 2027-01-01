@@ -1,17 +1,17 @@
 # Helpers for tests/system/hirdir/run.sh, the system test of vakr with hirdir
 # (CFG-025, blueprint E.43). Sourced after tests/system/mpos/lib.sh, whose node
 # helpers it uses: east is the primary and west the peer, as there. Only the names
-# and the networks differ, and hirdir is one container more.
+# and the networks differ, and hirdir is one container more. Each name has the run's
+# number, so two runs can go on one host and a run removes only what it made:
 #
-#   vakr-hirdir-east, vakr-hirdir-west  systemd-booted vakr nodes
-#   vakr-hirdir-hirdir                  hirdir behind nginx, at hirdir.example.net
-#   vakr-hirdir-sim                     snmpsim answering for every simulated device
-#   vakr-hirdir-inter, vakr-hirdir-dev  172.29.74.0/24 and 172.29.75.0/24
+#   vakr-hirdir-<run>-east, -west  systemd-booted vakr nodes
+#   vakr-hirdir-<run>-hirdir       hirdir behind nginx, at hirdir.example.net
+#   vakr-hirdir-<run>-sim          snmpsim answering for every simulated device
+#   vakr-hirdir-<run>-inter, -dev  the networks, each on the first free /24 from
+#                                  172.29.74.0 to 172.29.85.0
 # shellcheck shell=bash
-# shellcheck disable=SC2034,SC2154  # mpos/lib.sh, run.sh and phases.sh use these; work: from run.sh
+# shellcheck disable=SC2034,SC2154  # mpos/lib.sh, run.sh and phases.sh use these; run, work, logs: from run.sh
 
-set_addresses 172.29.74. 172.29.75.
-HIRDIR_IP=${INTER_PREFIX}10
 HIRDIR_NAME=hirdir.example.net
 HIRDIR_URL=https://$HIRDIR_NAME/inventory
 HIRDIR_PY=/opt/hirdir/venv/bin/python
@@ -19,14 +19,18 @@ UNIT=vakr-inventory.service
 
 container_of() {
     case $1 in
-        east | west | sim | hirdir) echo "vakr-hirdir-$1" ;;
+        east | west | sim | hirdir) echo "vakr-hirdir-${run:?}-$1" ;;
         *) return 1 ;;
     esac
 }
 remove_all() {
-    docker rm --force vakr-hirdir-east vakr-hirdir-west vakr-hirdir-sim vakr-hirdir-hirdir \
-        >/dev/null 2>&1
-    docker network rm vakr-hirdir-inter vakr-hirdir-dev >/dev/null 2>&1
+    local part
+    for part in east west sim hirdir; do
+        docker rm --force "vakr-hirdir-${run:?}-$part" >/dev/null 2>&1
+    done
+    for part in inter dev; do
+        docker network rm "vakr-hirdir-${run:?}-$part" >/dev/null 2>&1
+    done
     return 0
 }
 
@@ -102,14 +106,14 @@ TOML
 }
 
 collect_logs() {
-    mkdir -p "$work/logs"
+    mkdir -p "$logs"
     for node in east west; do
-        on "$node" journalctl -b --no-pager >"$work/logs/$node-journal.txt" 2>&1
-        on "$node" vakr inventory plan >"$work/logs/$node-plan.txt" 2>&1
-        on "$node" vakr check health >"$work/logs/$node-health.txt" 2>&1
+        on "$node" journalctl -b --no-pager >"$logs/$node-journal.txt" 2>&1
+        on "$node" vakr inventory plan >"$logs/$node-plan.txt" 2>&1
+        on "$node" vakr check health >"$logs/$node-health.txt" 2>&1
     done
-    on hirdir journalctl -b --no-pager >"$work/logs/hirdir-journal.txt" 2>&1
-    hirdir seen >"$work/logs/hirdir-seen.tsv" 2>&1
-    on sim cat /sim/snmpsim.log >"$work/logs/sim-snmpsim.log" 2>&1
-    echo "hirdir-test: logs in $work/logs"
+    on hirdir journalctl -b --no-pager >"$logs/hirdir-journal.txt" 2>&1
+    hirdir seen >"$logs/hirdir-seen.tsv" 2>&1
+    on sim cat /sim/snmpsim.log >"$logs/sim-snmpsim.log" 2>&1
+    echo "hirdir-test: logs in $logs"
 }

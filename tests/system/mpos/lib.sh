@@ -12,12 +12,6 @@
 # shellcheck disable=SC2154  # group, logs, work: from run.sh
 
 PROBE=(/opt/vakr/venv/bin/python /mpos/probe.py)
-# systemd takes two kernel keys for each service it starts, and goes on without them where it may
-# not. The kernel gives one user 200 by default, and no container starts once they are used up:
-# eight booted nodes did that to every project on a host where Docker runs in an unprivileged
-# container. vakr uses no keys, so a node here may ask for none.
-# shellcheck disable=SC2034  # the two run.sh's
-NO_KEYS_OPT=(--security-opt "seccomp=$PWD/tests/system/mpos/no-kernel-keys.json")
 
 set_addresses() {
     # set_addresses INTER DEV: where everything is, from the first three octets of each network.
@@ -28,18 +22,6 @@ set_addresses() {
     SIM_DEV=${DEV_PREFIX}2
     # shellcheck disable=SC2034  # one_side.sh's; below the fleet, whose first device is at .40
     ONE_SIDE_IP=${DEV_PREFIX}39
-}
-free_network() {
-    # free_network NAME: make the network NAME on the first free /24 of the range, and print its
-    # first three octets. Docker refuses one that overlaps, so nothing looks first and takes later.
-    # The range leaves out the networks of the tests with hirdir (74, 75) and of resilience (86 to 95).
-    local third said=""
-    for third in {100..163}; do
-        said=$(docker network create --subnet "172.29.$third.0/24" "$1" 2>&1) &&
-            { echo "172.29.$third."; return 0; }
-    done
-    echo "mpos: no free network from 172.29.100.0/24 to 172.29.163.0/24: $said" >&2
-    return 1
 }
 
 section_name="" section_began=$SECONDS
@@ -90,13 +72,6 @@ remove_all() {
         docker network rm "vakr-mpos-${MPOS_RUN:?}-${group:?}-$part" >/dev/null 2>&1
     done
     return 0
-}
-
-remove_for_good() {
-    # remove_for_good STATUS: remove_all, and after a stop (130 or 143) again for 5 s. Docker
-    # still makes the container of a `docker run` that the stop cut off.
-    remove_all
-    [ "$1" -lt 128 ] || for _ in 1 2 3 4 5; do sleep 1; remove_all; done
 }
 
 wait_systemd() {

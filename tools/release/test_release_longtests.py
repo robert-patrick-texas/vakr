@@ -7,7 +7,7 @@ Real ``sh`` commands stand in for longtests, so the exit codes are real; ``git``
 
 Dependencies:
     pytest: Test runner; ``fake_runner`` comes from ``conftest.py``.
-    release, release_longtests, release_config: Modules under test.
+    release, release_currency, release_config: Modules under test.
 
 Safety:
     Offline: the only real commands are ``sh -c`` one-liners.
@@ -22,7 +22,7 @@ from typing import Any
 import pytest
 import release
 from release_config import EXAMPLE, ConfigError, ReleaseConfig
-from release_longtests import long_tests_done
+from release_currency import long_tests_done
 from release_version import ReleaseVersion
 
 NAME = "no long test is due"

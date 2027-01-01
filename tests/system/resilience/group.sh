@@ -43,12 +43,13 @@ wants() { [[ ",$scenarios," == *",$1,"* ]]; }
 stopped=0
 
 cleanup() {
+    local status=$?
     trap '' INT TERM
     if [ "$failures" -gt 0 ] && [ "$stopped" = 0 ]; then collect_logs; fi
     if [ "${RESIL_KEEP:-0}" = 1 ]; then
         echo "resilience: $NODE, $SIM and the network $NETWORK kept (RESIL_KEEP=1)"
     else
-        remove_all
+        remove_for_good "$status"
         remove_packages
     fi
 }
@@ -96,8 +97,8 @@ check "snmpsim listens on all $DEVICE_COUNT device addresses" wait_until 120 sim
 
 # Boot, install, and first-run setup the way docs/operations/install.md describes.
 docker run --detach --name "$NODE" --hostname acc06 --privileged --cgroupns=private \
-    "${ICMP_RANGE_OPT[@]}" --tmpfs /run --tmpfs /run/lock --network "$NETWORK" --ip "$NODE_IP" \
-    "${mounts[@]}" "$IMAGE" >/dev/null
+    "${ICMP_RANGE_OPT[@]}" "${NO_KEYS_OPT[@]}" --tmpfs /run --tmpfs /run/lock \
+    --network "$NETWORK" --ip "$NODE_IP" "${mounts[@]}" "$IMAGE" >/dev/null
 check "the node boots systemd" wait_systemd
 check "the package installs (${installed_deb##*/})" on_sh "export DEBIAN_FRONTEND=noninteractive; \
     $APT_UPDATE && cp $installed_deb /tmp/vakr.deb && chmod 0644 /tmp/vakr.deb && \

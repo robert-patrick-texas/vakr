@@ -26,7 +26,7 @@ Safety:
     The community is in ``credentials.toml`` and in a folder's name, and is never printed.
 
 Example:
-    $ uv run python -m tests.system.hirdir.fleet dist/hirdir-test/fleet
+    $ uv run python -m tests.system.hirdir.fleet dist/hirdir-test/<run>/work/fleet
 """
 
 import sys

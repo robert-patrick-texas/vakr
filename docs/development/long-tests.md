@@ -42,7 +42,7 @@ The map is `tools/longtests/longtests.toml`. The first area in it that holds a p
 | A Python package that the `.deb` ships, in `uv.lock`; the interpreter of the package | `two-positions`, and its quick size is enough |
 | Pages, lists and graphs (`query/`, `dashboards/`, `tui/`, their routes, `web/`), documents, `VERSION`, `CHANGELOG.md`, `.github/`, unit and browser tests, a package of the tests, the lint or the web build | none |
 | The package test alone (`packaging/package-test.sh`, `packaging/tests/` and its scripts in `packaging/container/`) | none |
-| Anything else, such as `domain/`, `logic/`, `config/`, `ports/`, a migration of the metadata, the other scripts in `packaging/container/`, or a path that is not on the map | every long test |
+| Anything else, such as `domain/`, `logic/`, `config/`, `ports/`, a migration of the metadata, `packaging/build-deb.sh`, the other scripts in `packaging/container/`, or a path that is not on the map | every long test |
 
 So a change of shared code makes all four due, and that happens in nearly every release. What the record saves is the second and the third round: when the long tests passed on the commit before the release commit, the release commit makes nothing due, and neither does a test dependency that comes out that afternoon.
 

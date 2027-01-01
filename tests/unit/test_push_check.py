@@ -29,6 +29,7 @@ import shutil
 import signal
 import subprocess
 import time
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -190,6 +191,25 @@ def test_a_stop_reaches_every_process_and_waits(tmp_path: Path) -> None:
         assert (tmp_path / "cleaned").exists()
 
 
+@pytest.fixture
+def hangup() -> Iterator[None]:
+    """Give a child the default action for SIGHUP, which ``nohup make check`` takes away.
+
+    Args:
+        None
+
+    Yields:
+        None
+
+    Raises:
+        None
+    """
+    before = signal.signal(signal.SIGHUP, signal.SIG_DFL)
+    yield
+    signal.signal(signal.SIGHUP, before)
+
+
+@pytest.mark.usefixtures("hangup")
 def test_a_lost_terminal_is_a_stop_too(tmp_path: Path) -> None:
     """A dropped SSH session leaves no check running, although nobody can read the last line.
 
@@ -209,9 +229,12 @@ def test_a_lost_terminal_is_a_stop_too(tmp_path: Path) -> None:
         command, stdin=theirs, stdout=theirs, stderr=theirs, env=ENV
     ) as run:
         os.close(theirs)
-        _wait_for(tmp_path / "started")
-        os.close(ours)
-        assert run.wait(timeout=20) == 129
+        try:
+            _wait_for(tmp_path / "started")
+            os.close(ours)
+            assert run.wait(timeout=20) == 129
+        finally:
+            run.kill()  # a stop that was not heard must fail the test, and not hold it for good
         assert (tmp_path / "cleaned").exists()
 
 

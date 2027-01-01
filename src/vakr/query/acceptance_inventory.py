@@ -29,6 +29,7 @@ from uuid import UUID
 
 from vakr.domain.catalog import Collector
 from vakr.domain.enums import InterestClass, ReachabilityStrategy
+from vakr.domain.ids import CollectorId
 from vakr.domain.interfaces import Interface
 from vakr.domain.inventory import Device
 from vakr.domain.paging import MAX_PAGE_LIMIT, PageRequest
@@ -82,12 +83,15 @@ class AcceptanceInventory:
     unignored: dict[UUID, int] = field(default_factory=dict)
     truncated: list[str] = field(default_factory=list)
 
-    def device_input(self, device: Device, strategy: ReachabilityStrategy) -> DeviceInput:
+    def device_input(
+        self, device: Device, strategy: ReachabilityStrategy, collector: CollectorId
+    ) -> DeviceInput:
         """Build the gap scan's view of one device.
 
         Args:
             device: The device.
             strategy: The configured default reachability strategy.
+            collector: The collector that is judged.
 
         Returns:
             DeviceInput: Its evidence and interfaces.
@@ -98,7 +102,8 @@ class AcceptanceInventory:
         changes = sorted([*self.changes.get(device.id, []), *self.changes.get(None, [])])
         evidence = DeviceEvidence(to_epoch_us(device.created_at), device.admin_state,
                                   to_epoch_us(device.updated_at), tuple(changes),
-                                  maintenance=device.in_maintenance)  # fmt: skip
+                                  maintenance=device.in_maintenance,
+                                  choice=device.choice_at(collector))  # fmt: skip
         ifaces = tuple(
             (i.id, InterfaceEvidence(interface_name(i.if_name, i.if_descr, i.if_alias, str(i.id)),
                                      max(to_epoch_us(i.created_at), self.unignored.get(i.id, 0)),

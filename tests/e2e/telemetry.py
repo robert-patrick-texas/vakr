@@ -64,6 +64,8 @@ from tests.e2e.observations import (
     status_rows,
 )
 from vakr.adapters.sqlite.telemetry import TELEMETRY_FILE, SqliteTelemetry, SqliteTelemetryStore
+from vakr.domain.catalog import Collector
+from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.enums import CollectorState
 from vakr.domain.ids import BatchId, PollId, new_id
 from vakr.domain.observations import Observation
@@ -156,7 +158,7 @@ def _drops_at(spec: IfaceSpec, offset: int, errors: int) -> int | None:
 
 
 def _samples(
-    seeded: Seeded, name: str, at: datetime, offset: int, pid: PollId
+    seeded: Seeded, name: str, at: datetime, offset: int, pid: PollId, collector: Collector
 ) -> Iterator[Observation]:
     """Yield the interface samples of one historical poll of a device.
 
@@ -166,6 +168,7 @@ def _samples(
         at: Poll time.
         offset: Minutes before the anchor.
         pid: Poll ID.
+        collector: The collector that read them.
 
     Returns:
         Iterator[Observation]: Samples of the interfaces whose history reaches this far.
@@ -173,7 +176,6 @@ def _samples(
     Raises:
         None
     """
-    east = seeded.collectors["east"]
     for salt, (key, iface) in enumerate(seeded.interfaces.items()):
         spec = seeded.iface_specs[key]
         first = spec.down_min + 1 if spec.down_min else 0
@@ -189,7 +191,7 @@ def _samples(
         speed = spec.speed_mbps * (4 / 3 if offset in spec.busier else 1)
         # A sum shows its true lack alone: a sample of a port that is down is of older releases.
         fell = long and offset in OPER_DOWN_MINUTES and not (spec.outage or spec.busier)
-        yield sample_row(iface, east, at, pid, speed_mbps=speed, salt=salt,
+        yield sample_row(iface, collector, at, pid, speed_mbps=speed, salt=salt,
                          invalid=invalid, errors=errors,
                          drops=_drops_at(spec, offset, errors),
                          oper_down=fell)  # fmt: skip
@@ -198,7 +200,10 @@ def _samples(
 def _poll(
     seeded: Seeded, name: str, at: datetime, offset: int, boot: datetime
 ) -> Iterator[Observation]:
-    """Yield one poll of a device by each healthy collector; the traffic is ``east``'s alone.
+    """Yield one poll of a device by each healthy collector that is not Off for it.
+
+    The traffic is that of the first one that reads SNMP: ``east``, but for a device that a
+    person took from it.
 
     Args:
         seeded: The stored fleet.
@@ -218,12 +223,17 @@ def _poll(
     rtts = tuple(None if r is None else r + spec.delay_us for r in probes)
     planned = name == "dist1" and offset in MAINTENANCE_MINUTES
     marks = Quality.MAINTENANCE if planned else Quality.NONE
-    for position in seeded.healthy:
+    modes = {p: dict(spec.choices).get(p, CollectorMode.ON) for p in seeded.healthy}
+    reads = next((p for p, mode in modes.items() if mode is CollectorMode.ON), None)
+    for position, mode in modes.items():
+        if mode is CollectorMode.OFF:
+            continue
         collector = seeded.collectors[position]
-        pid, rows = device_rows(seeded.devices[name], collector, at, rtts, boot, marks)
+        pid, rows = device_rows(seeded.devices[name], collector, at, rtts, boot, marks,
+                                ping_only=mode is CollectorMode.PING)  # fmt: skip
         yield from rows
-        if position == "east":
-            yield from _samples(seeded, name, at, offset, pid)
+        if position == reads:
+            yield from _samples(seeded, name, at, offset, pid, collector)
 
 
 def history(seeded: Seeded, anchor: datetime) -> Iterator[Observation]:

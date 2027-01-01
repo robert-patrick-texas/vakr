@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from 'vitest';
-import { statusWords } from './status.ts';
+import { positionWords, statusWords } from './status.ts';
 
 describe('E.59 #5: the words of a narrow state column', () => {
 	it('shows the reason of a degraded device alone, and says Degraded to a screen reader', () => {
@@ -47,5 +47,20 @@ describe('E.59 #5: the words of a narrow state column', () => {
 			why: 'collection continues',
 			heard: ''
 		});
+	});
+});
+
+describe('E.86 #4: what one collector sees, with the choice for it', () => {
+	const ok = { color: 'green', icon: '✔', label: 'OK' };
+
+	it('names a choice, and says nothing of one where nobody chose', () => {
+		for (const [mode, status, words] of [
+			['on', ok, '✔ OK'],
+			['ping', ok, 'Ping only, ✔ OK'],
+			['on', { color: 'amber', icon: '?', label: 'Unknown — no reading' }, '? Unknown, no reading'],
+			['off', { color: 'gray', icon: '○', label: 'Off' }, 'Off']
+		] as const) {
+			expect(positionWords({ mode, status } as never)).toBe(words);
+		}
 	});
 });

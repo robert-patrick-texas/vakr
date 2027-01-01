@@ -30,7 +30,7 @@ from vakr.domain.enums import ObservationType, PollExecution
 from vakr.domain.quality import Quality
 from vakr.ports.telemetry.acceptance import PollMark
 from vakr.query.acceptance_collector import CollectorEvidence
-from vakr.query.acceptance_evidence import DeviceEvidence
+from vakr.query.acceptance_evidence import NOTHING_UNASKED, DeviceEvidence
 from vakr.query.acceptance_limits import DEFAULT_INTERVAL_S, GAP_FACTOR, US
 
 
@@ -222,13 +222,17 @@ def _recorded_cause(slot: Slot, collector: CollectorEvidence) -> GapCause:
     return GapCause.COLLECTOR_BUSY
 
 
-def device_cause(slot: Slot, collector: CollectorEvidence, device: DeviceEvidence) -> GapCause:
+def device_cause(
+    slot: Slot, collector: CollectorEvidence, device: DeviceEvidence,
+    quiet: tuple[int, int] = NOTHING_UNASKED,
+) -> GapCause:  # fmt: skip
     """Explain a slot whose poll produced no evidence (a kind in ``DEVICE_GAP_KINDS``).
 
     Args:
         slot: The slot.
         collector: The collector's evidence.
         device: The device's inventory evidence.
+        quiet: The stretch in which the collector was not to poll it (``unasked``).
 
     Returns:
         GapCause: The first cause the evidence supports, else ``unexplained``.
@@ -243,7 +247,7 @@ def device_cause(slot: Slot, collector: CollectorEvidence, device: DeviceEvidenc
         cause = _recorded_cause(slot, collector)
     elif device.created_us > at:
         cause = GapCause.INVENTORY_CHANGE
-    elif device.offline_since(at):
+    elif device.offline_since(at) or quiet[0] <= at < quiet[1]:
         cause = GapCause.ADMIN_STATE
     elif collector.loss(at, _POLLS) is not None:
         cause = GapCause.TELEMETRY_LOSS

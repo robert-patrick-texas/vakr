@@ -1,0 +1,179 @@
+"""What each collector sees of a device, and which of them a row shows (STATE-004, MPOS-007).
+
+A collector that a person set to Off has no part in a device's state, so it
+has no judgement here. The list of positions still names it, as Off
+(MPOS-009, Appendix E.86).
+
+Dependencies:
+    vakr.query.evidence, labels, text, views: Judgement, words, formats, models.
+    vakr.domain: The collectors, and the choice for each.
+
+Safety:
+    Pure. A row takes its figures from a collector that reads SNMP by what a
+    person chose, never by what was seen last: the port figures would come and
+    go with each ping of the other one.
+
+Example:
+    >>> polled_by(())
+    ''
+"""
+
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+
+from vakr.domain.catalog import Collector
+from vakr.domain.collector_choice import CollectorMode
+from vakr.domain.enums import StatusBucket, StatusColor
+from vakr.domain.inventory import Device
+from vakr.logic.natural import natural_key
+from vakr.logic.status_table import ROW_SEVERITY
+from vakr.query.evidence import Judgement
+from vakr.query.labels import status_view
+from vakr.query.text import age_text
+from vakr.query.views import PositionView, Reading, StatusView, missing
+
+OFF_VIEW = StatusView(StatusBucket.OFFLINE, StatusColor.GRAY, "○", "Off", None, ROW_SEVERITY[1])
+"""What stands in the list of positions for a collector that is Off: no verdict, so no row."""
+
+
+@dataclass(frozen=True, slots=True)
+class Seen:
+    """One collector's judgement of a device, with the collector record.
+
+    Attributes:
+        collector: The collector, or ``None`` when no collector is registered.
+        judgement: Its evidence and status.
+        mode: What a person chose for it: On or Ping only. One that is Off is not here.
+    """
+
+    collector: Collector | None
+    judgement: Judgement
+    mode: CollectorMode = CollectorMode.ON
+
+
+def in_position_order(seen: list[Seen]) -> list[Seen]:
+    """Sort judgements by natural position order (``east`` before ``west2``).
+
+    Args:
+        seen: Judgements.
+
+    Returns:
+        list[Seen]: Sorted copy.
+
+    Raises:
+        None
+    """
+    return sorted(seen, key=lambda s: natural_key(s.collector.position if s.collector else ""))
+
+
+def shown(seen: list[Seen]) -> Seen:
+    """Pick the position whose details a row shows: the newest evidence of one that reads SNMP.
+
+    Args:
+        seen: Every position's judgement, at least one, in position order.
+
+    Returns:
+        Seen: Newest ``observed_at``; ties and no evidence go to the first position. One that
+        only pings counts where no other has evidence (E.86 #5).
+
+    Raises:
+        None
+    """
+    dated = [(s.judgement.state.observed_at, s) for s in seen if s.judgement.state is not None]
+    if not dated:
+        return seen[0]
+    reading = [pair for pair in dated if pair[1].mode is CollectorMode.ON]
+    # max() keeps the first of equal keys, so ties go to the earlier position.
+    return max(reading or dated, key=lambda pair: pair[0])[1]
+
+
+def position_views(
+    device: Device, collectors: Iterable[Collector], seen: Iterable[Seen]
+) -> tuple[PositionView, ...]:
+    """Return every collector's verdict on a device, and the collectors that are Off for it.
+
+    Args:
+        device: The device, which has the choice for each collector.
+        collectors: Every collector.
+        seen: The judgement of each one that is not Off.
+
+    Returns:
+        tuple[PositionView, ...]: In position order.
+
+    Raises:
+        None
+    """
+    views = [_view(device, s.collector, s.judgement) for s in seen if s.collector is not None]
+    if device.collector_choices:
+        views += [_view(device, c, None) for c in collectors
+                  if device.mode_at(c.id) is CollectorMode.OFF]  # fmt: skip
+        views.sort(key=lambda v: natural_key(v.position))
+    return tuple(views)
+
+
+def _view(device: Device, collector: Collector, judgement: Judgement | None) -> PositionView:
+    """Return one position's line.
+
+    Args:
+        device: The device.
+        collector: The collector.
+        judgement: What it sees; ``None`` for one that is Off. Its last reading says nothing
+            any more, so the line has no age.
+
+    Returns:
+        PositionView: The line.
+
+    Raises:
+        None
+    """
+    choice = device.choice_at(collector.id)
+    status, age = OFF_VIEW, missing(f"Off: not polled by {collector.position}")
+    if judgement is not None:
+        status, age = status_view(judgement.status), missing("no observation from this position")
+        if judgement.state is not None:
+            seconds = judgement.state.age.total_seconds()
+            age = Reading(age_text(seconds), seconds)
+    return PositionView(
+        collector.id,
+        collector.position,
+        status,
+        age,
+        device.mode_at(collector.id),
+        None if choice is None else choice.since,
+    )
+
+
+def polled_by(positions: Sequence[PositionView]) -> str:
+    """Name the collectors that poll a device, where a person set another one to Off.
+
+    Args:
+        positions: Every collector's line.
+
+    Returns:
+        str: Such as ``east``; empty where no collector is Off, because then all of them poll.
+
+    Raises:
+        None
+    """
+    polling = [p.position for p in positions if p.mode is not CollectorMode.OFF]
+    return " and ".join(polling) if len(polling) < len(positions) else ""
+
+
+def position_text(position: PositionView, aged: str) -> str:
+    """Write one collector's line for a terminal.
+
+    Args:
+        position: The line.
+        aged: How the age of its reading follows, such as ``", {}"``.
+
+    Returns:
+        str: ``Off``, ``Ping only, ✔ OK, 20 s`` or ``✔ OK, 20 s``.
+
+    Raises:
+        None
+    """
+    if position.mode is CollectorMode.OFF:
+        return position.status.label
+    alone = "Ping only, " if position.mode is CollectorMode.PING else ""
+    status = position.status
+    return f"{alone}{status.icon} {status.label}{aged.format(position.age.text)}"

@@ -67,7 +67,8 @@ Each device gets one status from the decision table in blueprint Appendix E.2. T
 | ▲ | Attention | amber | SNMP failing | The device answers pings but SNMP timed out or returned errors. |
 | ▲ | Attention | amber | Partial data | The SNMP reply was partial. |
 | ▲ | Attention | amber | Restarted | The SNMP agent restarted within the last 60 minutes. |
-| ▲ | Attention | amber | Reachable from *position* only | With two collectors, one sees the device as Down and the other reaches it. This is often the first sign of a network partition. |
+| ▲ | Attention | amber | Reachable from *position* only | With two collectors, one sees the device as Down and the other reaches it. This is often the first sign of a network partition. If it is so by design, set the other collector to Off for the device. |
+| any | any | any | Ping: *status* | The status rests on pings alone: the device is in the Ping state, or no collector that reads SNMP knows anything of it now. |
 | ✔ | Active | green | OK | Fresh evidence and no current problem. |
 | ○ | Offline | gray | Disabled / Retired | An operator set the device's admin state. Retired devices are hidden unless you ask for them. |
 | ◐ | Offline | gray | Maintenance (collection continues) | Still polled, but not treated as an outage. |

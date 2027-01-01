@@ -24,7 +24,7 @@ from vakr.domain.enums import AdminState
 from vakr.domain.ids import GroupId, RegionId, SiteId, TagId
 from vakr.domain.inventory import Device
 from vakr.query.catalog_scope import InterfaceScope, operated_by
-from vakr.query.device_rows import Seen
+from vakr.query.seen import Seen
 from vakr.query.snapshot import Inventory, TelemetrySnapshot
 from vakr.query.views import DeviceListView, DeviceRow
 

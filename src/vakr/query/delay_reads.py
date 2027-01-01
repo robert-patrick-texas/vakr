@@ -35,9 +35,9 @@ from vakr.ports.telemetry.usual import PathStep, Ping, UsualBackend, UsualFigure
 from vakr.query.delay_order import Mark
 from vakr.query.delay_rows import QUIET_ROWS, Compared, FigureKey, fresh_ping, ms
 from vakr.query.delay_views import DelayPosition, DelayRow, PathPoint, SpreadView
-from vakr.query.device_rows import Seen
 from vakr.query.history_grid import without_false_gaps
 from vakr.query.poll_intervals import PollIntervals
+from vakr.query.seen import Seen
 
 RANGE_SPAN = timedelta(hours=24)
 """Window of the lowest and the highest delay (E.60)."""

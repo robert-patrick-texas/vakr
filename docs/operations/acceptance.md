@@ -71,7 +71,7 @@ Each row carries one cause. Only `unexplained` fails the report; unexplained row
 | `poll_overrun` | The previous poll was still running (`MISSED_OVERRUN`) |
 | `device_unreachable` | The ICMP gate skipped SNMP, or the poll failed with no evidence and no collector fault |
 | `snmp_timeout`, `snmp_error` | The poll's SNMP device result timed out, erred, answered in part, or Stage 2 did not finish; or the interface was left out of a poll marked `MISSING_FIELDS`: the device left out a field, such as the interface's status, or sent a value that can't be stored, so the collector dropped that interface's sample |
-| `admin_state` | The device is disabled or retired since before the slot, or the poll ran in maintenance; or, for an interface, the poll ran in the Ping state, which polls no SNMP |
+| `admin_state` | The device is disabled or retired since before the slot, or the poll ran in maintenance; or the collector was not to poll the device then, by what a person chose for it (see below); or, for an interface, the poll ran in the Ping state, or was one of Ping only, which polls no SNMP |
 | `not_yet_discovered` | The interface's identity was created after the slot, or the poll reported an unresolved identity |
 | `interface_down` | The interface's newest status record at or before the poll says it was not up/up (see below) |
 | `interface_not_up` | The interface's lifecycle is not active, and has not been since before the slot |
@@ -79,6 +79,15 @@ Each row carries one cause. Only `unexplained` fails the report; unexplained row
 | `unexplained` | None of the above |
 
 Collector or storage trouble is never reported as the device being down, and a slot without data is never a zero.
+
+### Who polls a device
+
+A person may set each collector to On, Ping only or Off for a device ([ADR-042](../adr/ADR-042-which-collector-polls.md)). The reports expect polls by that choice:
+
+- **Off:** no poll from the moment of the choice on. The polls before it still count.
+- **On or Ping only:** polls from the moment of the choice on. vakr gives the collector two minutes and one poll interval to begin. The time without a poll just before the choice is `admin_state`.
+
+vakr keeps only the last choice for each collector. If you change it several times inside one window, only the last change counts. The audit log explains the earlier ones on the node where you made them, and only near the time of the change. So `gaps` can list an earlier pause as `unexplained`.
 
 ### Interface status records
 
@@ -95,13 +104,13 @@ Two things the report cannot see, which an operator may need to explain by hand:
 
 ## Coverage (MVP-ACC-02)
 
-A **monitored interface** is one whose lifecycle is active, on a device that is enabled or in maintenance and polls SNMP. For each one and each family (traffic, packets, errors), each range is one of:
+A **monitored interface** is one whose lifecycle is active, on a device that is enabled or in maintenance and that this collector polls by SNMP. For each one and each family (traffic, packets, errors), each range is one of:
 
 | State | Meaning | Fails? |
 |---|---|---|
 | `data` | The graph at that range holds at least one value | No |
 | `gap` | The interface has the family, just not in this range (for example a 1 h graph after a 90-minute outage); the graph shows the gap, and `gaps` explains it | No |
-| `pending` | 400 d only: the interface's data is newer than the rollup frontier, or the interface is less than an hour old | No |
+| `pending` | 400 d only: the interface's data is newer than the rollup frontier, the interface is less than an hour old, or the collector was set to On for the device less than an hour ago | No |
 | `missing` | No value of the family anywhere: the graph is empty | Yes |
 
 The 1 h to 30 d graphs draw native samples and the 400 d graph draws 15-minute rollups, as the web UI does (E.28). The report finds the newest value of each family from the last hour of samples and from the newest rollup buckets, which summarise native samples still held for 30 days.

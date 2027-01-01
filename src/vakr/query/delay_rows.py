@@ -7,7 +7,7 @@ disabled or retired is never called far or shaky: a person knows.
 
 Dependencies:
     vakr.logic.usual: The rules of far and shaky.
-    vakr.query.device_rows: What each position saw.
+    vakr.query.seen: What each position saw.
 
 Safety:
     Pure. A missing figure stays ``None`` (invariant 1), and a collector in trouble gives
@@ -29,9 +29,9 @@ from vakr.domain.observations import IcmpObservation
 from vakr.logic.usual import Direction, Move, is_shaky, judged, move_of
 from vakr.ports.telemetry.usual import Ping, UsualFigure
 from vakr.query.delay_views import DelayPosition, DelayRow, FarView
-from vakr.query.device_rows import Seen
 from vakr.query.evidence import Judgement
 from vakr.query.labels import status_view
+from vakr.query.seen import Seen
 from vakr.query.views import DeviceRow
 
 type FigureKey = tuple[CollectorId, DeviceId]

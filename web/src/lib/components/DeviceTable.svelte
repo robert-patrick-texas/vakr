@@ -3,7 +3,8 @@
 The device list's columns as 12.3 requires them (UI-005, WEB-T01), two to a cell where they go
 together, so that no laptop scrolls the table sideways (E.59 #1).
 
-State is colour, icon, and words together, in few words (E.59 #5); the rows keep the API's order:
+State is colour, icon, and words together, in few words (E.59 #5). Under it stands what each collector
+sees, where several do or a person set one to Off (E.86 #4). The rows keep the API's order:
 Attention, then Active, then Offline/Retired, then severity and natural
 name (7.7). Sortable headers ask the API for its other orders (name, site,
 age). Values from stale evidence say "(stale)" in text; a missing value
@@ -20,7 +21,7 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 <script lang="ts">
 	import { masterZone } from '#lib/api/session.svelte.ts';
 	import type { DeviceRow } from '#lib/api/types.ts';
-	import { statusWords } from '#lib/format/status.ts';
+	import { positionWords } from '#lib/format/status.ts';
 	import { formatZoned, shortInstant } from '#lib/format/time.ts';
 	import { modelHref } from '#lib/links.ts';
 	import { inHalfWidth } from '#lib/state/half-width.ts';
@@ -88,7 +89,7 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 {/snippet}
 
 {#snippet status(r: DeviceRow)}
-	{const seen = $derived(r.positions.filter((p) => p.age.value !== null))}
+	{const seen = $derived(r.positions.filter((p) => p.age.value !== null || p.mode === 'off'))}
 	<StatusBadge color={r.status.color} icon={r.status.icon} label={r.status.label} narrow />
 	{#if r.status_since && r.status.color !== 'green'}
 		<div class="small" title={formatZoned(r.status_since, masterZone())}>
@@ -98,11 +99,7 @@ Example: `<DeviceTable rows={page.rows} sort="status" onSort={setSort} />`
 	{#if seen.length > 1}
 		<div class="positions small">
 			{#each seen as p (p.collector_id)}
-				{const said = $derived(statusWords(p.status))}
-				<span>
-					{p.position}: {p.status.icon}
-					{[said.word, said.why].filter(Boolean).join(', ')}
-				</span>
+				<span>{p.position}: {positionWords(p)}</span>
 			{/each}
 		</div>
 	{/if}

@@ -38,6 +38,7 @@ from vakr.ports.metadata import InterfaceFilter, MetadataUnitOfWork
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.query.evidence import Judgement
 from vakr.query.labels import SNMP_NOT_POLLED, mark_stale
+from vakr.query.seen import polled_by
 from vakr.query.snapshot import Inventory, pages
 from vakr.query.system_facts import read_system, system_facts
 from vakr.query.text import milliseconds
@@ -226,6 +227,22 @@ def _source_facts(device: Device) -> tuple[tuple[str, Reading], ...]:
     return tuple((label, Reading(v, v) if v else missing("not in hirdir")) for label, v in pairs)
 
 
+def _polled_by(row: DeviceRow) -> tuple[tuple[str, Reading], ...]:
+    """Name the collectors that poll a device, where one is Off (MPOS-009, E.86 #4).
+
+    Args:
+        row: The device's list row.
+
+    Returns:
+        tuple: The fact; nothing where every collector polls.
+
+    Raises:
+        None
+    """
+    who = polled_by(row.positions)
+    return (("Polled by", Reading(who, who)),) if who else ()
+
+
 def facts(
     device: Device, row: DeviceRow, j: Judgement, system: SystemGroup | None = None
 ) -> tuple[tuple[str, Reading], ...]:
@@ -263,6 +280,7 @@ def facts(
         ("Region", row.region),
         ("Tags", tags),
         ("Collector", row.collector),
+        *_polled_by(row),
         ("Reachability strategy", Reading(j.strategy.value, j.strategy.value)),
         ("Poll interval", Reading(interval, j.interval_s)),
         ("Last poll", row.last_poll),

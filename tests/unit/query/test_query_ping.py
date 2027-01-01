@@ -76,7 +76,7 @@ def test_meta025_a_ping_device_shows_ping_and_its_icmp_result() -> None:
     assert seen_up.admin_state is AdminState.PING
     assert seen_up.snmp.value is None
     assert seen_up.snmp.reason == "ICMP only: SNMP not polled"
-    assert QUALITY_WORDS[Quality.PING] == "Ping state: ICMP only; SNMP not polled"
+    assert QUALITY_WORDS[Quality.PING] == "Ping only: SNMP not polled"
 
 
 def test_meta025_the_device_page_marks_its_interfaces_and_its_poll() -> None:

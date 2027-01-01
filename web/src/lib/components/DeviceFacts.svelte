@@ -1,7 +1,8 @@
 <!--
 @component
 Every fact that the API gives of a device, with what its page names nowhere else: who manages it,
-and each collector's own verdict (12.4, UI-003, MPOS-008, WEB-T02; Appendix E.58 #3).
+and each collector's own verdict, or that it is Off or only pings (12.4, UI-003, MPOS-008, MPOS-009,
+WEB-T02; Appendix E.58 #3, E.86 #4).
 
 Example: `<DeviceFacts detail={d} />`
 -->
@@ -35,8 +36,11 @@ Example: `<DeviceFacts detail={d} />`
 		{#each d.row.positions as p (p.collector_id)}
 			<div>
 				{p.position}:
-				<StatusBadge small color={p.status.color} icon={p.status.icon} label={p.status.label} />
-				(<ReadingText reading={p.age} compact />)
+				{#if p.mode === 'off'}{p.status.label}{:else}
+					{p.mode === 'ping' ? 'Ping only, ' : ''}
+					<StatusBadge small color={p.status.color} icon={p.status.icon} label={p.status.label} />
+					(<ReadingText reading={p.age} compact />)
+				{/if}
 			</div>
 		{/each}
 	</dd>

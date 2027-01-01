@@ -14,7 +14,9 @@ row 3 (unknown) has no usable evidence, so it neither confirms an outage
 nor turns a healthy device amber; it decides only when no collector knows.
 
 A Ping device is judged as an ``icmp_only`` one, and its label starts
-with "Ping: ": its SNMP data is missing by intent, never down (E.44).
+with "Ping: ": its SNMP data is missing by intent, never down (E.44). The
+merged label starts so too while every collector that knows something of
+the device only pings it (MPOS-009, E.86). So a green "OK" has SNMP behind it.
 
 Dependencies:
     dataclasses, datetime, enum: Immutable results; aware times.
@@ -36,7 +38,7 @@ Example:
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 
@@ -138,10 +140,12 @@ class PositionStatus:
     Attributes:
         position: Position label, such as ``"east"`` (27.5 item 8).
         status: That collector's E.2 result.
+        ping_only: A person chose Ping only for it, so it knows nothing of SNMP (MPOS-009).
     """
 
     position: str
     status: DeviceStatus
+    ping_only: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -187,16 +191,35 @@ def composite_status(per_position: Sequence[PositionStatus]) -> CompositeStatus:
         return CompositeStatus(min(admin, key=lambda s: s.row or 0), CompositeRule.ADMIN, ordered)
     known = [p for p in ordered if p.status.row in _KNOWN_ROWS]
     if not known:
-        return CompositeStatus(statuses[0], CompositeRule.ALL_UNKNOWN, ordered)
+        first = next((p for p in ordered if not p.ping_only), ordered[0])
+        return CompositeStatus(_said(first.status, [first]), CompositeRule.ALL_UNKNOWN, ordered)
     up = [p.position for p in known if p.status.row != 4]
     if len(up) == len(known):
         best = min((p.status for p in known), key=lambda s: s.severity)
-        return CompositeStatus(best, CompositeRule.MOST_SEVERE, ordered)
+        return CompositeStatus(_said(best, known), CompositeRule.MOST_SEVERE, ordered)
     if not up:
-        return CompositeStatus(known[0].status, CompositeRule.ALL_DOWN, ordered)
+        return CompositeStatus(_said(known[0].status, known), CompositeRule.ALL_DOWN, ordered)
     label = f"Reachable from {', '.join(up)} only"
     split = DeviceStatus(StatusBucket.ATTENTION, StatusColor.AMBER, label, None, PARTITION_SEVERITY)
-    return CompositeStatus(split, CompositeRule.PARTITION, ordered)
+    return CompositeStatus(_said(split, known), CompositeRule.PARTITION, ordered)
+
+
+def _said(status: DeviceStatus, by: Sequence[PositionStatus]) -> DeviceStatus:
+    """Name a merged status as one of pings alone, where no SNMP stands behind it (E.86 #3).
+
+    Args:
+        status: The merged status.
+        by: The positions that it rests on, at least one.
+
+    Returns:
+        DeviceStatus: With "Ping: " before its label when every one of them only pings.
+
+    Raises:
+        None
+    """
+    if not all(p.ping_only for p in by):
+        return status
+    return replace(status, label=PING_LABEL.format(status.label))
 
 
 def device_sort_key(

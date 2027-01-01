@@ -142,6 +142,9 @@ class AcceptanceQueries:
         chosen = [c for c in inv.collectors if only is None or c.name == only]
         if only is not None and not chosen:
             raise ValidationError(f"no collector is named {only!r}", field="collector")
+        if only is None and len(chosen) > 1:  # one that was added and has not started (MPOS-013)
+            latest = self._backend().collector_health.latest
+            chosen = [c for c in chosen if latest(c.id) is not None] or chosen
         return sorted(chosen, key=lambda c: c.name)
 
     def schedule(self, request: AcceptanceRequest) -> AcceptanceReport:

@@ -18,6 +18,9 @@ With two collectors, a person now says for each device what each collector does:
 - **Lists, rankings, graphs, sums, custom pages and wall displays show a device with the figures of the collector that reads it** (MPOS-008, UI-008, DASH-001, Appendix E.87), on both nodes. A small mark such as "West" names that collector.
 - **A graph over the time of a change has a line of each collector** (UI-010, MPOS-008, Appendix E.87), each with its name. They are never joined. The volume and the state timeline go on over the change.
 - **Retire a collector that is gone for good** (MPOS-012, ADR-042, Appendix E.89): `vakr collector list`, `vakr collector retire NAME` and `vakr collector restore NAME`, the part **Collectors** on the Admin page, and the API (`/api/v1/collectors/records`, `.../retire`, `.../restore`). Admins only. Its history stays, and a graph keeps its line until that moment. No state, list, check, choice or report has it any more, and its name is free. So a node that you built again without its identity file registers by itself under the old name. vakr refuses this node's own collector, one that reported in the last 10 minutes, and one without which a device would have no collector.
+- **Add the second collector** (MPOS-013, ADR-042, Appendix E.90): `vakr collector add NAME [--position P] [--start on|ping|off]` on the primary, before the new node runs. Each device of today and each one that you add later gets that start mode, so a new node polls only what it may. The command makes the collector's replication token and prints the steps for both nodes. For a node that is lost it prints them with the old ID, and the node has its choices again. vakr has two positions, and refuses a third collector. `vakr collector start NAME MODE` and the Admin page change what a new device gets.
+- **`vakr setup` takes `--collector-name`, `--collector-id` and `--peer-url`** (MPOS-013, Appendix E.90), so nobody writes `identity.json` or `node.peer_url` by hand. It writes all or nothing, and refuses a node that has another ID.
+- **`collectors_on` in `inventory.toml`, in an import and in the exports** (META-010, Appendix E.90) turns a collector on for a device where it starts with another mode. An export has it only then.
 - **Two filters of the list of devices** (UI-009, Appendix E.88): **Reached by one collector only**, which is what is so now, and **Not On everywhere**, which is what is set.
 
 ### Changed
@@ -32,6 +35,8 @@ With two collectors, a person now says for each device what each collector does:
 - **An exported ranking names the collector of each row, and a CSV export of devices has two more columns** (META-010, Appendix E.87, E.88): `collectors_off` and `collectors_ping_only`, before `tags`.
 - **In the API description, `RediscoveryBatch` is now `OperationBatch`** (API-008, Appendix E.85). Its fields are the same.
 - **`vakr collector once` on a device that is Off for this node's collector** sends nothing and says so (MPOS-009, Appendix E.84).
+- **Retiring a collector revokes the replication token with its name** (MPOS-013, SEC-018, Appendix E.90), so a node that is gone copies no accounts any more. Its node is told why, and polls nothing. A token with another label stays, and vakr names it.
+- **`vakr setup` with settings for the node ends well on a node that has an admin** (MPOS-001, Appendix E.90). It wrote the settings, and then said "nothing changed" with exit status 1. It now also changes a setting where a file in `conf.d` has it, and keeps a backup.
 - **`vakr check health` warns of a retired collector that still runs** (MPOS-012, OPS-001, Appendix E.89), in its `collector` part: on that node, and on the other one while its reports come.
 
 ### Fixed

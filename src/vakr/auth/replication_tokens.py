@@ -33,7 +33,7 @@ from vakr.domain.errors import StorageError, ValidationError
 from vakr.domain.ids import KioskTokenId, ReplicationTokenId, new_id
 from vakr.domain.replication import ReplicationToken
 from vakr.ports.clock import Clock
-from vakr.ports.metadata.unit_of_work import MetadataUnitOfWorkFactory
+from vakr.ports.metadata.unit_of_work import MetadataUnitOfWork, MetadataUnitOfWorkFactory
 from vakr.query.text import display_zone, local_time
 from vakr.query.zone import DEFAULT_ZONE
 
@@ -93,6 +93,22 @@ def check_replication_lifetime(lifetime: timedelta) -> timedelta:
     return lifetime
 
 
+def all_tokens(uow: MetadataUnitOfWork) -> tuple[ReplicationToken, ...]:
+    """Read every replication token.
+
+    Args:
+        uow: The open unit of work.
+
+    Returns:
+        tuple[ReplicationToken, ...]: By label, at most ``MAX_TOKENS``.
+
+    Raises:
+        StorageError: If they cannot be read.
+    """
+    found = uow.replication_tokens.list_all(limit=MAX_TOKENS)
+    return tuple(t for t in found if isinstance(t, ReplicationToken))
+
+
 class ReplicationTokenService:
     """Manages the tokens partner nodes present to pull from this node."""
 
@@ -135,21 +151,40 @@ class ReplicationTokenService:
             DuplicateError: If the label is taken.
             StorageError: If it cannot be written.
         """
+        with self._uow() as uow:
+            issued = self.issue(uow, label, actor=actor, lifetime=lifetime)
+            uow.commit()
+        return issued
+
+    def issue(self, uow: MetadataUnitOfWork, label: str, *, actor: str,
+              lifetime: timedelta | None = None) -> IssuedReplicationToken:  # fmt: skip
+        """Create a token in the caller's unit of work, which commits; see ``create``.
+
+        Args:
+            uow: The open unit of work.
+            label: As ``create``.
+            actor: As ``create``.
+            lifetime: As ``create``.
+
+        Returns:
+            IssuedReplicationToken: The record and the token.
+
+        Raises:
+            ValidationError, DuplicateError, StorageError: As ``create``.
+        """
         life = DEFAULT_LIFETIME if lifetime is None else check_replication_lifetime(lifetime)
         now = self._clock.now_utc()
         token = new_token(REPLICATION_PREFIX)
         rid = ReplicationTokenId(new_id(KioskTokenId))
         made = ReplicationToken(rid, check_label(label), token_digest(token) or b"", actor, now,
                                 now + life)  # fmt: skip
-        with self._uow() as uow:
-            if uow.replication_tokens.count() >= MAX_TOKENS:
-                raise ValidationError(f"at most {MAX_TOKENS} replication tokens may exist; "
-                                      "revoke one first", field="label")  # fmt: skip
-            uow.replication_tokens.add(made)
-            expires = local_time(made.expires_at, self._zone)
-            summary = f"created replication token {made.label}, expires {expires}"
-            record(uow, "replication.token_create", made.id, summary, at=now, actor=actor)
-            uow.commit()
+        if uow.replication_tokens.count() >= MAX_TOKENS:
+            raise ValidationError(f"at most {MAX_TOKENS} replication tokens may exist; "
+                                  "revoke one first", field="label")  # fmt: skip
+        uow.replication_tokens.add(made)
+        expires = local_time(made.expires_at, self._zone)
+        summary = f"created replication token {made.label}, expires {expires}"
+        record(uow, "replication.token_create", made.id, summary, at=now, actor=actor)
         return IssuedReplicationToken(made, token)
 
     def validate(self, token: Secret) -> Replicator | None:
@@ -199,8 +234,7 @@ class ReplicationTokenService:
             StorageError: If they cannot be read.
         """
         with self._uow() as uow:
-            found = uow.replication_tokens.list_all(limit=MAX_TOKENS)
-        return tuple(t for t in found if isinstance(t, ReplicationToken))
+            return all_tokens(uow)
 
     def revoke(self, token_id: KioskTokenId, *, actor: str) -> bool:
         """Revoke a token at once, with audit; the partner's next pull is refused.

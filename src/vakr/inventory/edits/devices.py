@@ -37,6 +37,7 @@ from vakr.domain.errors import NotFoundError
 from vakr.domain.ids import DeviceId, new_id
 from vakr.domain.inventory import Device
 from vakr.domain.ownership import API_MANAGED
+from vakr.inventory.collectors import read_names
 from vakr.inventory.decided import changed_labels
 from vakr.inventory.edits.device_fields import DEVICE_KEYS, device_table, parse_device
 from vakr.inventory.edits.device_writes import (
@@ -84,7 +85,8 @@ def _created(entry: DeviceEntry) -> tuple[str, ...]:
         ("tags", entry.tags), ("groups", entry.groups), ("admin_state", entry.admin_state.value),
         ("interval_s", entry.interval_s), ("discovery_interval_s", entry.discovery_interval_s),
         ("reachability", entry.reachability), ("address_family", entry.address_family),
-        ("comment", entry.comment),
+        ("collectors_off", entry.collectors_off),
+        ("collectors_ping_only", entry.collectors_ping_only), ("comment", entry.comment),
     ]  # fmt: skip
     return diff([(name, () if isinstance(v, tuple) else "" if v == "" else None, v)
                  for name, v in pairs])  # fmt: skip
@@ -157,6 +159,7 @@ class DeviceEditor:
             places = stored_places(uow)
             sites = places.site_names
             entry = replace(entry, site=sites.same(entry.site))
+            entry = read_names(entry, places.collectors, None).entry  # each one's start mode
             warnings = checked(uow, entry, None, self._checks(), places)
             base = Device(DeviceId(new_id(DeviceId)), entry.name, entry.address, API_MANAGED,
                           now, now, address_family=entry.address_family)  # fmt: skip

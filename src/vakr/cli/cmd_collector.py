@@ -13,7 +13,8 @@ exit status follows the Nagios convention: 0 OK, 1 warning, 2 critical
 (down), 3 unknown (collector-side trouble), and 78 when the configuration
 or database cannot be used.
 
-``list``, ``retire`` and ``restore`` are in ``cmd_collector_retire`` (MPOS-012).
+``add`` is in ``cmd_collector_add``; ``list``, ``start``, ``retire`` and ``restore``
+are in ``cmd_collector_retire`` (MPOS-012, MPOS-013).
 
 Dependencies:
     argparse, asyncio: Parsing and the event loop.
@@ -33,7 +34,7 @@ import asyncio
 import logging
 import sys
 
-from vakr.cli import cmd_collector_retire
+from vakr.cli import cmd_collector_add, cmd_collector_retire
 from vakr.cli.common import SubParsers
 from vakr.paths import InstallPaths
 
@@ -66,6 +67,7 @@ def register(subparsers: SubParsers) -> None:
         )
     run.set_defaults(func=run_service)
     once.set_defaults(func=run_once)
+    cmd_collector_add.add_action(actions)
     cmd_collector_retire.add_actions(actions)
 
 

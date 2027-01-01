@@ -51,6 +51,8 @@ class StoredDevice:
         groups: Group names, sorted.
         collectors_off: Collectors that are Off for it, by name, sorted (MPOS-009).
         collectors_ping_only: Collectors that only ping it, by name, sorted.
+        collectors_on: Collectors that are On for it although they start with another mode
+            (MPOS-013), by name, sorted.
     """
 
     device: Device
@@ -59,6 +61,7 @@ class StoredDevice:
     groups: tuple[str, ...]
     collectors_off: tuple[str, ...] = ()
     collectors_ping_only: tuple[str, ...] = ()
+    collectors_on: tuple[str, ...] = ()
 
     @property
     def id(self) -> UUID:
@@ -126,6 +129,8 @@ def stored_device(uow: MetadataUnitOfWork, device: Device, sites: SiteNames,
         device, sites.write(device.site_id), tag_names(uow, device.tags),
         group_names(uow, device.groups), collector_names(collectors, device, CollectorMode.OFF),
         collector_names(collectors, device, CollectorMode.PING),
+        collector_names([c for c in collectors if c.starts is not CollectorMode.ON], device,
+                        CollectorMode.ON),
     )  # fmt: skip
 
 

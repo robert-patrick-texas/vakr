@@ -104,7 +104,7 @@ def test_mig002_every_device_and_operation_keeps_its_row(tmp_path: Path) -> None
     assert [tuple(r) for r in after[0]] == [(*r, None) for r in before[0]]
     assert [tuple(r) for r in after[1]] == [(*r, None, None) for r in before[1]]
     assert len(before[1]) == 6
-    assert [tuple(r) for r in raw_rows(db, COLLECTORS)] == [(*r, None) for r in collectors]
+    assert [tuple(r) for r in raw_rows(db, COLLECTORS)] == [(*r, None, "on") for r in collectors]
     assert raw_rows(db, GUARDS) == sorted([*guards, ("operation_by_kind",)])
     assert raw_rows(db, "SELECT name FROM sqlite_schema WHERE name LIKE '%aside%'") == []
 
@@ -128,6 +128,8 @@ def test_mpos012_a_retired_collector_is_not_enabled(tmp_path: Path) -> None:
         raw_write(db, "UPDATE collector SET retired_at = 1")
     raw_write(db, "UPDATE collector SET retired_at = 1, enabled = 0")
     assert raw_rows(db, "SELECT retired_at FROM collector") == [(1,)]
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+        raw_write(db, "UPDATE collector SET starts = 'later'")
 
 
 @pytest.mark.parametrize(

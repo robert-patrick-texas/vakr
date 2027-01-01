@@ -22,6 +22,9 @@ Contents:
 - [Watching replication](#watching-replication)
 - [Rotating and revoking the token](#rotating-and-revoking-the-token)
 - [Taking the primary's records whole](#taking-the-primarys-records-whole)
+- [Two collectors of one name](#two-collectors-of-one-name)
+- [Retiring a collector](#retiring-a-collector)
+- [Building a node again](#building-a-node-again)
 - [Troubleshooting](#troubleshooting)
 
 ## Planning
@@ -40,46 +43,76 @@ Configuration files stay node-local. Copy `/etc/vakr/policies.toml` and any `[in
 
 ## Setting up the primary
 
-The primary needs nothing new beyond `vakr-api` and its reverse proxy. Give it a position, and issue the peer's token:
+The primary needs nothing new beyond `vakr-api` and its reverse proxy. Give it a position, and start it. Its own collector must have run once before you add the other one:
 
 ```console
 $ sudo vakr setup --role primary --position east
 $ sudo systemctl restart vakr.target
-$ sudo vakr replication token create west
-created replication token west, expires 2027-10-22 10:40:12 EDT (id 0190...). It is shown once:
+```
+
+Then add the collector of the other position. Here it starts Off, so the new node polls no device until you [turn it on](inventory.md#which-collector-polls-a-device) for some:
+
+```console
+$ sudo vakr collector add west --start off
+Added the collector west at west (ID 0190a5d3-11c4-7e02-9a7f-6b1d2c3e4f50).
+It is Off for each device, until you turn it on.
+120 devices changed.
+
+Its replication token, which expires 2028-01-01 09:12:04 EST, is shown once:
 
     vkr_...
 
-On the partner node, put it alone in /etc/vakr/secrets/replication.token (mode 0640, owner root:vakr), then restart vakr.target there.
+On the node of west, with vakr installed and not started yet:
+  1. sudo vakr setup --role peer --position west --primary-url https://PRIMARY --collector-name west --collector-id 0190a5d3-11c4-7e02-9a7f-6b1d2c3e4f50
+  ...
 ```
 
-The token is printed exactly once. Copy it straight into the peer's file (next section); vakr never shows it again. `--lifetime 90d` shortens it, from 1 to 730 days, 365 by default.
+| `--start` | What the new collector does |
+|---|---|
+| `on` (without the option) | It polls every device, and each one that you add later |
+| `ping` | It only pings each device, until you turn it on |
+| `off` | It leaves each device alone, until you turn it on |
 
-So that the primary also pulls the peer's observations, tell it where the peer is, and install a token the **peer** issued (`sudo vakr replication token create east` on the peer) in the primary's `/etc/vakr/secrets/replication.token`:
+The choice is the collector's own for each device, and your other collector's stays. `--position` gives a position that is not the name. `--lifetime 90d` shortens the life of the token, from 1 to 730 days, 365 by default. vakr has two positions, so it refuses a second collector beside its own until you [retire](#retiring-a-collector) the first one.
 
-```toml
-[node]
-role = "primary"
-position = "east"
-peer_url = "https://vakr-west.example.net"
-```
+**What a new device gets.** A device that you add later gets the same start mode, also one from an import, from `inventory.toml` or from hirdir. Change that with `sudo vakr collector start west on`, or under **Collectors** on the Admin page. The devices of today keep what they have.
 
-Without `peer_url` the primary replicates nothing, and its views show only its own collector.
+**Until the new node runs,** `vakr collector list` says that the collector waits for its first report. No device is judged by it. You can set it for your devices now: on the page of a device, for ticked rows, or in the file.
 
 ## Setting up the peer
 
-Install the package as usual ([install](install.md)), with an empty inventory, then:
+Install the package as usual ([install](install.md)), with an empty inventory, and don't start it. Then do the steps that `vakr collector add` printed. PRIMARY and PEER are the addresses of the two web UIs:
 
 ```console
-$ sudo vakr setup --role peer --position west --primary-url https://vakr-east.example.net
+$ sudo vakr setup --role peer --position west --primary-url https://vakr-east.example.net --collector-name west --collector-id ID
 $ sudo install -m 0640 -o root -g vakr /dev/stdin /etc/vakr/secrets/replication.token
 vkr_...
 ^D
-$ sudo systemctl enable --now vakr.target vakr-collector.service vakr-api.service
-$ sudo vakr check health
+$ sudo systemctl enable --now vakr.target vakr-collector vakr-api
 ```
 
-On a peer, `vakr setup` creates no admin account: accounts are copied from the primary, so the primary's users sign in on the peer with the same passwords. Within a minute of the collector starting, the peer holds the primary's inventory and polls it.
+So that the primary also gets the observations of the peer, make a token the other way. On the peer:
+
+```console
+$ sudo vakr replication token create east
+```
+
+On the primary, put that token in its file, and name the peer:
+
+```console
+$ sudo install -m 0640 -o root -g vakr /dev/stdin /etc/vakr/secrets/replication.token
+$ sudo vakr setup --peer-url https://vakr-west.example.net
+$ sudo systemctl restart vakr.target
+$ sudo vakr collector list
+```
+
+Without `node.peer_url` the primary replicates nothing, and its views show only its own collector.
+
+On a peer, `vakr setup` creates no admin account: accounts are copied from the primary, so the primary's users sign in on the peer with the same passwords. Within a minute of the collector starting, the peer holds the primary's inventory, and polls what it may.
+
+**`vakr setup` refuses a node that has run under another ID,** and changes nothing. The message has the steps: stop vakr, move the identity file and `metadata.db` away, make a new database, and run the command again.
+
+**Without `vakr collector add`** the older way works too: `sudo vakr replication token create west` on the primary, and on the peer `sudo vakr setup --role peer --position west --primary-url URL` with the token in its file. The new collector then registers itself when the primary first pulls from it, and is On for every device.
 
 ## What a peer refuses
 
@@ -294,14 +327,15 @@ On the primary, as an admin:
 
    ```console
    $ sudo vakr collector list
-   NAME              POSITION  STATE                                 ON   PING ONLY  OFF  ID
-   east (this node)  east      polls                                 118  2          0    0190a5d2-7b31-7c11-8c5e-2f6f0c9d1a22
-   west              west      silent since 2027-01-01 09:12:04 EST  97   0          23   0190a5d3-11c4-7e02-9a7f-6b1d2c3e4f50
+   NAME              POSITION  STATE                                 ON   PING ONLY  OFF  NEW DEVICES  ID
+   east (this node)  east      polls                                 118  2          0    on           0190a5d2-7b31-7c11-8c5e-2f6f0c9d1a22
+   west              west      silent since 2027-01-01 09:12:04 EST  97   0          23   off          0190a5d3-11c4-7e02-9a7f-6b1d2c3e4f50
    ```
 
 2. If the node still runs, stop its collector there: `sudo systemctl disable --now vakr-collector`. Then wait 10 minutes.
 3. Retire it: `sudo vakr collector retire west`. Or press **Retire** under **Collectors** on the Admin page.
-4. If no other node takes its place, remove `node.peer_url` from `/etc/vakr/config.toml` here, and restart vakr: `sudo systemctl restart vakr.target`. Else `vakr check health` goes on reporting that the partner does not answer.
+4. Read what the command says is left to do. vakr revokes the replication token with the collector's name, so its node gets no metadata any more. A token with another label stays: revoke it with `sudo vakr replication token revoke LABEL` if that node uses it.
+5. If no other node takes its place, run `sudo vakr setup --peer-url ''` here, and restart vakr: `sudo systemctl restart vakr.target`. Else `vakr check health` goes on reporting that the partner does not answer.
 
 vakr refuses, and says what to do first, when:
 
@@ -309,42 +343,29 @@ vakr refuses, and says what to do first, when:
 - it reported in the last 10 minutes;
 - a device would be left that no collector polls. The message has the number, up to ten names, and the command that turns another collector on for them. For a device of `inventory.toml`, change `collectors_off` in the file.
 
-**To bring it back,** run `sudo vakr collector restore west`, or press **Restore**. It has its old name, and the choices that were made for it count again. When another collector has that name now, retire that one first.
+**To bring it back,** run `sudo vakr collector restore west`, or press **Restore**. It has its old name, and the choices that were made for it count again. When another collector has that name now, retire that one first. Its token was revoked, so make a new one for its node: `sudo vakr collector add west` ([building a node again](#building-a-node-again)).
 
-**If a retired collector still runs,** it polls nothing once its node has the primary's copy, within about a minute. Its log says so once, and `vakr check health` warns on its node. On the primary `vakr check health` warns while its reports come. Stop the service on that node, or restore the collector.
+**If a retired collector still runs,** it polls nothing once it hears of it from the primary, within about a minute. Its log says so once, and `vakr check health` warns on its node. On the primary `vakr check health` warns while its reports come. Stop the service on that node, or restore the collector.
 
 ### Building a node again
 
-The choices of [which collector polls a device](inventory.md#which-collector-polls-a-device) belong to the collector's own ID, in `/var/lib/vakr/collector/identity.json`. So a node that you build again should keep that ID. With a new one its collector is On for every device, and the primary refuses its name: that name belongs to the old ID.
+The choices of [which collector polls a device](inventory.md#which-collector-polls-a-device) belong to the collector's own ID, in `/var/lib/vakr/collector/identity.json`. A node that you build again can have its old ID, and then it has its choices and its history.
 
-**If you don't need the old choices,** build the node without the file, and [retire the old collector](#retiring-a-collector) on the primary. Within about a minute the new one registers by itself under the old name. It is On for every device. The graphs then have two lines for the position, one for each collector.
+**If the node is lost,** let the primary give it its ID again. Its collector must have been silent for 10 minutes:
 
-**If you have the old node,** copy `/var/lib/vakr/collector/identity.json` from it before you build it again. Put the file in the same place before vakr starts there for the first time. Then do steps 3 to 6 below.
+1. On the primary: `sudo vakr collector add west`, with the name that `vakr collector list` shows. vakr changes no choice. It makes a new token, revokes the old one of that name, and prints the steps with the old ID.
+2. Do the steps as for a [new peer](#setting-up-the-peer). If vakr has started on the new node already, `vakr setup` says first how to make room.
+3. Look at a device with a choice: **Collectors** on its page shows it. `vakr replication status` on the node shows its newest copy of the metadata.
 
-**If the file is lost,** write it again with the old ID. Here the node is `west`:
+**If you have the old node,** you can also copy `/var/lib/vakr/collector/identity.json` from it before you build it again. Put the file in the same place before vakr starts there for the first time, with `sudo chown -R vakr:vakr /var/lib/vakr/collector`. Use the same `scheduler.collector_name` and `node.position` as before, and the old token.
 
-1. On the primary, read the ID of each collector:
-
-   ```console
-   $ sudo vakr collector list
-   ```
-
-2. On the node, stop vakr: `sudo systemctl stop vakr.target`. Then write the file, with the old ID in the place of `ID`:
-
-   ```console
-   $ sudo install -d -o vakr -g vakr -m 0750 /var/lib/vakr/collector
-   $ echo '{"format": "vakr-collector-identity", "version": 1, "collector_id": "ID", "name": "west"}' | sudo -u vakr tee /var/lib/vakr/collector/identity.json
-   ```
-
-3. Give the file to the service: `sudo chown -R vakr:vakr /var/lib/vakr/collector`.
-4. Use the same `scheduler.collector_name` and `node.position` as before.
-5. Start vakr: `sudo systemctl start vakr.target`. **If vakr has started on this node before without the file,** it registered the name under a new ID. Then do steps 3 to 5 of [Two collectors of one name](#two-collectors-of-one-name) in place of this step.
-6. Look at a device with a choice: **Collectors** on its page shows it. `vakr replication status` on the node shows its newest copy of the metadata.
+**If you want a new start,** [retire the old collector](#retiring-a-collector), and add one of the same name. The graphs then have two lines for the position, one for each collector.
 
 ## Troubleshooting
 
 | The `replication` check says | Why | What to do |
 |---|---|---|
+| `partner answered HTTP 403 collector_retired` | The primary retired this node's collector, and its token with it. | Nothing, if the node is gone for good: stop vakr on it. Else restore the collector, and [make a new token](#building-a-node-again). |
 | `no replication token at ...`, or `... file is readable by others` | The token file is missing or unsafe. | Install it as above: one line, mode 0640, owner `root:vakr`. |
 | `partner answered HTTP 401 unauthenticated` | The token is wrong, expired, or revoked, or was issued by another node. | Issue a new one on the primary. |
 | `certificate verify failed` | The peer does not trust the primary's certificate. | Trust its CA on the peer: `sudo vakr tls trust-ca FILE`. |

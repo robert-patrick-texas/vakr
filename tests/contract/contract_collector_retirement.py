@@ -15,6 +15,7 @@ import pytest
 
 from tests.contract import contract_samples as s
 from tests.contract.contract_samples import T0
+from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.collector_retirement import restored, retired
 from vakr.domain.errors import ConflictError, DuplicateError
 from vakr.domain.paging import PageRequest
@@ -48,7 +49,8 @@ class CollectorRetirementContract:
         with metadata_uow_factory() as uow:
             before = uow.change_counter()
             gone = uow.collectors.update(retired(west, T0, T0.date(), ()), writer=west.managed_by)
-            again = uow.collectors.add(s.collector("west"))  # a node that was built again
+            # A node that was built again, and starts Off (MPOS-013).
+            again = uow.collectors.add(s.collector("west", starts=CollectorMode.OFF))
             uow.commit()
         with metadata_uow_factory() as uow:
             page = uow.collectors.list_page(PageRequest())
@@ -56,6 +58,7 @@ class CollectorRetirementContract:
             assert {c.id for c in uow.collectors.list_page(PageRequest(), EVERY).items} == {
                 east.id, again.id, west.id}  # fmt: skip
             assert uow.collectors.get(west.id) == gone
+            assert uow.collectors.get(again.id) == again
             assert (gone.retired_at, gone.enabled, gone.version) == (T0, False, 2)
             assert uow.change_counter() == before + 1 + 2  # a collector plans anew (the new: 2)
             back = restored(gone)

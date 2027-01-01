@@ -23,7 +23,14 @@ Example:
 from dataclasses import dataclass
 from datetime import datetime
 
-from vakr.domain.checks import require_bool, require_name, require_text, require_uuid
+from vakr.domain.checks import (
+    require_bool,
+    require_enum,
+    require_name,
+    require_text,
+    require_uuid,
+)
+from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.errors import ValidationError
 from vakr.domain.ids import CollectorId, GroupId, TagId
 from vakr.domain.ownership import ManagedBy, require_record
@@ -114,6 +121,8 @@ class Collector:
         enabled: Whether the collector is expected to poll; a retired one is not.
         version: Optimistic-concurrency version.
         retired_at: When a person retired it (UTC); ``None`` for one in use (MPOS-012).
+        starts: What it does with a device that says nothing of it, when the device is added
+            (MPOS-013). The device stores it as its own choice, so nothing else reads this.
     """
 
     id: CollectorId
@@ -123,6 +132,7 @@ class Collector:
     enabled: bool = True
     version: int = 1
     retired_at: datetime | None = None
+    starts: CollectorMode = CollectorMode.ON
 
     def __post_init__(self) -> None:
         """Validate the collector.
@@ -140,6 +150,7 @@ class Collector:
         require_name(self.name, "name")
         require_name(self.position, "position")
         require_bool(self.enabled, "enabled")
+        require_enum(self.starts, CollectorMode, "starts")
         require_record(self.version, self.managed_by)
         if self.retired_at is not None:
             require_utc(self.retired_at, "retired_at")

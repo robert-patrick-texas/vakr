@@ -153,6 +153,8 @@ class TelemetrySnapshot:
         health: Latest health report per collector, if any.
         resets: When a recent agent restart was detected, per ``(collector, device)``.
         refused: The collectors whose writes the telemetry database refuses now (E.50).
+        waiting: The collectors that have sent nothing yet, while another one has: a person
+            added them before their node ran, so no device is judged by them (MPOS-013).
     """
 
     available: bool
@@ -161,6 +163,7 @@ class TelemetrySnapshot:
     health: dict[CollectorId, CollectorHealthObservation] = field(default_factory=dict)
     resets: dict[StateKey, datetime] = field(default_factory=dict)
     refused: frozenset[CollectorId] = frozenset()
+    waiting: frozenset[CollectorId] = frozenset()
 
     @classmethod
     def unavailable(cls, detail: str) -> TelemetrySnapshot:
@@ -249,7 +252,7 @@ def read_telemetry(
         return TelemetrySnapshot.unavailable("no telemetry database yet")
     try:
         backend = open_backend()
-        snap = TelemetrySnapshot(True)
+        snap, silent = TelemetrySnapshot(True), set()
         for c in collectors:
             if (health := backend.collector_health.latest(c.id)) is not None:
                 snap.health[c.id] = health
@@ -259,6 +262,8 @@ def read_telemetry(
             else:
                 most = settings.limits.max_devices
                 found = backend.current.all_device_states(c.id, now=now, limit=most)
+            if health is None and not found:
+                silent.add(c.id)
             for state in found:
                 key = (c.id, state.device_id)
                 snap.states[key] = state
@@ -266,4 +271,5 @@ def read_telemetry(
                     snap.resets[key] = reset
     except StorageError as exc:
         return TelemetrySnapshot.unavailable(f"telemetry unreadable: {exc}")
-    return replace(snap, refused=refusing(settings.spool, collectors, now))
+    return replace(snap, refused=refusing(settings.spool, collectors, now),
+                   waiting=frozenset(silent if snap.health else ()))  # fmt: skip

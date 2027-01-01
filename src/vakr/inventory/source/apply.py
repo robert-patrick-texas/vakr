@@ -26,6 +26,8 @@ from vakr.domain.enums import AuditOutcome
 from vakr.domain.ids import AuditEventId, new_id
 from vakr.domain.interfaces import Interface
 from vakr.domain.source import HIRDIR
+from vakr.inventory.collectors import start_choices
+from vakr.inventory.reads import expected_collectors
 from vakr.inventory.source.plan_model import SourceChange, SourcePlan
 from vakr.inventory.source.planner import make_source_plan
 from vakr.inventory.source.records import Bundle
@@ -88,10 +90,14 @@ def _write(uow: MetadataUnitOfWork, plan: SourcePlan, actor: str, now: datetime)
     """
     changes = [_taken_back(uow, change, now) for change in plan.changes]
     moved = _put_aside(uow, changes)
+    new = any(c.stored is None and c.kind == "device" for c in changes)
+    starts = start_choices(expected_collectors(uow), now) if new else ()
     for change in changes:
         record: Any = change.record
         store: Any = getattr(uow, _STORES[change.kind])
         if change.stored is None:
+            if change.kind == "device":
+                record = replace(record, collector_choices=starts)
             store.add(record)
         else:
             fields: dict[str, Any] = {"version": change.stored.version + (record.id in moved)}

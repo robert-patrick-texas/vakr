@@ -22,6 +22,7 @@ Example:
 
 from datetime import datetime
 
+from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.enums import CollectorState, Freshness, IcmpState, SnmpState, UptimeContinuity
 from vakr.domain.inventory import Device
 from vakr.logic.status import DeviceStatus
@@ -141,6 +142,25 @@ def _poll_reading(j: Judgement, now: datetime) -> Reading:
     return Reading(f"{age_text(age)} ago, {execution}", poll.execution.value)
 
 
+def _nobody(device: Device, inventory: Inventory) -> str:
+    """Say why no collector has a part in the state of a device.
+
+    Args:
+        device: The device.
+        inventory: With the collectors in use.
+
+    Returns:
+        str: Operator words.
+
+    Raises:
+        None
+    """
+    if not inventory.collectors:
+        return "no collector registered"
+    off = all(device.mode_at(c.id) is CollectorMode.OFF for c in inventory.collectors)
+    return "Off at every collector" if off else "its collector has not reported yet"
+
+
 def device_row(
     device: Device, inventory: Inventory, seen: list[Seen], status: DeviceStatus, now: datetime
 ) -> DeviceRow:
@@ -197,9 +217,7 @@ def device_row(
         uptime=mark_stale(uptime_reading(j), stale),
         collector=Reading(best.collector.position, best.collector.name)
         if best.collector
-        else missing(
-            "Off at every collector" if inventory.collectors else "no collector registered"
-        ),
+        else missing(_nobody(device, inventory)),
         interfaces=interfaces,
         interval=Reading(interval_text(j.interval_s), j.interval_s),
         status_since=None,

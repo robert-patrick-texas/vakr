@@ -32,6 +32,7 @@ from vakr.adapters.sqlite.metadata.specs import (
     tag_ids,
 )
 from vakr.domain.catalog import Collector, Group, Tag
+from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.control import CollectionPolicy
 from vakr.domain.ids import CollectorId, GroupId, PolicyId, RegionId, SiteId, TagId
 from vakr.domain.inventory import Site
@@ -73,13 +74,15 @@ def collector_where(where: CollectorFilter | None) -> Clause:
 
 COLLECTOR = Spec(
     "collector", "collector",
-    ("id", "name", "position", "enabled", *OWNER_COLUMNS, "version", "retired_at"),
+    ("id", "name", "position", "enabled", *OWNER_COLUMNS, "version", "retired_at", "starts"),
     encode=lambda c: (c.id.bytes, c.name, c.position, c.enabled, *owner_values(c.managed_by),
-                      c.version, None if c.retired_at is None else encode_time(c.retired_at)),
+                      c.version, None if c.retired_at is None else encode_time(c.retired_at),
+                      c.starts.value),
     decode=lambda r, _: Collector(
         CollectorId(blob_to_uuid(r["id"])), r["name"], r["position"], owner_of(r),
         bool(r["enabled"]), r["version"],
-        None if r["retired_at"] is None else decode_time(r["retired_at"])),
+        None if r["retired_at"] is None else decode_time(r["retired_at"]),
+        CollectorMode(r["starts"])),
     where=collector_where,
 )  # fmt: skip
 

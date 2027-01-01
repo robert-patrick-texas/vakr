@@ -4,8 +4,8 @@
 |---|---|
 | Status | Accepted 2026-12-31 (the owner's decisions) |
 | Date | 2026-12-31 |
-| Decides | How a person says which collector polls a device, what the nodes do for a device that only one of them reads, how a check on demand travels, and how a collector that is gone is retired (2027-01-01) |
-| Requirements | MPOS-008 (changed), MPOS-009, MPOS-010, MPOS-011, MPOS-012; MPOS-T07 to MPOS-T11; Appendix E.83 to E.89 |
+| Decides | How a person says which collector polls a device, what the nodes do for a device that only one of them reads, how a check on demand travels, and how a collector is added, and retired when it is gone (2027-01-01) |
+| Requirements | MPOS-008 (changed), MPOS-009, MPOS-010, MPOS-011, MPOS-012, MPOS-013; MPOS-T07 to MPOS-T12; Appendix E.83 to E.90 |
 | Related | ADR-024 (two positions), ADR-038 (the walk of the hardware), ADR-040 (the state of a device, and who may set it) |
 
 ## Context
@@ -53,6 +53,18 @@ The owner: "yes, collector choice should include adding and removing/retiring a 
 
 **Retire the record** (chosen). It stays with its history, every list leaves it out, and its name is free.
 
+### How a new collector comes (2027-01-01)
+
+The owner: "yes to both, two positions only".
+
+**It registers itself, On for every device.** So it was. In a roll-out each device that does not allow it turns amber until somebody acts. It still works for a node that nobody added.
+
+**A page that adds it.** The new node needs a token and a shell, and a token shown in a browser can stay in its history. Refused.
+
+**A command on the primary makes the record before the node runs** (chosen). The node starts with that ID, and with what the record says.
+
+**More than two collectors.** Each node has one `primary_url` or one `peer_url`. Refused for now.
+
 ## Decision
 
 1. **Three modes for each device and collector:** On (ping and SNMP), Ping only, and Off (nothing is sent). Without a choice a collector is On, so an update changes nothing. Off at every collector is refused: Disabled is the state for that.
@@ -65,12 +77,13 @@ The owner: "yes, collector choice should include adding and removing/retiring a 
 8. **A check asks one or every collector:** one ping, up to two more when the first gets no answer, and one SNMP read. It changes nothing that vakr knows of the device. Where the other node is silent, the answer says that.
 9. **A rollback restores the backup** from before the update, so choices made since are lost.
 10. **An admin retires a collector that is gone for good,** and may bring it back. It has no part in anything from then on, and its graphs keep their line until then. vakr refuses this node's own collector, one that still reports, and one without which a device would have no collector. The name of the retired one is free, so a node that was built again registers by itself (Appendix E.89).
+11. **`vakr collector add` adds the second collector on the primary,** with what it starts with: On, Ping only or Off. Each device stores that as its own choice. The new node starts under the ID that the primary gave. A lost node is built again in the same way. Retiring a collector ends its token (Appendix E.90).
 
-Appendix E.83 to E.89 of the blueprint hold the details.
+Appendix E.83 to E.90 of the blueprint hold the details.
 
 ## Consequences
 
 - A person decides, not vakr. vakr never turns a collector off by itself, because a wrong access list would then say nothing.
 - The Devices list finds what needs a choice: the filter for devices that one collector alone reaches now.
-- A node that was built again without its `collector/identity.json` has a new ID, and is On for every device. Keep that file, or write it again with the old ID, and the node has its choices. Or retire the old collector, and the node starts with a new one.
+- A node that was built again without its `collector/identity.json` has a new ID, and is On for every device. Keep that file, or write it again with the old ID, and the node has its choices. Or retire the old collector, and the node starts with a new one. `vakr collector add` prints the steps for both.
 - Both nodes must run one release, as before (ADR-024). Update the primary first, then the peer.

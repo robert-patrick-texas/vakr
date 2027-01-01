@@ -16,6 +16,7 @@ Example:
     ('wan;isp', '', 'true')
 """
 
+from vakr.inventory.collectors import ON
 from vakr.inventory.csv_codec import write_rows
 from vakr.inventory.csv_columns import ANNOTATION_COLUMNS, DEVICE_COLUMNS, DEVICES
 from vakr.inventory.export_data import ExportSet
@@ -55,7 +56,9 @@ def export_csv(found: ExportSet, kind: str) -> str:
         None
     """
     if kind == DEVICES:
-        header = list(DEVICE_COLUMNS)
+        # Its column comes only with a collector that does not start On (MPOS-013).
+        some = any(d.collectors_on for d in found.devices)
+        header = [c for c in DEVICE_COLUMNS if some or c != ON]
         records = [dict(device_pairs(d)) | {"managed_by": str(d.managed_by),
                                              "admin_state": said_state(d).value}
                    | found.observed.get(d.device.id, {}) for d in found.devices]  # fmt: skip

@@ -116,6 +116,7 @@ LEVELS = {
     ("GET", "/api/v1/collectors/records"): ADMIN,  # MPOS-012, E.89
     ("POST", "/api/v1/collectors/{collector_uuid}/retire"): ADMIN,
     ("POST", "/api/v1/collectors/{collector_uuid}/restore"): ADMIN,
+    ("POST", "/api/v1/collectors/{collector_uuid}/start"): ADMIN,  # MPOS-013, E.90
     ("GET", "/api/v1/overview"): VIEW,
     ("GET", "/api/v1/rankings/utilization"): VIEW,
     ("GET", "/api/v1/rankings/errors"): VIEW,
@@ -181,6 +182,7 @@ BODY = {"/api/v1/interfaces/{interface_uuid}/identity-resolution":
                                   "devices": [{"name": "matrix-b", "address": "192.0.2.201"}]},
         "/api/v1/collectors/{collector_uuid}/retire": {"version": 1},
         "/api/v1/collectors/{collector_uuid}/restore": {"version": 1},
+        "/api/v1/collectors/{collector_uuid}/start": {"version": 1, "mode": "off"},
         "/api/v1/sites": {"name": "matrix-site"},
         "/api/v1/regions": {"name": "matrix-region"},
         "/api/v1/regions/{region_uuid}": {"version": 1},

@@ -38,7 +38,9 @@ class CollectorStanding(StrEnum):
 
     POLLS = "polls"
     SILENT = "silent"
-    """No report for ``REPORTS_WITHIN``, or none at all."""
+    """No report for ``REPORTS_WITHIN``."""
+    WAITS = "waits"
+    """No report yet: its node has not started (MPOS-013)."""
     RETIRED = "retired"
     UNKNOWN = "unknown"
     """vakr can't read the reports."""
@@ -109,6 +111,8 @@ def list_collectors(
             standing, at = CollectorStanding.RETIRED, c.retired_at
         elif last is None:
             standing = CollectorStanding.UNKNOWN
+        elif at is None:
+            standing = CollectorStanding.WAITS
         modes = None if c.retired_at is not None else Counter(d.mode_at(c.id) for d in polled)
         rows.append(CollectorRow(c, c.id in own, standing, at, reports, modes))
     return tuple(rows)

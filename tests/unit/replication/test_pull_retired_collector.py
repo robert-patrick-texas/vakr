@@ -83,7 +83,8 @@ def test_mpos012_a_renamed_record_and_a_new_one_of_its_name_in_one_pull(
     peer, qf = open_store(tmp_path / "west.db")
     record = tmp_path / "pull.json"
     seed(pf, ManualClock(NOW))
-    later, west = s.collector("west"), s.collector("west")  # the new one's ID sorts first
+    later = s.collector("west", starts=CollectorMode.OFF)  # the new one's ID sorts first
+    west = s.collector("west")
     device = s.device("branch1", tags=frozenset(), groups=frozenset(),
                       collector_choices=chosen((), west.id, CollectorMode.PING, NOW))  # fmt: skip
     with pf() as uow:

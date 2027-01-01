@@ -38,7 +38,7 @@ from collections.abc import Callable
 from vakr.api.context import call
 from vakr.api.errors import ApiError, FieldProblem
 from vakr.inventory.edits.annotation_order import OrderChangedError
-from vakr.inventory.edits.collectors import CollectorRefusedError
+from vakr.inventory.edits.collector_rules import CollectorRefusedError
 from vakr.inventory.edits.ownership import FileManagedError
 from vakr.inventory.edits.region_writes import RegionInUseError
 from vakr.inventory.edits.site_order import SiteOrderChangedError

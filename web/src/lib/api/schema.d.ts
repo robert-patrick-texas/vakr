@@ -204,6 +204,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/collectors/{collector_uuid}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set what a new device gets from a collector (admin; carries its version)
+         * @description Set what a device gets from a collector when it is added later; the others keep theirs.
+         */
+        post: operations["start_api_v1_collectors__collector_uuid__start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/credentials": {
         parameters: {
             query?: never;
@@ -2441,12 +2461,13 @@ export interface components {
         CircuitType: "internet" | "mpls" | "point_to_point" | "dark_fiber" | "wavelength" | "voice" | "other";
         /**
          * CollectorChanged
-         * @description A collector after it was retired or restored.
+         * @description A collector after a change.
          *
          *     Attributes:
          *         id: Its UUID.
          *         name: Its name now.
          *         version: Its version now.
+         *         notes: What the change did besides, and what is left to do, one sentence each.
          */
         CollectorChanged: {
             /**
@@ -2456,6 +2477,8 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /** Notes */
+            notes: string[];
             /** Version */
             version: number;
         };
@@ -2549,13 +2572,14 @@ export interface components {
          *         position: Its position, such as ``east``.
          *         version: Its version; a change carries it.
          *         own: Whether it is the collector of the node that answers.
-         *         standing: ``polls``, ``silent``, ``retired``, or ``unknown`` when vakr can't read the
-         *             reports.
+         *         standing: ``polls``, ``silent``, ``waits`` for its first report, ``retired``, or
+         *             ``unknown`` when vakr can't read the reports.
          *         since: When it last reported, or when it was retired (UTC); ``null`` when it never did.
          *         reports: Whether it still runs: a retired one must be stopped.
          *         devices_on: Devices that it polls with ping and SNMP; ``null`` for a retired one.
          *         devices_ping: Devices that it only pings.
          *         devices_off: Devices that it leaves alone.
+         *         starts: What a device gets from it that is added later: ``on``, ``ping`` or ``off``.
          */
         CollectorRecord: {
             /** Devices Off */
@@ -2580,6 +2604,7 @@ export interface components {
             /** Since */
             since: string | null;
             standing: components["schemas"]["CollectorStanding"];
+            starts: components["schemas"]["CollectorMode"];
             /** Version */
             version: number;
         };
@@ -2599,7 +2624,19 @@ export interface components {
          * @description What a collector does now, as its last report says.
          * @enum {string}
          */
-        CollectorStanding: "polls" | "silent" | "retired" | "unknown";
+        CollectorStanding: "polls" | "silent" | "waits" | "retired" | "unknown";
+        /**
+         * CollectorStart
+         * @description The body of a change of the start mode.
+         *
+         *     Attributes:
+         *         mode: What a device gets that is added later: ``on``, ``ping`` or ``off``.
+         */
+        CollectorStart: {
+            mode: components["schemas"]["CollectorMode"];
+            /** Version */
+            version: number;
+        };
         /**
          * CollectorTrouble
          * @description One collector's own account of its state.
@@ -9806,6 +9843,86 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CollectorVersion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectorChanged"];
+                };
+            };
+            /** @description not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description role, CSRF, or socket peer refused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description no such collector */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a stale version, or refused with the reason */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description a parameter is out of bounds */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description metadata database unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    start_api_v1_collectors__collector_uuid__start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collector_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectorStart"];
             };
         };
         responses: {

@@ -29,6 +29,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from vakr.auth.collector_tokens import RETIRED_CODE
 from vakr.domain.errors import DomainError, ValidationError
 from vakr.lifecycle.egress.errors import EgressError
 from vakr.ports.clock import Clock
@@ -46,6 +47,10 @@ MAX_SNAPSHOT_ROWS = 500_000
 
 class PullError(Exception):
     """A pull did not apply; the message is in operator words."""
+
+
+class RetiredError(PullError):
+    """The primary refused the pull because this node's collector is retired there (E.90)."""
 
 
 def _page(doc: Any, table: str) -> ReplicaPage:
@@ -106,6 +111,7 @@ class MetadataPuller:
 
         Raises:
             PullError: When the pull failed; the record says why, and nothing changed.
+            RetiredError: When the primary retired this node's collector.
         """
         position = None
         try:
@@ -128,7 +134,8 @@ class MetadataPuller:
             with contextlib.suppress(OSError):  # an unwritable record must not end the pulls
                 status.record(self._record, "failed", self._clock.now_utc(), error=why,
                               position=position)  # fmt: skip
-            raise PullError(why) from None
+            gone = isinstance(exc, PartnerError) and exc.code == RETIRED_CODE
+            raise (RetiredError if gone else PullError)(why) from None
         _LOG.info("applied the primary's metadata (%s)", digest[:12],
                   extra={"event_id": "replication.metadata_applied"})  # fmt: skip
         return "applied"
@@ -259,4 +266,4 @@ def _state(doc: Any) -> tuple[int, str, str | None]:
     return schema, digest, position if isinstance(position, str) else None
 
 
-__all__ = ["MetadataPuller", "PullError", "ValidationError"]
+__all__ = ["MetadataPuller", "PullError", "RetiredError", "ValidationError"]

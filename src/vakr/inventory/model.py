@@ -119,6 +119,8 @@ class DeviceEntry:
         uuid: Explicit UUID, if given.
         collectors_off: Collectors that send the device nothing (MPOS-009).
         collectors_ping_only: Collectors that only ping it.
+        collectors_on: Collectors that are On for it, where they start with another mode
+            (MPOS-013). One that no list names has its start mode.
         given: Fields the entry wrote; an import changes only these.
         managed_by: Owner an import row states (CSV ``managed_by``), if any.
     """
@@ -139,6 +141,7 @@ class DeviceEntry:
     uuid: UUID | None = None
     collectors_off: tuple[str, ...] = ()
     collectors_ping_only: tuple[str, ...] = ()
+    collectors_on: tuple[str, ...] = ()
     given: frozenset[str] = frozenset()
     managed_by: ManagedBy | None = None
 

@@ -67,7 +67,7 @@ DEVICE_COLUMNS: dict[str, Cell] = {
     "name": Cell.TEXT, "uuid": Cell.TEXT, "managed_by": Cell.OWNER, "address": Cell.TEXT,
     "site": Cell.TEXT, "credential": Cell.TEXT, "admin_state": Cell.TEXT, "interval": Cell.TEXT,
     "discovery_interval": Cell.TEXT, "reachability": Cell.TEXT, "address_family": Cell.TEXT,
-    "collectors_off": Cell.LIST, "collectors_ping_only": Cell.LIST,
+    "collectors_off": Cell.LIST, "collectors_ping_only": Cell.LIST, "collectors_on": Cell.LIST,
     "tags": Cell.LIST, "groups": Cell.LIST, "comment": Cell.TEXT, "observed_vendor": Cell.INFO,
     "observed_pid": Cell.INFO, "observed_serial_number": Cell.INFO,
     "observed_catalog_entry_hid": Cell.INFO, "observed_model": Cell.INFO,

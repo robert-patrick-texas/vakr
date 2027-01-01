@@ -9,7 +9,9 @@ Example:
 
 import asyncio
 import logging
+from datetime import timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -20,6 +22,7 @@ from tests.unit.app.collector.test_col_checks import ask, quick, times
 from tests.unit.app.collector.test_col_service import FAST, root
 from tests.unit.app.collector.two_nodes import Node, Pair
 from tests.unit.query.query_testkit import NOW, Fleet
+from vakr.app.collector import replication_loop
 from vakr.app.collector.build import build_parts
 from vakr.app.collector.checks import RETIRED
 from vakr.app.collector.identity import load_identity, resolve_identity
@@ -28,12 +31,16 @@ from vakr.app.collector.peer_inventory import PeerInventory
 from vakr.app.collector.preflight import PreflightError
 from vakr.app.collector.service import CollectorService
 from vakr.app.collector.walk_elsewhere import Walker
+from vakr.auth.collector_tokens import end
+from vakr.auth.replication_tokens import ReplicationTokenService
 from vakr.domain.catalog import Collector
 from vakr.domain.collector_choice import CollectorMode, chosen
 from vakr.domain.collector_retirement import restored, retired
 from vakr.domain.operations import OperationState
 from vakr.inventory.service import InventoryService
 from vakr.policy.rules import Policy
+from vakr.replication.client import _failure
+from vakr.replication.metadata_pull import PullError, RetiredError
 from vakr.replication.walks import handed_over
 
 __all__ = ["quick"]
@@ -327,3 +334,78 @@ def test_mpos012_a_retired_collector_walks_nothing() -> None:
     assert pair.west.watcher.elsewhere.walker(op) is Walker.HERE
     retire_west(pair, pair.west)
     assert pair.west.watcher.elsewhere.walker(op) is Walker.THERE
+
+
+def test_mpos013_a_node_whose_token_ended_learns_that_it_is_retired(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """MPOS-012, MPOS-013, E.90 #8: no copy comes any more, and yet it polls nothing.
+
+    Args:
+        tmp_path: The state of the node West.
+        monkeypatch: Gives West a client that asks the API of East.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    pair = Pair(s.device("edge1", credential_ref="lab"))
+    east, west = pair.east.kit, pair.west.kit
+    service = ReplicationTokenService(east.fleet.uow, east.fleet.clock)
+    for held in service.tokens():  # those of the two nodes' own clients
+        service.revoke(held.id, actor="root")
+    token = service.create("west", actor="root").token
+    east.fleet.clock.advance(timedelta(seconds=1))
+    inventory = InventoryService(west.fleet.uow, pair.west.me, Policy(), west.fleet.clock)
+
+    class Asks:
+        """West's client."""
+
+        base_url = "https://vakr-east.example.net"
+
+        def get_json(self, path: str, query: Any = None) -> Any:
+            """Ask East over its own route, with West's token.
+
+            Args:
+                path: The endpoint.
+                query: Unused.
+
+            Returns:
+                Any: The answer.
+
+            Raises:
+                PartnerError: For a refusal, as the real client.
+            """
+            bearer = {"Authorization": f"Bearer {token.reveal()}"}
+            answer = east.client().get(f"/api/v1/replication/{path}", params=query, headers=bearer)
+            if answer.status_code != 200:
+                raise _failure(answer.status_code, answer.content)
+            return answer.json()
+
+    monkeypatch.setattr(replication_loop, "partner_client", lambda _parts: Asks())
+    parts = SimpleNamespace(
+        paths=SimpleNamespace(state_dir=tmp_path), uow_factory=west.fleet.uow, config=None,
+        collector=SimpleNamespace(id=pair.west.me))  # fmt: skip
+    node = SimpleNamespace(parts=parts, clock=west.fleet.clock)
+    (tmp_path / "replication").mkdir()
+    with east.fleet.uow() as uow:
+        record = uow.collectors.get(pair.west.me)
+        assert record is not None
+        stored = uow.collectors.update(gone(record), writer=record.managed_by)
+        assert end(uow, record.name, actor="root", now=east.fleet.clock.now_utc())
+        uow.commit()
+    assert [d.name for d in inventory.devices()] == ["edge1"]
+    with pytest.raises(RetiredError, match="403 collector_retired: the collector"):
+        replication_loop._pull(node)
+    assert inventory.devices() == ()
+    with pytest.raises(RetiredError):  # each minute again, and nothing more changes
+        replication_loop._pull(node)
+    change(east.fleet.uow, restored(stored))
+    with pytest.raises(PullError, match="401 unauthenticated"):  # the token stays ended
+        replication_loop._pull(node)
+    with west.fleet.uow() as uow:
+        here = uow.collectors.get(pair.west.me)
+    assert here is not None
+    assert here.version == record.version + 1

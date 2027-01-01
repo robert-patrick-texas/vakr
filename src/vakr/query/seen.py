@@ -38,6 +38,9 @@ from vakr.query.views import PositionView, Reading, StatusView, missing
 
 OFF_VIEW = StatusView(StatusBucket.OFFLINE, StatusColor.GRAY, "○", "Off", None, ROW_SEVERITY[1])
 """What stands in the list of positions for a collector that is Off: no verdict, so no row."""
+WAITS_VIEW = StatusView(StatusBucket.OFFLINE, StatusColor.GRAY, "○", "Waits for its first report",
+                        None, ROW_SEVERITY[1])  # fmt: skip
+"""The same for a collector that was added before its node ran (MPOS-013)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,12 +124,12 @@ def read_ports_of(
 def position_views(
     device: Device, collectors: Iterable[Collector], seen: Iterable[Seen]
 ) -> tuple[PositionView, ...]:
-    """Return every collector's verdict on a device, and the collectors that are Off for it.
+    """Return every collector's verdict on a device, and the collectors that have none.
 
     Args:
         device: The device, which has the choice for each collector.
         collectors: Every collector.
-        seen: The judgement of each one that is not Off.
+        seen: The judgement of each one that is not Off, and does not wait for its first report.
 
     Returns:
         tuple[PositionView, ...]: In position order.
@@ -135,9 +138,9 @@ def position_views(
         None
     """
     views = [_view(device, s.collector, s.judgement) for s in seen if s.collector is not None]
-    if device.collector_choices:
-        views += [_view(device, c, None) for c in collectors
-                  if device.mode_at(c.id) is CollectorMode.OFF]  # fmt: skip
+    judged = {v.collector_id for v in views}
+    if others := [c for c in collectors if c.id not in judged]:
+        views += [_view(device, c, None) for c in others]
         views.sort(key=lambda v: natural_key(v.position))
     return tuple(views)
 
@@ -148,8 +151,8 @@ def _view(device: Device, collector: Collector, judgement: Judgement | None) -> 
     Args:
         device: The device.
         collector: The collector.
-        judgement: What it sees; ``None`` for one that is Off. Its last reading says nothing
-            any more, so the line has no age.
+        judgement: What it sees; ``None`` for one that is Off, or waits for its first report. A
+            last reading says nothing any more, so the line has no age.
 
     Returns:
         PositionView: The line.
@@ -159,9 +162,11 @@ def _view(device: Device, collector: Collector, judgement: Judgement | None) -> 
     """
     choice = device.choice_at(collector.id)
     mode, since = (CollectorMode.ON, None) if choice is None else (choice.mode, choice.since)
-    status = OFF_VIEW if judgement is None else status_view(judgement.status)
+    nothing = OFF_VIEW if mode is CollectorMode.OFF else WAITS_VIEW
+    status = nothing if judgement is None else status_view(judgement.status)
     if judgement is None:
-        age = missing("Off: its readings do not count")
+        off = "Off: its readings do not count"
+        age = missing(off if mode is CollectorMode.OFF else "it has not reported yet")
     elif judgement.state is None:
         age = missing("no observation from this position")
     else:
@@ -205,7 +210,7 @@ def position_text(position: PositionView, aged: str) -> str:
     Raises:
         None
     """
-    if position.mode is CollectorMode.OFF:
+    if position.mode is CollectorMode.OFF or position.status is WAITS_VIEW:
         return position.status.label
     alone = "Ping only, " if position.mode is CollectorMode.PING else ""
     status = position.status

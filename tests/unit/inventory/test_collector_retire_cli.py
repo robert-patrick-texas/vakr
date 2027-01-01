@@ -128,11 +128,11 @@ def test_mpos012_the_commands_list_retire_and_restore(
     (head, east, west) = text.splitlines()
     assert (code, head.split()) == (
         0,
-        ["NAME", "POSITION", "STATE", "ON", "PING", "ONLY", "OFF", "ID"],
+        ["NAME", "POSITION", "STATE", "ON", "PING", "ONLY", "OFF", "NEW", "DEVICES", "ID"],
     )
     assert east.split()[:4] == ["east", "(this", "node)", "east"]
-    assert ("never reported" in east, "silent since" in west) == (True, True)
-    assert west.split()[-4:] == ["1", "0", "0", str(found["west"])]
+    assert ("waits for its first report" in east, "silent since" in west) == (True, True)
+    assert west.split()[-5:] == ["1", "0", "0", "on", str(found["west"])]
 
     code, text = run(capsys, "collector", "retire", "West", "--json")
     gone = json.loads(text)

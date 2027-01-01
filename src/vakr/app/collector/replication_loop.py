@@ -28,13 +28,14 @@ import logging
 from functools import partial
 from typing import Any
 
+from vakr.app.collector.identity import retire_here
 from vakr.app.collector.newest_build import after
 from vakr.config.node import node_settings
 from vakr.query.settings import zone_from_config
 from vakr.query.text import display_zone
 from vakr.replication import status
 from vakr.replication.client import TIMEOUT_S, PartnerClient
-from vakr.replication.metadata_pull import MetadataPuller, PullError
+from vakr.replication.metadata_pull import MetadataPuller, PullError, RetiredError
 from vakr.replication.resync import Resync
 from vakr.replication.token_file import TokenFileError
 
@@ -84,8 +85,12 @@ def _pull(service: Any) -> str:
         with contextlib.suppress(OSError):
             status.record(record, "failed", service.clock.now_utc(), error=str(exc))
         raise PullError(str(exc)) from None
-    return MetadataPuller(client, parts.uow_factory, record, service.clock,
-                          _resync(service)).pull_once()  # fmt: skip
+    puller = MetadataPuller(client, parts.uow_factory, record, service.clock, _resync(service))
+    try:
+        return puller.pull_once()
+    except RetiredError:  # the copy that would say so does not come any more
+        retire_here(parts.uow_factory, parts.collector.id, service.clock.now_utc())
+        raise
 
 
 def _resync(service: Any) -> Resync | None:

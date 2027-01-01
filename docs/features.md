@@ -185,6 +185,7 @@ Guide: [two positions](operations/two-positions.md).
 
 - **Two complete nodes** at two vantage points, for example east and west. Each one polls every device and serves its own web UI, TUI, and kiosk displays.
 - **Choose which collector polls a device.** On, Ping only or Off, for each device and each collector.
+- **Add the second collector with one command.** It says what the new collector does with your devices: poll them, only ping them, or leave them alone until you turn it on. It prints each step for the new node, and for a node that you build again.
 - **Retire a collector that is gone for good,** and bring it back. Its history and its graphs stay. A node that you built again takes its name by itself.
 - **Metadata replication.** One node is the primary and owns inventory, accounts, and dashboards. The peer copies them from the primary every 60 seconds.
 - **Observation replication.** Each node pulls the other's observations. After a partition heals, both fill in the history the other collected, and nothing is duplicated.

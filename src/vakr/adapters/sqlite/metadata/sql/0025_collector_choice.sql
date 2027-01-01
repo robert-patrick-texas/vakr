@@ -1,19 +1,19 @@
 -- description: Metadata schema 25: for each device what a person chose for each collector, On, Ping
 --   only or Off; a second kind of admin operation, the check on demand, with the collector that
---   shall run it and the answers; and when a person retired a collector (MPOS-009, MPOS-011,
---   MPOS-012, ADR-042, Appendix E.83, E.89).
+--   shall run it and the answers; when a person retired a collector, and what a new device gets
+--   from it (MPOS-009, MPOS-011 to MPOS-013, ADR-042, Appendix E.83, E.89, E.90).
 -- destructive: false
 -- transactional: true
--- recovery: Adds two empty columns and rebuilds the operation table in one transaction; on failure
+-- recovery: Adds three columns and rebuilds the operation table in one transaction; on failure
 --   nothing changes and the database stays at schema 24. Fix the cause and rerun
 --   `vakr db migrate`, or restore the backup `vakr db migrate` took first. Self-update's rollback
 --   restores the metadata.db it backed up before the update (E.14); choices made since are lost.
--- data-volume: Adds an empty column to the device and the collector table; no row of them is
+-- data-volume: Adds a column to the device table and two to the collector table; no row of them is
 --   rewritten. Copies the operation table aside and back: at most 11,000 rows (E.32). Takes well
 --   under a second.
 -- test-impact: MIG-002 (every device, collector and operation keeps its values and its version; a
 --   second run changes nothing; a finished operation stays final); the contract suites of devices,
---   of collectors and of operations; MPOS-003 for the copy of both columns to the peer.
+--   of collectors and of operations; MPOS-003 for the copy of the columns to the peer.
 
 -- A JSON list of {collector, mode, since, before}; `before` has the modes before this one, each
 -- with its time. NULL for none, which is On at every collector. It is a column and no table of its
@@ -29,6 +29,11 @@ ALTER TABLE device ADD COLUMN collector_choices TEXT
 -- it out.
 ALTER TABLE collector ADD COLUMN retired_at INTEGER
     CHECK (retired_at IS NULL OR enabled = 0);
+
+-- What the collector does with a device that is added later and says nothing of it. The device
+-- stores that as its own choice when it is added, so no query reads this column for a device.
+ALTER TABLE collector ADD COLUMN starts TEXT NOT NULL DEFAULT 'on'
+    CHECK (starts IN ('on', 'ping', 'off'));
 
 -- SQLite cannot change a CHECK, so the table is made again, as 0021 did: the rows go aside and come
 -- back unchanged. Dropping the table drops its indexes and its trigger; all come back below.

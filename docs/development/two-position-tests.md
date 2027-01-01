@@ -1,6 +1,6 @@
 # Two-position system tests
 
-`make mpos-test` runs MPOS-T01 to MPOS-T05, MPOS-T07, MPOS-T08 and MPOS-T11 (blueprint 27.5), or MPOS-T06, against the packaged product: two complete vakr nodes, `east` and `west`, and a simulated IOS XE fleet, in containers, with traffic cut and delayed between them. It is opt-in and never part of `make check`. The design it tests is ADR-024, "two positions" (blueprint Appendix C and 27.5; M5 part A records it in `docs/adr/`).
+`make mpos-test` runs MPOS-T01 to MPOS-T05, MPOS-T07, MPOS-T08, MPOS-T11 and MPOS-T12 (blueprint 27.5), or MPOS-T06, against the packaged product: two complete vakr nodes, `east` and `west`, and a simulated IOS XE fleet, in containers, with traffic cut and delayed between them. It is opt-in and never part of `make check`. The design it tests is ADR-024, "two positions" (blueprint Appendix C and 27.5; M5 part A records it in `docs/adr/`).
 
 Contents:
 
@@ -90,16 +90,27 @@ MPOS-T08, a check from both collectors (MPOS-011, E.85), runs after MPOS-T03 and
 | Cut the nodes from each other | Each node answers for itself and says that the other node can't be reached, within a minute |
 | Heal | The record of the device has the version that it had: a check changes nothing |
 
-MPOS-T11, a collector is retired and restored (MPOS-012, E.89), runs after MPOS-T08 and needs `MPOS_FEATURES=roles,replication` (`tests/system/mpos/retire.sh`). It takes 25 to 40 minutes, because vakr takes a stopped collector as gone only after 10 minutes:
+MPOS-T11, a collector is retired and restored (MPOS-012, E.89), runs after MPOS-T07 and needs `MPOS_FEATURES=roles,replication` (`tests/system/mpos/retire.sh`). vakr takes a stopped collector as gone after 10 minutes. The harness runs the commands that look at it through `soon.py`, which makes that 5 seconds in this one process. No option of vakr does so:
 
 | Step | Check |
 |---|---|
-| Add a device on east, and turn east off for it | The device's page on east shows west's traffic |
-| `vakr collector retire west` on east, `retire east` on east, and `retire west` on west | Each is refused: west still reports; a node can't retire its own; west is a peer, and names the primary |
-| Stop west's collector, and wait 10 minutes | East still refuses: no collector would poll the device. The message has the command |
-| Turn east on for the device and west to Ping only, and retire west | No state on east names west. The graph of a device keeps west's line. Every device is Active on east |
-| Start west's collector again | West says once in its log that it is retired, and polls nothing for one window. `vakr check health` warns on both nodes |
+| Add a device on east, and turn east off for it. `vakr collector retire west` and `retire east` on east, `retire west` on west | Each is refused: west still reports; a node can't retire its own; west is a peer, and names the primary |
+| Stop west's collector, and retire it | East still refuses: no collector would poll the device. The message has the command |
+| Turn east on for the device and west to Ping only, and retire west | No state on east names west. The graph of a device keeps west's line |
+| Start west's collector again | West says once in its log that it is retired, and polls nothing for 45 seconds. `vakr check health` warns on both nodes |
 | `vakr collector restore west` on east | West polls again, east names it again, and the device is still Ping only for west |
+
+MPOS-T12, a collector is added (MPOS-013, E.90), runs in two parts, with MPOS-T08 between them, because the first traffic takes minutes (`tests/system/mpos/add.sh`):
+
+| Step | Check |
+|---|---|
+| Retire west, and add it again on east with `--start off` | The command prints the steps and a token. A third collector is refused. The old token has another label, so east names it and does not revoke it |
+| Empty west's node, and run the printed steps there | Both nodes know one collector west, with the ID that was printed. West copies the fleet, and polls nothing for 45 seconds |
+| Turn west on for one device, and east off. Then MPOS-T08 | The device's page on east shows west's traffic. Every other device is Off at west |
+| Retire west, and start its collector again | Its token is revoked. West learns from the refusal that it is retired, and polls nothing |
+| Add west again, On for every device, and build its node | West has the new ID and shows every device Active. MPOS-T05 goes on with this pair |
+
+The two add 6 to 8 minutes to a run.
 
 MPOS-T05, losing the primary (ADR-024 decisions 23 to 30, E.39), runs last, and only with `MPOS_FEATURES=roles,replication,promote`. Otherwise it prints one `SKIP` (`tests/system/mpos/promote.sh`):
 

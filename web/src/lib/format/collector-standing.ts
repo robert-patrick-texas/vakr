@@ -26,6 +26,7 @@ export function standingText(
 	if (c.standing === 'retired') {
 		return `Retired since ${when}${c.reports ? '. It still runs: stop it' : ''}`;
 	}
-	if (c.standing === 'silent') return when === '' ? 'Never reported' : `Silent since ${when}`;
+	if (c.standing === 'silent') return `Silent since ${when}`;
+	if (c.standing === 'waits') return 'Waits for its first report';
 	return c.standing === 'polls' ? 'Polls' : 'Unknown: no telemetry';
 }

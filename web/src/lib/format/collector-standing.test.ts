@@ -14,7 +14,7 @@ describe('standingText', () => {
 	it.each([
 		[{ standing: 'polls', since, reports: true }, 'Polls'],
 		[{ standing: 'silent', since, reports: false }, `Silent since ${when}`],
-		[{ standing: 'silent', since: null, reports: false }, 'Never reported'],
+		[{ standing: 'waits', since: null, reports: false }, 'Waits for its first report'],
 		[{ standing: 'unknown', since: null, reports: false }, 'Unknown: no telemetry'],
 		[{ standing: 'retired', since, reports: false }, `Retired since ${when}`],
 		[{ standing: 'retired', since, reports: true }, `Retired since ${when}. It still runs: stop it`]

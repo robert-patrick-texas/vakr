@@ -70,7 +70,37 @@ def test_mpos012_an_admin_retires_a_collector_and_brings_it_back() -> None:
     assert [c["name"] for c in admin.get(URL).json()["items"]] == ["east", "west"]
 
 
-def test_mpos003_a_peer_refuses_both_and_names_the_primary() -> None:
+def test_mpos013_an_admin_sets_what_a_new_device_gets() -> None:
+    """MPOS-013, E.90 #2, SEC-006: a device that is added next has it; no answer has a token.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit, _, _ = setup()
+    west = kit.fleet.add("collectors", s.collector("west"))
+    admin, operator = kit.socket_client(Role.ADMIN), kit.socket_client(Role.OPERATOR)
+    body = {"version": 1, "mode": "off"}
+    assert operator.post(f"{URL}/{west.id}/start", json=body).status_code == 403
+    done = admin.post(f"{URL}/{west.id}/start", json=body)
+    assert (done.status_code, done.json()["notes"]) == (
+        200, ["the devices of today keep what they have"])  # fmt: skip
+    assert admin.post(f"{URL}/{west.id}/start", json=body).json()["code"] == "conflict"
+    wrong = admin.post(f"{URL}/{west.id}/start", json={"version": 2, "mode": "later"})
+    assert wrong.status_code == 422
+    row = admin.get(f"{URL}/records").json()["rows"][-1]
+    assert (row["name"], row["starts"], row["standing"]) == ("west", "off", "waits")
+    made = admin.post("/api/v1/devices", json={"name": "r9", "address": "192.0.2.9"})
+    assert made.status_code == 201, made.text
+    assert made.json()["collectors_off"] == ["west"]
+
+
+def test_mpos003_a_peer_refuses_each_change_and_names_the_primary() -> None:
     """MPOS-003, MPOS-012: the peer shows the list, and changes nothing.
 
     Args:
@@ -87,7 +117,8 @@ def test_mpos003_a_peer_refuses_both_and_names_the_primary() -> None:
     kit.context.node = NodeSettings(role="peer", position="west", primary_url=primary)
     admin, east = kit.socket_client(Role.ADMIN), kit.fleet.collectors["east"]
     assert admin.get(f"{URL}/records").status_code == 200
-    for change in ("retire", "restore"):
-        answer = admin.post(f"{URL}/{east.id}/{change}", json={"version": 1})
+    for change in ("retire", "restore", "start"):
+        body = {"version": 1} | ({"mode": "off"} if change == "start" else {})
+        answer = admin.post(f"{URL}/{east.id}/{change}", json=body)
         assert (answer.status_code, answer.json()["code"]) == (409, "peer_read_only")
         assert primary in answer.json()["message"]

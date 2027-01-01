@@ -1,40 +1,58 @@
-"""``vakr setup`` node settings: role, position, and the primary's URL (MPOS-001, MPOS-003).
+"""``vakr setup`` node settings: role, position, the other node, and the collector (MPOS-001, E.90).
 
 ``sudo vakr setup --role peer --position west --primary-url https://...``
-writes the ``[node]`` table of ``/etc/vakr/config.toml`` before anything
-else, as root, keeping the file's comments, owner, and mode. Without the
-flags, setup asks for them at a terminal when ``config.toml`` exists and
-sets no ``[node]`` table yet (a first install); otherwise it changes
-nothing. The result is checked with ``vakr.config.node.node_problems``
-before it is written, so setup never leaves a configuration the services
-refuse at start.
+writes the ``[node]`` settings before anything else, as root, where the
+operator files set them, and keeps the files' comments, owner and mode.
+``--collector-name`` and ``--collector-id``, as ``vakr collector add`` prints
+them, also write ``scheduler.collector_name`` and the identity file, so the
+collector starts under the ID that the primary knows. ``--peer-url`` tells a
+primary where its peer is; an empty one takes it away.
+
+Without the flags, setup asks for role and position at a terminal when
+``config.toml`` exists and sets no ``[node]`` table yet (a first install);
+otherwise it changes nothing. The whole configuration is checked before it is
+written, so setup never leaves one that the services refuse at start.
 
 Dependencies:
-    tomlkit, vakr.lifecycle.configmerge.tree: The comment-preserving edit.
-    vakr.config.node: The rules.
+    vakr.config.node_edit: The checked edit, with a backup.
+    vakr.app.collector.identity: The identity file.
 
 Safety:
-    Written through a temporary file in the same directory and renamed, with
-    the old file's mode and owner; a failed check writes nothing.
+    An identity file with another ID is refused, and then nothing is written: the spool and the
+    history of this node belong to that ID. The file is written by the service user, as the
+    collector itself writes it. If the configuration can't be written, the file goes again.
 
 Example:
     $ sudo vakr setup --role peer --position west --primary-url https://vakr-east.example.net
 """
 
 import argparse
-import os
 import sys
+from datetime import datetime
 from pathlib import Path
+from uuid import UUID
 
 import tomlkit
+from tomlkit.exceptions import TOMLKitError
 
-from vakr.config.loader import EffectiveConfig
-from vakr.config.node import PEER, PRIMARY, NodeSettings, node_problems, node_settings
-from vakr.lifecycle.configmerge.tree import ensure_table
+from vakr.app.collector.checkpoint import save_checkpoint
+from vakr.app.collector.identity import identity_path, identity_record, load_identity
+from vakr.cli.times import cli_zone
+from vakr.config import project
+from vakr.config.node import PEER, PRIMARY
+from vakr.config.node_edit import NAME_KEY, NodeEdit, plan_node_edit, write_node_edit
+from vakr.domain.ids import CollectorId
+from vakr.paths import InstallPaths
+from vakr.scheduler.hashing import resolve_collector_name
+from vakr.service.user import in_service_child
+
+_FLAGS = {"role": "role", "position": "position", "primary_url": "primary_url",
+          "peer_url": "peer_url", NAME_KEY: "collector_name"}  # fmt: skip
+"""Each setting, with the flag that gives it."""
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
-    """Add ``--role``, ``--position``, and ``--primary-url``.
+    """Add the flags of the node and of its collector.
 
     Args:
         parser: The ``setup`` parser.
@@ -48,6 +66,12 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--role", choices=(PRIMARY, PEER), help="primary (default) or peer")
     parser.add_argument("--position", help="this node's vantage point, such as east")
     parser.add_argument("--primary-url", help="the primary's https:// address (a peer only)")
+    parser.add_argument("--peer-url", help="the peer's https:// address (a primary only); '' "
+                        "removes it")  # fmt: skip
+    parser.add_argument("--collector-name", metavar="NAME",
+                        help="the collector's name, as `vakr collector add` prints it")  # fmt: skip
+    parser.add_argument("--collector-id", metavar="ID", type=UUID,
+                        help="the collector's ID, as `vakr collector add` prints it")  # fmt: skip
 
 
 def _ask(question: str, default: str) -> str:
@@ -67,22 +91,29 @@ def _ask(question: str, default: str) -> str:
     return answer or default
 
 
-def _wanted(args: argparse.Namespace, doc: tomlkit.TOMLDocument | None) -> dict[str, str]:
-    """Collect the node settings to write: the flags, else answers at a first-install terminal.
+def _wanted(args: argparse.Namespace, config_file: Path) -> dict[str, str | None]:
+    """Collect the settings to write: the flags, else answers at a first-install terminal.
 
     Args:
         args: Parsed ``setup`` arguments.
-        doc: ``config.toml``, or ``None`` when it does not exist.
+        config_file: ``config.toml``.
 
     Returns:
-        dict[str, str]: ``[node]`` keys to set; empty to change nothing.
+        dict[str, str | None]: The settings; ``None`` removes one; empty to change nothing.
 
     Raises:
         EOFError: When input ends during a question.
+        ValueError: If the name is no collector's name, or comes without the ID.
     """
-    given = {k: v for k, v in (("role", args.role), ("position", args.position),
-                                ("primary_url", args.primary_url)) if v}  # fmt: skip
-    if given or doc is None or "node" in doc or not (sys.stdin and sys.stdin.isatty()):
+    given = {key: getattr(args, flag) for key, flag in _FLAGS.items() if getattr(args, flag)}
+    if args.peer_url == "":
+        given["peer_url"] = None
+    if (args.collector_name is None) != (args.collector_id is None):
+        raise ValueError("--collector-name and --collector-id go together, as `vakr collector add` "
+                         "prints them")  # fmt: skip
+    if args.collector_name is not None:
+        resolve_collector_name(args.collector_name, "")
+    if given or not _first_install(config_file) or not (sys.stdin and sys.stdin.isatty()):
         return given
     print("This node's place in a two-position pair (Enter keeps a single node):")
     role = _ask("Role, primary or peer", PRIMARY)
@@ -92,57 +123,119 @@ def _wanted(args: argparse.Namespace, doc: tomlkit.TOMLDocument | None) -> dict[
     return {k: v for k, v in wanted.items() if v}
 
 
-def apply_node_settings(args: argparse.Namespace, config_file: Path) -> NodeSettings | None:
-    """Write the requested ``[node]`` settings, checked; return the result.
+def _first_install(config_file: Path) -> bool:
+    """Tell whether ``config.toml`` is there and sets no ``[node]`` table yet.
+
+    Args:
+        config_file: ``config.toml``.
+
+    Returns:
+        bool: False without the file.
+
+    Raises:
+        ValueError: If it is not TOML.
+    """
+    if not config_file.exists():
+        return False
+    try:
+        return "node" not in tomlkit.parse(config_file.read_text(encoding="utf-8"))
+    except TOMLKitError as exc:
+        raise ValueError(f"cannot read {config_file}: {exc}") from None
+
+
+def apply_node_settings(args: argparse.Namespace, paths: InstallPaths) -> NodeEdit | None:
+    """Write the settings asked for and the identity of the collector, both or neither.
 
     Args:
         args: Parsed ``setup`` arguments.
-        config_file: ``/etc/vakr/config.toml``.
+        paths: The install layout.
 
     Returns:
-        NodeSettings | None: The node settings now in force, or ``None`` when
+        NodeEdit | None: The change, which names no file when all was so already; ``None`` when
         nothing was asked for.
 
     Raises:
-        ValueError: If the settings break ``node_problems``, or the file cannot be written.
+        EOFError: When input ends during a question.
+        ValueError: If a setting is not valid, this node has another identity, or a file can't
+            be written. Nothing is written then.
     """
-    text = config_file.read_text(encoding="utf-8") if config_file.exists() else None
-    doc = tomlkit.parse(text) if text is not None else None
-    wanted = _wanted(args, doc)
+    wanted = _wanted(args, paths.config_dir / "config.toml")
     if not wanted:
         return None
-    doc = doc if doc is not None else tomlkit.document()
-    table = ensure_table(doc, "node")
-    for key, value in wanted.items():
-        table[key] = value
-    merged = EffectiveConfig({"node": dict(doc.unwrap().get("node", {}))})
-    if problems := node_problems(merged):
-        raise ValueError("; ".join(problems))
-    _write(config_file, tomlkit.dumps(doc))
-    return node_settings(merged)
+    new = _new_identity(args.collector_id, paths)
+    edit = plan_node_edit(paths.config_dir, wanted)
+    try:
+        if new is not None:
+            _write_identity(new, args.collector_name, paths)
+        now = datetime.now(cli_zone(paths.config_dir))  # the backup's name (ADR-039)
+        write_node_edit(paths.config_dir, edit, project.backup_root(paths), now)
+    except OSError as exc:
+        if new is not None:
+            identity_path(paths.state_dir).unlink(missing_ok=True)
+        where = exc.filename or paths.config_dir
+        raise ValueError(f"cannot write {where}: {exc.strerror}; run `sudo vakr setup`") from None
+    return edit
 
 
-def _write(path: Path, text: str) -> None:
-    """Replace a file atomically, keeping its mode and owner.
+def _new_identity(asked: UUID | None, paths: InstallPaths) -> CollectorId | None:
+    """Return the identity to write, if this node does not have it yet.
 
     Args:
-        path: The file.
-        text: The new content.
+        asked: ``--collector-id``.
+        paths: The install layout.
+
+    Returns:
+        CollectorId | None: ``None`` when none is asked for, or the file has it.
+
+    Raises:
+        ValueError: If the node has another one, or its file can't be read.
+    """
+    if asked is None:
+        return None
+    path = identity_path(paths.state_dir)
+    try:
+        held = load_identity(path)
+    except OSError as exc:
+        raise ValueError(f"cannot read {path}: {exc.strerror}; run `sudo vakr setup`") from None
+    if held is not None and held != asked:
+        raise ValueError(
+            f"this node's collector is {held}, not {asked}, so nothing was changed. To give this "
+            f"node the new one, stop vakr (`sudo systemctl stop vakr.target`), move {path} and "
+            f"{paths.state_dir / 'metadata.db'}* out of the way, run `sudo -u vakr vakr db migrate`"
+            ", and run this again")  # fmt: skip
+    return CollectorId(asked) if held is None else None
+
+
+def _write_identity(new: CollectorId, name: str, paths: InstallPaths) -> None:
+    """Write the identity file as the service user, as the collector does.
+
+    Args:
+        new: The collector's ID.
+        name: Its name.
+        paths: The install layout.
 
     Returns:
         None
 
     Raises:
-        ValueError: If it cannot be written (run setup with sudo).
+        OSError: If it can't be written.
     """
-    part = path.with_name(f".{path.name}.setup")
-    try:
-        old = path.stat() if path.exists() else None
-        part.write_text(text, encoding="utf-8")
-        part.chmod(old.st_mode & 0o7777 if old else 0o640)
-        if old is not None and os.geteuid() == 0:
-            os.chown(part, old.st_uid, old.st_gid)
-        part.replace(path)
-    except OSError as exc:
-        part.unlink(missing_ok=True)
-        raise ValueError(f"cannot write {path}: {exc.strerror}; run `sudo vakr setup`") from None
+    path = identity_path(paths.state_dir)
+
+    def write() -> int:
+        """Write the file, in the child.
+
+        Args:
+            None
+
+        Returns:
+            int: 0.
+
+        Raises:
+            OSError: If it can't be written.
+        """
+        save_checkpoint(identity_record(new, name), path)
+        return 0
+
+    if in_service_child(write) != 0 or load_identity(path) != new:
+        raise OSError(None, "the service user can't write it", str(path))

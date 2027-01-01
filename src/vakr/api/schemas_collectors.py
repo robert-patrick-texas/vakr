@@ -1,4 +1,4 @@
-"""Shapes of the collectors that admins see and retire (MPOS-012, E.89).
+"""Shapes of the collectors that admins see and change (MPOS-012, MPOS-013, E.89, E.90).
 
 Dependencies:
     pydantic: Bodies and answers.
@@ -17,9 +17,9 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from vakr.domain.catalog import Collector
 from vakr.domain.collector_choice import CollectorMode
 from vakr.inventory.collector_list import CollectorRow, CollectorStanding
+from vakr.inventory.edits.collector_rules import CollectorChange
 
 
 class CollectorVersion(BaseModel):
@@ -34,6 +34,16 @@ class CollectorVersion(BaseModel):
     version: int = Field(ge=1)
 
 
+class CollectorStart(CollectorVersion):
+    """The body of a change of the start mode.
+
+    Attributes:
+        mode: What a device gets that is added later: ``on``, ``ping`` or ``off``.
+    """
+
+    mode: CollectorMode
+
+
 class CollectorRecord(BaseModel):
     """One collector, in use or retired.
 
@@ -43,13 +53,14 @@ class CollectorRecord(BaseModel):
         position: Its position, such as ``east``.
         version: Its version; a change carries it.
         own: Whether it is the collector of the node that answers.
-        standing: ``polls``, ``silent``, ``retired``, or ``unknown`` when vakr can't read the
-            reports.
+        standing: ``polls``, ``silent``, ``waits`` for its first report, ``retired``, or
+            ``unknown`` when vakr can't read the reports.
         since: When it last reported, or when it was retired (UTC); ``null`` when it never did.
         reports: Whether it still runs: a retired one must be stopped.
         devices_on: Devices that it polls with ping and SNMP; ``null`` for a retired one.
         devices_ping: Devices that it only pings.
         devices_off: Devices that it leaves alone.
+        starts: What a device gets from it that is added later: ``on``, ``ping`` or ``off``.
     """
 
     id: UUID
@@ -63,6 +74,7 @@ class CollectorRecord(BaseModel):
     devices_on: int | None
     devices_ping: int | None
     devices_off: int | None
+    starts: CollectorMode
 
     @classmethod
     def of(cls, row: CollectorRow) -> CollectorRecord:
@@ -82,7 +94,7 @@ class CollectorRecord(BaseModel):
         return cls(
             id=c.id, name=c.name, position=c.position, version=c.version, own=row.own,
             standing=row.standing, since=row.since, reports=row.reports,
-            devices_on=on, devices_ping=ping, devices_off=off,
+            devices_on=on, devices_ping=ping, devices_off=off, starts=c.starts,
         )  # fmt: skip
 
 
@@ -97,24 +109,26 @@ class CollectorRecords(BaseModel):
 
 
 class CollectorChanged(BaseModel):
-    """A collector after it was retired or restored.
+    """A collector after a change.
 
     Attributes:
         id: Its UUID.
         name: Its name now.
         version: Its version now.
+        notes: What the change did besides, and what is left to do, one sentence each.
     """
 
     id: UUID
     name: str
     version: int
+    notes: list[str]
 
     @classmethod
-    def of(cls, c: Collector) -> CollectorChanged:
-        """Describe a stored record.
+    def of(cls, done: CollectorChange) -> CollectorChanged:
+        """Describe a stored change.
 
         Args:
-            c: The collector.
+            done: The change.
 
         Returns:
             CollectorChanged: The answer.
@@ -122,4 +136,5 @@ class CollectorChanged(BaseModel):
         Raises:
             None
         """
-        return cls(id=c.id, name=c.name, version=c.version)
+        c = done.collector
+        return cls(id=c.id, name=c.name, version=c.version, notes=list(done.notes))

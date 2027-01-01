@@ -26,7 +26,8 @@ from vakr.domain.errors import ConflictError, NotFoundError, StorageError, Valid
 from vakr.domain.ids import CollectorId, new_id
 from vakr.domain.paging import PageRequest
 from vakr.inventory.collector_list import CollectorStanding
-from vakr.inventory.edits.collectors import CollectorEditor, CollectorRefusedError
+from vakr.inventory.edits.collector_rules import CollectorRefusedError
+from vakr.inventory.edits.collectors import CollectorEditor
 from vakr.inventory.edits.device_bulk import DeviceBulkEditor
 from vakr.inventory.errors import InventoryError
 from vakr.inventory.model import FILE_OWNER
@@ -140,12 +141,12 @@ def test_mpos012_retire_frees_the_name_and_restore_brings_back_the_choices() -> 
     west = fleet.collectors["west"]
     fleet.clock.set_utc(datetime(2027, 1, 1, 3, tzinfo=UTC))  # still New Year's Eve in Chicago
     edit = editor(fleet, zone=ZoneInfo("America/Chicago"))
-    gone = edit.retire(west.id, version=1, actor="olga", request_id="r-1")
+    gone = edit.retire(west.id, version=1, actor="olga", request_id="r-1").collector
     assert (gone.name, gone.version) == ("west (retired 2026-12-31)", 2)
     assert living(fleet) == ["east"]
     with pytest.raises(CollectorRefusedError, match="retired already"):
         edit.retire(west.id, version=2, actor="olga")
-    back = edit.restore(west.id, version=2, actor="olga")
+    back = edit.restore(west.id, version=2, actor="olga").collector
     assert (back.name, back.enabled, back.retired_at) == ("west", True, None)
     with pytest.raises(CollectorRefusedError, match="west is not retired"):
         edit.restore(west.id, version=3, actor="olga")
@@ -176,7 +177,7 @@ def test_mpos012_a_restore_needs_the_old_name() -> None:
     with pytest.raises(CollectorRefusedError, match="has the name west now; retire that one first"):
         edit.restore(old.id, version=2, actor="olga")
     edit.retire(new.id, version=1, actor="olga")
-    assert edit.restore(old.id, version=2, actor="olga").name == "west"
+    assert edit.restore(old.id, version=2, actor="olga").collector.name == "west"
 
 
 def test_mpos012_what_is_refused_and_what_to_do_first() -> None:
@@ -363,7 +364,7 @@ def test_mpos012_the_list_says_what_each_one_does_and_how_many_it_polls() -> Non
     edit = editor(fleet)
     rows = {r.collector.id: r for r in edit.rows()}
     assert [(rows[c.id].standing, rows[c.id].own) for c in (east, west, new)] == [
-        ("polls", True), ("silent", False), ("silent", False)]  # fmt: skip
+        ("polls", True), ("silent", False), ("waits", False)]  # fmt: skip
     assert (rows[west.id].since, rows[new.id].since) == (NOW - timedelta(hours=1), None)
     assert [rows[east.id].modes, rows[west.id].modes] == [{ON: 2}, {PING: 1, OFF: 1}]
     edit.retire(west.id, version=1, actor="olga")

@@ -1,9 +1,12 @@
 """The collectors that a device's entry turns off, or leaves to ping only (MPOS-009, E.88).
 
-A file, a CSV row and an edit name collectors in two lists:
-``collectors_off`` and ``collectors_ping_only``. A collector in neither is On.
-``read_names`` turns each text into the exact name of a collector, so that two
-words for one collector are no change. ``choices_of`` turns the names into
+A file, a CSV row and an edit name collectors in the lists ``collectors_off``,
+``collectors_ping_only`` and ``collectors_on``. A collector that no list names
+has its start mode (``Collector.starts``, MPOS-013), which is On unless a
+person set another. ``read_names`` is the one place that gives it: for a new
+device, and for one of the file at each apply. It turns each text into the
+exact name of a collector, too, so that two words for one collector are no
+change. ``choices_of`` turns the names into
 the choices that a device stores, each with its time. A record of a
 collector that is not expected to poll (``Collector.enabled``) is left out on
 the way in and on the way out, and a choice for it stays as it is stored.
@@ -34,9 +37,11 @@ from vakr.inventory.errors import InventoryError, Issue
 from vakr.inventory.model import DeviceEntry
 from vakr.inventory.snapshot import StoredDevice
 
-OFF, PING_ONLY = "collectors_off", "collectors_ping_only"
-COLLECTOR_LISTS = (OFF, PING_ONLY)
-"""The two lists of an entry; they are also the fields of an edit."""
+OFF, PING_ONLY, ON = "collectors_off", "collectors_ping_only", "collectors_on"
+COLLECTOR_LISTS = (OFF, PING_ONLY, ON)
+"""The lists of an entry; they are also the fields of an edit."""
+
+_SAYS_NOTHING = DeviceEntry("device", "", "")
 
 OFF_EVERYWHERE = "Off at every collector; use Disabled to stop polling"
 
@@ -59,10 +64,11 @@ def off_everywhere(device: Device, collectors: Sequence[Collector]) -> bool:
 
 @dataclass(frozen=True, slots=True)
 class ReadEntry:
-    """An entry whose two lists were read against the collectors that vakr knows.
+    """An entry whose lists were read against the collectors that vakr knows.
 
     Attributes:
-        entry: The entry, with the exact names of the collectors, sorted.
+        entry: The entry, with the exact names of the collectors, sorted. Each collector that is
+            not On for the device is in one of the two first lists.
         problems: Why the entry can't be applied.
         unknown: Each text that names no collector, or several; the entry leaves it out.
     """
@@ -76,7 +82,7 @@ def read_names(
     entry: DeviceEntry, collectors: Sequence[Collector], stored: StoredDevice | None,
     *, row: bool = False,
 ) -> ReadEntry:  # fmt: skip
-    """Read both lists of an entry.
+    """Read the lists of an entry, and give each collector that none names its start mode.
 
     Args:
         entry: The entry.
@@ -93,7 +99,10 @@ def read_names(
         None
     """
     given = entry.given.intersection(COLLECTOR_LISTS)
-    if not (entry.collectors_off or entry.collectors_ping_only or (row and stored and given)):
+    if row and stored and not given:
+        return ReadEntry(entry)  # the row says nothing of a collector, so the choices stay
+    some = any(getattr(entry, key) for key in COLLECTOR_LISTS)
+    if not (some or (row and stored) or any(c.starts is not CollectorMode.ON for c in collectors)):
         return ReadEntry(entry)
     names: dict[str, set[str]] = {}
     unknown: list[Issue] = []
@@ -107,25 +116,46 @@ def read_names(
     if stored is not None and (row or unknown):
         _keep(names, stored, COLLECTOR_LISTS if not row else
               [key for key in COLLECTOR_LISTS if key not in given])  # fmt: skip
-    problems = []
-    if both := sorted(names[OFF] & names[PING_ONLY]):
-        problems.append(Issue(f"{entry.at}.{PING_ONLY}", f"{', '.join(both)}: in {OFF} too"))
+    problems = [Issue(f"{entry.at}.{key}", f"{', '.join(sorted(both))}: in {other} too")
+                for key, other in ((PING_ONLY, OFF), (ON, OFF), (ON, PING_ONLY))
+                if (both := names[key] & names[other])]  # fmt: skip
+    _start(names, collectors)
     if collectors and names[OFF] >= {c.name for c in collectors}:
         # A mistyped name keeps a stored Off, so it may be what is wrong. An import names it itself.
         problems += [Issue(f"{entry.at}.{OFF}", OFF_EVERYWHERE), *(() if row else unknown)]
     read = replace(
         entry, collectors_off=tuple(sorted(names[OFF])),
         collectors_ping_only=tuple(sorted(names[PING_ONLY])),
+        collectors_on=tuple(sorted(names[ON])),
         given=entry.given.union(COLLECTOR_LISTS) if row and stored else entry.given,
     )  # fmt: skip
     return ReadEntry(read, tuple(problems), tuple(unknown))
+
+
+def _start(names: dict[str, set[str]], collectors: Sequence[Collector]) -> None:
+    """Give each collector that no list names its start mode (MPOS-013).
+
+    Args:
+        names: The names of the lists; changed in place.
+        collectors: The collectors that are expected to poll.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    named = names[OFF] | names[PING_ONLY] | names[ON]
+    for c in collectors:
+        if c.starts is not CollectorMode.ON and c.name not in named:
+            names[OFF if c.starts is CollectorMode.OFF else PING_ONLY].add(c.name)
 
 
 def _keep(names: dict[str, set[str]], stored: StoredDevice, keys: Sequence[str]) -> None:
     """Keep the stored choice of each collector that an entry does not name.
 
     Args:
-        names: The names of both lists as the entry has them; changed in place.
+        names: The names of the lists as the entry has them; changed in place.
         stored: The stored device.
         keys: The lists that keep theirs.
 
@@ -135,7 +165,7 @@ def _keep(names: dict[str, set[str]], stored: StoredDevice, keys: Sequence[str])
     Raises:
         None
     """
-    named = names[OFF] | names[PING_ONLY]
+    named = names[OFF] | names[PING_ONLY] | names[ON]
     for key in keys:
         names[key] |= set(getattr(stored, key)) - named
 
@@ -193,3 +223,19 @@ def choices_of(
             mode = CollectorMode.PING
         held = chosen(held, c.id, mode, at)
     return held
+
+
+def start_choices(collectors: Sequence[Collector], at: datetime) -> tuple[CollectorChoice, ...]:
+    """Return what a new device stores that says nothing of any collector (MPOS-013).
+
+    Args:
+        collectors: The collectors that are expected to poll.
+        at: When the device is added (UTC).
+
+    Returns:
+        tuple[CollectorChoice, ...]: The start mode of each collector that does not start On.
+
+    Raises:
+        None
+    """
+    return choices_of((), read_names(_SAYS_NOTHING, collectors, None).entry, collectors, at)

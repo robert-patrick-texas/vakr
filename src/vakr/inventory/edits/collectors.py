@@ -1,4 +1,4 @@
-"""Retire a collector that is gone for good, and bring it back (MPOS-012, E.89, ADR-042).
+"""Retire a collector that is gone for good, bring it back, and set how one starts (MPOS-012, E.89).
 
 Nothing is deleted: the history of a retired collector stays, under its position. From then on it
 has no part in the state, the lists, the checks, the choices or the reports, because no list of
@@ -25,21 +25,27 @@ Example:
 import shlex
 from collections.abc import Callable, Collection
 from dataclasses import replace
-from datetime import UTC, datetime, tzinfo
+from datetime import UTC, tzinfo
 
+from vakr.auth.collector_tokens import end
+from vakr.auth.replication_tokens import all_tokens
 from vakr.domain.catalog import Collector
+from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.collector_retirement import name_before, restored, retired
-from vakr.domain.errors import DomainError, NotFoundError, StorageError
+from vakr.domain.errors import NotFoundError, StorageError
 from vakr.domain.ids import CollectorId
 from vakr.domain.plurals import counted
-from vakr.inventory.collector_list import (
-    REPORTS_WITHIN,
-    CollectorRow,
-    Reported,
-    list_collectors,
-    still_reports,
-)
+from vakr.inventory.collector_list import CollectorRow, Reported, list_collectors
 from vakr.inventory.collectors import off_everywhere
+from vakr.inventory.edits.collector_rules import (
+    AGAIN,
+    STAYS,
+    CollectorChange,
+    CollectorRefusedError,
+    left_to_do,
+    require_silent,
+    require_start,
+)
 from vakr.inventory.edits.records import audit
 from vakr.inventory.model import FILE_OWNER
 from vakr.inventory.reads import all_collectors, all_devices, expected_collectors
@@ -50,16 +56,12 @@ NAMED = 10
 """Devices that a refusal names (E.89); it counts the others."""
 
 
-class CollectorRefusedError(DomainError):
-    """A collector can't be retired, or brought back, as things are; the message says what to do."""
-
-
 class CollectorEditor:
     """The list of collectors for admins, and the two changes of one."""
 
     def __init__(
         self, metadata: MetadataUnitOfWorkFactory, clock: Clock, reported: Reported,
-        own: Callable[[], Collection[CollectorId]], zone: tzinfo = UTC,
+        own: Callable[[], Collection[CollectorId]], zone: tzinfo = UTC, peer_url: str = "",
     ) -> None:  # fmt: skip
         """Bind the editor.
 
@@ -69,6 +71,7 @@ class CollectorEditor:
             reported: Reads when collectors last reported.
             own: Reads this node's own collector; empty before it first ran.
             zone: The time zone of the day in a retired collector's name.
+            peer_url: ``node.peer_url``, which outlives a retired collector.
 
         Returns:
             None
@@ -77,7 +80,7 @@ class CollectorEditor:
             None
         """
         self._metadata, self._clock, self._reported = metadata, clock, reported
-        self._own, self._zone = own, zone
+        self._own, self._zone, self._peer_url = own, zone, peer_url
 
     def rows(self) -> tuple[CollectorRow, ...]:
         """List every collector, the retired ones last.
@@ -100,7 +103,7 @@ class CollectorEditor:
         return list_collectors(collectors, devices, last, self._own(), self._clock.now_utc())
 
     def retire(self, collector_id: CollectorId, *, version: int, actor: str,
-               request_id: str | None = None) -> Collector:  # fmt: skip
+               request_id: str | None = None) -> CollectorChange:  # fmt: skip
         """Retire a collector that is gone for good.
 
         Args:
@@ -110,7 +113,7 @@ class CollectorEditor:
             request_id: The API request, if any.
 
         Returns:
-            Collector: The stored record, under its new name.
+            CollectorChange: The stored record, under its new name, and what is left to do.
 
         Raises:
             NotFoundError: If there is no such collector (404).
@@ -123,7 +126,10 @@ class CollectorEditor:
             found = _found(uow, collector_id)
             if found.retired_at is not None:
                 raise CollectorRefusedError(f"{found.name} is retired already")
-            self._require_gone(found, now)
+            if found.id in self._own():
+                raise CollectorRefusedError(f"{found.name} is the collector of this node; a node "
+                                            "can't retire its own")  # fmt: skip
+            require_silent(found, self._reported, now)
             taken = {c.name for c in all_collectors(uow)}
             gone = retired(found, now, now.astimezone(self._zone).date(), taken)
             stored = uow.collectors.update(replace(gone, version=version),
@@ -131,11 +137,14 @@ class CollectorEditor:
             _require_polled(uow, found)
             audit(uow, now, actor, "collector.retire", ("collector", found.id),
                   f"{found.name} is now {stored.name}", request_id)  # fmt: skip
+            ended = end(uow, found.name, actor=actor, now=now)
+            left = [t.label for t in all_tokens(uow) if t.is_live(now)]
             uow.commit()
-        return stored
+        return CollectorChange(stored, left_to_do(found.name, ended=ended, tokens=left,
+                                                  peer_url=self._peer_url))  # fmt: skip
 
     def restore(self, collector_id: CollectorId, *, version: int, actor: str,
-                request_id: str | None = None) -> Collector:  # fmt: skip
+                request_id: str | None = None) -> CollectorChange:  # fmt: skip
         """Bring a retired collector back, with its old name and its choices.
 
         Args:
@@ -145,7 +154,7 @@ class CollectorEditor:
             request_id: The API request, if any.
 
         Returns:
-            Collector: The stored record.
+            CollectorChange: The stored record, and whether its node needs a new token.
 
         Raises:
             NotFoundError: If there is no such collector (404).
@@ -166,35 +175,49 @@ class CollectorEditor:
                                            writer=found.managed_by)  # fmt: skip
             audit(uow, now, actor, "collector.restore", ("collector", found.id),
                   f"{found.name} is {stored.name} again", request_id)  # fmt: skip
+            ended = any(t.label == name and not t.is_live(now) for t in all_tokens(uow))
             uow.commit()
-        return stored
+        return CollectorChange(stored, (AGAIN.format(name),) if ended else ())
 
-    def _require_gone(self, found: Collector, now: datetime) -> None:
-        """Refuse this node's own collector, and one that still runs.
+    def start(self, collector_id: CollectorId, mode: CollectorMode, *, version: int, actor: str,
+              request_id: str | None = None) -> CollectorChange:  # fmt: skip
+        """Say what a device gets from a collector when it is added later (MPOS-013).
 
         Args:
-            found: The collector.
-            now: Current time (UTC).
+            collector_id: The collector, this node's own too.
+            mode: On, Ping only or Off.
+            version: The version that the person saw.
+            actor: Who sets it.
+            request_id: The API request, if any.
 
         Returns:
-            None
+            CollectorChange: The stored record, and what it does not change, or only later.
 
         Raises:
-            CollectorRefusedError: With the reason.
+            NotFoundError: If there is no such collector (404).
+            ConflictError: If it changed since ``version`` (409).
+            CollectorRefusedError: If it is retired, or every collector would start Off (409).
+            StorageError: If the metadata store fails.
         """
-        if found.id in self._own():
-            raise CollectorRefusedError(f"{found.name} is the collector of this node; a node can't "
-                                        "retire its own")  # fmt: skip
-        try:
-            last = self._reported([found.id]).get(found.id)
-        except StorageError as exc:
-            raise CollectorRefusedError(f"vakr can't read when {found.name} last reported, so it "
-                                        f"may still poll: {exc}") from None  # fmt: skip
-        if still_reports(last, now):
-            wait = f"{REPORTS_WITHIN.seconds // 60} minutes"
-            raise CollectorRefusedError(
-                f"{found.name} reported in the last {wait}; stop it first (`sudo systemctl disable "
-                f"--now vakr-collector` on its node), then wait {wait}")  # fmt: skip
+        now = self._clock.now_utc()
+        with self._metadata() as uow:
+            found = _found(uow, collector_id)
+            if found.retired_at is not None:
+                raise CollectorRefusedError(f"{found.name} is retired")
+            stored = uow.collectors.update(replace(found, version=version, starts=mode),
+                                           writer=found.managed_by)  # fmt: skip
+            require_start(uow)
+            audit(uow, now, actor, "collector.start", ("collector", found.id),
+                  f"{found.name}: {found.starts.value} -> {mode.value}", request_id)  # fmt: skip
+            filed = sum(d.managed_by == FILE_OWNER and d.mode_at(found.id) is not mode
+                        for d in all_devices(uow, include_retired=False))  # fmt: skip
+            uow.commit()
+        notes = [STAYS]
+        if filed:
+            notes.append(f"{FILE_OWNER.label} decides for its own devices: the next apply changes "
+                         f"up to {counted(filed, 'device')}, those that name {found.name} in no "
+                         "list")  # fmt: skip
+        return CollectorChange(stored, tuple(notes))
 
 
 def _found(uow: MetadataUnitOfWork, collector_id: CollectorId) -> Collector:
@@ -229,6 +252,7 @@ def _require_polled(uow: MetadataUnitOfWork, gone: Collector) -> None:
         CollectorRefusedError: With the number of devices, up to ``NAMED`` names, and the command
             that turns another collector on for them.
     """
+    require_start(uow)
     others = expected_collectors(uow)
     left = [d for d in all_devices(uow, include_retired=False) if off_everywhere(d, others)]
     if not left:

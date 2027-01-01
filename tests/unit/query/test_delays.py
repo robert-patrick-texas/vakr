@@ -328,6 +328,7 @@ def test_e60_9_the_answer_says_when_a_usual_figure_was_worked_out() -> None:
     """
     fleet = Fleet(("east", "west"))
     fleet.health()
+    fleet.health(position="west")
     device = fleet.device("sw1")
     usual(fleet, device, 20)
     ping(fleet, device, *[21.0] * 5)

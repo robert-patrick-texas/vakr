@@ -1063,7 +1063,7 @@
         "type": "string"
       },
       "CollectorChanged": {
-        "description": "A collector after it was retired or restored.\n\nAttributes:\n    id: Its UUID.\n    name: Its name now.\n    version: Its version now.",
+        "description": "A collector after a change.\n\nAttributes:\n    id: Its UUID.\n    name: Its name now.\n    version: Its version now.\n    notes: What the change did besides, and what is left to do, one sentence each.",
         "properties": {
           "id": {
             "format": "uuid",
@@ -1074,6 +1074,13 @@
             "title": "Name",
             "type": "string"
           },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -1082,7 +1089,8 @@
         "required": [
           "id",
           "name",
-          "version"
+          "version",
+          "notes"
         ],
         "title": "CollectorChanged",
         "type": "object"
@@ -1218,7 +1226,7 @@
         "type": "object"
       },
       "CollectorRecord": {
-        "description": "One collector, in use or retired.\n\nAttributes:\n    id: Its UUID; every observation carries it.\n    name: Its name. A retired one has the day in it.\n    position: Its position, such as ``east``.\n    version: Its version; a change carries it.\n    own: Whether it is the collector of the node that answers.\n    standing: ``polls``, ``silent``, ``retired``, or ``unknown`` when vakr can't read the\n        reports.\n    since: When it last reported, or when it was retired (UTC); ``null`` when it never did.\n    reports: Whether it still runs: a retired one must be stopped.\n    devices_on: Devices that it polls with ping and SNMP; ``null`` for a retired one.\n    devices_ping: Devices that it only pings.\n    devices_off: Devices that it leaves alone.",
+        "description": "One collector, in use or retired.\n\nAttributes:\n    id: Its UUID; every observation carries it.\n    name: Its name. A retired one has the day in it.\n    position: Its position, such as ``east``.\n    version: Its version; a change carries it.\n    own: Whether it is the collector of the node that answers.\n    standing: ``polls``, ``silent``, ``waits`` for its first report, ``retired``, or\n        ``unknown`` when vakr can't read the reports.\n    since: When it last reported, or when it was retired (UTC); ``null`` when it never did.\n    reports: Whether it still runs: a retired one must be stopped.\n    devices_on: Devices that it polls with ping and SNMP; ``null`` for a retired one.\n    devices_ping: Devices that it only pings.\n    devices_off: Devices that it leaves alone.\n    starts: What a device gets from it that is added later: ``on``, ``ping`` or ``off``.",
         "properties": {
           "devices_off": {
             "anyOf": [
@@ -1289,6 +1297,9 @@
           "standing": {
             "$ref": "#/components/schemas/CollectorStanding"
           },
+          "starts": {
+            "$ref": "#/components/schemas/CollectorMode"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -1305,7 +1316,8 @@
           "reports",
           "devices_on",
           "devices_ping",
-          "devices_off"
+          "devices_off",
+          "starts"
         ],
         "title": "CollectorRecord",
         "type": "object"
@@ -1332,11 +1344,32 @@
         "enum": [
           "polls",
           "silent",
+          "waits",
           "retired",
           "unknown"
         ],
         "title": "CollectorStanding",
         "type": "string"
+      },
+      "CollectorStart": {
+        "additionalProperties": false,
+        "description": "The body of a change of the start mode.\n\nAttributes:\n    mode: What a device gets that is added later: ``on``, ``ping`` or ``off``.",
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/CollectorMode"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "mode"
+        ],
+        "title": "CollectorStart",
+        "type": "object"
       },
       "CollectorTrouble": {
         "description": "One collector's own account of its state.\n\nAttributes:\n    collector_id: The collector.\n    state: ``healthy``, ``degraded``, ``overloaded``, or ``unavailable``.\n    reasons: Why it is not healthy, with counts; empty when healthy.\n    reported_at: When the collector wrote it.",
@@ -15858,6 +15891,110 @@
           }
         },
         "summary": "Retire a collector (admin; carries its version)",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/collectors/{collector_uuid}/start": {
+      "post": {
+        "description": "Set what a device gets from a collector when it is added later; the others keep theirs.",
+        "operationId": "start_api_v1_collectors__collector_uuid__start_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collector_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Collector Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectorStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectorChanged"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "role, CSRF, or socket peer refused"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "no such collector"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a stale version, or refused with the reason"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "a parameter is out of bounds"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "metadata database unavailable"
+          }
+        },
+        "summary": "Set what a new device gets from a collector (admin; carries its version)",
         "tags": [
           "catalog"
         ]

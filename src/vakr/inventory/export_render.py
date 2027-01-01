@@ -185,6 +185,7 @@ def device_pairs(stored: StoredDevice) -> list[tuple[str, object]]:
         ("address_family", d.address_family and d.address_family.value),
         ("collectors_off", stored.collectors_off),
         ("collectors_ping_only", stored.collectors_ping_only),
+        ("collectors_on", stored.collectors_on),
         ("tags", stored.tags), ("groups", stored.groups), ("comment", d.comment),
     ]  # fmt: skip
 

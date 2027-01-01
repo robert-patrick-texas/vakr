@@ -168,7 +168,8 @@ def test_header_rules() -> None:
     """
     assert problems(b"name,address,colour\nr1,192.0.2.1,red\n") == [
         "devices.csv: row 1, column colour: unknown column; expected one of: address, "
-        "address_family, admin_state, collectors_off, collectors_ping_only, comment, credential, "
+        "address_family, admin_state, collectors_off, collectors_on, collectors_ping_only, "
+        "comment, credential, "
         "discovery_interval, groups, interval, managed_by, name, observed_catalog_entry_hid, "
         "observed_model, observed_pid, "
         "observed_serial_number, observed_vendor, reachability, site, tags, uuid",

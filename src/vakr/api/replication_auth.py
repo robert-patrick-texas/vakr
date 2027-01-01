@@ -30,6 +30,7 @@ from fastapi import Depends, Request
 
 from vakr.api.context import ApiContext, call, get_context
 from vakr.api.errors import ApiError
+from vakr.auth.collector_tokens import RETIRED_CODE, retired_holder
 from vakr.auth.replication_tokens import Replicator
 from vakr.auth.tokens import MAX_TOKEN_LENGTH, REPLICATION_PREFIX
 from vakr.credentials.secret import Secret
@@ -69,7 +70,8 @@ def require_scope(scope: Scope) -> Callable[..., Awaitable[Replicator]]:
             Replicator: The partner node.
 
         Raises:
-            ApiError: 401 without a live ``vkr_`` bearer token.
+            ApiError: 401 without a live ``vkr_`` bearer token; 403 ``collector_retired`` for
+                the token of a collector that was retired here (E.90).
         """
         scheme, _, value = (request.headers.get("authorization") or "").strip().partition(" ")
         value = value.strip()
@@ -78,6 +80,10 @@ def require_scope(scope: Scope) -> Callable[..., Awaitable[Replicator]]:
             found = await call(context.auth.replication.validate, Secret(value))
             if found is not None:
                 return found
+            gone = await call(retired_holder, context.metadata, Secret(value))
+            if gone is not None:
+                raise ApiError(403, RETIRED_CODE, f"the collector {gone} is retired here, so its "
+                               "node gets nothing more")  # fmt: skip
         raise ApiError(401, "unauthenticated", "this needs a live replication token (vkr_...) "
                        "issued by this node: sudo vakr replication token create",
                        headers=_CHALLENGE)  # fmt: skip

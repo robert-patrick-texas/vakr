@@ -136,15 +136,15 @@ def every_position(
         now: Reference time (UTC).
 
     Returns:
-        tuple: The judgement of every position that is not Off for the device, in position
-        order, at least one; and the merged status.
+        tuple: The judgement of every position that is not Off for the device and does not wait
+        for its first report, in position order, at least one; and the merged status.
 
     Raises:
         None
     """
     seen = []
     for c in collectors:
-        if (mode := device.mode_at(c.id)) is CollectorMode.OFF:
+        if (mode := device.mode_at(c.id)) is CollectorMode.OFF or c.id in snap.waiting:
             continue
         key = (c.id, device.id)
         reported = collector_state(snap.health.get(c.id), now, settings)

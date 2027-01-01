@@ -45,6 +45,7 @@ comment = "Primary WAN router"
 # address_family = "ipv4"     # for a DNS name that resolves to both families
 # collectors_off = ["west"]   # with two collectors: these send it nothing
 # collectors_ping_only = []   # and these only ping it; every other one is On
+# collectors_on = []          # for a collector that starts Off or Ping only: On here
 # uuid = "..."                # keep this device's identity if you rename it
 
 [[devices]]
@@ -535,11 +536,13 @@ $ sudo vakr device show edge1.example.net | grep collectors
 ```
 
 - With the API: `POST /api/v1/devices/collector` ([API](api.md)).
-- In a CSV or TOML import, and in `inventory.toml`: `collectors_off` and `collectors_ping_only`, two lists of collectors.
+- In a CSV or TOML import, and in `inventory.toml`: `collectors_off` and `collectors_ping_only`, two lists of collectors, and `collectors_on` (below).
 
-**Who may set it:** an operator or an admin. Only an admin changes a retired device. **For a device of `inventory.toml` the file decides.** The page shows the choice and names the file, and every other way is refused. A file without the two lists means On everywhere. For a device of hirdir you choose in vakr.
+**Who may set it:** an operator or an admin. Only an admin changes a retired device. **For a device of `inventory.toml` the file decides.** The page shows the choice and names the file, and every other way is refused. A file without the lists means On everywhere, or what the collector starts with. For a device of hirdir you choose in vakr.
 
-**A file may name a collector that vakr doesn't know yet.** `vakr inventory apply` then applies the rest of the device and lists the choice as waiting. Until then the device keeps the choices that it has. Turn a collector off in the file only when the other one is known. Before that vakr refuses the file, because the device would be Off at every collector. Apply the file again when the other node runs: it is known after its first copy of observations. An import refuses such a name.
+**A collector can start with Ping only or Off** ([adding a collector](two-positions.md#setting-up-the-primary), MPOS-013). Each device that you add gets that, in every way that adds one. For a device of `inventory.toml` that holds at each apply: a collector that no list of the device names has its start mode. Name it in `collectors_on` to turn it on. `sudo vakr collector start west on` changes the start mode, and says how many devices of the file the next apply can change. An export writes `collectors_on` only where a collector starts otherwise, so an old export stays as it is.
+
+**A file may name a collector that vakr doesn't know yet.** `vakr inventory apply` then applies the rest of the device and lists the choice as waiting. Until then the device keeps the choices that it has. Turn a collector off in the file only when the other one is known. Before that vakr refuses the file, because the device would be Off at every collector. A collector is known as soon as `vakr collector add` added it, before its node runs. Without that command it is known after its node's first copy of observations: apply the file again then. An import refuses such a name.
 
 **A choice belongs to the collector, not to its role.** It stays right when you [swap the roles](two-positions.md#swapping-the-roles-on-purpose). After you build a node again, see [Building a node again](two-positions.md#building-a-node-again).
 
@@ -774,7 +777,7 @@ edge1.example.net,Gi0/0/2,high,false,,,,,
 - The columns are the keys of `inventory.toml` (above), plus `uuid` and `managed_by`. `high_priority` may stand in for `interest`: `true` means `high`, and `false` means not marked.
 - **Don't import a CSV with an `interest` column from a release without the three tiers** (its `inventory.toml` was version 3 or older). There `primary` meant High priority, and `secondary` stood for every interface that nobody marked. A CSV has no version, so vakr can't tell. Export again, or delete the `interest` column.
 - **A column you leave out keeps what is stored.** A CSV with only `name` and `comment` changes comments and nothing else (name the kind: `--kind devices`).
-- **Collectors.** `collectors_off` and `collectors_ping_only` name [collectors](#which-collector-polls-a-device). A row with one of the two columns also takes its collectors out of the other list. An unknown collector is refused.
+- **Collectors.** `collectors_off`, `collectors_ping_only` and `collectors_on` name [collectors](#which-collector-polls-a-device). A row with one of these columns also takes its collectors out of the other lists. A collector that no list of the device names after that has its start mode, which is On unless somebody set another. An unknown collector is refused.
 - **An empty cell clears the field**: no site or credential, no tags, the default interval, `false`, no mark. Every device needs an address, so `address` cannot be empty.
 - Separate tags, groups and collectors with `;`. Write booleans as `true` or `false`, and rates as plain digits, such as `100` or `1.54`. A spreadsheet may show a large number such as a `capacity_override_bps` of 100 Gb/s in scientific notation (`1E+11`), which is refused: format the column as text.
 - A cell that starts with `'` followed by `=`, `+`, `-`, or `@` is read without the `'`. Exports add it so a spreadsheet does not run such a cell as a formula.

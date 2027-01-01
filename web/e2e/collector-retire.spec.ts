@@ -1,6 +1,6 @@
 /**
  * The part Collectors of the Admin page: retire a collector that is gone, and bring it back
- * (MPOS-012, UI-011, ADR-042; Appendix E.89).
+ * (MPOS-012, UI-011, ADR-042; Appendix E.89), and set how one starts (MPOS-013; Appendix E.90).
  *
  * The node is East. West stopped reporting an hour ago, so it can be retired. The tests share the server
  * and run one after the other; each one leaves West in use.
@@ -47,7 +47,7 @@ test('MPOS-012, UI-011: with the keyboard alone, West is retired and restored', 
 	const [east, west] = [rowOf(page, 'east'), rowOf(page, 'west')];
 	await expect(east).toContainText('(this node)');
 	await expect(east).toContainText('Polls');
-	await expect(east.getByRole('button')).toHaveCount(0); // a node can't retire its own
+	await expect(east.getByRole('button', { name: /retire/i })).toHaveCount(0); // nobody retires its own
 	await expect(west).toContainText('Silent since');
 	await expect(west).toContainText(fixtures().collectors['west'] ?? '');
 
@@ -63,9 +63,10 @@ test('MPOS-012, UI-011: with the keyboard alone, West is retired and restored', 
 	await expect(yes).toBeFocused();
 	await page.keyboard.press('Enter');
 	const status = page.locator('#collectors-status');
-	await expect(status).toHaveText(
-		/^Retired west\. It is now “west \(retired \d{4}-\d\d-\d\d\)”\.$/
+	await expect(status).toContainText(
+		/Retired west\. It is now “west \(retired \d{4}-\d\d-\d\d\)”\./
 	);
+	await expect(status.getByRole('listitem').first()).toContainText('systemctl disable --now');
 	await expect(status).toBeFocused();
 	await expect(west).toContainText('Retired since');
 	await expect(west).toContainText('–');
@@ -80,6 +81,43 @@ test('MPOS-012, UI-011: with the keyboard alone, West is retired and restored', 
 	await expect(status).toHaveText('Restored west. The choices made for it count again.');
 	await expect(status).toBeFocused();
 	await expect(west.getByRole('button', { name: 'Retire west' })).toBeVisible();
+});
+
+test('MPOS-013: an admin sets what a new device gets, and the page names the command that adds one', async ({
+	page,
+	request
+}) => {
+	const csrf = await adminCsrf(request);
+	await openAdmin(page);
+	const west = rowOf(page, 'west');
+	const save = west.getByRole('button', { name: 'Save west' });
+	const mode = west.getByLabel('What a new device gets from west');
+	await expect(save).toBeDisabled();
+	await mode.selectOption('Off');
+	await save.focus();
+	await page.keyboard.press('Enter');
+	const status = page.locator('#collectors-status');
+	await expect(status).toContainText('A new device gets Off from west.');
+	await expect(status).toContainText('The devices of today keep what they have');
+	await expect(status).toBeFocused();
+	await expect(mode).toHaveValue('off');
+	const made = await make(request, csrf, 'devices', {
+		name: unique('e2e-new'),
+		address: '198.51.100.62'
+	});
+	expect((made as unknown as { collectors_off: string[] }).collectors_off).toEqual(['west']);
+	const east = rowOf(page, 'east');
+	await east.getByLabel('What a new device gets from east').selectOption('Off');
+	await east.getByRole('button', { name: 'Save east' }).click();
+	await expect(page.locator('#collectors-refused')).toContainText('nobody would poll a new device');
+	await expect(page.locator('#collectors-refused')).toBeFocused();
+	const part = page.locator('section[aria-labelledby="collectors-h"]');
+	await expect(part).toContainText('sudo vakr collector add NAME');
+	await expect(part).not.toContainText('vkr_');
+	await request.delete(`/api/v1/devices/${made.id}`, { headers: csrf });
+	await mode.selectOption('On');
+	await save.click();
+	await expect(status).toContainText('A new device gets On from west.');
 });
 
 test('MPOS-012, MPOS-007: no list and no device names a retired collector', async ({

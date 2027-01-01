@@ -26,7 +26,7 @@ Several devices or interfaces can now share one graph: the delay of up to 8 devi
 - **A viewer may call `POST /api/v1/dashboards/preview`** (SEC-006, Appendix E.81). It stores nothing, and answers no more than a viewer reads already.
 - **Graphs take less work on the server** (12.9, Appendix E.82). A point without a quality flag skips the check of its flags.
 - **The API no longer gives `probes_truncated`** (12.6, Appendix E.82). A graph of the delay with more polls than fit now shows all of them in steps, so none is cut off.
-- **Updates** (TOOLS-002): eslint-plugin-svelte 3.26.0 (3.25.0), for the lint of the web UI, and pysmi 2.0.2 (2.0.1), for the SNMP simulator of the tests.
+- **Updates** (TOOLS-002): pycparser 3.13 (3.12). For the lint of the web UI: eslint-plugin-svelte 3.26.0 (3.25.0), and for the SNMP simulator of the tests: pysmi 2.0.2 (2.0.1).
 
 ### Fixed
 

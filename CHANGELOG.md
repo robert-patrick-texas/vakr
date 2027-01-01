@@ -4,7 +4,7 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
-## Unreleased
+## 0.25.0 - 2026-12-31
 
 Several devices or interfaces can now share one graph: the delay of up to 8 devices, a line for each, or what up to 12 interfaces carry, added up. Where a circuit is down, the sum goes on with the others and says "at least". A person can also pick a time range on a graph with the mouse, and every graph of the page then shows it.
 
@@ -26,6 +26,7 @@ Several devices or interfaces can now share one graph: the delay of up to 8 devi
 - **A viewer may call `POST /api/v1/dashboards/preview`** (SEC-006, Appendix E.81). It stores nothing, and answers no more than a viewer reads already.
 - **Graphs take less work on the server** (12.9, Appendix E.82). A point without a quality flag skips the check of its flags.
 - **The API no longer gives `probes_truncated`** (12.6, Appendix E.82). A graph of the delay with more polls than fit now shows all of them in steps, so none is cut off.
+- **Updates** (TOOLS-002): eslint-plugin-svelte 3.26.0 (3.25.0), for the lint of the web UI.
 
 ### Fixed
 
@@ -41,6 +42,7 @@ Several devices or interfaces can now share one graph: the delay of up to 8 devi
 
 - The update changes no database schema and no configuration. **A release older than this one cannot open a custom page that was saved after the update,** also one without the new sections. After a rollback it names each such page and says "update vakr". Pages that nobody saved since the update open as before.
 - **The build of the web UI fails when a page that people open all day loads more script than its budget** (12.9, Appendix E.82). The overview, the lists, and the pages of a device and an interface ask the API for the same as before.
+- **TypeScript 7.1.2 is held back; the web UI stays on TypeScript 6.0.3** (TOOLS-004, first recorded 2026-10-27, last tested 2026-12-22). With 7.1.2, vakr's lint and the generation of its API types fail. It is tested again when TypeScript publishes its next release, or when one of the tools behind them moves.
 
 ## 0.24.0 - 2026-12-31
 

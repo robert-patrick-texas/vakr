@@ -4,6 +4,47 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
+## Unreleased
+
+With two collectors, a person now says for each device what each collector does: On, Ping only or Off. A device that only one of them can reach is then no longer "Reachable from west only", and its lists, graphs and sums are complete on both nodes. A check on demand shows what each collector gets from a device before you turn it on.
+
+### New
+
+- **Which collector polls a device** (MPOS-009, UI-009, Appendix E.83, E.84, E.88). For each device and each collector: On (ping and SNMP), Ping only, or Off, which sends nothing. Set it in the box **Collectors** on the page of a device, for the ticked rows of the list of devices, with `vakr device collector COLLECTOR on|ping|off DEVICE...`, or with `POST /api/v1/devices/collector`. Operators and admins may do it. Off at every collector is refused: use Disabled.
+- **The same in files** (META-010, Appendix E.88): `collectors_off` and `collectors_ping_only` in `inventory.toml`, in a CSV or TOML import, and in the exports. For a device of `inventory.toml` the file decides, and the page names the file. A choice for a collector that vakr does not know yet waits, and the rest of the device is applied.
+- **The peer discovers the devices that the primary does not read** (MPOS-010, Appendix E.84), with their hardware, and the primary takes over what it found. Up and down of their ports follow the peer's polls. The primary needs `node.peer_url` for this. From the choice to the first traffic it takes about 3 to 6 minutes.
+- **Check now** (MPOS-011, UI-011, Appendix E.85) sends one ping and one SNMP read to a device, from every collector or from one, and shows what each of them got. It stands on the page of a device and in the panel of the ticked rows, for up to 100 devices. It works for every device but a retired one, and it changes nothing. Operators and admins may use it, on a peer too. `vakr device check DEVICE... [--from COLLECTOR]` does the same, and exits 0 only when every collector that was asked got a ping and an SNMP answer.
+- **The API for a check** (API-011, Appendix E.85): `POST /api/v1/devices/check`, and the filters `kind` and `id` of `GET /api/v1/operations`. An operation has two new fields, `target_id` and `answer`.
+- **Lists, rankings, graphs, sums, custom pages and wall displays show a device with the figures of the collector that reads it** (MPOS-008, UI-008, DASH-001, Appendix E.87), on both nodes. A small mark such as "West" names that collector.
+- **A graph over the time of a change has a line of each collector** (UI-010, MPOS-008, Appendix E.87), each with its name. They are never joined. The volume and the state timeline go on over the change.
+- **Two filters of the list of devices** (UI-009, Appendix E.88): **Reached by one collector only**, which is what is so now, and **Not On everywhere**, which is what is set.
+
+### Changed
+
+- **A collector that is Off for a device has no part in its state** from that moment on (MPOS-009, Appendix E.86), and hirdir no longer hears "degraded" for it. The page of a device says who polls it, such as "Polled by west". The list of positions, the list of devices, `vakr status DEVICE` and `vakr tui` name a collector that is Off or only pings. Without a choice every state is as before.
+- **The state begins with "Ping:" while no collector that reads SNMP knows anything of the device** (MPOS-009, Appendix E.86), so a green "OK" has SNMP behind it.
+- **The acceptance reports expect polls by the choice of each collector and its time** (MVP-ACC-02, MVP-ACC-10, Appendix E.86). What a collector was not to poll is no unexplained gap and no empty graph. Only the last change inside a window counts.
+- **A sum takes each interface from one collector, and two interfaces may come from two** (MPOS-008, RATE-004, Appendix E.87). One counter is never counted twice.
+- **Discover now works for a device that only the other collector reads** (MPOS-010, Appendix E.85): that node discovers it, and the primary takes what it found at once.
+- **The replication token can do more** (SEC-018, Appendix E.85). With it the other node can ask for a check of a device that this node knows, and a primary can ask its peer to discover one. No new token is needed.
+- **The quality marker of a poll without SNMP by intent** reads "Ping only: SNMP not polled" (Appendix E.86). It was "Ping state: ICMP only; SNMP not polled".
+- **An exported ranking names the collector of each row, and a CSV export of devices has two more columns** (META-010, Appendix E.87, E.88): `collectors_off` and `collectors_ping_only`, before `tags`.
+- **In the API description, `RediscoveryBatch` is now `OperationBatch`** (API-008, Appendix E.85). Its fields are the same.
+- **`vakr collector once` on a device that is Off for this node's collector** sends nothing and says so (MPOS-009, Appendix E.84).
+
+### Fixed
+
+- **The small graphs of the WAN list follow the collector that you choose for the list** (DASH-001, Appendix E.87).
+- **A change of the state of many devices is no longer refused when a device of hirdir is at a retired site** (META-020, Appendix E.88).
+- **A long state, such as "Unknown — no fresh observation", no longer makes the page of a device scroll sideways on a narrow screen** (UI-011, Appendix E.88).
+
+### Additional Notes
+
+- **The update runs metadata migration 0025**, which adds the choice to each device and makes the table of operations again. Without a choice nothing changes: every collector is On for every device. No configuration migration is needed, and this release adds no option. No manual update is needed, so the update timer installs this release.
+- **On two positions, update the primary, then the peer right after it.** Until both nodes run this release, the peer keeps its copy of the metadata without new changes (E.13 decision 6), and polls on by it. Set a choice and ask for a check only when both are updated.
+- **A rollback restores the backup from before the update.** `vakr self-update` first backs up `/etc/vakr` and `metadata.db`, and a rollback restores them. Every change of the inventory since the update is then lost, the choices too, and every collector polls every device again.
+- **A node that you build again must keep the ID of its collector** (MPOS-009, Appendix E.88), because the choices belong to that ID. [Building a node again](docs/operations/two-positions.md#building-a-node-again) has the steps.
+
 ## 0.25.0 - 2026-12-31
 
 Several devices or interfaces can now share one graph: the delay of up to 8 devices, a line for each, or what up to 12 interfaces carry, added up. Where a circuit is down, the sum goes on with the others and says "at least". A person can also pick a time range on a graph with the mouse, and every graph of the page then shows it.

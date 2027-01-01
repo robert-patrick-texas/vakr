@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import type { Locator, Page } from '@playwright/test';
-import { fixtures } from './support.ts';
+import { fixtures, openPart } from './support.ts';
 
 const ASKED = '2026-10-21T12:00:00Z';
 const CISCO = 'Cisco IOS Software [Cupertino], Catalyst L3 Switch Software, Version 17.12.4';
@@ -90,12 +90,10 @@ function check(name: string, n: number, state: string): Record<string, unknown> 
  */
 export async function checkPanel(page: Page): Promise<Locator> {
 	const panel = page.getByTestId('check-panel');
-	await panel.waitFor({ state: 'attached' });
-	const part = page.locator('details', { has: panel });
-	for (const closed of await part.all()) {
-		if ((await closed.getAttribute('open')) === null)
-			await closed.locator('summary').first().click();
-	}
+	const box = page.getByTestId('device-collectors');
+	await panel.or(box).first().waitFor();
+	if (await box.count()) await openPart(page, 'Collectors'); // what is in it loads now (E.88 #8)
+	await panel.waitFor();
 	return panel;
 }
 

@@ -100,7 +100,7 @@ Every observation belongs to the collector that made it, so the two nodes never 
 - **Pulled from:** a peer pulls from `node.primary_url`, a primary from `node.peer_url`.
 - **Order and duplicates:** oldest first. A page is stored with its new cursor in one transaction, and observation UUIDs make every insert idempotent, so a replay or a crash in the middle stores nothing twice and skips nothing (MPOS-004).
 - **Pace:** at most 50,000 observations a pass, 10,000 a page. While the local spool holds more than 10,000 unacknowledged records, a pass stores at most half of what local ingestion stored since the previous one, so a backfill never starves local ingestion (E.13).
-- **Merging:** none. Latency, loss, jitter, and counters stay per collector; graphs show one series per position, and traffic graphs default to this node's collector (MPOS-008).
+- **Merging:** none. Latency, loss, jitter, and counters stay per collector; graphs show one series per position. Traffic graphs show this node's collector, and where that one does not read a device, the collector that does (MPOS-008, [E.87](../../tool-blueprint.md#e87-graphs-lists-and-sums-of-devices-that-one-collector-reads)).
 - **Retention:** replicated observations are ordinary rows of the partner's collector: they are rolled up and expire like local ones.
 - **Gaps:** if the partner's retention removed observations before this node could pull them, they are counted as gaps and reported in the `replication` check, never hidden (MPOS-005).
 
@@ -123,7 +123,7 @@ Where the primary's collector is Ping only or Off and the peer's is On, the peer
 
 From the choice to the first traffic it takes about 3 to 6 minutes. After that, up and down of the ports follow the peer's polls.
 
-Keep the clocks of both nodes right. The primary refuses a discovery whose time is more than 5 minutes ahead of its own clock, and logs `replication.walk_failed`. Correct the peer's clock, then discover the device again. Without that, its next daily discovery counts.
+Keep the clocks of both nodes right. The primary refuses a discovery whose time is more than 5 minutes ahead of its own clock, and logs `replication.walk_failed`. Correct the peer's clock, then discover the device again. Without that, its next daily discovery counts. If the peer's clock is behind, a discovery made just after the primary's own one is not taken. Correct the clock, then discover the device again.
 
 The primary needs `node.peer_url` for this ([setting up the primary](#setting-up-the-primary)). Without it the device has no interfaces on either node.
 

@@ -30,8 +30,8 @@ from vakr.domain.source import POLLED
 from vakr.logic.natural import natural_key
 from vakr.logic.status_table import ROW_SEVERITY
 from vakr.query.evidence import Judgement
-from vakr.query.interface_rows import PING_STATE
 from vakr.query.labels import status_view
+from vakr.query.read_by import NOBODY
 from vakr.query.reads_from import reads_from
 from vakr.query.text import age_text
 from vakr.query.views import PositionView, Reading, StatusView, missing
@@ -115,7 +115,7 @@ def read_ports_of(
         return best.collector, None
     reader = reads_from(device, collectors, None)
     found = next((c for c in collectors if c.id == reader), None)
-    return (found, None) if found else (best.collector, PING_STATE)
+    return (found, None) if found else (best.collector, NOBODY)
 
 
 def position_views(

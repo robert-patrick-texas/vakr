@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 import { answerChecks, checkPanel } from './check-support.ts';
-import { OPERATOR, expect, fixtures, rewrite, settled, signIn, test } from './support.ts';
+import { OPERATOR, expect, fixtures, openPart, rewrite, settled, signIn, test } from './support.ts';
 
 test('MPOS-011: the real API takes a check at once, and only operators see the button', async ({
 	page
@@ -25,6 +25,8 @@ test('MPOS-011: the real API takes a check at once, and only operators see the b
 	await rewrite(page, /\/auth\/session$/, (json: { role: string }) => (json.role = 'viewer'));
 	await page.reload();
 	await settled(page);
+	await openPart(page, 'Collectors');
+	await expect(page.getByTestId('collector-row')).toHaveCount(2);
 	await expect(page.getByTestId('check-panel')).toHaveCount(0);
 });
 

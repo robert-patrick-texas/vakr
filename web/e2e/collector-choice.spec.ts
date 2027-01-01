@@ -43,6 +43,7 @@ test('MPOS-009: an operator sets one collector on the page of a device, and Off 
 	await signIn(page, OPERATOR);
 	await page.goto(`/devices/${made.id}`);
 	await settled(page);
+	await expect(page.getByTestId('device-collectors')).toContainText('Loads when shown'); // E.88 #8
 	const box = await openPart(page, 'Collectors');
 	await expect(box.locator('summary')).toContainText('east: On, west: On');
 	const west = rowOf(page, 'west');

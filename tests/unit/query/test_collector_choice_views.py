@@ -33,6 +33,7 @@ from vakr.inventory.source.report import observed_status
 from vakr.query.delay_views import DelayRequest
 from vakr.query.delays import DelayQueries
 from vakr.query.overview import OverviewQueries
+from vakr.query.read_by import NOBODY
 from vakr.tui.device_screen import summary_lines
 
 ON, PING, OFF = CollectorMode.ON, CollectorMode.PING, CollectorMode.OFF
@@ -309,7 +310,7 @@ def test_mpos009_a_fresh_ping_counts_more_than_an_old_reading(ago: float | None)
     assert row.freshness.text == "fresh"
     (line,) = view.interfaces
     reasons = (line.in_rate.reason, line.link.reason)
-    assert "Ping: SNMP not polled" not in reasons
+    assert NOBODY not in reasons
     if ago is None:
         assert line.in_rate.reason == "no sample from east"
     else:
@@ -317,7 +318,7 @@ def test_mpos009_a_fresh_ping_counts_more_than_an_old_reading(ago: float | None)
 
 
 def test_mpos009_ports_say_that_nobody_reads_them() -> None:
-    """E.86 #5: West pings alone, so a port has no rate, in the words of the state Ping.
+    """E.86 #5: West pings alone, so a port has no rate, in the words of the lists.
 
     Args:
         None
@@ -334,7 +335,7 @@ def test_mpos009_ports_say_that_nobody_reads_them() -> None:
     ping(fleet, d, "west")
     view = fleet.queries().device_detail("d")
     assert view is not None
-    assert view.interfaces[0].link.reason == "Ping: SNMP not polled"
+    assert view.interfaces[0].link.reason == NOBODY
     assert view.interfaces[0].in_rate.value is None
     assert view.row.status.label == "Ping: OK"
 

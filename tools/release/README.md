@@ -35,11 +35,13 @@ Exit status: 0 on success (or a dry run that a real release would pass), 1 when 
 6. **Notes:** write `release-notes.txt` into `output_dir`: the changelog section, and with a `[notes]` table, the lines-of-code and versions tables after it.
 7. **Publish:** `git tag --annotate`, `git push <remote> refs/tags/<tag>`, then `gh release create <tag> --verify-tag` with those notes and `--prerelease` according to the `prerelease` rule.
 
+Preflight also runs `long_tests_check`, when it is set: no test that is too long for every push may be due for `HEAD`. The release only asks. It never starts such a test.
+
 A real release stops at the first failed preflight check, before building. A dry run reports every failure and carries on, so one run shows everything to fix.
 
 ## Configuration
 
-`release.toml` keys, all required except `build_tools`, `node_version_file`, `ci_ignore_checks`, `update_check`, and the `[notes]` and `[contents]` tables. Relative paths are relative to the repository root; `~` expands to the home directory of the user running the tool.
+`release.toml` keys, all required except `build_tools`, `node_version_file`, `ci_ignore_checks`, `long_tests_check`, `update_check`, and the `[notes]` and `[contents]` tables. Relative paths are relative to the repository root; `~` expands to the home directory of the user running the tool.
 
 | Key | Example | Meaning |
 |---|---|---|
@@ -57,6 +59,7 @@ A real release stops at the first failed preflight check, before building. A dry
 | `prerelease` | `never` | `rc-or-major-zero`, `rc`, `always`, or `never` |
 | `build_tools` (optional) | `["node", "npm"]` | Programs the release host must have; each is run with `--version` in preflight. Absent or empty: no check |
 | `node_version_file` (optional) | `web/.node-version` | The installed `node` must be on the version this file names. Absent or empty: no check |
+| `long_tests_check` (optional) | `["uv", "run", "tools/longtests/longtests.py", "due"]` | Argument list run in preflight; the release stops unless it exits 0. The preflight line shows the command's last output line, which for [longtests](../longtests/README.md) names the long tests that are due. Absent or empty: no check |
 | `ci_ignore_checks` (optional) | `["Dependabot"]` | Check-run names the CI check disregards, such as Dependabot's update jobs on a commit that changes `.github/dependabot.yml`. Absent or empty: every check run counts |
 | `update_check` (optional) | `["uv", "run", "tools/check-updates/check_updates.py", "--gate"]` | Argument list run in preflight; the release stops unless it exits 0. The preflight line shows the command's last output line. Absent or empty: no check |
 

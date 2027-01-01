@@ -48,15 +48,18 @@ EXPECTED_FP=$(grep -v '^#' packaging/release-signers | awk 'NF {print $3, $4}' |
     ssh-keygen -lf - | awk '{print $2}' | head -1)
 echo "github-update-test: $REPO $FROM -> $TO (release key $EXPECTED_FP)"
 
-name=vakr-github-update-$$
+run=$$
+name=vakr-github-update-$run
 # This run's own tag: a build elsewhere that moves the shared tag must not take the
 # image this run's containers start from (a tag of its own per build, as package-test).
-image=vakr-systemd-test:run-$$
+image=vakr-systemd-test:run-$run
 cleanup() {
-    docker rm --force "$name" >/dev/null 2>&1 || true
-    docker image rm "$image" >/dev/null 2>&1 || true
+    docker rm --force "vakr-github-update-${run:?}" >/dev/null 2>&1 || true
+    docker image rm "vakr-systemd-test:run-${run:?}" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 docker build --quiet --tag vakr-systemd-test --tag "$image" - <packaging/container/Dockerfile.systemd >/dev/null
 docker run --detach --name "$name" --privileged --cgroupns=private "${ICMP_RANGE_OPT[@]}" \
     --tmpfs /run --tmpfs /run/lock -v "$PWD/packaging/container:/test:ro" \
@@ -67,5 +70,8 @@ for _ in $(seq 60); do
     sleep 1
 done
 echo "github-update-test: container systemd state: $state"
+# In the background, so a trapped signal ends the wait at once (bash runs a trap only
+# after a foreground command returns).
 docker exec -e FROM="$FROM" -e TO="$TO" -e REPO="$REPO" -e EXPECTED_FP="$EXPECTED_FP" \
-    "$name" bash /test/github-update-inner.sh
+    "$name" bash /test/github-update-inner.sh &
+wait "$!"

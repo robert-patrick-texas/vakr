@@ -262,10 +262,10 @@ mpos-test:
 	MPOS_KEEP=$(MPOS_KEEP) tests/system/mpos/run.sh
 
 # Opt-in resilience system tests, MVP-ACC-06 and MVP-ACC-07 (blueprint 27.6, Appendix
-# E.36): one systemd node and a simulated fleet survive a self-update from the previous
-# release while collecting, a service restart, a host reboot, the telemetry store
-# unavailable, and an abrupt power loss, with every expected poll stored or explained.
-# About 14 minutes with DEB given.
+# E.36 and E.92): two systemd nodes side by side, each with a simulated fleet. One survives
+# a self-update from the previous release while collecting, a service restart, and a host
+# reboot; the other the telemetry store unavailable, and an abrupt power loss. Every
+# expected poll is stored or explained. About 10 minutes with DEB given.
 # See docs/development/resilience-tests.md. Not part of `make check`.
 .PHONY: resilience-test
 resilience-test:

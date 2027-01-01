@@ -1,4 +1,4 @@
-# S0 of tests/system/resilience/run.sh: self-update a node while it collects
+# S0 of tests/system/resilience/group.sh: self-update a node while it collects
 # (MVP-ACC-07, UPD-002, UPD-006, Appendix E.36). Sourced after lib.sh, before
 # the setup, which calls prepare_update; scenario_update uses the run log and
 # the steady-state checks of scenarios.sh, sourced before it runs.
@@ -48,7 +48,9 @@ prepare_update() {
     FROM_VERSION=${RESIL_FROM:-$(previous_release "$repo" "$TO_VERSION")}
     [ -n "$FROM_VERSION" ] || { echo "resilience: no release before $TO_VERSION; set RESIL_FROM"; return 1; }
     echo "resilience: S0 updates $FROM_VERSION -> $TO_VERSION ($repo)"
-    rm -rf "$WORK/from" "$CANDIDATE" && mkdir -p "$WORK/from" "$CANDIDATE"
+    # Nothing of an earlier use of the folder stays: another release's package, or a signature.
+    local folder=${WORK#dist/}
+    rm -rf "dist/${folder:?}/from" "dist/${folder:?}/candidate" && mkdir -p "$WORK/from" "$CANDIDATE"
     FROM_DEB=vakr_${FROM_VERSION//-rc./\~rc.}_amd64.deb
     base=https://github.com/$repo/releases/download/v$FROM_VERSION
     (cd "$WORK/from" && curl -fsSL -O "$base/$FROM_DEB" -O "$base/SHA256SUMS" -O "$base/SHA256SUMS.sig") ||
@@ -62,14 +64,15 @@ prepare_update() {
     (cd "$CANDIDATE" && sha256sum "$CANDIDATE_FILE" >SHA256SUMS)
     # The private half lives outside $WORK, which the containers mount, and only
     # until the signature is made.
-    signer=$(mktemp -d)
+    signer=$(mktemp -d /tmp/vakr-signer.XXXXXX)
     ssh-keygen -q -t ed25519 -N '' -C "$TEST_SIGNER" -f "$signer/key" &&
         ssh-keygen -q -Y sign -f "$signer/key" -n vakr-release "$CANDIDATE/SHA256SUMS" &&
         { echo "# $TEST_SIGNER: the throwaway key that signed this run's package under test"
           echo "vakr-release namespaces=\"vakr-release\" $(cut -d' ' -f1,2 "$signer/key.pub")"
         } >"$CANDIDATE/allowed-signers"
     local made=$?
-    rm -rf "$signer"
+    signer=${signer#/tmp/}
+    rm -rf "/tmp/${signer:?}"
     return "$made"
 }
 

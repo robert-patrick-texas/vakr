@@ -1,5 +1,5 @@
 # Shared helpers for the in-container package tests (install-test.sh,
-# systemd-test.sh). Sourced, not executed. Each check prints PASS or FAIL and
+# systemd-test.sh, systemd-upgrade-test.sh). Sourced, not executed. Each check prints PASS or FAIL and
 # a failure is counted rather than aborting, so one run reports every problem.
 # shellcheck shell=bash
 
@@ -8,9 +8,10 @@ failures=0
 
 # The docker option every systemd test node starts with. The five host scripts
 # that boot one source this file for it: packaging/package-test.sh,
-# packaging/github-update-test.sh, and the run.sh of tests/system/hirdir,
-# tests/system/mpos and tests/system/resilience. The collector's startup check opens an unprivileged
-# ping socket (ADR-023, ICMP-012), so the vakr group must be inside
+# packaging/github-update-test.sh, the run.sh of tests/system/hirdir and
+# tests/system/mpos, and tests/system/resilience/group.sh. The collector's
+# startup check opens an unprivileged ping socket (ADR-023, ICMP-012), so the
+# vakr group must be inside
 # net.ipv4.ping_group_range. Docker opens the range in each container it
 # starts, but not when Docker itself runs in a user namespace, as it does
 # nested in an unprivileged LXC container: the node then keeps the kernel
@@ -31,7 +32,8 @@ check() {
     shift
     if "$@" >/dev/null 2>&1; then pass "$what"; else fail "$what"; fi
 }
-section() { printf '\n== %s\n' "$*"; }
+# The time since the script started shows where a run's time goes.
+section() { printf '\n== %s (at %d s)\n' "$*" "$SECONDS"; }
 equals() { [ "$1" = "$2" ]; }
 installed() { [ "$(dpkg-query -W -f='${Status}' "$1" 2>/dev/null)" = "install ok installed" ]; }
 not_installed() { ! installed "$1"; }
@@ -61,6 +63,24 @@ stage_debs() {
     chmod 0644 /tmp/debs/*.deb
     DEB_N=/tmp/debs/$(basename "$DEB_N")
     DEB_N1=/tmp/debs/$(basename "$DEB_N1")
+}
+
+# What the two tests on a booted node share.
+prop() { systemctl show --property "$1" --value "$2"; }
+SERVICES=(vakr-collector.service vakr-api.service)
+services_are() { [ "$(systemctl is-active "${SERVICES[@]}" | sort -u)" = "$1" ]; }
+still_runs() { [ "$(prop MainPID vakr-collector.service)" = "$1" ] && services_are active; }
+
+write_inventory() {
+    # write_inventory: one device that never answers, with a community made for this run
+    # (kept in $community), as an operator writes the two files.
+    community="ci$(head -c8 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+    printf '[credentials.lab-v2c]\nversion = "2c"\ncommunity = "%s"\n' "$community" \
+        >/etc/vakr/secrets/credentials.toml
+    chown root:vakr /etc/vakr/secrets/credentials.toml
+    chmod 0640 /etc/vakr/secrets/credentials.toml
+    printf '[[devices]]\nname = "lab-rtr1"\naddress = "192.0.2.1"\ncredential = "lab-v2c"\n' \
+        >/etc/vakr/inventory.toml
 }
 
 finish() {

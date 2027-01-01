@@ -1,7 +1,7 @@
 """The ``services`` health check: systemd gave up on a vakr service (OPS-001, OPS-T01, E.27).
 
 systemd is played by a fake that answers as ``systemctl show`` does on
-Ubuntu 26.04; ``packaging/container/systemd-test.sh`` asks the real one.
+Ubuntu 26.04; ``packaging/container/systemd-upgrade-test.sh`` asks the real one.
 
 Dependencies:
     pytest; vakr.health.service_check; vakr.cli.cmd_check.

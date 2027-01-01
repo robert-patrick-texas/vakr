@@ -13,24 +13,28 @@
 #  3. In a fresh ubuntu:26.04 container: install N, check files, users,
 #     directories, config, and commands; remove; reinstall; upgrade to N+1
 #     keeping the operator's config; purge (packaging/container/install-test.sh).
-#  4. In an ubuntu:26.04 container booted with systemd: the timer, the
-#     collector, and the API are shipped disabled; the collector verifies,
-#     starts on an empty inventory, reloads, and stops cleanly; the API serves
-#     loopback HTTP and its socket (root admin, others refused) beside the
-#     collector and stops cleanly, and serves the web UI with its CSP and
-#     cache headers; the timer can be enabled;
-#     an upgrade restarts vakr.target only if it was running, also after
-#     systemd's start limit stopped the services; a refused configuration
-#     file leaves them running and is told last; and self-update takes back
-#     a release on which the collector does not run
-#     (packaging/container/systemd-test.sh). Set
-#     PACKAGE_TEST_SYSTEMD=0 where privileged containers are not allowed.
+#  4. In two ubuntu:26.04 containers booted with systemd, each with the package
+#     on its own. Set PACKAGE_TEST_SYSTEMD=0 where privileged containers are not
+#     allowed.
+#     a. packaging/container/systemd-test.sh: the timers, the collector, and
+#        the API are shipped disabled; the collector verifies, starts on an
+#        empty inventory, reloads, and stops cleanly; the API serves loopback
+#        HTTP and its socket (root admin, others refused) beside the collector
+#        and stops cleanly, and serves the web UI with its CSP and cache
+#        headers; the timers can be enabled, and the inventory timer's unit
+#        pulls, applies and reports; self-update to N+1 takes back a release on
+#        which the collector does not run; remove and purge stop and unlink the
+#        units.
+#     b. packaging/container/systemd-upgrade-test.sh: an upgrade restarts
+#        vakr.target only if it was running, also after systemd's start limit
+#        stopped the services; a refused configuration file, and a migration
+#        that fails, leave them running and are told last.
 #
-# Steps 3 and 4 run side by side once both packages exist; the systemd node
-# boots while the packages build. Each job writes its own log under
-# dist/package-test/logs/, printed whole when the job ends. Any failed job
-# fails the run with its exit status, and every container is removed on
-# success, failure, and Ctrl-C.
+# Steps 3, 4a and 4b run side by side once both packages exist; the systemd
+# nodes boot while the packages build. Each job writes its own log under
+# dist/package-test/logs/, printed whole when the job ends, with the time it
+# took (packaging/container/jobs.sh). Any failed job fails the run with its exit
+# status, and every container is removed on success, failure, and Ctrl-C.
 #
 # Environment:
 #   PACKAGE_TEST_DEB_N    use this already-built release-N package instead of
@@ -44,11 +48,14 @@
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-# For ICMP_RANGE_OPT, the systemd node's ICMP range.
+# For ICMP_RANGE_OPT, the systemd nodes' ICMP range.
 # shellcheck source=packaging/container/testlib.sh
 . packaging/container/testlib.sh
+# shellcheck source=packaging/container/jobs.sh
+. packaging/container/jobs.sh
 work=dist/package-test
-logs=$work/logs
+# shellcheck disable=SC2034  # both are read in jobs.sh
+JOBS_BY=package-test JOBS_LOGS=$work/logs
 version_as() { uv run --quiet tools/release/release.py --print-version "$1" --version "$2"; }
 
 version_n=$(cat VERSION)
@@ -68,70 +75,46 @@ test_env=(
     --env PYTHON_MINOR="$(tr -d '[:space:]' <.python-version)"
 )
 mounts=(--volume "$PWD/$work:/debs:ro" --volume "$PWD/packaging/container:/test:ro")
-install_node=vakr-install-test-$$
-systemd_node=vakr-systemd-test-$$
-systemd_tag=vakr-systemd-test:run-$$
-
-# Jobs run in the background; each writes $logs/<name>.log.
-declare -A job_pid=() job_what=()
-
-start_job() {
-    local name=$1 what=$2
-    shift 2
-    echo "package-test: start: $what"
-    "$@" >"$logs/$name.log" 2>&1 &
-    job_pid[$name]=$!
-    job_what[$name]=$what
-}
-
-# await_jobs NAME...: wait for the named jobs and print each log whole as its
-# job ends. Returns the exit status of the last job that failed, or 0.
-await_jobs() {
-    local -A name_of=()
-    local name pid status failed=0
-    for name in "$@"; do name_of[${job_pid[$name]}]=$name; done
-    while [ ${#name_of[@]} -gt 0 ]; do
-        status=0
-        wait -n -p pid "${!name_of[@]}" || status=$?
-        name=${name_of[$pid]}
-        unset "name_of[$pid]" "job_pid[$name]"
-        echo "package-test: end: ${job_what[$name]} (exit $status); its log:"
-        cat "$logs/$name.log"
-        if [ "$status" != 0 ]; then
-            echo "package-test: FAIL: ${job_what[$name]} (exit $status)"
-            failed=$status
-        fi
-    done
-    return "$failed"
-}
+run=$$
+install_node=vakr-install-test-$run
+systemd_node=vakr-systemd-test-$run
+upgrade_node=vakr-systemd-upgrade-$run
+systemd_tag=vakr-systemd-test:run-$run
 
 cleanup() {
     # Remove the test containers first: a docker CLI attached to one ends
     # only when it is gone. Background jobs ignore Ctrl-C, so stop them
     # here; build-deb.sh removes its build container when stopped.
-    docker rm --force "$install_node" "$systemd_node" >/dev/null 2>&1 || true
-    local pid
-    for pid in "${job_pid[@]}"; do kill -TERM "$pid" 2>/dev/null || true; done
-    wait || true
-    docker image rm "$systemd_tag" >/dev/null 2>&1 || true
+    docker rm --force "vakr-install-test-${run:?}" "vakr-systemd-test-${run:?}" \
+        "vakr-systemd-upgrade-${run:?}" >/dev/null 2>&1 || true
+    stop_jobs
+    docker image rm "vakr-systemd-test:run-${run:?}" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-run_systemd_test() {
+boot_node() {
+    # boot_node NAME: start a systemd node. systemd as PID 1 needs a privileged
+    # container with its own cgroup tree.
+    docker run --detach --name "$1" --privileged --cgroupns=private \
+        "${ICMP_RANGE_OPT[@]}" --tmpfs /run --tmpfs /run/lock "${mounts[@]}" "$systemd_tag" >/dev/null
+}
+
+run_on_node() {
+    # run_on_node NAME SCRIPT: wait for the node's systemd, then run SCRIPT inside.
     local state=""
     for _ in $(seq 60); do
-        state=$(docker exec "$systemd_node" systemctl is-system-running 2>/dev/null || true)
+        state=$(docker exec "$1" systemctl is-system-running 2>/dev/null || true)
         case $state in running | degraded) break ;; esac
         sleep 1
     done
     echo "package-test: container systemd state: $state"
-    docker exec "${test_env[@]}" "$systemd_node" bash /test/systemd-test.sh
+    docker exec "${test_env[@]}" "$1" bash "/test/$2"
 }
 
-rm -rf "$work"
-mkdir -p "$work/n" "$work/n1" "$logs"
+rm -rf dist/package-test
+mkdir -p "$work/n" "$work/n1" "$JOBS_LOGS"
 builds=(build-n1)
 assets_n=$work/n
 if [ -n "${PACKAGE_TEST_DEB_N:-}" ]; then
@@ -148,17 +131,15 @@ if [ "${PACKAGE_TEST_REPRO:-0}" = 1 ]; then
         env VAKR_UV_CACHE='' VAKR_NPM_CACHE='' packaging/build-deb.sh "$work/repro"
 fi
 
-# Both test containers are created here, in the foreground, so cleanup always
-# finds them by name.
+# The test containers are created here, in the foreground, so cleanup always
+# finds them by name. The systemd nodes boot while the packages build.
 docker create --rm --name "$install_node" "${mounts[@]}" "${test_env[@]}" ubuntu:26.04 \
     bash /test/install-test.sh >/dev/null
 if [ "${PACKAGE_TEST_SYSTEMD:-1}" = 1 ]; then
     docker build --quiet --tag vakr-systemd-test --tag "$systemd_tag" - \
         <packaging/container/Dockerfile.systemd >/dev/null
-    # systemd as PID 1 needs a privileged container with its own cgroup
-    # tree. It boots while the packages build.
-    docker run --detach --name "$systemd_node" --privileged --cgroupns=private \
-        "${ICMP_RANGE_OPT[@]}" --tmpfs /run --tmpfs /run/lock "${mounts[@]}" "$systemd_tag" >/dev/null
+    boot_node "$systemd_node"
+    boot_node "$upgrade_node"
 fi
 
 await_jobs "${builds[@]}"
@@ -167,7 +148,10 @@ start_job contents "release N's assets and package members (QG-011)" \
 start_job install-test "install, remove, reinstall, upgrade, purge in ubuntu:26.04" \
     docker start --attach "$install_node"
 if [ "${PACKAGE_TEST_SYSTEMD:-1}" = 1 ]; then
-    start_job systemd-test "unit behaviour under a running systemd" run_systemd_test
+    start_job systemd-test "units, API, web UI, timers and self-update under a running systemd" \
+        run_on_node "$systemd_node" systemd-test.sh
+    start_job systemd-upgrade-test "upgrades and refused files under a running systemd" \
+        run_on_node "$upgrade_node" systemd-upgrade-test.sh
 fi
 await_jobs "${!job_pid[@]}"
 

@@ -24,7 +24,16 @@ step() {
     sed -nE "s/^  $1\. (There: |Here: )?sudo //p" <<<"$printed" |
         sed "s#https://PRIMARY#https://$EAST_INTER#; s#https://PEER#https://$WEST_INTER#"
 }
-do_step() { on_in "$1" bash -c "$(step "$2")"; }  # do_step NODE N: run it there, with this stdin
+do_step() {
+    # do_step NODE N: run it there, with this stdin. One that fails shows what it said.
+    local said
+    said=$(on_in "$1" bash -c "$(step "$2")" 2>&1) || {
+        shown <<<"step $2 on $1 failed:"
+        grep -v vkr_ <<<"$said" | shown  # never a token
+        return 1
+    }
+    printf '%s\n' "$said"
+}
 build_west() {
     # Take away what made west the node that it was, then do the printed steps, each as it was
     # printed. Only step 3, an editor, is left out: the node still has its credentials. East
@@ -77,8 +86,8 @@ mpos_t12_first() {
     check "the admin revokes that token" on east vakr replication token revoke mpos-west
     check "west is added, Off for each device" add_west off
     id=$(printed_id)
-    check "a third collector is refused" eval \
-        "on east vakr collector add north 2>&1 | grep -q 'vakr has two positions'"
+    check "a third collector is refused" \
+        told east "vakr has two positions" vakr collector add north
     check "its node is built with the printed steps" build_west
     check "west has the ID that was printed" test "$(own_collector west)" = "$id"
     check "west copies the fleet" wait_until 180 west_has_the_fleet
@@ -106,8 +115,7 @@ mpos_t12_second() {
     check "its token is revoked" grep -qF "its replication token is revoked" <<<"$left"
     check "west's collector starts again" on west systemctl start vakr-collector.service
     check "west learns that it is retired" wait_until 120 warns_of_it west "so it polls nothing"
-    check "west got no metadata for it" eval \
-        "on west vakr replication status | grep -q collector_retired"
+    check "west got no metadata for it" told west collector_retired vakr replication status
 
     check "west is added again, On for every device" add_west on
     id=$(printed_id)

@@ -166,14 +166,18 @@ def test_mpos013_the_way_back_is_one_command_on_the_primary(
     text = run(capsys, "collector", "add", "west")[1]
     asked = ["https://vakr-west.example.net" if a == "https://PEER" else a for a in step(text, 7)]
     assert step(text, 5)[:4] == ["replication", "token", "create", "east"]
-    password = new_password()
-    monkeypatch.setattr("sys.stdin", io.StringIO(f"{password}\n{password}\n"))
-    assert run(capsys, "setup", "--role", "primary", "--position", "east")[0] == 0  # the admin
-    code, said = run(capsys, *asked)  # one is there, and that is no mistake now
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))
+    code, said = run(capsys, *asked)  # no admin is there yet: it asks for none
     assert (code, said) == (0, "Set node.peer_url = https://vakr-west.example.net; restart "
                             "vakr.target to apply.\n")  # fmt: skip
     settings = node_settings(load_effective_config(root / "etc/vakr"))
     assert settings.peer_url == "https://vakr-west.example.net"
+    password = new_password()
+    monkeypatch.setattr("sys.stdin", io.StringIO(f"{password}\n{password}\n"))
+    assert run(capsys, "setup", "--role", "primary", "--position", "east")[0] == 0  # the admin
+    code, said = run(capsys, *asked)  # one is there, and that is no mistake
+    assert (code, said) == (0, "Nothing to change in the settings: node.peer_url = "
+                            "https://vakr-west.example.net.\n")  # fmt: skip
     code, said = run(capsys, "setup", "--peer-url", "")
     assert (code, said.startswith("Set node.peer_url = '' (this node asks no")) == (0, True), said
     assert node_settings(load_effective_config(root / "etc/vakr")).peer_url == ""

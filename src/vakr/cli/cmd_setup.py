@@ -117,6 +117,8 @@ def run_setup_entry(args: argparse.Namespace) -> int:
     if node.is_peer:
         print("\n".join(peer_steps(node, paths, known=args.collector_id is not None)))
         return EXIT_OK
+    if args.peer_url is not None and not (args.username or args.add_admin):
+        return EXIT_OK  # the address of the other node: no step of a first run (E.90 #4)
     args.settled = edit is not None
     return run_setup(args)
 

@@ -15,6 +15,14 @@
 GONE_SIDE=gone-side
 SOON=(/opt/vakr/venv/bin/python /mpos/soon.py)
 
+told() {
+    # told NODE TEXT COMMAND...: what the command says there holds TEXT, whatever its exit status.
+    # No pipe: run.sh sets pipefail, and a command that refuses or warns ends with an error.
+    local out node=$1 text=$2
+    shift 2
+    out=$(on "$node" "$@" 2>&1)
+    grep -qF -- "$text" <<<"$out"
+}
 retire_says() {
     # retire_says TEXT COMMAND...: east refuses to retire west, and the refusal holds TEXT.
     local out text=$1
@@ -32,8 +40,8 @@ polls_of() {
     on west "${PROBE[@]}" rows | awk -F'\t' -v c="$1" '$1 == "obs_poll" && $2 == c {n = $3} END {print n + 0}'
 }
 polled_since() { [ "$(polls_of "$1")" -gt "$2" ]; }
-warns_of_it() { on "$1" vakr check health 2>&1 | grep -qF "$2"; }
-west_only_pings_it() { on east vakr device show "$GONE_SIDE" | grep -q 'collectors_ping_only: west'; }
+warns_of_it() { told "$1" "$2" vakr check health; }
+west_only_pings_it() { told east "collectors_ping_only: west" vakr device show "$GONE_SIDE"; }
 still_has_wests_line() { ms_between "$(on east "${PROBE[@]}" latency "${names[0]}")" west 45 90; }
 
 mpos_t11() {
@@ -48,10 +56,10 @@ mpos_t11() {
         --credential "${names[0]}" --interval 30s
     check "the admin turns east off for it" on east vakr device collector east off "$GONE_SIDE"
     check "east refuses to retire west while it reports" retire_says "stop it first" vakr
-    check "east refuses to retire its own collector" eval \
-        "on east vakr collector retire east 2>&1 | grep -q \"can't retire its own\""
-    check "west refuses, and names the primary" eval \
-        "on west vakr collector retire west 2>&1 | grep -q '$EAST_INTER'"
+    check "east refuses to retire its own collector" \
+        told east "can't retire its own" vakr collector retire east
+    check "west refuses, and names the primary" \
+        told west "$EAST_INTER" vakr collector retire west
 
     check "west's collector is stopped" on west systemctl stop vakr-collector.service
     check "east refuses: nobody else polls $GONE_SIDE" wait_until 60 \

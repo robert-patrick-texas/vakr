@@ -174,7 +174,8 @@ export interface GroupWords {
  *
  * @param line - Its line.
  * @param words - The unit, the time of the answer and the zone.
- * @returns Such as `1.22 ms`, `1.22 ms at 17:14`, `no answer since 13:50`, or `not measured since 14:05`.
+ * @returns Such as `1.22 ms`, `1.22 ms at 17:14`, `no answer since 13:50`, `no answer since 12-23` from another
+ * day on, or `not measured since 14:05`.
  */
 export function newestDelay(line: GroupLine, words: GroupWords): string {
 	const { rtt, now, zone, live } = words;
@@ -183,7 +184,9 @@ export function newestDelay(line: GroupLine, words: GroupWords): string {
 	if (newest !== null || !last) return newest ?? PING_WORDS.unmeasured;
 	const end = Date.parse(now) / 1000;
 	const from = clock(last.start, zone, end);
-	const when = live ? `since ${from}` : `${from} to ${clock(last.end, zone, end)}`;
+	// The time, or the day alone: so these words keep the room of a column, and two groups side by side one
+	// height (E.79 #6). The words over the strips have both.
+	const when = live ? `since ${from.slice(0, 5)}` : `${from} to ${clock(last.end, zone, end)}`;
 	return `${PING_WORDS[last.state]} ${when}`;
 }
 

@@ -36,6 +36,7 @@ With two collectors, a person now says for each device what each collector does:
 
 - **The small graphs of the WAN list follow the collector that you choose for the list** (DASH-001, Appendix E.87).
 - **A change of the state of many devices is no longer refused when a device of hirdir is at a retired site** (META-020, Appendix E.88).
+- **Two groups of devices side by side stay at one height when a device has been down since yesterday** (UI-011, Appendix E.79). The words "no answer since 12-31 23:40" took a row more in the key, and that graph stood lower. The key now gives the day alone, and the words over the strips give the day and the time.
 - **A long state, such as "Unknown — no fresh observation", no longer makes the page of a device scroll sideways on a narrow screen** (UI-011, Appendix E.88).
 
 ### Additional Notes

@@ -26,11 +26,11 @@ test('MPOS-008, ICMP-009, invariant 2: a line and a strip for each device, on on
 	const key = keyOf(page, 'Houston');
 	await expect(key).toHaveCount(4);
 	// hou-acc-29 has given no answer for 25 minutes: its last delay never stands as if it were now.
-	await expect(key.filter({ hasText: 'hou-acc-29' })).toHaveText(/no answer since \d\d:\d\d$/);
-	await expect(key.filter({ hasText: 'hou-rtr-01' })).toHaveText(/\d ms( at \d\d:\d\d)?$/);
+	await expect(key.filter({ hasText: 'hou-acc-29' })).toHaveText(/no answer since \d\d[:-]\d\d$/);
+	await expect(key.filter({ hasText: 'hou-rtr-01' })).toHaveText(/\d ms( at (\d\d-\d\d )?\d\d:\d\d)?$/);
 	await expect(one.locator('[data-track="ping"]')).toHaveCount(4);
 	const words = one.getByTestId('ping-words');
-	await expect(words).toHaveText(/^\s*hou-acc-29: No answer since \d\d:\d\d\.\s*$/);
+	await expect(words).toHaveText(/^\s*hou-acc-29: No answer since (\d\d-\d\d )?\d\d:\d\d\.\s*$/);
 	await expect(words.getByRole('link')).toHaveAttribute('href', /\/devices\//);
 	// The strips stand exactly under the plot.
 	const edges = await one.locator('.u-over, [data-track="ping"] svg').evaluateAll((all) =>

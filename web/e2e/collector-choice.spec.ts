@@ -7,7 +7,8 @@
  * @packageDocumentation
  */
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import type { DeviceAnswer } from '#lib/api/types.ts';
 import { make } from './edit-support.ts';
 import { adminCsrf, unique } from './kiosk-support.ts';
 import {
@@ -16,6 +17,7 @@ import {
 	fixtures,
 	moreFilters,
 	openPart,
+	rewrite,
 	settled,
 	signIn,
 	test
@@ -55,6 +57,7 @@ test('MPOS-009: an operator sets one collector on the page of a device, and Off 
 	await expect(status).toBeFocused();
 	await expect(box.locator('summary')).toContainText('east: On, west: Off');
 	await expect(west).toContainText('since');
+	await expect(west.getByRole('cell').first()).not.toContainText('('); // Off has no age (E.86 #4)
 	const east = rowOf(page, 'east');
 	await east.getByLabel('How east polls it').selectOption('Off');
 	await east.getByRole('button', { name: 'Save east' }).click();
@@ -119,9 +122,13 @@ test('MPOS-009, UI-009: the ticked rows take one choice, and the filters find th
 		await page.getByTestId('bulk-collector-set').click();
 	};
 	await choose('Off');
-	await expect(page.locator('#bulk-devices-refused')).toContainText(
+	const refused = page.locator('#bulk-devices-refused');
+	await expect(refused).toContainText(
 		`${prefix}-a: Off at every collector; use Disabled to stop polling`
 	);
+	// It stands beside the buttons, and the answers of a check, which can be 200 rows, below it.
+	const top = async (part: Locator) => (await part.boundingBox())?.y ?? 0;
+	expect(await top(refused)).toBeLessThan(await top(page.getByTestId('check-panel')));
 	await choose('Ping only');
 	await expect(page.getByTestId('bulk-devices-status')).toHaveText(
 		'0 selected. Set west to Ping only for 2 devices; 0 had it already.'
@@ -137,4 +144,43 @@ test('MPOS-009, UI-009: the ticked rows take one choice, and the filters find th
 	await expect(page.getByLabel('Reached by one collector only')).toBeChecked();
 	await expect(page.getByLabel(new RegExp(`^Select ${prefix}`))).toHaveCount(0); // nobody polled it
 	for (const { id } of made) await request.delete(`/api/v1/devices/${id}`, { headers: csrf });
+});
+
+test('MPOS-009, WCAG 1.4.10: on a phone the choice stands beside a long state', async ({
+	page
+}) => {
+	const { devices } = fixtures();
+	await rewrite(page, new RegExp(`/devices/${devices['core1']}$`), (json: DeviceAnswer) => {
+		for (const p of json.row?.positions ?? []) p.status.label = 'Unknown — collector unavailable';
+	});
+	await signIn(page, OPERATOR);
+	await page.setViewportSize({ width: 420, height: 900 });
+	await page.goto(`/devices/${devices['core1']}`);
+	await settled(page);
+	await openPart(page, 'Collectors');
+	const west = rowOf(page, 'west');
+	await expect(west).toContainText('collector unavailable');
+	const choice = west.getByLabel('How west polls it');
+	await choice.scrollIntoViewIfNeeded({ timeout: 5000 });
+	const box = await choice.boundingBox();
+	expect((box?.x ?? 999) + (box?.width ?? 0)).toBeLessThanOrEqual(420);
+	expect(await page.locator('.table-wrap').filter({ has: west }).evaluate((e) => e.scrollLeft)).toBe(0); // prettier-ignore
+});
+
+test('MPOS-009: a node with one collector shows nothing of a choice', async ({ page }) => {
+	await rewrite(page, /\/api\/v1\/collectors$/, (json: { items: unknown[] }) => {
+		json.items.length = 1;
+	});
+	await signIn(page, OPERATOR);
+	await page.goto('/devices');
+	await settled(page);
+	await page.getByLabel('Select core1').check();
+	const panel = page.getByRole('region', { name: 'Change selected devices' });
+	await expect(panel).toContainText('Ping polls ICMP alone.');
+	await expect(panel).not.toContainText('ollector');
+	await expect(panel.getByLabel('Check from')).toHaveCount(0);
+	await expect(page.getByTestId('bulk-collector')).toHaveCount(0);
+	await moreFilters(page);
+	for (const filter of ['Reached by one collector only', 'Not On everywhere'])
+		await expect(page.getByLabel(filter)).toHaveCount(0);
 });

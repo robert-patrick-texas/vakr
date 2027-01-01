@@ -18,11 +18,14 @@ import pytest
 
 from tests.contract import contract_samples as s
 from tests.unit.app.collector.two_nodes import Pair
+from vakr.api.routes_checks import NOT_COPIED
 from vakr.app.collector import partner_work, recorder
 from vakr.app.collector.discovery_attempt import OK, Attempt
+from vakr.app.collector.walk_elsewhere import TOO_EARLY
 from vakr.discovery.model import DiscoveryResult, SystemFacts
 from vakr.domain.collector_choice import CollectorChoice, CollectorMode
 from vakr.domain.errors import StorageError
+from vakr.domain.ids import DeviceId
 from vakr.domain.inventory import Device
 from vakr.domain.operations import Operation, OperationKind, OperationResult, OperationState
 from vakr.inventory.discovery_report import DiscoveryReport
@@ -398,3 +401,97 @@ def test_mpos010_a_device_that_no_collector_reads_is_refused_at_once() -> None:
     pair.east.kit.fleet.add("devices", edge)
     with pytest.raises(RefusedError, match="edge1 is not On at any collector"):
         asked(pair, edge)
+
+
+@pytest.mark.parametrize(
+    ("status", "why"),
+    [(404, TOO_EARLY),
+     (503, "the other node walked the device, but this node could not take the walk "
+           "(PartnerError)")],
+)  # fmt: skip
+def test_mpos010_a_walk_that_the_peer_did_not_keep_is_early_and_no_fault(
+    monkeypatch: pytest.MonkeyPatch, status: int, why: str
+) -> None:
+    """MPOS-010, E.85 #7: West walks, but has not heard of the choice, so it keeps no walk yet.
+
+    Args:
+        monkeypatch: Replaces the way in which East takes the walk.
+        status: What West answers to the request for the walk.
+        why: How the operation ends.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+
+    async def refused(_device: DeviceId) -> OperationResult | None:
+        """Ask for the walk in vain.
+
+        Args:
+            _device: The device.
+
+        Returns:
+            OperationResult | None: Never.
+
+        Raises:
+            PartnerError: Always.
+        """
+        raise PartnerError(status, "code", "words")
+
+    async def scenario() -> None:
+        """Ask East just after the choice.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        pair, edge = read_by_west()
+        pair.west.runner.outcome = walked(None)
+        assert pair.east.watcher.elsewhere is not None
+        monkeypatch.setattr(pair.east.watcher.elsewhere, "_take_walk", refused)
+        done = await pair.until_ended(pair.east, asked(pair, edge).id)
+        assert (done.state, done.error) == (OperationState.FAILED, why)
+
+    asyncio.run(scenario())
+
+
+def test_mpos010_a_device_that_the_peer_has_not_copied_says_so() -> None:
+    """E.85 #5: a person adds a device and asks at once; West hears of it within a minute.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+
+    async def scenario() -> None:
+        """Ask East for a device that it alone has.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        pair, edge = read_by_west()
+        fresh = s.device("edge2", poll_address="192.0.2.77", credential_ref="lab",
+                         collector_choices=edge.collector_choices)  # fmt: skip
+        pair.east.kit.fleet.add("devices", fresh)
+        done = await pair.until_ended(pair.east, asked(pair, fresh).id)
+        assert done.error == f"the other node says: {NOT_COPIED}"
+
+    asyncio.run(scenario())

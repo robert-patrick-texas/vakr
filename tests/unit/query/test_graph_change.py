@@ -357,6 +357,32 @@ def test_mpos006_a_collector_that_is_off_has_no_ping_graph() -> None:
     assert [[p.position for p in v.positions] for v in views if v] == [["east", "west"], ["west"]]
 
 
+@pytest.mark.parametrize("then", [ON, PING])
+def test_mpos006_a_window_before_the_newest_choice_has_no_ping_graph_of_what_was_off(
+    then: CollectorMode,
+) -> None:
+    """E.87 #7: East was Off from 10 h to 2 h ago; what it is now says nothing of that time.
+
+    Args:
+        then: What East is since 2 hours ago.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    fleet = Fleet(("east", "west"))
+    picked: tuple[CollectorChoice, ...] = ()
+    for mode, hours in ((OFF, 10), (then, 2)):
+        picked = chosen(picked, fleet.collectors["east"].id, mode, NOW - timedelta(hours=hours))
+    device = fleet.device("sw", collector_choices=picked)
+    history = HistoryQueries(fleet.uow, fleet.telemetry, EAST, fleet.clock)
+    views = [history.device_latency(device.id, _hours(*w)) for w in ((8, 4), (8, 1), (12, 4))]
+    assert [[p.position for p in v.positions] for v in views if v] == [
+        ["west"], ["east", "west"], ["east", "west"]]  # fmt: skip
+
+
 @pytest.mark.parametrize(
     ("modes", "east", "west", "lines"),
     [

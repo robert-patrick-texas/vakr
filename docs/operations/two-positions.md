@@ -121,6 +121,8 @@ Where the primary's collector is Ping only or Off and the peer's is On, the peer
 3. The primary takes it at its next observation pull, within 30 seconds, and stores the interfaces by its own rules. So an interface keeps its identity when you change the choice later.
 4. The peer copies the interfaces back, and polls their traffic. The primary pulls the samples, as it does for every device.
 
+**Discover now** does not wait for the next pull: the primary takes what the peer found at once. If you press it in the first minute after the choice, it can end with "the other node does not know yet that it discovers this device". You need do nothing: the discovery then comes by itself.
+
 From the choice to the first traffic it takes about 3 to 6 minutes. After that, up and down of the ports follow the peer's polls.
 
 Keep the clocks of both nodes right. The primary refuses a discovery whose time is more than 5 minutes ahead of its own clock, and logs `replication.walk_failed`. Correct the peer's clock, then discover the device again. Without that, its next daily discovery counts. If the peer's clock is behind, a discovery made just after the primary's own one is not taken. Correct the clock, then discover the device again.

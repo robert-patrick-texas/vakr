@@ -264,9 +264,6 @@ Example: `<SiteDevices site={site} answer={devices} />`
 	.arrange button {
 		padding: 0.15rem 0.6rem;
 	}
-	[aria-disabled='true'] {
-		opacity: 0.65;
-	}
 	.split {
 		display: grid;
 		grid-template-columns: 22rem minmax(0, 1fr);

@@ -208,6 +208,7 @@ def interface_row(
     interface: Interface, state: CurrentInterfaceState | None, position: str,
     status: StatusMark | None = None, *, ping: bool = False,
     freshness: FreshnessRule = DEFAULT_FRESHNESS, link: LinkView = NOT_READ,
+    why: str | None = None,
 ) -> InterfaceRow:  # fmt: skip
     """Assemble one interface-table row.
 
@@ -220,6 +221,7 @@ def interface_row(
         ping: Its device is in the Ping state; the state says so, and older values stay stale.
         freshness: The freshness rule (E.3, TIME-006); E.3's defaults when omitted.
         link: Its state in one word (``interface_links``, E.56).
+        why: Why it has no sample, where the position is not the reason.
 
     Returns:
         InterfaceRow: The row.
@@ -230,7 +232,8 @@ def interface_row(
     cap, no_cap = capacity_of(interface), no_capacity_reason(interface)
     caps = (cap.inbound, cap.outbound) if cap else (None, None)
     if state is None:
-        m = _Measured(*([missing(f"no sample from {position}")] * len(_Measured._fields)))
+        lacking = missing(why or f"no sample from {position}")
+        m = _Measured(*([lacking] * len(_Measured._fields)))
     else:
         m = _measured(state, caps, no_cap, freshness)
     if status is not None:

@@ -53,6 +53,8 @@ from vakr.operations.limits import MAX_CHECK_BATCH
 from vakr.operations.rules import Ask
 
 router = APIRouter(tags=["operations"])
+NOT_COPIED = "the other node does not know this device yet; it copies the inventory each minute"
+"""What a peer says of a device that it has not heard of: the page of the other node shows it."""
 Context = Annotated[ApiContext, Depends(get_context)]
 _CHECK: Responses = {
     200: {"model": OperationBatch, "description": "every device already had one waiting"},
@@ -170,7 +172,9 @@ async def ask(
         raise ApiError(409, "refused", str(exc)) from None
     ops = [OperationOut.of(op, name) for op, name in (*done.queued, *done.waiting)]
     return view_response({"operations": ops, "refused": [
-        {"device": str(r.device_id), "reason": r.reason} for r in refused]}, 202)  # fmt: skip
+        {"device": str(r.device_id),
+         "reason": r.reason if r.known or not context.node.is_peer else NOT_COPIED}
+        for r in refused]}, 202)  # fmt: skip
 
 
 def _queue(

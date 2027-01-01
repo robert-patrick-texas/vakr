@@ -135,8 +135,10 @@ export class Rediscovery {
 		return this.#cancel.isPending;
 	}
 
-	/** Ask for a rediscovery now. */
-	ask = (): void => this.#ask.mutate();
+	/** Ask for a rediscovery now, unless one is active: its button stays in reach of the keyboard (UI-011). */
+	ask = (): void => {
+		if (!this.busy) this.#ask.mutate();
+	};
 
 	/** Take the queued rediscovery back. */
 	cancel = (): void => {

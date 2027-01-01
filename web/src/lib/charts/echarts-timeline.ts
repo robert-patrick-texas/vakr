@@ -98,7 +98,11 @@ function timelineOption(items: Item[], style: TimelineStyle): echarts.EChartsCor
 			type: 'time',
 			min: style.span[0],
 			max: style.span[1],
-			axisLabel: { color: style.text, formatter: (v: number) => style.formatTime(v) },
+			axisLabel: {
+				color: style.text,
+				formatter: (v: number) => style.formatTime(v),
+				hideOverlap: true // on a phone two times don't fit beside each other
+			},
 			splitLine: { lineStyle: { color: style.grid } }
 		},
 		yAxis: { type: 'category', data: ROWS, axisLabel: { color: style.text } },

@@ -28,7 +28,7 @@ from vakr.adapters.sqlite.metadata import (
     metadata_migrations,
     sqlite_uow_factory,
 )
-from vakr.cli import operation_follow
+from vakr.cli import cmd_device_rediscover, operation_follow
 from vakr.cli.main import main
 from vakr.domain.catalog import Collector
 from vakr.domain.operations import OperationResult
@@ -329,7 +329,9 @@ def test_e48_device_rediscover_is_all_or_none_and_names_each_refusal(
     rows = json.loads(out.split("\nvakr: ")[0])["operations"]
     assert [(r["device_name"], r["state"]) for r in rows] == [("core1", "queued"),
                                                               ("core2", "queued")]  # fmt: skip
-    code, out = run(capsys, "device", "rediscover", "core2", "core1")
+    with monkeypatch.context() as patch:  # nobody chose a collector, so none is looked up
+        patch.setattr(cmd_device_rediscover, "read_collectors", None)
+        code, out = run(capsys, "device", "rediscover", "core2", "core1")
     assert code == 0
     assert out.count("already queued; following") == 2
     monkeypatch.setattr(operation_follow, "collectors_reporting", lambda _command: True)

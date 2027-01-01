@@ -221,7 +221,7 @@ Sections with a collector take `both`, or the name of a position such as `east`.
 - **Two give data:** `both` shows each one apart. vakr never joins two collectors into one line. Both count the same traffic, so a traffic section takes each interface from one of them.
 - **The chosen one is silent:** the section shows the other one, and a note says so.
 - **Only one of them reads a device:** with `both`, the section takes that device from the collector that reads it. Its name then has the collector, such as "Globex GLX-2002 (West)". So a sum has every circuit, also one that East cannot reach. Each circuit counts once.
-- **You choose East or West on the page:** every interface then comes from that one. What it does not read is not in the sum, and a line names it. Choose the first one again to go back.
+- **You choose East or West on the page:** every interface then comes from that one. What it does not read is not in the sum, and a line names it. Where the interfaces come from both, **East and West** goes back to that.
 
 With two, each section has **East**, **West** and **Both** beside its title (the names are those of your positions). A radar for both has two marks for a device with a line between them, and a map for both is two maps in which a site has the same place.
 

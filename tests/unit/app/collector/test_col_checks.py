@@ -22,8 +22,9 @@ import pytest
 
 from tests.contract import contract_samples as s
 from tests.unit.app.collector.two_nodes import Node, Pair
+from vakr.api.routes_checks import NOT_COPIED
 from vakr.app.collector import partner_work, recorder
-from vakr.app.collector.checks import NO_PARTNER
+from vakr.app.collector.checks import NO_PARTNER, WRONG_ID
 from vakr.app.collector.partner_work import partner_collector
 from vakr.domain.check_answers import CheckAnswer
 from vakr.domain.enums import AdminState
@@ -379,7 +380,7 @@ def test_e85_an_unknown_device_there_does_not_stop_the_others() -> None:
         old = await pair.until_ended(pair.east, ops[edge.id])
         assert None not in times(old).values()
         west = next(a for a in new.answer if a.collector_id == pair.west.me)
-        assert west.error == f"no device {fresh.id}"
+        assert west.error == NOT_COPIED
 
     asyncio.run(scenario())
 
@@ -663,3 +664,60 @@ def test_e85_the_other_nodes_collector_is_the_one_heard_from_last() -> None:
     assert partner_collector(heard, every, east.id) == new.id
     assert partner_collector(heard, (east, old, replace(new, enabled=False)), east.id) == old.id
     assert partner_collector(None, (east,), east.id) is None
+
+
+def test_e85_an_answer_under_this_nodes_own_id_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """E.85: two nodes with one ID would give two answers of one collector, which no record takes.
+
+    Args:
+        monkeypatch: Changes the ID in each answer of the other node.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+
+    async def scenario() -> None:
+        """Ask both, and let West answer as East.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        edge = s.device("edge1")
+        pair = Pair(edge)
+        real = pair.east.partner.get_json
+
+        def odd(path: str, query: Any = None) -> Any:
+            """Read West's answer, and put East's ID into it.
+
+            Args:
+                path: The route.
+                query: Its parameters.
+
+            Returns:
+                Any: The answer.
+
+            Raises:
+                None
+            """
+            found = real(path, query)
+            for operation in found["operations"]:
+                for answer in operation["answer"]:
+                    answer["collector_id"] = str(pair.east.me)
+            return found
+
+        monkeypatch.setattr(pair.east.partner, "get_json", odd)
+        done = await pair.until_ended(pair.east, ask(pair.east, edge))
+        assert times(done) == {pair.east.me: 900, pair.west.me: None}
+        west = next(a for a in done.answer if a.collector_id == pair.west.me)
+        assert west.error == WRONG_ID
+
+    asyncio.run(scenario())

@@ -42,7 +42,8 @@ Example: `<BandsSection {view} number={0} />`
 	const page = frameOf();
 	const choice = new SectionChoice(
 		() => view,
-		() => number
+		() => number,
+		true
 	);
 	const rows = $derived(view.interfaces);
 	const ids = $derived(rows.map((r) => r.ref.interface_id));
@@ -69,7 +70,7 @@ Example: `<BandsSection {view} number={0} />`
 </script>
 
 {#snippet who()}
-	<CollectorSwitch value={choice.who} onChoose={choice.choose} />
+	<CollectorSwitch value={choice.who} mix={choice.own} onChoose={choice.choose} />
 {/snippet}
 
 {#if rows.length === 0}

@@ -194,14 +194,15 @@ def _read_runs(
         sqlite3.Error: If a query fails.
         StorageError: If a payload is damaged.
     """
+    named, those = a_few(only)  # the key has the interface last: this saves the payloads
     for width, *span in runs:
         rows = conn.execute(
-            "SELECT series_key, payload FROM rank_iface WHERE collector_key = ? AND width_s = ? "
-            "AND start_us >= ? AND start_us < ?",
-            (collector, width // 1_000_000, *span),
+            f"SELECT series_key, payload FROM rank_iface WHERE {named}collector_key = ? "
+            "AND width_s = ? AND start_us >= ? AND start_us < ?",
+            (*those, collector, width // 1_000_000, *span),
         )
         for key, payload in rows:
-            if only is not None and key not in only:  # the interface is last in the key
+            if only is not None and key not in only:
                 continue
             part = into.get(key)
             if part is None:

@@ -8,8 +8,9 @@ slowest requests (``vakr.metrics.requests``), which only its process knows.
 Slowest devices (E.45 #42): each polled device's latest poll from each
 collector, from its start to its end. A Disabled or Retired device is left
 out, since it is not polled; a Maintenance device is listed, since it is;
-a Ping device's time is its ICMP cycle alone. A poll that did not run has
-no time and is left out (invariant 2).
+a Ping device's time is its ICMP cycle alone. A collector that is Off for
+the device is left out too: its last poll is from before the choice
+(MPOS-009). A poll that did not run has no time and is left out (invariant 2).
 
 Dependencies:
     vakr.ports: Metadata and telemetry reads.
@@ -29,6 +30,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from vakr.domain.catalog import Collector
+from vakr.domain.collector_choice import CollectorMode
 from vakr.domain.enums import ObservationType
 from vakr.domain.errors import StorageError
 from vakr.domain.ids import DeviceId
@@ -109,6 +111,8 @@ def slowest_devices(inventory: Inventory, snapshot: TelemetrySnapshot,
     for (collector, device_id), state in snapshot.states.items():
         device, poll = devices.get(device_id), state.poll
         if device is None or device.admin_state not in POLLED or poll is None:
+            continue
+        if device.mode_at(collector) is CollectorMode.OFF:
             continue
         if poll.started_at is None or poll.completed_at is None:
             continue

@@ -18,7 +18,7 @@ from tests.contract import contract_samples as s
 from tests.unit.replication.walk_testkit import DOWN, UP, TwoNodes, unreachable
 from vakr.domain.collector_choice import CollectorMode, chosen
 from vakr.domain.enums import InterfaceLifecycle
-from vakr.domain.errors import StorageError
+from vakr.domain.errors import StorageError, ValidationError
 from vakr.domain.ids import DeviceId, InterfaceId, new_id
 from vakr.domain.object_sets import ENTITY_SET, STACKWISE_SET, SYSTEM_SET
 from vakr.lifecycle.egress.errors import EgressError, ResponseTooLargeError
@@ -597,3 +597,27 @@ def test_mpos006_walks_that_cannot_be_read_stop_no_observation(
     assert [c["id"] for c in state["collectors"]] == [str(nodes.west.id)]
     assert state["walks"] == []
     assert "cannot read the walks" in caplog.text
+
+
+def test_mpos010_a_walk_asked_for_by_hand_is_not_taken_where_the_primary_reads(
+    tmp_path: Path,
+) -> None:
+    """MPOS-010, E.84 #5: Discover now takes a walk without the list, so the choice is looked at.
+
+    Args:
+        tmp_path: West's state directory.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    nodes = TwoNodes(tmp_path)
+    nodes.walk(Gi1=UP)
+    on = chosen(nodes.device.collector_choices, nodes.east.id, CollectorMode.ON, s.T0)
+    nodes.change(nodes.at_east, collector_choices=on)
+    with pytest.raises(ValidationError, match="the other node reads alone"):
+        nodes.handover.take(nodes.partner, nodes.device.id)
+    assert nodes.partner.asked == [f"walks/{nodes.device.id}"]  # West still has it
+    assert nodes.ports() == {}

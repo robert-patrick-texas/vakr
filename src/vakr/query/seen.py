@@ -158,20 +158,16 @@ def _view(device: Device, collector: Collector, judgement: Judgement | None) -> 
         None
     """
     choice = device.choice_at(collector.id)
-    status, age = OFF_VIEW, missing("Off: its readings do not count")
-    if judgement is not None:
-        status, age = status_view(judgement.status), missing("no observation from this position")
-        if judgement.state is not None:
-            seconds = judgement.state.age.total_seconds()
-            age = Reading(age_text(seconds), seconds)
-    return PositionView(
-        collector.id,
-        collector.position,
-        status,
-        age,
-        device.mode_at(collector.id),
-        None if choice is None else choice.since,
-    )
+    mode, since = (CollectorMode.ON, None) if choice is None else (choice.mode, choice.since)
+    status = OFF_VIEW if judgement is None else status_view(judgement.status)
+    if judgement is None:
+        age = missing("Off: its readings do not count")
+    elif judgement.state is None:
+        age = missing("no observation from this position")
+    else:
+        seconds = judgement.state.age.total_seconds()
+        age = Reading(age_text(seconds), seconds)
+    return PositionView(collector.id, collector.position, status, age, mode, since)
 
 
 def polled_by(device: Device, positions: Sequence[PositionView]) -> tuple[tuple[str, Reading], ...]:

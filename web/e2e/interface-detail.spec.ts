@@ -179,3 +179,33 @@ test('12.5, SNMP-006, E.82: the state timeline says "down" for the time a circui
 	await expect(states.filter({ hasText: 'no data' })).toHaveCount(1);
 	await expect(states.last()).toHaveText(/up\s*up\s*\d+$/);
 });
+
+test('WCAG 1.4.10: on a phone no time under the state timeline lies over another one', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		const write = CanvasRenderingContext2D.prototype.fillText;
+		CanvasRenderingContext2D.prototype.fillText = function (text, x, y) {
+			if (/^\d\d-\d\d \d\d:\d\d$/.test(text)) {
+				const [middle, half] = [this.getTransform().e + x, this.measureText(text).width / 2];
+				const known = JSON.parse(this.canvas.dataset['times'] ?? '{}') as Record<string, number[]>;
+				known[text] = [middle - half, middle + half];
+				this.canvas.dataset['times'] = JSON.stringify(known);
+			}
+			write.call(this, text, x, y);
+		};
+	});
+	await page.setViewportSize({ width: 420, height: 900 });
+	await page.goto(`/interfaces/${fixtures().interfaces['core1/Gi0/0/1']}?range=1h`);
+	await settled(page);
+	const canvas = page.locator('.timeline canvas').first();
+	await expect(canvas).toHaveAttribute('data-times', /:/);
+	const times = JSON.parse((await canvas.getAttribute('data-times')) ?? '{}') as Record<
+		string,
+		[number, number]
+	>;
+	const spans = Object.values(times).sort(([a], [b]) => a - b);
+	expect(spans.length).toBeGreaterThan(1);
+	for (const [n, [, end]] of spans.slice(0, -1).entries())
+		expect(end).toBeLessThan(spans[n + 1]?.[0] ?? 0);
+});

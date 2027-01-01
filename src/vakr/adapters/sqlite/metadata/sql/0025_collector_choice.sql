@@ -13,10 +13,10 @@
 --   run changes nothing; a finished operation stays final); the contract suites of devices and of
 --   operations; MPOS-003 for the copy of the column to the peer.
 
--- A JSON list of {collector, mode, since}; NULL for none, which is On at every collector. It is a
--- column and no table of its own: no query reads inside it, a list of devices costs no read more,
--- and it moves the device's version and travels to the peer with its device, as declared_members
--- (0018) does. `collector` is the collector's own ID, so a change of the roles swaps nothing.
+-- A JSON list of {collector, mode, since, before}; `before` has the modes before this one, each with
+-- its time. NULL for none, which is On at every collector. It is a column and no table of its own:
+-- no query reads inside it, a list of devices costs no read more, and it moves the device's version
+-- and travels to the peer with its device, as declared_members (0018) does. `collector` is the collector's own ID, so a change of the roles swaps nothing.
 -- `version` is not bumped here: no device changed for a collector.
 ALTER TABLE device ADD COLUMN collector_choices TEXT
     CHECK (collector_choices IS NULL OR json_type(collector_choices) = 'array');

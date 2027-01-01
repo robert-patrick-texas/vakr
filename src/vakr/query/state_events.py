@@ -32,6 +32,7 @@ from vakr.domain.series import TimeWindow
 from vakr.domain.timestamps import from_epoch_us, to_epoch_us
 from vakr.ports.telemetry.changes import ChangeBackend, ChangeQuery
 from vakr.query.event_read import US, EventRead, change_of, turn_text
+from vakr.query.history_context import telemetry_trouble
 from vakr.query.history_limits import EVENTS_SHOWN
 from vakr.query.link_events import link_events
 from vakr.query.outages import turns
@@ -67,7 +68,7 @@ def state_feeds(read: EventRead, snap: TelemetrySnapshot) -> tuple[EventFeed, Ev
         return (_feed("device_state", _device_events(read, changes, devices)),
                 _feed("link_state", link_events(read, changes, devices)))  # fmt: skip
     except StorageError as exc:
-        return _unread(f"telemetry unavailable: {exc}")
+        return _unread(telemetry_trouble(exc))
 
 
 def _unread(reason: str) -> tuple[EventFeed, EventFeed]:

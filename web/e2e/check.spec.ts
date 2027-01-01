@@ -39,8 +39,9 @@ test('MPOS-011: a check from both has each collector’s answer, and is not read
 	await settled(page);
 	expect(served).toEqual([]); // nothing is read before somebody asks
 	const panel = await checkPanel(page);
+	const button = panel.getByRole('button', { name: 'Check now' });
 	const posted = page.waitForRequest('**/api/v1/devices/check');
-	await panel.getByRole('button', { name: 'Check now' }).click();
+	await button.press('Enter');
 	const request = await posted;
 	expect(request.postDataJSON()).toEqual({
 		devices: [fixtures().devices['core1']],
@@ -54,7 +55,7 @@ test('MPOS-011: a check from both has each collector’s answer, and is not read
 	const west = panel.locator('tr[data-collector="west"]');
 	await expect(west).toContainText('no answer to 3 pings');
 	await expect(west).toContainText('no answer within 2 s');
-	await expect(panel.getByRole('button', { name: 'Check now' })).toBeEnabled();
+	await expect(button).toBeEnabled();
 	const reads = served.length;
 	await page.waitForTimeout(2500);
 	expect(served.length).toBe(reads);
@@ -113,4 +114,23 @@ test('MPOS-011: a refusal says why, and nothing is followed', async ({ page }) =
 	await panel.getByRole('button', { name: 'Check now' }).click();
 	await expect(panel.getByRole('alert')).toContainText('Not possible: 1000 operations');
 	await expect(panel.getByTestId('check-answers')).toHaveCount(0);
+});
+
+test('UI-011: the button keeps the focus while a check runs, and asks once', async ({ page }) => {
+	await signIn(page, OPERATOR);
+	await answerChecks(page, ['core1']);
+	await page.goto(`/devices/${fixtures().devices['core1']}`);
+	await settled(page);
+	let posts = 0;
+	page.on('request', (r) => (posts += Number(r.url().endsWith('/devices/check'))));
+	const panel = await checkPanel(page);
+	const button = panel.getByRole('button', { name: 'Check now' });
+	await button.press('Enter');
+	await expect(button).toBeDisabled();
+	await expect(button).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(panel.locator('tr[data-collector="east"]')).toBeVisible({ timeout: 15_000 });
+	await expect(button).toBeEnabled();
+	await expect(button).toBeFocused();
+	expect(posts).toBe(1);
 });

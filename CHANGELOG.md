@@ -21,7 +21,7 @@ With two collectors, a person now says for each device what each collector does:
 
 ### Changed
 
-- **A collector that is Off for a device has no part in its state** from that moment on (MPOS-009, Appendix E.86), and hirdir no longer hears "degraded" for it. The page of a device says who polls it, such as "Polled by west". The list of positions, the list of devices, `vakr status DEVICE` and `vakr tui` name a collector that is Off or only pings. Without a choice every state is as before.
+- **A collector that is Off for a device has no part in its state** from that moment on (MPOS-009, Appendix E.86), and hirdir no longer hears "degraded" for it. The page of a device says who polls it, such as "Polled by West". The list of positions, the list of devices, `vakr status DEVICE` and `vakr tui` name a collector that is Off or only pings. Without a choice every state is as before.
 - **The state begins with "Ping:" while no collector that reads SNMP knows anything of the device** (MPOS-009, Appendix E.86), so a green "OK" has SNMP behind it.
 - **The acceptance reports expect polls by the choice of each collector and its time** (MVP-ACC-02, MVP-ACC-10, Appendix E.86). What a collector was not to poll is no unexplained gap and no empty graph. Only the last change inside a window counts.
 - **A sum takes each interface from one collector, and two interfaces may come from two** (MPOS-008, RATE-004, Appendix E.87). One counter is never counted twice.
@@ -37,6 +37,8 @@ With two collectors, a person now says for each device what each collector does:
 - **The small graphs of the WAN list follow the collector that you choose for the list** (DASH-001, Appendix E.87).
 - **A change of the state of many devices is no longer refused when a device of hirdir is at a retired site** (META-020, Appendix E.88).
 - **Two groups of devices side by side stay at one height when a device has been down since yesterday** (UI-011, Appendix E.79). The words "no answer since 12-31 23:40" took a row more in the key, and that graph stood lower. The key now gives the day alone, and the words over the strips give the day and the time.
+- **Discover now on the page of a device keeps the focus of the keyboard** (UI-011, Appendix E.85). The focus went to the top of the page.
+- **The times under the state timeline of an interface no longer lie over each other on a narrow screen** (UI-011).
 - **A long state, such as "Unknown — no fresh observation", no longer makes the page of a device scroll sideways on a narrow screen** (UI-011, Appendix E.88).
 
 ### Additional Notes

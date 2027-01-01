@@ -18,7 +18,7 @@ Example: `<CollectorRows deviceId={id} positions={d.row.positions} />`
 	import { api, unwrap } from '#lib/api/client.ts';
 	import { canSetState, masterZone } from '#lib/api/session.svelte.ts';
 	import type { BulkOut, CollectorMode, DeviceAnswer } from '#lib/api/types.ts';
-	import CheckPanel from '#lib/components/CheckPanel.svelte';
+	import CheckNow from '#lib/components/CheckNow.svelte';
 	import ReadingText from '#lib/components/ReadingText.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
 	import { MODE_CHOICES, MODE_LABELS } from '#lib/format/collector-modes.ts';
@@ -105,7 +105,7 @@ Example: `<CollectorRows deviceId={id} positions={d.row.positions} />`
 					<th scope="row">{p.position}</th>
 					<td>
 						<StatusBadge small color={p.status.color} icon={p.status.icon} label={p.status.label} />
-						(<ReadingText reading={p.age} compact />)
+						{#if p.mode !== 'off'}(<ReadingText reading={p.age} compact />){/if}
 					</td>
 					{#if several}
 						<td>
@@ -163,7 +163,14 @@ Example: `<CollectorRows deviceId={id} positions={d.row.positions} />`
 		{refused}
 	</div>
 {/if}
-<CheckPanel {deviceId} {positions} />
+{#if canSetState()}
+	{#key deviceId}
+		<CheckNow
+			devices={[deviceId]}
+			collectors={positions.map((p) => ({ id: p.collector_id, name: p.position }))}
+		/>
+	{/key}
+{/if}
 
 <style>
 	table {
@@ -173,6 +180,10 @@ Example: `<CollectorRows deviceId={id} positions={d.row.positions} />`
 	th {
 		padding-right: 1.2rem;
 		vertical-align: middle;
+	}
+	/* A long state, such as "Unknown — collector unavailable", would push the choice off a phone. */
+	td > :global(.status) {
+		white-space: normal;
 	}
 	form {
 		display: inline-flex;

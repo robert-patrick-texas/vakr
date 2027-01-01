@@ -231,7 +231,9 @@ def require_enum(value: object, kind: type[Enum], field: str, *, optional: bool 
     Raises:
         ValidationError: If ``value`` is not a member of ``kind``.
     """
-    require_instance(value, kind, field, optional=optional)
+    # Not through require_instance: one more call for each of the enums of an observation counts.
+    if not isinstance(value, kind) and not (optional and value is None):
+        raise ValidationError(f"{field} must be a {kind.__name__}", field=field)
 
 
 def require_order(earlier: datetime | None, later: datetime | None, field: str) -> None:

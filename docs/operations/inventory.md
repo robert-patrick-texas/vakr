@@ -701,6 +701,7 @@ edge1.example.net: succeeded:
 | `no ping (not sent: ...)` | This collector could not or may not ping the address. It says nothing of the device |
 | `no SNMP (... credential ...)` | The device has no credential, the collector's node does not have it, or the device refused it |
 | `no answer of this collector: the other node ...` | The other node could not be asked, or its collector is stopped. It says nothing of the device. Look at [two positions](two-positions.md#troubleshooting) |
+| `no answer of this collector: the other node does not know this device yet; ...` | You added the device a moment ago. The peer copies the inventory each minute: check again after that |
 | `no answer of this collector: this node has no other node to ask` | vakr knows a second collector, but this node has no address for its node. Set `node.peer_url`, or check from this collector alone with `--from` |
 
 You can ask on either node, also on a peer, and while the nodes can't reach each other. Each request is in the audit log as `device.check`, and the answers stay for 30 days in `vakr inventory operations` (Appendix E.85).

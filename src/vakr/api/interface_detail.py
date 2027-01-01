@@ -31,6 +31,7 @@ from vakr.domain.ids import CollectorId, InterfaceId
 from vakr.domain.interfaces import Interface
 from vakr.domain.paging import MAX_PAGE_LIMIT
 from vakr.query import InterfaceListRequest, InterfaceScope, InterfaceSort
+from vakr.query.catalog import CatalogQueries
 from vakr.query.catalog_views import InterfaceListRow, InterfaceListView
 from vakr.query.history_limits import SEARCH_TEXT_MAX
 from vakr.query.reads_from import reads_from
@@ -92,12 +93,12 @@ def interface_out(iface: Interface) -> InterfaceOut:
 
 
 def _find_row(
-    context: ApiContext, iface: Interface, collector: CollectorId | None
+    catalog: CatalogQueries, iface: Interface, collector: CollectorId | None
 ) -> tuple[InterfaceListRow | None, InterfaceListView]:
     """Page through the interface's device, narrowed by its name, until its row appears.
 
     Args:
-        context: The services.
+        catalog: The lists, on the one inventory of this answer.
         iface: The interface.
         collector: Position whose values to show.
 
@@ -115,7 +116,7 @@ def _find_row(
     while True:
         request = InterfaceListRequest(needle, scope, InterfaceSort.NAME, offset,
                                        MAX_PAGE_LIMIT, collector)  # fmt: skip
-        view = context.overview.catalog.interface_list(request)
+        view = catalog.interface_list(request)
         row = next((r for r in view.rows if r.ref.interface_id == iface.id), None)
         if row is not None or view.next_offset is None or view.next_offset >= MAX_SCAN:
             return row, view
@@ -123,12 +124,12 @@ def _find_row(
 
 
 def _position(
-    context: ApiContext, iface: Interface, view: InterfaceListView, asked: CollectorId | None
+    catalog: CatalogQueries, iface: Interface, view: InterfaceListView, asked: CollectorId | None
 ) -> str:
     """Name the collector whose values an interface's page shows (E.83 #4).
 
     Args:
-        context: The services.
+        catalog: The lists, on the one inventory of this answer.
         iface: The interface.
         view: The list that held its row; its collector is the usual one.
         asked: The collector that a person asked for, if any.
@@ -139,7 +140,7 @@ def _position(
     Raises:
         StorageError: If the metadata store cannot be read.
     """
-    index = context.overview.catalog.inventory()
+    index = catalog.inventory()
     device = index.devices.get(iface.device_id)
     if device is None:  # not in the bounded index, so it has no row either
         return view.position
@@ -167,7 +168,8 @@ def interface_detail(
         iface = uow.interfaces.get(interface_id)
     if iface is None:
         return None
-    row, view = _find_row(context, iface, collector)
-    position = _position(context, iface, view, collector)
+    catalog = context.overview.catalog.for_one_answer()
+    row, view = _find_row(catalog, iface, collector)
+    position = _position(catalog, iface, view, collector)
     return InterfaceDetail(interface_out(iface), row, position, view.telemetry,
                            view.generated_at, context.history.links_lost(interface_id))  # fmt: skip

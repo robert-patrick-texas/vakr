@@ -55,7 +55,8 @@ Example: `<CombinedSection {view} number={0} />`
 	const kiosk = inKiosk();
 	const choice = new SectionChoice(
 		() => view,
-		() => number
+		() => number,
+		true
 	);
 	const off = remembered<string[]>('left out', []);
 	const drawing = remembered<(typeof DRAWINGS)[number][0]>('drawing', 'total');
@@ -127,7 +128,7 @@ Example: `<CombinedSection {view} number={0} />`
 				onChoose={(next) => (drawing.value = next)}
 			/>
 		{/if}
-		<CollectorSwitch value={choice.who} onChoose={choice.choose} />
+		<CollectorSwitch value={choice.who} mix={choice.own} onChoose={choice.choose} />
 	</div>
 {/snippet}
 

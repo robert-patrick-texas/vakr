@@ -230,7 +230,7 @@ def latency_positions(
     """
     chosen = choose_collectors(subject.collectors, request.collector_id, "", every=True)
     if request.collector_id is None:
-        chosen = tuple(c for c in chosen if not is_off(subject.device, c.id, window.start))
+        chosen = tuple(c for c in chosen if not is_off(subject.device, c.id, window))
     horizon, rollups = backend.retention.native_horizon(), backend.capabilities.rollups
     found = []
     for c in chosen:

@@ -248,16 +248,17 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onClear={clear
 	</form>
 	<p id="bulk-devices-note" class="muted note">
 		At most {MAX} devices per change, all or nothing. Set state works on every device; a stricter state
-		of the device's source still counts. Ping polls ICMP alone. Collector changes one collector, and the
-		other one stays. Discover now walks each device's interfaces; Ping, Disabled and Retired devices can't
-		be discovered. {#if admin}Retiring stops polling and keeps history. Devices that inventory.toml
-			or hirdir manages move and retire only there.{/if}
+		of the device's source still counts. Ping polls ICMP alone.
+		{#if options.value.collectors.length > 1}Collector changes one collector, and the other one
+			stays.{/if}
+		Discover now walks each device's interfaces; Ping, Disabled and Retired devices can't be discovered.
+		{#if admin}Retiring stops polling and keeps history. Devices that inventory.toml or hirdir
+			manages move and retire only there.{/if}
 	</p>
 	<p id="bulk-devices-status" role="status" tabindex="-1" data-testid="bulk-devices-status">
 		{sentences(`${selected.length} selected.`, outcome)}
 	</p>
 	<SelectedAway {selected} {labels} shown={rows.map((r) => r.device_id)} />
-	<CheckNow devices={selected} collectors={options.value.collectors} many />
 	{#if refused}
 		<div id="bulk-devices-refused" class="notice t-message t-error" role="alert" tabindex="-1">
 			<strong>Not changed.</strong>
@@ -267,6 +268,7 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onClear={clear
 				</ul>{/if}
 		</div>
 	{/if}
+	<CheckNow devices={selected} collectors={options.value.collectors} many />
 </section>
 
 <style>

@@ -148,7 +148,9 @@ def run_rediscover(args: argparse.Namespace) -> int:
     try:
         with sqlite_uow_factory(store)() as uow:
             found = [(text, find_device(uow, text)) for text in args.devices]
-            collectors = read_collectors(uow)
+            # As queue_batch does: only a choice can refuse a device for its collectors.
+            chosen = any(d and d.collector_choices for _, d in found)
+            collectors = read_collectors(uow) if chosen else ()
         service = request_service(store)
         default = service.default_strategy
         if print_refused(found, lambda d: refusal(d, default, collectors)):

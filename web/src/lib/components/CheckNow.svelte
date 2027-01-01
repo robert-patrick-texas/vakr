@@ -4,7 +4,8 @@
 what each collector got (MPOS-011, ADR-042; Appendix E.85).
 
 It changes nothing that vakr knows of a device. So it shows whether a collector could poll a device
-before somebody turns that on. With one collector there is nothing to choose. What asks and follows
+before somebody turns that on. With one collector there is nothing to choose. The button keeps the focus
+while a check runs (UI-011). What asks and follows
 (`CheckRun`) loads with the first press, so a page that nobody checks from loads no script for it.
 
 Example: `<CheckNow devices={selected} {collectors} many />`
@@ -31,6 +32,7 @@ Example: `<CheckNow devices={selected} {collectors} many />`
 
 	/** Ask for the devices as they are ticked now. */
 	function ask(): void {
+		if (busy) return;
 		busy = true;
 		asked = { devices: [...devices], collector: from || null };
 	}
@@ -49,7 +51,8 @@ Example: `<CheckNow devices={selected} {collectors} many />`
 		{/if}
 		<button
 			type="button"
-			disabled={busy || devices.length === 0 || devices.length > MAX}
+			disabled={devices.length === 0 || devices.length > MAX}
+			aria-disabled={busy}
 			onclick={ask}
 		>
 			Check now{many ? ` ${devices.length}` : ''}

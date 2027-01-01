@@ -15,6 +15,7 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 	import { createQuery } from '@tanstack/svelte-query';
 	import { canAnnotate, canSetState } from '#lib/api/session.svelte.ts';
 	import type { DeviceAnswer, Reading } from '#lib/api/types.ts';
+	import { collectorName } from '#lib/format/collector-name.ts';
 	import { positionWords } from '#lib/format/status.ts';
 	import { downWords, sinceWords, type LastAnswer } from '#lib/format/since.ts';
 	import DeviceState from '#lib/inventory/DeviceState.svelte';
@@ -52,7 +53,13 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 		(detail.facts.find(([name]) => name === label)?.[1] as Reading | undefined)?.value ?? '';
 	const comment = $derived(String(fact('Comment')));
 	/** Only where a person set a collector to Off (E.86 #4). */
-	const polledBy = $derived(fact('Polled by'));
+	const polledBy = $derived(
+		fact('Polled by') &&
+			row.positions
+				.filter((p) => p.mode !== 'off')
+				.map(collectorName)
+				.join(' and ')
+	);
 	const said = (p: DeviceAnswer['row']['positions'][number]) =>
 		`${p.position}: ${positionWords(p)}`;
 	const settable = $derived(canSetState() && row.admin_state !== 'retired');
@@ -92,7 +99,7 @@ Example: `<DeviceHead detail={d} deviceId={id} {rediscovery} last={lastAnswer(vi
 					{settable ? 'Set state' : 'State'}
 				</button>
 				{#if canSetState()}
-					<button type="button" disabled={rediscovery.busy} onclick={rediscovery.ask}>
+					<button type="button" aria-disabled={rediscovery.busy} onclick={rediscovery.ask}>
 						Discover now
 					</button>
 				{/if}

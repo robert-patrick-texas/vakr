@@ -22,7 +22,7 @@ from datetime import datetime
 from functools import partial
 
 from vakr.domain.catalog import Collector
-from vakr.domain.collector_choice import CollectorMode
+from vakr.domain.collector_choice import CollectorChoice, CollectorMode
 from vakr.domain.ids import CollectorId
 from vakr.domain.inventory import Device
 from vakr.domain.series import TimeWindow
@@ -81,22 +81,24 @@ def reads_from(
     return _first(device.mode_at, collectors, own, _BY_PING if ping else _BY_SNMP)
 
 
-def is_off(device: Device, collector: CollectorId, since: datetime) -> bool:
-    """Tell whether a collector asks nothing of a device, and has not since a time.
+def is_off(device: Device, collector: CollectorId, window: TimeWindow) -> bool:
+    """Tell whether a collector asked nothing of a device in a whole window.
 
     Args:
         device: The device.
         collector: The collector.
-        since: The time (UTC), such as the start of a window.
+        window: The window, which may lie before the newest choice.
 
     Returns:
-        bool: True for one that was Off all the time from then on.
+        bool: True for one that was Off all the time of it, whatever it is now.
 
     Raises:
         None
     """
     choice = device.choice_at(collector)
-    return choice is not None and choice.mode is CollectorMode.OFF and choice.since <= since
+    return choice is not None and all(
+        choice.mode_then(at) is CollectorMode.OFF for at in _edges([choice], window)[:-1]
+    )
 
 
 def _first(
@@ -140,6 +142,23 @@ def _mode_then(device: Device, collector: CollectorId, at: datetime) -> Collecto
     return CollectorMode.ON if choice is None else choice.mode_then(at)
 
 
+def _edges(choices: Sequence[CollectorChoice], window: TimeWindow) -> list[datetime]:
+    """Cut a window where one of some choices changed.
+
+    Args:
+        choices: The choices.
+        window: The window.
+
+    Returns:
+        list[datetime]: Its start, each change inside it, and its end.
+
+    Raises:
+        None
+    """
+    changes = {at for c in choices for _, at in c.modes if window.start < at < window.end}
+    return [window.start, *sorted(changes), window.end]
+
+
 def stretches(
     device: Device, collectors: Sequence[Collector], own: CollectorId | None, window: TimeWindow
 ) -> list[tuple[CollectorId, TimeWindow]]:
@@ -160,11 +179,8 @@ def stretches(
     Raises:
         None
     """
-    changes = {at for c in device.collector_choices for _, at in c.modes}
-    edges = [window.start, *sorted(at for at in changes if window.start < at < window.end),
-             window.end]  # fmt: skip
     found: list[tuple[CollectorId, TimeWindow]] = []
-    for start, end in itertools.pairwise(edges):
+    for start, end in itertools.pairwise(_edges(device.collector_choices, window)):
         reader = _first(partial(_mode_then, device, at=start), collectors, own, _BY_SNMP)
         if reader is None:
             continue

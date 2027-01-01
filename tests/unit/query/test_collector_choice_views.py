@@ -318,7 +318,7 @@ def test_mpos009_a_fresh_ping_counts_more_than_an_old_reading(ago: float | None)
 
 
 def test_mpos009_ports_say_that_nobody_reads_them() -> None:
-    """E.86 #5: West pings alone, so a port has no rate, in the words of the lists.
+    """E.86 #5: West pings alone, so a port has no rate, for one reason in the words of the lists.
 
     Args:
         None
@@ -335,8 +335,10 @@ def test_mpos009_ports_say_that_nobody_reads_them() -> None:
     ping(fleet, d, "west")
     view = fleet.queries().device_detail("d")
     assert view is not None
-    assert view.interfaces[0].link.reason == NOBODY
-    assert view.interfaces[0].in_rate.value is None
+    (line,) = view.interfaces
+    assert line.link.reason == NOBODY
+    for reading in (line.state, line.in_rate, line.errors, line.discards, line.age):
+        assert (reading.reason, reading.value) == (NOBODY, None)
     assert view.row.status.label == "Ping: OK"
 
 

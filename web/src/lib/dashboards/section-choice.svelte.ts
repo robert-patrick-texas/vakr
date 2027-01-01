@@ -26,15 +26,18 @@ export class SectionChoice {
 	readonly #first: () => SectionView;
 	readonly #page: () => PageFrame;
 	readonly #next: CreateQueryResult<SectionView>;
+	readonly #traffic: boolean;
 
 	/**
 	 * Follow a section of the page's answer.
 	 *
 	 * @param first - Returns the section as the page's answer has it.
 	 * @param number - Returns its place on the page, from 0.
+	 * @param traffic - It draws interfaces alone, each from the collector that reads it.
 	 */
-	constructor(first: () => SectionView, number: () => number) {
+	constructor(first: () => SectionView, number: () => number, traffic = false) {
 		this.#first = first;
+		this.#traffic = traffic;
 		this.#page = frameOf();
 		this.#part = remembered('part', 0, () => this.#page().device?.device_id ?? '');
 		this.#who = remembered<string[] | null>('collectors', null);
@@ -98,7 +101,24 @@ export class SectionChoice {
 	 */
 	get who(): string[] {
 		const mine = this.#mine;
-		return mine.length > 0 ? mine : this.view.collectors;
+		return mine.length > 0 ? mine : this.own;
+	}
+
+	/**
+	 * The collectors that the section has when its reader chose none. Traffic comes from the one that
+	 * reads the device, so a section of it can have some from each (Appendix E.87 #6).
+	 *
+	 * @returns Collector UUIDs, in the order of the page.
+	 */
+	get own(): string[] {
+		const { collectors, interfaces } = this.view;
+		const marks = interfaces.map((r) => r.position ?? null);
+		if (!this.#traffic || marks.every((mark) => mark === null)) return collectors;
+		const reads = (c: PageFrame['collectors'][number]) =>
+			marks.includes(c.position) || (marks.includes(null) && collectors.includes(c.collector_id));
+		return this.#page()
+			.collectors.filter(reads)
+			.map((c) => c.collector_id);
 	}
 
 	/**
@@ -131,7 +151,7 @@ export class SectionChoice {
 	 * @returns True after such a choice.
 	 */
 	get changed(): boolean {
-		return this.who.some((id) => !this.view.collectors.includes(id));
+		return this.who.some((id) => !this.own.includes(id));
 	}
 
 	/**
@@ -141,7 +161,7 @@ export class SectionChoice {
 	 * @param who - Their UUIDs.
 	 */
 	choose = (who: string[]): void => {
-		const own = this.view.collectors;
+		const own = this.own;
 		const back = who.length === own.length && who.every((id) => own.includes(id));
 		this.#who.value = back ? null : who;
 	};

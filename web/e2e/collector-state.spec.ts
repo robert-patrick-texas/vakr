@@ -28,7 +28,7 @@ test('E.86 #1, #4: a device that West alone polls is not "Reachable from", and t
 	await open(page, choice, 'remote-rtr');
 	const head = page.locator('.device-header');
 	await expect(head.locator('[data-status="green"]')).toHaveText(/OK/);
-	await expect(page.getByTestId('polled-by')).toHaveText('Polled by west');
+	await expect(page.getByTestId('polled-by')).toHaveText('Polled by West');
 	await expect(page.getByLabel('Newest figures')).toContainText('from west');
 	await expect(page.getByText('Reachable from')).toHaveCount(0);
 	await page.getByText('All facts').click();
@@ -48,7 +48,7 @@ test('E.86 #3, #5: Ping only gives no figures beside a collector that reads SNMP
 	await expect(page.getByTestId('device-facts')).toContainText(/west:\s*Ping only,.*OK/);
 	await open(page, choice, 'dmz-rtr');
 	await expect(page.locator('.device-header [data-status="green"]')).toHaveText(/Ping: OK/);
-	await expect(page.getByTestId('polled-by')).toHaveText('Polled by west');
+	await expect(page.getByTestId('polled-by')).toHaveText('Polled by West');
 });
 
 test('E.86 #4: the list names what is Off and what only pings, and nothing more where nobody chose', async ({

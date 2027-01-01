@@ -27,6 +27,7 @@ from vakr.domain.enums import InterestClass
 from vakr.domain.errors import ValidationError
 from vakr.domain.interfaces import InterfaceAnnotation
 from vakr.domain.users import Role
+from vakr.query.catalog_index import CatalogIndex, IndexCache
 
 UUID_TEXT = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
@@ -383,3 +384,41 @@ def test_mpos009_an_interface_names_the_collector_that_reads_it(
     params = {"collector": str(kit.fleet.collectors[asked].id)} if asked else {}
     client = kit.socket_client(Role.VIEWER)
     assert client.get(f"/api/v1/interfaces/{port.id}", params=params).json()["position"] == position
+
+
+def test_ui014_the_answer_for_one_interface_reads_the_inventory_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """E.61 #13, E.87 #2: the name of the collector costs no second look at the inventory.
+
+    Args:
+        monkeypatch: Counts the looks.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = ApiKit.create()
+    port = kit.fleet.interface(kit.fleet.device("sw"), "Gi1", if_type=ETHERNET)
+    client, real, looks = kit.socket_client(Role.VIEWER), IndexCache.get, []
+
+    def counted(self: IndexCache) -> CatalogIndex:
+        """Count one look.
+
+        Args:
+            self: The index.
+
+        Returns:
+            CatalogIndex: The inventory.
+
+        Raises:
+            None
+        """
+        looks.append(self)
+        return real(self)
+
+    monkeypatch.setattr(IndexCache, "get", counted)
+    assert client.get(f"/api/v1/interfaces/{port.id}").json()["position"] == "east"
+    assert len(looks) == 1

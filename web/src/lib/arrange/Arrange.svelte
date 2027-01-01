@@ -242,9 +242,6 @@ Example: `<Arrange caption="Devices of Depot" {rows} most={600} save={send} />`
 		margin-right: 0.5rem;
 		padding: 0.1rem 0.6rem;
 	}
-	[aria-disabled='true'] {
-		opacity: 0.65;
-	}
 	table {
 		width: auto;
 		min-width: min(100%, 45rem);

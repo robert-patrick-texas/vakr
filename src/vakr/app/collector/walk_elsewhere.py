@@ -21,6 +21,7 @@ Example:
 import asyncio
 from collections.abc import Awaitable, Callable, Sequence
 from enum import Enum, auto
+from http import HTTPStatus
 
 from vakr.app.collector.background import Background
 from vakr.app.collector.partner_work import PartnerWork
@@ -30,6 +31,7 @@ from vakr.domain.operations import Operation, OperationResult, clip
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.query.catalog_index import read_collectors
 from vakr.query.reads_from import reads_from
+from vakr.replication.client import PartnerError
 from vakr.replication.partner_operations import PartnerReply
 
 type Record = Callable[[Operation, OperationResult | None, str], Awaitable[None]]
@@ -37,6 +39,9 @@ type Record = Callable[[Operation, OperationResult | None, str], Awaitable[None]
 type TakeWalk = Callable[[DeviceId], Awaitable[OperationResult | None]]
 """Takes the other node's walk of a device; ``None`` when it says nothing of the device."""
 _NOT_TAKEN = "the other node walked the device, but this node could not take the walk"
+TOO_EARLY = ("the other node does not know yet that it discovers this device; it hears of it "
+             "within a minute, and its discovery then comes by itself")  # fmt: skip
+"""It copies a choice up to 60 s late, and keeps no walk before that (E.84 #3)."""
 
 
 class Walker(Enum):
@@ -157,5 +162,7 @@ class WalkElsewhere:
             try:
                 result = await self._take_walk(op.device_id)
             except Exception as exc:  # noqa: BLE001 - the operation ends with the reason
-                result, error = None, f"{_NOT_TAKEN} ({type(exc).__name__})"
+                early = isinstance(exc, PartnerError) and exc.status == HTTPStatus.NOT_FOUND
+                result = None
+                error = TOO_EARLY if early else f"{_NOT_TAKEN} ({type(exc).__name__})"
         await record(op, result, error)

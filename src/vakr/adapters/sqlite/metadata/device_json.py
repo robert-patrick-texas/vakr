@@ -67,7 +67,7 @@ def decode_choices(text: str | None) -> tuple[CollectorChoice, ...]:
     return tuple(
         CollectorChoice(
             CollectorId(UUID(c["collector"])), CollectorMode(c["mode"]), decode_time(c["since"]),
-            tuple((CollectorMode(mode), decode_time(at)) for mode, at in c.get("before", ())),
+            tuple((CollectorMode(mode), decode_time(at)) for mode, at in c["before"]),
         )
         for c in json.loads(text)
     )  # fmt: skip

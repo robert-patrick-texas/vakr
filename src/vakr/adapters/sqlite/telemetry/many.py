@@ -29,7 +29,7 @@ from typing import Any
 from uuid import UUID
 
 from vakr.adapters.sqlite.telemetry.discards import narrow_tables
-from vakr.adapters.sqlite.telemetry.keys import KeyCache, find_key
+from vakr.adapters.sqlite.telemetry.keys import DICTIONARIES, KeyCache
 from vakr.adapters.sqlite.telemetry.layout import hot_table, select_list
 from vakr.adapters.sqlite.telemetry.partitions import BOUNDARY, state, tables
 from vakr.adapters.sqlite.telemetry.reads import SUBJECT_DICTIONARY, native_start, sources
@@ -41,7 +41,7 @@ _FAR_FUTURE = 1 << 62
 def keys_of(
     conn: sqlite3.Connection, cache: KeyCache, family: str, subjects: Sequence[UUID]
 ) -> dict[int, Any]:
-    """Return the series key of each subject that has telemetry.
+    """Return the series key of each subject that has telemetry, the unknown ones in one read.
 
     Args:
         conn: Connection inside the read transaction.
@@ -56,8 +56,17 @@ def keys_of(
         sqlite3.Error: If the dictionary cannot be read.
     """
     dictionary = SUBJECT_DICTIONARY[family]
-    found = ((find_key(conn, cache, dictionary, s), s) for s in dict.fromkeys(subjects))
-    return {key: subject for key, subject in found if key is not None}
+    table, key_column, uuid_column = DICTIONARIES[dictionary]
+    wanted = {s: cache.key(dictionary, s) for s in subjects}
+    # A port that was never polled has no key to remember, so each read asks for it again.
+    unknown = {s.bytes: s for s, key in wanted.items() if key is None}
+    for part in itertools.batched(unknown, CHUNK, strict=False):
+        for blob, key in conn.execute(f"SELECT {uuid_column}, {key_column} FROM {table} "
+                                      f"WHERE {uuid_column} IN ({marks(part)})", part):  # fmt: skip
+            subject = unknown[blob]
+            wanted[subject] = key
+            cache.remember(dictionary, subject, key)
+    return {key: subject for subject, key in wanted.items() if key is not None}
 
 
 def rows_of(

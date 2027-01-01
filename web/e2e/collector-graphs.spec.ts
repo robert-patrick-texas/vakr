@@ -7,6 +7,7 @@
 import type { Page } from '@playwright/test';
 import type { GraphView } from '#lib/api/types.ts';
 import { named } from './group-support.ts';
+import { setUp, shown, unique } from './kiosk-support.ts';
 import { makePage, section, sectionOf } from './pages-support.ts';
 import type { Server } from './servers.ts';
 import { ADMIN, expect, rewrite, signIn, test } from './support.ts';
@@ -137,11 +138,56 @@ test('MPOS-T10, E.87 #5, #6: a sum has the circuits of both collectors, and a sw
 	const bands = sectionOf(page, 'Bands').locator('.u-legend');
 	await expect(bands).toContainText('GLOBEX-8004 (West)');
 	const all = await figure.textContent();
-	// East alone lacks the circuit that it does not read, and says so.
-	await sum.getByRole('button', { name: 'West', exact: true }).click();
-	await expect(sum.getByText(/Not measured in this window, so not in the sum: .*ACME-8001/)).toBeVisible(); // prettier-ignore
-	await sum.getByRole('button', { name: 'East', exact: true }).click();
+	const both = sum.getByRole('button', { name: 'East and West', exact: true });
+	await expect(both).toHaveAttribute('aria-pressed', 'true'); // nobody chose: this is what the sum has
+	// One collector alone lacks the circuit that it does not read, and says so. East is a choice too.
+	for (const [who, lacks] of [
+		['West', /Not measured in this window, so not in the sum: .*ACME-8001/],
+		['East', /Not measured in this window, so not in the sum: .*GLOBEX-8004/]
+	] as const) {
+		const button = sum.getByRole('button', { name: who, exact: true });
+		await button.click();
+		await expect(button).toHaveAttribute('aria-pressed', 'true');
+		await expect(both).toHaveAttribute('aria-pressed', 'false');
+		await expect(sum.getByText(lacks)).toBeVisible();
+	}
+	await both.click();
 	await expect(figure).toHaveText(all ?? '');
+	await expect(sum.getByText('Not measured in this window')).toHaveCount(0);
+});
+
+test('E.87 #6, UI-013: a wall display names both collectors of a sum, and the one of a single circuit', async ({
+	page,
+	choice
+}) => {
+	const one = (router: string) => [choice.fixtures.interfaces[`${router}/Gi0/0/0`]];
+	const made = await makePage(page, choice.url, [
+		section('bands', 'Both', { look: 'inbound', interfaces: internet(choice) }),
+		section('interface_graphs', 'Alone', {
+			which: 'chosen',
+			look: 'traffic',
+			interfaces: one(ALONE)
+		}),
+		section('interface_graphs', 'Own', {
+			which: 'chosen',
+			look: 'traffic',
+			interfaces: one('east-rtr-01')
+		})
+	]);
+	const token = await page.request.post(`${choice.url}/api/v1/kiosk-tokens`, {
+		data: { label: unique('wall') },
+		headers: made.csrf
+	});
+	await page.context().clearCookies();
+	await setUp(page, ((await token.json()) as { token: string }).token, choice.url);
+	await page.goto(`${choice.url}/kiosk/dashboard/${made.id}`);
+	await shown(page);
+	for (const [title, words] of [
+		['Both', 'From East and West.'],
+		['Alone', 'From West.'],
+		['Own', 'From East.']
+	] as const)
+		await expect(sectionOf(page, title).getByTestId('collector-words')).toHaveText(words);
 });
 
 test('ICMP-009, E.87 #7: a device that East does not poll has no line, and the words say so', async ({

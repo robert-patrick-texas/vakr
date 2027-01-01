@@ -37,7 +37,8 @@ Example: `<InterfaceGraphs {view} number={4} />`
 	const page = frameOf();
 	const choice = new SectionChoice(
 		() => view,
-		() => number
+		() => number,
+		true
 	);
 	const rows = $derived(choice.view.interfaces);
 	const groups = $derived(
@@ -59,7 +60,7 @@ Example: `<InterfaceGraphs {view} number={4} />`
 </script>
 
 {#snippet who()}
-	<CollectorSwitch value={choice.who} onChoose={choice.choose} />
+	<CollectorSwitch value={choice.who} mix={choice.own} onChoose={choice.choose} />
 {/snippet}
 
 {#each rows as r (r.ref.interface_id)}

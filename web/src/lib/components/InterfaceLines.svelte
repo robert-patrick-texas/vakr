@@ -17,6 +17,7 @@ Example: `<InterfaceLines rows={page.rows} sort="priority" onSort={setSort} />`
 	import CapacityCell from './CapacityCell.svelte';
 	import DataTable from './DataTable.svelte';
 	import DeviceName from './DeviceName.svelte';
+	import FromCollector from './FromCollector.svelte';
 	import InterfaceMarks from './InterfaceMarks.svelte';
 	import Link from './Link.svelte';
 	import MarksKey from './MarksKey.svelte';
@@ -79,7 +80,10 @@ Example: `<InterfaceLines rows={page.rows} sort="priority" onSort={setSort} />`
 		name={r.ref.device}
 	/>{/snippet}
 {#snippet name(r: InterfaceListRow)}
-	<span class="line"><Link href={interfaceHref(r.ref.interface_id, keep)}>{r.ref.name}</Link></span>
+	<span class="line">
+		<Link href={interfaceHref(r.ref.interface_id, keep)}>{r.ref.name}</Link>
+		<FromCollector position={r.position} />
+	</span>
 {/snippet}
 {#snippet alias(r: InterfaceListRow)}
 	<div class="alias" title={r.ref.alias}><span>{r.ref.alias || '—'}</span></div>

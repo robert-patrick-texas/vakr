@@ -39,6 +39,7 @@ from vakr.query.interface_links import unknown as nobody_knows
 from vakr.query.interface_reads import PortsRead, RowReader
 from vakr.query.interface_sorts import Cut, InterfaceSort, ordered
 from vakr.query.list_reader import list_rows
+from vakr.query.read_by import ReadBy
 from vakr.query.views import Reading
 
 UP = LinkView(LinkWord.UP, LinkLevel.GOOD, None, NOW, None)
@@ -111,7 +112,7 @@ def _reader(fleet: Fleet, asked: list[int], links: dict[str, LinkView]) -> RowRe
     Raises:
         None
     """
-    real = list_rows(None, fleet.collectors["east"], NOW, UTC_SETTINGS)
+    real = list_rows(None, ReadBy(fleet.collectors["east"]), NOW, UTC_SETTINGS)
 
     def read(index: CatalogIndex, interfaces: Sequence[Interface]) -> tuple[PortsRead, Reading]:
         """Read ports, each with its state from ``links`` and its use from ``USE``.

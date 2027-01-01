@@ -47,7 +47,7 @@ Example: `<BandsSection {view} number={0} />`
 	const rows = $derived(view.interfaces);
 	const ids = $derived(rows.map((r) => r.ref.interface_id));
 	noteNames(() => rows.map((r) => r.ref.device));
-	const collector = $derived(choice.who[0] ?? null);
+	const collector = $derived(choice.collector);
 	/** The graphs of one window: the last ones of this range stay until every request has its answer. */
 	const read = new SumRead(() => ({
 		kind: 'traffic',
@@ -56,7 +56,7 @@ Example: `<BandsSection {view} number={0} />`
 		collector,
 		drawn: true
 	}));
-	const names = $derived(sumNames(rows));
+	const names = $derived(sumNames(rows, collector === null));
 	const circuits = $derived(
 		names.map((n) => ({ ...n, view: read.views.find((v) => v.subject_id === n.id) }))
 	);
@@ -77,7 +77,7 @@ Example: `<BandsSection {view} number={0} />`
 {:else}
 	<KeepRoom loading={read.state.kind === 'loading'} guess={roomOf(view)}>
 		<PageStatus state={read.state} label="Traffic">
-			<SumNotes {sums} interfaces={circuits} />
+			<SumNotes {sums} interfaces={circuits} {collector} />
 			{#if measured}
 				<Stacks
 					{stacks}

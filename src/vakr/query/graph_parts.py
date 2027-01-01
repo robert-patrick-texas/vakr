@@ -1,0 +1,113 @@
+"""Who read one interface over a window, and the part of the window of each (E.87 #4, #5).
+
+A graph, a volume and a strip of states come from one collector: the one that a person asked
+for, else the one that reads the device. Over the time of a change they come from both: what
+the first has ends at the change, and that of the other begins there. Two lines are never
+joined (MPOS-008), and each collector is looked for only while it counted. So a collector that
+was turned off leaves no false gap.
+
+vakr keeps the newest choice alone, and a person often turns a collector off because it never
+reached the device. Then it has no line, and the other one has the whole window.
+
+Dependencies:
+    vakr.query.reads_from: Who read a device, and when.
+
+Safety:
+    Pure but for the reader that the caller gives: it is called once for each part, and once
+    more at most.
+
+Example:
+    >>> from datetime import UTC, datetime
+    >>> noon, one, two = (datetime(2026, 1, 1, h, tzinfo=UTC) for h in (12, 13, 14))
+    >>> parts = [("east", TimeWindow(noon, one)), ("west", TimeWindow(one, two))]
+    >>> _over_changes(parts, lambda who, part: (who, part.start.hour), lambda r: r[0] == "west")
+    [('west', 12)]
+"""
+
+from collections.abc import Callable, Sequence
+
+from vakr.domain.catalog import Collector
+from vakr.domain.ids import CollectorId
+from vakr.domain.series import TimeWindow
+from vakr.query.history_context import Subject, choose_collectors
+from vakr.query.read_by import NOBODY
+from vakr.query.reads_from import own_collector, reads_from, stretches
+
+
+def _over_changes[T](
+    parts: Sequence[tuple[Collector, TimeWindow]],
+    read: Callable[[Collector, TimeWindow], T], has: Callable[[T], bool],
+) -> list[T]:  # fmt: skip
+    """Read each part, and give the time of a collector without a reading to the one after it.
+
+    Args:
+        parts: The collectors with their parts of the window, earliest first.
+        read: Reads one part.
+        has: Tells whether a part has a reading.
+
+    Returns:
+        list[T]: What each collector has, the newest part first.
+
+    Raises:
+        StorageError: If the store cannot be read.
+    """
+    found: list[T] = []
+    start = parts[0][1].start
+    for collector, part in parts[:-1]:
+        one = read(collector, TimeWindow(start, part.end))
+        if has(one):
+            found, start = [one, *found], part.end
+    collector, part = parts[-1]
+    return [read(collector, TimeWindow(start, part.end)), *found]
+
+
+def read_parts[T](
+    subject: Subject, asked: CollectorId | None, local: str, window: TimeWindow,
+    read: Callable[[Collector, TimeWindow], T], has: Callable[[T], bool],
+) -> list[T]:  # fmt: skip
+    """Read one interface over a window, each part from the collector that counted then.
+
+    Args:
+        subject: The interface's inventory.
+        asked: The collector that a person asked for, if any.
+        local: This node's own collector, by name; unknown, every collector is read.
+        window: The window.
+        read: Reads one collector over one part.
+        has: Tells whether that gave a reading.
+
+    Returns:
+        list[T]: What was read, the newest part first; empty when there is no such collector,
+        or nobody reads the device.
+
+    Raises:
+        StorageError: If the store cannot be read.
+    """
+    by_id = {c.id: c for c in subject.collectors}
+    own = own_collector(subject.collectors, local)
+    if asked is not None or own is None or not subject.device.collector_choices:
+        chosen = choose_collectors(subject.collectors, asked, local, every=False)
+        return [read(c, window) for c in chosen]
+    parts = [(by_id[c], part)
+             for c, part in stretches(subject.device, subject.collectors, own, window)]  # fmt: skip
+    found = _over_changes(parts, read, has) if parts else []
+    now = reads_from(subject.device, subject.collectors, own)
+    if now is not None and not any(map(has, found)) and all(c.id != now for c, _ in parts):
+        # The window ends before the change, and the one that read it then has nothing.
+        return [read(by_id[now], window)]
+    return found
+
+
+def why_none(subject: Subject, asked: CollectorId | None) -> str:
+    """Say why a window has nobody to read an interface from.
+
+    Args:
+        subject: The interface's inventory.
+        asked: The collector that a person asked for, if any.
+
+    Returns:
+        str: Operator words.
+
+    Raises:
+        None
+    """
+    return NOBODY if subject.collectors and asked is None else "no such collector"

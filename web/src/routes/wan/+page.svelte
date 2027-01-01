@@ -47,7 +47,10 @@ of rows at a time once the row is on screen (DASH-001, E.52).
 		)
 	);
 	const query = createQuery(() => wanQuery({ ...request, cursor: trail.cursor }));
-	const graphs = new RecentGraphs(() => (query.data?.rows ?? []).map((r) => r.ref.interface_id));
+	const graphs = new RecentGraphs(
+		() => (query.data?.rows ?? []).map((r) => r.ref.interface_id),
+		() => filters.collector
+	);
 	const shown = $derived(
 		pageState(query, {
 			isEmpty: (d) => d.rows.length === 0,

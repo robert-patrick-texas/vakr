@@ -26,10 +26,17 @@ Example:
 
 import math
 import sqlite3
+from collections.abc import Collection
 from typing import Any
 
 from vakr.adapters.sqlite.telemetry.layout import hot_table
-from vakr.adapters.sqlite.telemetry.ranking_parts import BOTH, EVERY_INTERFACE, FAMILY, PACKETS
+from vakr.adapters.sqlite.telemetry.ranking_parts import (
+    BOTH,
+    EVERY_INTERFACE,
+    FAMILY,
+    PACKETS,
+    a_few,
+)
 from vakr.adapters.sqlite.telemetry.reads import sources
 from vakr.logic.stats import p95_is_maximum
 
@@ -103,14 +110,16 @@ def _joined(a: tuple[Any, ...], b: tuple[Any, ...]) -> tuple[Any, ...]:
 
 
 def quick_figures(
-    conn: sqlite3.Connection, collector: int, bounds: tuple[int, int]
-) -> tuple[dict[int, Figures], set[int]]:
+    conn: sqlite3.Connection, collector: int, bounds: tuple[int, int],
+    only: Collection[int] | None = None,
+) -> tuple[dict[int, Figures], set[int]]:  # fmt: skip
     """Summarise a short window, and name the interfaces that need the full scan.
 
     Args:
         conn: Connection inside the read transaction.
         collector: The collector's key.
         bounds: ``(start_us, end_us)``, clamped to the native horizon.
+        only: Just these interface keys; ``None`` for every one.
 
     Returns:
         tuple[dict[int, Figures], set[int]]: The figures by interface key, and the keys of
@@ -120,14 +129,17 @@ def quick_figures(
         sqlite3.Error: If a query fails.
     """
     rows: dict[int, tuple[Any, ...]] = {}
+    named, those = a_few(only)
     # No index has this order, so SQLite finishes every sum before the first row. It does so
     # without Python's lock, and the rest of an overview goes on meanwhile (E.68 #1).
     for name in sources(conn, FAMILY, *bounds):
-        keyed = "" if name == hot_table(FAMILY) else EVERY_INTERFACE
+        keyed = named or ("" if name == hot_table(FAMILY) else EVERY_INTERFACE)
         for key, *rest in conn.execute(
             f"SELECT {_COLUMNS} FROM {name} WHERE {keyed}collector_key = ? AND ts_us >= ? "
-            "AND ts_us < ? GROUP BY series_key ORDER BY +series_key", (collector, *bounds),
+            "AND ts_us < ? GROUP BY series_key ORDER BY +series_key", (*those, collector, *bounds),
         ):  # fmt: skip
+            if only is not None and key not in only:
+                continue
             row = tuple(rest)
             rows[key] = _joined(rows[key], row) if key in rows else row
     found: dict[int, Figures] = {}

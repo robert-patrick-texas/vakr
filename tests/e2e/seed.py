@@ -19,6 +19,8 @@ Scenarios:
   of ping rollups with the usual delay (``tests.e2e.campus``, E.60).
 - ``groups``: the fleet, four east and four west routers, and four internet circuits, for
   combined graphs; both collectors healthy (``tests.e2e.groups``, E.82).
+- ``choice``: the same, where West alone reads one router, and took over another one half an
+  hour ago (MPOS-009, E.87).
 - ``hirdir``: the fleet, with hirdir as the inventory source, which manages a
   few of its records (``tests.e2e.joined``, META-020), and the hardware of
   three devices (``tests.e2e.hardware``, ADR-038).
@@ -35,7 +37,7 @@ Safety:
 
 Example:
     >>> SCENARIOS
-    ('normal', 'no-telemetry', 'hirdir', 'campus', 'groups')
+    ('normal', 'no-telemetry', 'hirdir', 'campus', 'groups', 'choice')
 """
 
 from dataclasses import dataclass
@@ -44,7 +46,7 @@ from pathlib import Path
 
 from tests.e2e.campus import CAMPUS_FLEET, CAMPUS_SITES, seed_usual
 from tests.e2e.fleet import COLLECTORS, DEVICES, SITES
-from tests.e2e.groups import GROUP_FLEET, GROUP_SITES
+from tests.e2e.groups import CHOICE_FLEET, GROUP_FLEET, GROUP_SITES
 from tests.e2e.hardware import seed_hardware
 from tests.e2e.joined import CONFIG as JOINED
 from tests.e2e.joined import join_hirdir
@@ -66,8 +68,9 @@ from vakr.domain.users import Role
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
 
-SCENARIOS = ("normal", "no-telemetry", "hirdir", "campus", "groups")
-LARGER = {"campus": (CAMPUS_FLEET, CAMPUS_SITES), "groups": (GROUP_FLEET, GROUP_SITES)}
+SCENARIOS = ("normal", "no-telemetry", "hirdir", "campus", "groups", "choice")
+LARGER = {"campus": (CAMPUS_FLEET, CAMPUS_SITES), "groups": (GROUP_FLEET, GROUP_SITES),
+          "choice": (CHOICE_FLEET, GROUP_SITES)}  # fmt: skip
 """Devices and sites of the scenarios with more than the fleet; both collectors give data there."""
 ADMIN_USER, OPERATOR_USER = "e2e-admin", "e2e-operator"
 DISPLAY_ZONE = "America/Chicago"

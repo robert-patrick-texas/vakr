@@ -45,8 +45,6 @@ from vakr.query.graph_build import interface_graph_view, unavailable_graph
 from vakr.query.health_perf import HealthQueries
 from vakr.query.history_context import (
     Subject,
-    choose_collectors,
-    interval_of,
     read_subject,
     window_view,
 )
@@ -58,11 +56,9 @@ from vakr.query.latency import latency_positions, notes_for
 from vakr.query.latency_views import LatencyView, TimelineView
 from vakr.query.link_events import links_lost
 from vakr.query.poll_intervals import IntervalReader, read_intervals
+from vakr.query.port_timeline import port_timeline
 from vakr.query.settings import QuerySettings
-from vakr.query.timeline import read_timeline
 from vakr.query.units import MICROSECONDS, PERCENT, fixed
-
-TIMELINE_NOTE = "Status comes from native samples and status records; rollups keep neither."
 
 
 class HistoryQueries:
@@ -93,7 +89,7 @@ class HistoryQueries:
         self._telemetry = telemetry
         self._settings = settings or QuerySettings()
         self._clock = clock or SystemClock()
-        self.health = HealthQueries(metadata, telemetry, self._settings, self._clock)  # E.45
+        self.health = HealthQueries(metadata, telemetry, self._settings, self._clock)
         self.sets = SetHistory(self, metadata, telemetry, self._settings, self._clock)  # E.60
 
     def _subject(
@@ -214,11 +210,12 @@ class HistoryQueries:
     def interface_timeline(
         self, interface_id: InterfaceId, request: GraphRequest | None = None
     ) -> TimelineView | None:
-        """Return an interface's ``admin/oper`` timeline from one position (12.5).
+        """Return an interface's ``admin/oper`` timeline (12.5).
 
         Args:
             interface_id: The interface.
-            request: Range and collector; the local (else first) position by default.
+            request: Range and collector; by default the one that reads the device, and the one
+                before it for the time before a change (E.87 #5).
 
         Returns:
             TimelineView | None: ``None`` when the interface does not exist.
@@ -235,32 +232,8 @@ class HistoryQueries:
         if subject is None:
             return None
         shown = window_view(window, preset, self._settings, subject.site)
-        chosen = choose_collectors(
-            subject.collectors, request.collector_id, self._settings.local_collector, every=False
-        )[:1]
-        base = TimelineView(
-            interface_id,
-            subject.name,
-            shown,
-            None,
-            "",
-            (),
-            False,
-            False,
-            "no collector",
-            now,
-            (TIMELINE_NOTE,),
-        )
-        if not chosen:
-            return base
-        try:
-            backend = self._backend()
-            interval = interval_of(backend, subject.device, chosen[0], self._settings, now)
-            return read_timeline(backend, base, subject, chosen[0], window, interval)
-        except StorageError as exc:
-            return replace(
-                base, collector_id=chosen[0].id, position=chosen[0].position, reason=_trouble(exc)
-            )
+        asked = request.collector_id
+        return port_timeline(self._backend, subject, asked, shown, self._settings, now)
 
     def links_lost(self, interface_id: InterfaceId) -> int | None:
         """Count how often an interface lost its link in the last 24 hours (E.62 #28).

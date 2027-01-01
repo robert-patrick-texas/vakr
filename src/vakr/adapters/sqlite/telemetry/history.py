@@ -18,7 +18,7 @@ Example:
     'SqliteHistoryQuery'
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from uuid import UUID
 
 from vakr.adapters.sqlite.telemetry.discard_totals import discard_totals
@@ -74,14 +74,16 @@ class SqliteHistoryQuery:
                                   max_points, source, quarters=quarters)  # fmt: skip
 
     def window_summaries(
-        self, collector_id: CollectorId, window: TimeWindow, *, limit: int = MAX_RANKED_INTERFACES
-    ) -> RankingScan:
+        self, collector_id: CollectorId, window: TimeWindow, *, limit: int = MAX_RANKED_INTERFACES,
+        only: Collection[InterfaceId] | None = None,
+    ) -> RankingScan:  # fmt: skip
         """Return every interface's p95 rates and error totals; see the port.
 
         Args:
             collector_id: The collector.
             window: The window, at most one day.
             limit: Most rows.
+            only: Just these interfaces; ``None`` for every one.
 
         Returns:
             RankingScan: Rows ordered by interface UUID text.
@@ -90,7 +92,7 @@ class SqliteHistoryQuery:
             ValidationError: If the window or limit is out of bounds.
             StorageError: If the store cannot be read.
         """
-        return window_summaries(self._store, collector_id, window, limit)
+        return window_summaries(self._store, collector_id, window, limit, only)
 
     def discard_totals(
         self, collector_id: CollectorId, window: TimeWindow, interfaces: Sequence[InterfaceId]

@@ -147,7 +147,8 @@ def test_e67_1_the_sections_of_one_answer_say_what_the_interface_list_says(posit
         None
     """
     kit = _busy_fleet()
-    basis = PageBasis(kit.overview(), None, kit.collector(position))
+    asked = kit.collector(position)
+    basis = PageBasis(kit.overview(), None, asked, asked=asked)
     for section in _sections(kit):
         for offset in (0, 1, 50):
             view = section_view(basis, section, offset)[0]

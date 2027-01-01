@@ -5227,8 +5227,20 @@
         "type": "object"
       },
       "ErrorRow": {
-        "description": "One ranked interface by valid error deltas (DASH-004).\n\nAttributes:\n    rank: 1 for the most errors.\n    interface: The interface.\n    errors: Input plus output errors over the window.\n    in_errors: Input part.\n    out_errors: Output part.\n    per_million: Errors per million packets, when every counted sample had\n        packet deltas and packets moved; else ``None``.\n    coverage: Samples counted.\n    in_discards: Packets dropped inbound in the window; ``None`` without a count.\n        Drops are shown and never ranked (E.57 #15).\n    out_discards: Packets dropped outbound.\n    discards_reason: Why a count is missing: ``not supported`` when the device has no\n        such counter, else ``not measured``; ``None`` when both are there.",
+        "description": "One ranked interface by valid error deltas (DASH-004).\n\nAttributes:\n    rank: 1 for the most errors.\n    interface: The interface.\n    errors: Input plus output errors over the window.\n    in_errors: Input part.\n    out_errors: Output part.\n    per_million: Errors per million packets, when every counted sample had\n        packet deltas and packets moved; else ``None``.\n    coverage: Samples counted.\n    in_discards: Packets dropped inbound in the window; ``None`` without a count.\n        Drops are shown and never ranked (E.57 #15).\n    out_discards: Packets dropped outbound.\n    discards_reason: Why a count is missing: ``not supported`` when the device has no\n        such counter, else ``not measured``; ``None`` when both are there.\n    position: As for ``UtilizationRow``.\n    collector_id: Likewise.",
         "properties": {
+          "collector_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collector Id"
+          },
           "coverage": {
             "$ref": "#/components/schemas/CoverageView"
           },
@@ -5290,6 +5302,17 @@
               }
             ],
             "title": "Per Million"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
           },
           "rank": {
             "title": "Rank",
@@ -7236,7 +7259,7 @@
         "type": "object"
       },
       "InterfaceListRow": {
-        "description": "One line of the global interface list (12.5).\n\nAttributes:\n    ref: The interface.\n    current: Current values from the shown position (rates, utilization, age).\n    addresses: IP interface addresses.\n    if_index: The ``ifIndex`` from the last discovery, for display only: it can\n        change after a device restarts and is never identity (invariant 6, E.45 #22).\n    display_rank: A person's number, which orders it inside its tier (E.49).",
+        "description": "One line of the global interface list (12.5).\n\nAttributes:\n    ref: The interface.\n    current: Current values (rates, utilization, age) from ``position``, else the view's.\n    addresses: IP interface addresses.\n    if_index: The ``ifIndex`` from the last discovery, for display only: it can\n        change after a device restarts and is never identity (invariant 6, E.45 #22).\n    display_rank: A person's number, which orders it inside its tier (E.49).\n    position: The collector that reads the device, where that is not the one of the view\n        (E.87); else ``None``.",
         "properties": {
           "addresses": {
             "items": {
@@ -7270,6 +7293,17 @@
             ],
             "title": "If Index"
           },
+          "position": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
           "ref": {
             "$ref": "#/components/schemas/InterfaceRef"
           }
@@ -7283,7 +7317,7 @@
         "type": "object"
       },
       "InterfaceListView": {
-        "description": "One page of the global interface list (API-005).\n\nAttributes:\n    rows: Interfaces on this page, in the requested order.\n    total: Interfaces matching the request, across pages.\n    offset: Index of the first row.\n    limit: Page size used.\n    next_offset: Offset of the next page, or ``None`` on the last page.\n    truncated: True when the inventory was larger than one index reads (E.29).\n    collector_id: Position whose current values are shown, if any.\n    position: Its label.\n    telemetry: ``ok``, or why current values are unavailable.\n    generated_at: When the view was computed (UTC).\n    unknown: When the list keeps the ports of one state: how many interfaces that match\n        the other filters read ``Unknown``, so nobody knows their state. Else ``None``.",
+        "description": "One page of the global interface list (API-005).\n\nAttributes:\n    rows: Interfaces on this page, in the requested order.\n    total: Interfaces matching the request, across pages.\n    offset: Index of the first row.\n    limit: Page size used.\n    next_offset: Offset of the next page, or ``None`` on the last page.\n    truncated: True when the inventory was larger than one index reads (E.29).\n    collector_id: Position whose current values are shown, if any; a row with a\n        ``position`` of its own has that one's.\n    position: Its label.\n    telemetry: ``ok``, or why current values are unavailable.\n    generated_at: When the view was computed (UTC).\n    unknown: When the list keeps the ports of one state: how many interfaces that match\n        the other filters read ``Unknown``, so nobody knows their state. Else ``None``.",
         "properties": {
           "collector_id": {
             "anyOf": [
@@ -10471,7 +10505,7 @@
         "type": "object"
       },
       "RankingView_ErrorRow_": {
-        "description": "A ranking over one window from one collector.\n\nAttributes:\n    kind: ``utilization`` or ``errors``.\n    window: Window (aligned to the E.28 step) and zone.\n    window_name: The ranking window, such as ``15m``.\n    collector_id: The collector whose samples were ranked.\n    position: Its label.\n    rows: Ranked rows, at most the requested limit.\n    candidates: Interfaces that matched the filters.\n    excluded: Some excluded interfaces, in natural order (E.28 cap).\n    excluded_total: How many were excluded in all.\n    truncated: True when the inventory or the scan hit a bound.\n    available: False when the ranking could not be computed at all.\n    reason: Why not, in operator words.\n    generated_at: When the view was computed (UTC).\n    computed_at: When the underlying scan ran (it may be reused, E.28).\n    notes: Standing explanations.",
+        "description": "A ranking over one window, each interface from one collector.\n\nAttributes:\n    kind: ``utilization`` or ``errors``.\n    window: Window (aligned to the E.28 step) and zone.\n    window_name: The ranking window, such as ``15m``.\n    collector_id: The collector whose samples were ranked; a row with a ``position`` of\n        its own has that one's.\n    position: Its label.\n    rows: Ranked rows, at most the requested limit.\n    candidates: Interfaces that matched the filters.\n    excluded: Some excluded interfaces, in natural order (E.28 cap).\n    excluded_total: How many were excluded in all.\n    truncated: True when the inventory or the scan hit a bound.\n    available: False when the ranking could not be computed at all.\n    reason: Why not, in operator words.\n    generated_at: When the view was computed (UTC).\n    computed_at: When the underlying scan ran (it may be reused, E.28).\n    notes: Standing explanations.",
         "properties": {
           "available": {
             "title": "Available",
@@ -10587,7 +10621,7 @@
         "type": "object"
       },
       "RankingView_UtilizationRow_": {
-        "description": "A ranking over one window from one collector.\n\nAttributes:\n    kind: ``utilization`` or ``errors``.\n    window: Window (aligned to the E.28 step) and zone.\n    window_name: The ranking window, such as ``15m``.\n    collector_id: The collector whose samples were ranked.\n    position: Its label.\n    rows: Ranked rows, at most the requested limit.\n    candidates: Interfaces that matched the filters.\n    excluded: Some excluded interfaces, in natural order (E.28 cap).\n    excluded_total: How many were excluded in all.\n    truncated: True when the inventory or the scan hit a bound.\n    available: False when the ranking could not be computed at all.\n    reason: Why not, in operator words.\n    generated_at: When the view was computed (UTC).\n    computed_at: When the underlying scan ran (it may be reused, E.28).\n    notes: Standing explanations.",
+        "description": "A ranking over one window, each interface from one collector.\n\nAttributes:\n    kind: ``utilization`` or ``errors``.\n    window: Window (aligned to the E.28 step) and zone.\n    window_name: The ranking window, such as ``15m``.\n    collector_id: The collector whose samples were ranked; a row with a ``position`` of\n        its own has that one's.\n    position: Its label.\n    rows: Ranked rows, at most the requested limit.\n    candidates: Interfaces that matched the filters.\n    excluded: Some excluded interfaces, in natural order (E.28 cap).\n    excluded_total: How many were excluded in all.\n    truncated: True when the inventory or the scan hit a bound.\n    available: False when the ranking could not be computed at all.\n    reason: Why not, in operator words.\n    generated_at: When the view was computed (UTC).\n    computed_at: When the underlying scan ran (it may be reused, E.28).\n    notes: Standing explanations.",
         "properties": {
           "available": {
             "title": "Available",
@@ -11720,8 +11754,20 @@
         "type": "object"
       },
       "SectionView": {
-        "description": "One section of a custom page, worked out.\n\nAttributes:\n    kind: What it shows.\n    title: Heading.\n    look: How it is drawn.\n    width: ``full`` or ``half``.\n    height: ``low``, ``middle`` or ``high``.\n    collectors: The collectors whose values to draw, each one apart; empty for a kind\n        without that choice.\n    notes: What a person should know, such as a chosen collector that gives no data, or\n        why the section is empty.\n    selection: Which devices it covers, for a kind with ``devices``.\n    per_site: ``one``, ``two`` (the best and the worst two) or ``all``, for ``devices``.\n    which: The rule that chose the interfaces, for a kind that has one.\n    interfaces: Interfaces with current values: a table's rows, or what to graph.\n    device_rows: Devices with their state, for ``attention``; the page's device, for\n        ``head``.\n    total: Rows, interfaces or sites that match; 0 for a kind without a list.\n    offset: How many of them come before this answer.\n    more: How many come after it; ask for the next page of the section.\n    summary: The counts by state, for ``counts``.\n    sites: One for each site, the worst first, for ``site_graphs``.\n    site: The site, for ``site_facts``.\n    text: The text of a note.",
+        "description": "One section of a custom page, worked out.\n\nAttributes:\n    kind: What it shows.\n    title: Heading.\n    look: How it is drawn.\n    width: ``full`` or ``half``.\n    height: ``low``, ``middle`` or ``high``.\n    collectors: The collectors whose values to draw, each one apart; empty for a kind\n        without that choice.\n    collector_id: The one collector that each interface is read from, where somebody chose\n        it; ``None`` where each has the one that reads its device (E.87 #6).\n    notes: What a person should know, such as a chosen collector that gives no data, or\n        why the section is empty.\n    selection: Which devices it covers, for a kind with ``devices``.\n    per_site: ``one``, ``two`` (the best and the worst two) or ``all``, for ``devices``.\n    which: The rule that chose the interfaces, for a kind that has one.\n    interfaces: Interfaces with current values: a table's rows, or what to graph.\n    device_rows: Devices with their state, for ``attention``; the page's device, for\n        ``head``.\n    total: Rows, interfaces or sites that match; 0 for a kind without a list.\n    offset: How many of them come before this answer.\n    more: How many come after it; ask for the next page of the section.\n    summary: The counts by state, for ``counts``.\n    sites: One for each site, the worst first, for ``site_graphs``.\n    site: The site, for ``site_facts``.\n    text: The text of a note.",
         "properties": {
+          "collector_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collector Id"
+          },
           "collectors": {
             "default": [],
             "items": {
@@ -13808,7 +13854,7 @@
         "type": "object"
       },
       "TimelineView": {
-        "description": "An interface's status timeline from one collector (12.5).\n\nAttributes:\n    interface_id: The interface.\n    subject: Display text, such as ``core1 Gi0/0/1``.\n    window: Window and zone (at most the last 7 days of the request).\n    collector_id: The collector whose samples are shown, if any.\n    position: Its position label.\n    segments: Segments in time order.\n    truncated: True when more samples existed than one timeline reads.\n    available: False when nothing can be shown at all.\n    reason: Why not, in operator words.\n    generated_at: When the view was computed (UTC).\n    notes: Standing explanations.",
+        "description": "An interface's status timeline (12.5), from two collectors over the time of a change.\n\nAttributes:\n    interface_id: The interface.\n    subject: Display text, such as ``core1 Gi0/0/1``.\n    window: Window and zone (at most the last 7 days of the request).\n    collector_id: The collector whose samples are shown, if any; of two the newer one.\n    position: Its position label.\n    segments: Segments in time order.\n    truncated: True when more samples existed than one timeline reads.\n    available: False when nothing can be shown at all.\n    reason: Why not, in operator words.\n    generated_at: When the view was computed (UTC).\n    notes: Standing explanations.",
         "properties": {
           "available": {
             "title": "Available",
@@ -14002,8 +14048,20 @@
         "type": "object"
       },
       "UtilizationRow": {
-        "description": "One ranked interface by directional p95 utilization (DASH-003).\n\nAttributes:\n    rank: 1 for the highest score.\n    interface: The interface.\n    score_pct: The higher of the two directional p95 values.\n    direction: ``in`` or ``out``: the direction that set the score (ties: ``in``).\n    in_p95_pct: Inbound p95 utilization, if any inbound sample.\n    out_p95_pct: Outbound p95 utilization, if any outbound sample.\n    in_p95_bps: Inbound p95 rate.\n    out_p95_bps: Outbound p95 rate.\n    in_capacity_bps: What inbound traffic is measured against.\n    in_capacity_source: Where that came from, such as ``circuit rate``.\n    out_capacity_bps: What outbound traffic is measured against.\n    out_capacity_source: Where that came from, such as ``ifHighSpeed``.\n    coverage: Samples behind the scoring direction.",
+        "description": "One ranked interface by directional p95 utilization (DASH-003).\n\nAttributes:\n    rank: 1 for the highest score.\n    interface: The interface.\n    score_pct: The higher of the two directional p95 values.\n    direction: ``in`` or ``out``: the direction that set the score (ties: ``in``).\n    in_p95_pct: Inbound p95 utilization, if any inbound sample.\n    out_p95_pct: Outbound p95 utilization, if any outbound sample.\n    in_p95_bps: Inbound p95 rate.\n    out_p95_bps: Outbound p95 rate.\n    in_capacity_bps: What inbound traffic is measured against.\n    in_capacity_source: Where that came from, such as ``circuit rate``.\n    out_capacity_bps: What outbound traffic is measured against.\n    out_capacity_source: Where that came from, such as ``ifHighSpeed``.\n    coverage: Samples behind the scoring direction.\n    position: The collector that reads the device, where that is not the one of the view\n        (E.87); else ``None``.\n    collector_id: Its ID, likewise.",
         "properties": {
+          "collector_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collector Id"
+          },
           "coverage": {
             "$ref": "#/components/schemas/CoverageView"
           },
@@ -14073,6 +14131,17 @@
               }
             ],
             "title": "Out P95 Pct"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
           },
           "rank": {
             "title": "Rank",
@@ -14192,11 +14261,16 @@
         "type": "object"
       },
       "VolumePosition": {
-        "description": "What one collector counted of an interface (MPOS-008).\n\nAttributes:\n    collector_id: The collector.\n    position: Its position label.\n    inbound: Octets in.\n    outbound: Octets out.\n    exact_from: From here on the octets are the counters' own; an older part of the\n        window comes from 15-minute summaries. ``None``: no part is exact.",
+        "description": "What one collector counted of an interface (MPOS-008).\n\nAttributes:\n    collector_id: The collector.\n    position: Its position label.\n    inbound: Octets in.\n    outbound: Octets out.\n    exact_from: From here on the octets are the counters' own; an older part of the\n        window comes from 15-minute summaries. ``None``: no part is exact.\n    start: Start of the time in which this collector counted: the window's, or that of a\n        change to this collector (E.87 #5).\n    end: End of that time.",
         "properties": {
           "collector_id": {
             "format": "uuid",
             "title": "Collector Id",
+            "type": "string"
+          },
+          "end": {
+            "format": "date-time",
+            "title": "End",
             "type": "string"
           },
           "exact_from": {
@@ -14220,6 +14294,11 @@
           "position": {
             "title": "Position",
             "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
           }
         },
         "required": [
@@ -14227,7 +14306,9 @@
           "position",
           "inbound",
           "outbound",
-          "exact_from"
+          "exact_from",
+          "start",
+          "end"
         ],
         "title": "VolumePosition",
         "type": "object"
@@ -14264,7 +14345,7 @@
         "type": "object"
       },
       "VolumeView": {
-        "description": "The volume of one interface over the window.\n\nAttributes:\n    interface_id: The interface.\n    subject: Display text, such as ``core1 Gi0/0/1``.\n    positions: One entry for each collector shown; never added together.",
+        "description": "The volume of one interface over the window.\n\nAttributes:\n    interface_id: The interface.\n    subject: Display text, such as ``core1 Gi0/0/1``.\n    positions: One entry for each collector shown, the newest first. Two whose times do not\n        overlap add up; any others counted the same octets, and never do.",
         "properties": {
           "interface_id": {
             "format": "uuid",

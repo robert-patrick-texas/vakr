@@ -49,6 +49,9 @@ class VolumePosition:
         outbound: Octets out.
         exact_from: From here on the octets are the counters' own; an older part of the
             window comes from 15-minute summaries. ``None``: no part is exact.
+        start: Start of the time in which this collector counted: the window's, or that of a
+            change to this collector (E.87 #5).
+        end: End of that time.
     """
 
     collector_id: CollectorId
@@ -56,6 +59,8 @@ class VolumePosition:
     inbound: VolumeSide
     outbound: VolumeSide
     exact_from: datetime | None
+    start: datetime
+    end: datetime
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,7 +70,8 @@ class VolumeView:
     Attributes:
         interface_id: The interface.
         subject: Display text, such as ``core1 Gi0/0/1``.
-        positions: One entry for each collector shown; never added together.
+        positions: One entry for each collector shown, the newest first. Two whose times do not
+            overlap add up; any others counted the same octets, and never do.
     """
 
     interface_id: UUID

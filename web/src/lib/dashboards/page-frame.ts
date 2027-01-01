@@ -31,9 +31,8 @@ export interface PageFrame {
 	device: DeviceRef | null;
 	/** The stored page; null for one that is not saved, which has no next page of a section. */
 	board: { id: string; version: number } | null;
-	/** The position whose current values the tables show, and its ID. */
+	/** The collector whose current values the tables show, but for the rows that name another one. */
 	position: string;
-	collector: string | null;
 	/** Why telemetry cannot be read now; null while it can. */
 	unread: string | null;
 	/** When the page's answer was worked out: what is read of now is read anew with it. */

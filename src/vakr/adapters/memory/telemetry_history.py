@@ -21,7 +21,7 @@ Example:
 
 import math
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from functools import partial
 from uuid import UUID
 
@@ -105,14 +105,16 @@ class MemoryHistoryQuery:
                            quarters=quarters)  # fmt: skip
 
     def window_summaries(
-        self, collector_id: CollectorId, window: TimeWindow, *, limit: int = MAX_RANKED_INTERFACES
-    ) -> RankingScan:
+        self, collector_id: CollectorId, window: TimeWindow, *, limit: int = MAX_RANKED_INTERFACES,
+        only: Collection[InterfaceId] | None = None,
+    ) -> RankingScan:  # fmt: skip
         """Return every interface's p95 rates and error totals; see the port.
 
         Args:
             collector_id: The collector.
             window: The window.
             limit: Most rows.
+            only: Just these interfaces; ``None`` for every one.
 
         Returns:
             RankingScan: Rows ordered by interface UUID text.
@@ -124,7 +126,7 @@ class MemoryHistoryQuery:
         found: dict[InterfaceId, list[InterfaceObservation]] = defaultdict(list)
         for o in list(self._store.observations.values()):
             mine = isinstance(o, InterfaceObservation) and o.collector_id == collector_id
-            if mine and window.contains(o.timestamp):
+            if mine and window.contains(o.timestamp) and (only is None or o.interface_id in only):
                 found[o.interface_id].append(o)
         rows = [_summary(iface, found[iface]) for iface in sorted(found, key=str)[:limit]]
         return RankingScan(tuple(rows), len(found) > limit)

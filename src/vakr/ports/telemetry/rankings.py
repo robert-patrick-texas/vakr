@@ -41,7 +41,7 @@ Example:
     ['error_samples', 'in_errors', 'in_p95_bps']
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Protocol
@@ -166,8 +166,9 @@ class RankingQuery(Protocol):
     """Per-interface window summaries for rankings (DASH-003, DASH-004)."""
 
     def window_summaries(
-        self, collector_id: CollectorId, window: TimeWindow, *, limit: int = MAX_RANKED_INTERFACES
-    ) -> RankingScan:
+        self, collector_id: CollectorId, window: TimeWindow, *, limit: int = MAX_RANKED_INTERFACES,
+        only: Collection[InterfaceId] | None = None,
+    ) -> RankingScan:  # fmt: skip
         """Return every interface's directional p95 rates and error totals over the window.
 
         Both rankings come from one read, because the samples they need are
@@ -177,6 +178,7 @@ class RankingQuery(Protocol):
             collector_id: The one collector whose samples count.
             window: Bounded window, at most ``MAX_RANKING_WINDOW``.
             limit: Most rows, 1 to ``MAX_RANKED_INTERFACES``.
+            only: Just these interfaces; ``None`` for every one. A few cost little (E.87 #3).
 
         Returns:
             RankingScan: One row per interface with samples in the window.

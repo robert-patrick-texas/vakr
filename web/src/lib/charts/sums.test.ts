@@ -76,13 +76,6 @@ describe('interfaces without a reading', () => {
 		});
 		expect(sum?.series[0]?.sum.measured[0]).toBe(4);
 	});
-	it('are those too that only a second collector measured: two never add up', () => {
-		const west = { ...series('in_bps', 100, NEVER), collector_id: 'w', position: 'west' };
-		const parts = [part('a', series('in_bps', 100, NEVER)), part('b', west)];
-		expect(new Set(values(parts))).toEqual(new Set([100]));
-		expect(sumOf(parts)?.series).toHaveLength(1);
-		expect(sumOf(parts)?.series[0]).toMatchObject({ position: 'east', sum: { never: ['b'] } });
-	});
 	it('have the reason where there is no sum at all', () => {
 		expect(sumOf([{ id: 'a', view: undefined }])).toBeNull();
 		expect(sumOf([part('a')])).toMatchObject({ available: false, series: [] });

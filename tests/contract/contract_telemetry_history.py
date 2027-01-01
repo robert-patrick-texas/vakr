@@ -336,6 +336,36 @@ class TelemetryHistoryContract:
         with pytest.raises(ValidationError):
             h.discard_totals(col, TimeWindow(s.T0, s.T0 + timedelta(days=2)), [full])
 
+    def test_e87_a_scan_of_a_few_interfaces_is_that_part_of_the_whole_one(
+        self, telemetry_factory: TelemetryBackendFactory
+    ) -> None:
+        """E.87 #3: ``only`` leaves the others out, over a quarter-hour and over longer windows.
+
+        Args:
+            telemetry_factory: Opens views of one telemetry store.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        dev, col = s.device().id, new_id(CollectorId)
+        ifaces = [new_id(InterfaceId) for _ in range(4)]
+        backend = telemetry_factory()
+        backend.writer.write_batch(new_id(BatchId), [
+            s.sample(dev, i, col, s.T0 + m * s.MINUTE, in_bps=float(m + n))
+            for n, i in enumerate(ifaces) for m in range(0, 120, 7)])  # fmt: skip
+        h = history(telemetry_factory())
+        for span in (timedelta(minutes=15), 2 * HOUR):
+            window = TimeWindow(s.T0, s.T0 + span)
+            whole = h.window_summaries(col, window).items
+            few = set(ifaces[:2])
+            found = h.window_summaries(col, window, only={*few, new_id(InterfaceId)})
+            assert found.items == tuple(x for x in whole if x.interface_id in few)
+            assert len(found.items) == 2
+            assert h.window_summaries(col, window, only=()).items == ()
+
     def test_sec019_ranking_bounds(self, telemetry_factory: TelemetryBackendFactory) -> None:
         """SEC-019, E.28: windows over one day are refused; ``limit`` truncates in UUID order.
 

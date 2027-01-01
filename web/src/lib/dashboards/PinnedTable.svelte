@@ -18,6 +18,7 @@ Example: `<PinnedTable title="Uplinks" entries={widget.entries} />`
 	import AgeCell from '#lib/components/AgeCell.svelte';
 	import DeviceName from '#lib/components/DeviceName.svelte';
 	import ErrorsCell from '#lib/components/ErrorsCell.svelte';
+	import FromCollector from '#lib/components/FromCollector.svelte';
 	import Link from '#lib/components/Link.svelte';
 	import PortLabel from '#lib/components/PortLabel.svelte';
 	import MarksKey from '#lib/components/MarksKey.svelte';
@@ -56,6 +57,7 @@ Example: `<PinnedTable title="Uplinks" entries={widget.entries} />`
 						<th scope="row" class="stacked">
 							<DeviceName id={r.ref.device_id} name={r.ref.device} />
 							<Link href={interfaceHref(r.ref.interface_id)}>{r.ref.name}</Link>
+							<FromCollector position={r.position} />
 							{#if r.ref.alias}<div class="muted small">{r.ref.alias}</div>{/if}
 						</th>
 						<td><PortCell current={r.current} /></td>

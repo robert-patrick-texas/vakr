@@ -90,12 +90,19 @@ export class RecentGraphs {
 	 * Read the graphs of the rows a page shows.
 	 *
 	 * @param ids - Returns the rows' interface UUIDs, in page order.
+	 * @param collector - Returns the collector that the reader chose for the page: its graphs are then from it,
+	 * as its values are.
 	 */
-	constructor(ids: () => readonly string[]) {
+	constructor(
+		ids: () => readonly string[],
+		collector: () => string | null | undefined = () => null
+	) {
 		this.#ids = ids;
-		this.#results = createQueries(() => ({
-			queries: this.#groups.map((g) => trafficGraphsQuery(g, RECENT, this.#wanted(g)))
-		}));
+		this.#results = createQueries(() => {
+			const from = collector();
+			const query = from ? { ...RECENT, collector: from } : RECENT;
+			return { queries: this.#groups.map((g) => trafficGraphsQuery(g, query, this.#wanted(g))) };
+		});
 	}
 
 	/**

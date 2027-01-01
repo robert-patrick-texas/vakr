@@ -142,5 +142,6 @@ def interface_detail(
     if iface is None:
         return None
     row, view = _find_row(context, iface, collector)
-    return InterfaceDetail(interface_out(iface), row, view.position, view.telemetry,
+    position = row.position if row is not None and row.position else view.position
+    return InterfaceDetail(interface_out(iface), row, position, view.telemetry,
                            view.generated_at, context.history.links_lost(interface_id))  # fmt: skip

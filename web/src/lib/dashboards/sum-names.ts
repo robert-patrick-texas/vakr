@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 import type { InterfaceListRow } from '#lib/api/types.ts';
+import { collectorName } from '#lib/format/collector-name.ts';
 import { plotName } from '#lib/plots/plot-names.svelte.ts';
 
 /** One interface of a sum, as its page names it. */
@@ -23,20 +24,23 @@ const PORT_CHANNEL = /^(port-?channel|po)\s*\d+$/i;
  * Name interfaces so that no two of them read the same.
  *
  * @param rows - The interfaces.
+ * @param marked - Name the collector of an interface that the page's own collector does not read. Leave it out
+ * where the reader chose one for all of them.
  * @returns The carrier with its circuit ID, where that names one of them alone; else the device with
- * the port.
+ * the port. Then the collector, such as `Globex GLX-2002 (West)`.
  */
-export function sumNames(rows: readonly InterfaceListRow[]): Named[] {
+export function sumNames(rows: readonly InterfaceListRow[], marked = true): Named[] {
 	const circuitOf = ({ ref }: InterfaceListRow) =>
 		[ref.carrier, ref.carrier_circuit_id].filter(Boolean).join(' ');
 	const same = Map.groupBy(rows, circuitOf);
 	return rows.map((r) => {
 		const circuit = circuitOf(r);
 		const alone = circuit !== '' && same.get(circuit)?.length === 1;
+		const from = marked && r.position ? ` (${collectorName({ position: r.position })})` : '';
 		return {
 			id: r.ref.interface_id,
-			name: alone ? circuit : `${plotName(r.ref.device)} ${r.ref.name}`,
-			whole: alone ? circuit : `${r.ref.device} ${r.ref.name}`
+			name: `${alone ? circuit : `${plotName(r.ref.device)} ${r.ref.name}`}${from}`,
+			whole: `${alone ? circuit : `${r.ref.device} ${r.ref.name}`}${from}`
 		};
 	});
 }

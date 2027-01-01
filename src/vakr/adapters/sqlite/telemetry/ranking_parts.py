@@ -40,8 +40,10 @@ import math
 import struct
 import sys
 from array import array
+from collections.abc import Collection
 from dataclasses import dataclass, field
 
+from vakr.adapters.sqlite.telemetry.staged import marks
 from vakr.domain.errors import StorageError
 from vakr.domain.ids import InterfaceId
 from vakr.logic.stats import exact_parts, p95
@@ -54,6 +56,9 @@ PACKETS = f"{BOTH} AND in_pps IS NOT NULL AND out_pps IS NOT NULL AND sample_ela
 """A counted sample that also says how many packets passed."""
 EVERY_INTERFACE = "series_key IN (SELECT interface_key FROM dict_interface) AND "
 """Turns a read of a day table, which leads with ``series_key``, into key ranges."""
+
+FEW = 500
+"""Interfaces that a query names; of more it reads all and drops the others."""
 
 _US = 1_000_000
 _VERSION = 1
@@ -112,6 +117,24 @@ def _extend(target: array, data: bytes) -> None:
     chunk.frombytes(data)
     chunk.byteswap()
     target.extend(chunk)
+
+
+def a_few(only: Collection[int] | None) -> tuple[str, tuple[int, ...]]:
+    """Name some interfaces in a query, while they are few.
+
+    Args:
+        only: The interface keys that count; ``None`` for every one.
+
+    Returns:
+        tuple[str, tuple[int, ...]]: The condition and its values; an empty one where the
+        caller must read all, and drop what it did not ask for.
+
+    Raises:
+        None
+    """
+    if only is None or len(only) > FEW:
+        return "", ()
+    return f"series_key IN ({marks(only)}) AND ", tuple(only)
 
 
 @dataclass(slots=True)

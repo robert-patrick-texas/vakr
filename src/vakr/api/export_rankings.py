@@ -116,8 +116,9 @@ def export_ranking(
         ref = row.interface
         values = (row.rank, ref.device, ref.name, ref.alias, ref.site, ref.region,
                   ref.carrier, ref.carrier_circuit_id, ref.interface_id, ref.device_id,
-                  *_metrics(row), row.coverage.valid, row.coverage.expected, view.position,
-                  view.collector_id, iso_utc(window.start), iso_utc(window.end),
+                  *_metrics(row), row.coverage.valid, row.coverage.expected,
+                  row.position or view.position, row.collector_id or view.collector_id,
+                  iso_utc(window.start), iso_utc(window.end),
                   window.timezone)  # fmt: skip
         if isinstance(row, ErrorRow):
             values = (*values, row.in_discards, row.out_discards, row.discards_reason)

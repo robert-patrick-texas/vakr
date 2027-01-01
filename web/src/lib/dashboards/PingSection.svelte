@@ -24,6 +24,7 @@ Example: `<PingSection {view} number={2} deviceId={device.device_id} />`
 	import { completenessNotes, pageState } from '#lib/state/page-state.ts';
 	import CollectorSwitch from './CollectorSwitch.svelte';
 	import { frameOf } from './page-frame.ts';
+	import { notPolledBy } from './not-polled.ts';
 	import { SectionChoice } from './section-choice.svelte.ts';
 	import { beside } from './section-tools.svelte.ts';
 	import { GRAPH_HEIGHT, inWindow } from './window.ts';
@@ -48,6 +49,7 @@ Example: `<PingSection {view} number={2} deviceId={device.device_id} />`
 		})
 	);
 	const height = $derived(GRAPH_HEIGHT[view.height]);
+	const notPolled = (who: string[]) => notPolledBy(page().collectors, who);
 	beside(() => who);
 </script>
 
@@ -74,7 +76,9 @@ Example: `<PingSection {view} number={2} deviceId={device.device_id} />`
 		{:else if view.kind === 'ping_strips'}
 			<PingStrips view={{ ...all, positions: mine }} zone={page().zone} />
 		{:else if measured.length === 0}
-			<p class="muted">Not measured in this window.</p>
+			<p class="muted">
+				{mine.length > 0 ? 'Not measured in this window.' : notPolled(choice.who)}
+			</p>
 		{:else if view.kind === 'ping_graph'}
 			{#each measured as p (p.collector_id)}
 				<PingGraph

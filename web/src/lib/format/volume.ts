@@ -40,3 +40,25 @@ export function unmeasured(minutes: number): string {
 	if (minutes < 48 * 60) return `${(minutes / 60).toFixed(1)} h`;
 	return `${(minutes / 1440).toFixed(1)} days`;
 }
+
+/** The time in which one collector counted, as the API has it. */
+interface Counted {
+	start: string;
+	end: string;
+}
+
+/**
+ * Keep the collectors whose times follow each other: those add up, over the time of a change. Two that counted
+ * at the same time have the same octets, so the first one counts alone (MPOS-008; Appendix E.87 #5).
+ *
+ * @param positions - What each collector counted, the newest first.
+ * @returns Those that add up.
+ */
+export function oneAfterAnother<T extends Counted>(positions: readonly T[]): T[] {
+	const kept: T[] = [];
+	for (const p of positions) {
+		const first = kept.at(-1);
+		if (!first || Date.parse(p.end) <= Date.parse(first.start)) kept.push(p);
+	}
+	return kept;
+}

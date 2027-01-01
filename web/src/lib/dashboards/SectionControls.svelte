@@ -10,7 +10,7 @@ Example: `<SectionControls bind:widget={entry.widget} place={0} count={3} … />
 -->
 <script lang="ts">
 	import type { DelayCollector, WidgetIn } from '#lib/api/types.ts';
-	import { collectorName } from '#lib/plots/marks.ts';
+	import { collectorName } from '#lib/format/collector-name.ts';
 	import { LIMITS } from './editor.ts';
 	import { KINDS, PER_SITE, WHICH } from './kinds.ts';
 	import { lookChange, showsStates, withWhich } from './sections.ts';

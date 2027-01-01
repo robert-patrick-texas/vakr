@@ -10,7 +10,7 @@ Example: `<CollectorSwitch value={who} together onChoose={(next) => (who = next)
 -->
 <script lang="ts">
 	import ViewSwitch from '#lib/components/ViewSwitch.svelte';
-	import { collectorName } from '#lib/plots/marks.ts';
+	import { collectorName } from '#lib/format/collector-name.ts';
 	import { inKiosk } from '#lib/state/kiosk-context.ts';
 	import { frameOf } from './page-frame.ts';
 

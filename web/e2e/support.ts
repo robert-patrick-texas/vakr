@@ -24,7 +24,14 @@ export const OPERATOR = 'e2e-operator';
 let current: Fixtures | undefined;
 
 export const test = playwrightTest.extend<
-	{ normal: Server; degraded: Server; joined: Server; campus: Server; groups: Server },
+	{
+		normal: Server;
+		degraded: Server;
+		joined: Server;
+		campus: Server;
+		groups: Server;
+		choice: Server;
+	},
 	{ files: FileServers }
 >({
 	files: [
@@ -47,6 +54,7 @@ export const test = playwrightTest.extend<
 	joined: async ({ files }, use, info) => use(await files.get('hirdir', info.file)),
 	campus: async ({ files }, use, info) => use(await files.get('campus', info.file)),
 	groups: async ({ files }, use, info) => use(await files.get('groups', info.file)),
+	choice: async ({ files }, use, info) => use(await files.get('choice', info.file)),
 	baseURL: async ({ normal }, use) => use(normal.url),
 	// The API refuses a query parameter it does not declare (API-004): no page may send one.
 	page: async ({ page }, use) => {

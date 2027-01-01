@@ -25,6 +25,8 @@ Example:
     ['west-rtr-03']
 """
 
+from dataclasses import replace
+
 from tests.e2e.fleet import DEVICES, FELL, OK, SITES, DeviceSpec, IfaceSpec
 from vakr.domain.enums import CircuitType
 
@@ -92,3 +94,11 @@ def _routers(side: str, site: str, first: int) -> tuple[DeviceSpec, ...]:
 
 GROUP_DEVICES = (*_routers("east", "EST1", 21), *_routers("west", "WST1", 31))
 GROUP_FLEET = (*DEVICES, *GROUP_DEVICES)
+ALONE, MOVED = "west-rtr-02", "east-rtr-02"
+"""The router that West alone reads, and the one that it took over from East."""
+MOVED_MIN = 30
+"""Minutes before the anchor at which it did."""
+CHOICE_FLEET = tuple(
+    replace(d, east_off={ALONE: 7 * 24 * 60, MOVED: MOVED_MIN}.get(d.name, 0)) for d in GROUP_FLEET
+)
+"""The same routers, with a choice of the collector for two of them (MPOS-009, E.87)."""

@@ -1,9 +1,10 @@
 """``CatalogQueries``: the global interface list, high-priority and WAN views, search (12.1, 12.5).
 
 Lists across devices are built from the bounded inventory index and, for
-current values, one position's latest samples (``CurrentStateQuery``); the
-position is the requested collector, else the local one, else the first
-(one position per view, MPOS-008). Order is total and stable (API-005):
+current values, the latest samples of the requested collector, else of the
+local one, else of the first. The rows of a device that this one does not
+read come from the collector that does, and name it (``read_by``, E.87).
+Order is total and stable (API-005):
 
 - ``priority`` (default): rank of the tier, sticky, WAN, display rank (E.42
   #4), then natural device name, then interface name, then UUID, so High
@@ -55,11 +56,11 @@ from vakr.query.catalog_order import (
 from vakr.query.catalog_scope import InterfaceScope, interface_ref, retired
 from vakr.query.catalog_views import InterfaceListView, SearchView
 from vakr.query.dashboard_views import GONE, RETIRED, PinnedEntry, PinnedRows
-from vakr.query.history_context import pick_collector
 from vakr.query.history_limits import OVERVIEW_ROWS, SEARCH_HITS_PER_KIND
 from vakr.query.interface_sorts import Cut, InterfaceSort, ordered
 from vakr.query.list_reader import list_rows
 from vakr.query.port_samples import SeenPorts
+from vakr.query.read_by import read_by
 from vakr.query.search import search_index
 from vakr.query.settings import QuerySettings
 
@@ -146,13 +147,11 @@ class CatalogQueries:
             cut = cut._replace(offset=0)
         else:
             shown = chosen
-        collector = pick_collector(
-            index.collectors, request.collector_id, self._settings.local_collector
-        )
+        by = read_by(index, request.collector_id, self._settings.local_collector)
+        collector = by.usual
         listed = ordered(
-            index, shown, cut,
-            list_rows(self._telemetry, collector, now, self._settings, self._seen),
-        )  # fmt: skip
+            index, shown, cut, list_rows(self._telemetry, by, now, self._settings, self._seen)
+        )
         total = listed.total + len(chosen) - len(shown)
         end = request.offset + len(listed.rows)
         return InterfaceListView(
@@ -256,10 +255,10 @@ class CatalogQueries:
         """
         index = self.inventory()
         by_id = {i.id: i for i in index.interfaces}
-        collector = pick_collector(index.collectors, collector_id, self._settings.local_collector)
+        by = read_by(index, collector_id, self._settings.local_collector)
         live = [by_id[i] for i in ids if i in by_id and not retired(index, by_id[i])]
         now = self._clock.now_utc()
-        reader = list_rows(self._telemetry, collector, now, self._settings, self._seen)
+        reader = list_rows(self._telemetry, by, now, self._settings, self._seen)
         found, telemetry = {}, OK
         if live:
             ports, telemetry = reader(index, live)
@@ -270,8 +269,8 @@ class CatalogQueries:
             else PinnedEntry(i, None, None, GONE)
             for i in ids
         )  # fmt: skip
-        return PinnedRows(entries, telemetry, collector.id if collector else None,
-                          collector.position if collector else "")  # fmt: skip
+        return PinnedRows(entries, telemetry, by.usual.id if by.usual else None,
+                          by.usual.position if by.usual else "")  # fmt: skip
 
     def search(self, text: str, per_kind: int = SEARCH_HITS_PER_KIND) -> SearchView:
         """Search devices, interfaces, regions, sites, circuits, and labels (12.1).

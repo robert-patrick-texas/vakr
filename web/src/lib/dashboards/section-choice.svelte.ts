@@ -97,10 +97,32 @@ export class SectionChoice {
 	 * @returns Collector UUIDs, in the order of the page.
 	 */
 	get who(): string[] {
-		const { collectors } = this.#page();
-		const giving = collectors.filter((c) => c.gives_data).map((c) => c.collector_id);
-		const mine = giving.filter((id) => this.#who.value?.includes(id));
+		const mine = this.#mine;
 		return mine.length > 0 ? mine : this.view.collectors;
+	}
+
+	/**
+	 * The reader's own choice, as far as it gives data.
+	 *
+	 * @returns Collector UUIDs; none when the reader chose nothing.
+	 */
+	get #mine(): string[] {
+		const giving = this.#page().collectors.filter((c) => c.gives_data);
+		return giving.map((c) => c.collector_id).filter((id) => this.#who.value?.includes(id));
+	}
+
+	/**
+	 * The one collector to ask for traffic: the one that the reader or the section chose.
+	 *
+	 * Nobody's choice stays null, and the API then reads each interface from the collector that reads its device
+	 * (Appendix E.87 #6).
+	 *
+	 * @returns Its UUID, or null.
+	 */
+	get collector(): string | null {
+		const mine = this.#mine;
+		if (mine.length === 0) return this.view.collector_id ?? null;
+		return mine.length === 1 ? (mine[0] ?? null) : null;
 	}
 
 	/**
@@ -113,11 +135,14 @@ export class SectionChoice {
 	}
 
 	/**
-	 * Draw other collectors.
+	 * Draw other collectors. Those of the section are no choice of the reader's: the way back to what the page
+	 * had first.
 	 *
 	 * @param who - Their UUIDs.
 	 */
 	choose = (who: string[]): void => {
-		this.#who.value = who;
+		const own = this.view.collectors;
+		const back = who.length === own.length && who.every((id) => own.includes(id));
+		this.#who.value = back ? null : who;
 	};
 }

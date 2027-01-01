@@ -156,7 +156,7 @@ def _drops_at(spec: IfaceSpec, offset: int, errors: int) -> int | None:
 
 
 def _samples(
-    seeded: Seeded, name: str, at: datetime, offset: int, pid: PollId
+    seeded: Seeded, name: str, at: datetime, offset: int, pid: PollId, position: str
 ) -> Iterator[Observation]:
     """Yield the interface samples of one historical poll of a device.
 
@@ -166,6 +166,7 @@ def _samples(
         at: Poll time.
         offset: Minutes before the anchor.
         pid: Poll ID.
+        position: The collector that reads the device.
 
     Returns:
         Iterator[Observation]: Samples of the interfaces whose history reaches this far.
@@ -173,7 +174,7 @@ def _samples(
     Raises:
         None
     """
-    east = seeded.collectors["east"]
+    collector = seeded.collectors[position]
     for salt, (key, iface) in enumerate(seeded.interfaces.items()):
         spec = seeded.iface_specs[key]
         first = spec.down_min + 1 if spec.down_min else 0
@@ -189,7 +190,7 @@ def _samples(
         speed = spec.speed_mbps * (4 / 3 if offset in spec.busier else 1)
         # A sum shows its true lack alone: a sample of a port that is down is of older releases.
         fell = long and offset in OPER_DOWN_MINUTES and not (spec.outage or spec.busier)
-        yield sample_row(iface, east, at, pid, speed_mbps=speed, salt=salt,
+        yield sample_row(iface, collector, at, pid, speed_mbps=speed, salt=salt,
                          invalid=invalid, errors=errors,
                          drops=_drops_at(spec, offset, errors),
                          oper_down=fell)  # fmt: skip
@@ -198,7 +199,9 @@ def _samples(
 def _poll(
     seeded: Seeded, name: str, at: datetime, offset: int, boot: datetime
 ) -> Iterator[Observation]:
-    """Yield one poll of a device by each healthy collector; the traffic is ``east``'s alone.
+    """Yield one poll of a device by each healthy collector; the traffic is from one alone.
+
+    That is ``east``, and ``west`` once a person turned ``east`` off (``DeviceSpec.east_off``).
 
     Args:
         seeded: The stored fleet.
@@ -218,12 +221,15 @@ def _poll(
     rtts = tuple(None if r is None else r + spec.delay_us for r in probes)
     planned = name == "dist1" and offset in MAINTENANCE_MINUTES
     marks = Quality.MAINTENANCE if planned else Quality.NONE
+    off = offset < spec.east_off
     for position in seeded.healthy:
+        if off and position == "east":
+            continue
         collector = seeded.collectors[position]
         pid, rows = device_rows(seeded.devices[name], collector, at, rtts, boot, marks)
         yield from rows
-        if position == "east":
-            yield from _samples(seeded, name, at, offset, pid)
+        if position == ("west" if off else "east"):
+            yield from _samples(seeded, name, at, offset, pid, position)
 
 
 def history(seeded: Seeded, anchor: datetime) -> Iterator[Observation]:

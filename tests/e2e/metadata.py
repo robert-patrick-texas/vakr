@@ -39,6 +39,7 @@ from tests.e2e.fleet import (
 )
 from vakr.adapters.sqlite.metadata import METADATA_FILE, SqliteMetadataStore, sqlite_uow_factory
 from vakr.domain.catalog import Collector
+from vakr.domain.collector_choice import CollectorChoice, CollectorMode
 from vakr.domain.enums import AdminState, DeviceForm, InterfaceLifecycle
 from vakr.domain.hardware import DeclaredHardware
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
@@ -275,6 +276,9 @@ def _devices(uow: Any, seeded: Seeded, labels: dict[str, dict[str, Any]],
             groups=frozenset(labels["groups"][g].id for g in spec.groups),
             comment=f"e2e fixture: {spec.behavior}",
             managed_by=FILE_OWNER if spec.name in FILE_MANAGED else API_MANAGED,
+            collector_choices=(CollectorChoice(
+                seeded.collectors["east"].id, CollectorMode.OFF,
+                now - timedelta(minutes=spec.east_off)),) if spec.east_off else (),
             **_source(spec),
         ))  # fmt: skip
         seeded.devices[spec.name] = device

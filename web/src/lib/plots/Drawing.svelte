@@ -20,7 +20,7 @@ Example: `<Drawing look="radar" rows={rows} {who} size={480} full … />`
 	import DotLines from './DotLines.svelte';
 	import LatencyMap from './LatencyMap.svelte';
 	import LossPlot from './LossPlot.svelte';
-	import { collectorName } from './marks.ts';
+	import { collectorName } from '#lib/format/collector-name.ts';
 	import Radar from './Radar.svelte';
 	import RankedBars from './RankedBars.svelte';
 	import RankedColumns from './RankedColumns.svelte';

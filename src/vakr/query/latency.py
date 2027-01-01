@@ -37,6 +37,7 @@ from vakr.query.history_markers import flag_names
 from vakr.query.history_requests import GraphRequest, Plan, plan_of
 from vakr.query.latency_views import PollCounts, PositionLatency, SmokeMode, SmokePoint
 from vakr.query.poll_intervals import read_intervals
+from vakr.query.reads_from import is_off
 from vakr.query.settings import QuerySettings
 from vakr.query.snapshot import pages
 
@@ -209,6 +210,9 @@ def latency_positions(
 ) -> tuple[list[PositionLatency], bool]:
     """Read every chosen position's latency evidence, each separately (MPOS-008).
 
+    A collector that was Off for the whole window has none: it was not to poll the device, so
+    an empty graph with the word "gap" would be wrong (E.87 #7).
+
     Args:
         backend: The telemetry view.
         subject: The device's inventory.
@@ -225,6 +229,8 @@ def latency_positions(
         ValidationError: If the store refuses the request.
     """
     chosen = choose_collectors(subject.collectors, request.collector_id, "", every=True)
+    if request.collector_id is None:
+        chosen = tuple(c for c in chosen if not is_off(subject.device, c.id, window.start))
     horizon, rollups = backend.retention.native_horizon(), backend.capabilities.rollups
     found = []
     for c in chosen:

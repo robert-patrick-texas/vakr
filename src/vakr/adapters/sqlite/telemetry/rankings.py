@@ -55,13 +55,14 @@ from collections.abc import Collection
 
 from vakr.adapters.sqlite.telemetry.keys import find_key, find_uuid
 from vakr.adapters.sqlite.telemetry.layout import hot_table
-from vakr.adapters.sqlite.telemetry.many import marks
+from vakr.adapters.sqlite.telemetry.many import keys_of
 from vakr.adapters.sqlite.telemetry.ranking_parts import (
     BOTH,
     EVERY_INTERFACE,
     FAMILY,
     PACKETS,
     Partial,
+    a_few,
 )
 from vakr.adapters.sqlite.telemetry.ranking_quick import QUICK_SPAN_US, Figures, quick_figures
 from vakr.adapters.sqlite.telemetry.reads import native_start, sources
@@ -91,9 +92,6 @@ BUCKET_US = ROLLUP_BUCKET_SECONDS * 1_000_000
 
 HOUR_US = 4 * BUCKET_US
 """One projected hour, compacted from its four buckets, in microseconds."""
-
-FEW = 500
-"""Interfaces that a scan names in its query; of more it reads all and drops the others."""
 
 type Span = tuple[int, int]
 type Run = tuple[int, int, int]
@@ -177,8 +175,9 @@ def _plan(bounds: Span, hours: set[int], buckets: set[int]) -> tuple[list[Span],
 
 
 def _read_runs(
-    conn: sqlite3.Connection, collector: int, runs: list[Run], into: dict[int, Partial]
-) -> None:
+    conn: sqlite3.Connection, collector: int, runs: list[Run], into: dict[int, Partial],
+    only: Collection[int] | None,
+) -> None:  # fmt: skip
     """Fold the stored partials of projected runs into ``into``.
 
     Args:
@@ -186,6 +185,7 @@ def _read_runs(
         collector: The collector's key.
         runs: ``(width_us, start, end)`` runs.
         into: Partials by interface key, extended in place.
+        only: Just these interface keys; ``None`` for every one.
 
     Returns:
         None
@@ -201,6 +201,8 @@ def _read_runs(
             (collector, width // 1_000_000, *span),
         )
         for key, payload in rows:
+            if only is not None and key not in only:  # the interface is last in the key
+                continue
             part = into.get(key)
             if part is None:
                 part = into[key] = Partial()
@@ -232,8 +234,7 @@ def scan(
         ValueError: If a stored value is not a number.
     """
     staging = hot_table(FAMILY)
-    named = "" if only is None or len(only) > FEW else f"series_key IN ({marks(only)}) AND "
-    those = tuple(only) if only is not None and named else ()
+    named, those = a_few(only)
     for name in sources(conn, FAMILY, *bounds):
         keyed = named or ("" if name == staging else EVERY_INTERFACE)
         rows = conn.execute(
@@ -252,7 +253,7 @@ def scan(
 
 def window_summaries(
     store: SqliteTelemetryStore, collector_id: CollectorId, window: TimeWindow,
-    limit: int = MAX_RANKED_INTERFACES,
+    limit: int = MAX_RANKED_INTERFACES, only: Collection[InterfaceId] | None = None,
 ) -> RankingScan:  # fmt: skip
     """Return every interface's p95 rates and error totals; see ``RankingQuery``.
 
@@ -261,6 +262,7 @@ def window_summaries(
         collector_id: The one collector whose samples count.
         window: Bounded window, at most one day.
         limit: Most rows, 1 to ``MAX_RANKED_INTERFACES``.
+        only: Just these interfaces; ``None`` for every one.
 
     Returns:
         RankingScan: Rows ordered by interface UUID text.
@@ -279,12 +281,13 @@ def window_summaries(
         hours = set(listed(conn, HOUR_US, (start, end)))
         native, runs = _plan((start, end), hours, set(listed(conn, BUCKET_US, (start, end))))
         quick: dict[int, Figures] = {}
-        unsure: set[int] | None = None  # every interface
+        wanted = None if only is None else set(keys_of(conn, store.keys, FAMILY, tuple(only)))
+        unsure = wanted  # None: every interface
         if not runs and end - start <= QUICK_SPAN_US:
-            quick, unsure = quick_figures(conn, collector, (start, end))
+            quick, unsure = quick_figures(conn, collector, (start, end), wanted)
         merged: dict[int, Partial] = {}
         if unsure is None or unsure:
-            _read_runs(conn, collector, runs, merged)
+            _read_runs(conn, collector, runs, merged, wanted)
             for interval in native:
                 scan(conn, collector, interval, merged, unsure)
         keys = quick.keys() | merged.keys()

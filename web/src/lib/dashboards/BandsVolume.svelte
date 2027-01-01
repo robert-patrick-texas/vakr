@@ -19,7 +19,7 @@ Example: `<BandsVolume circuits={[{ id: '…', name: 'Example ISP' }]} collector
 	import Link from '#lib/components/Link.svelte';
 	import PageStatus from '#lib/components/PageStatus.svelte';
 	import { percent } from '#lib/format/units.ts';
-	import { byteSize, unmeasured } from '#lib/format/volume.ts';
+	import { byteSize, oneAfterAnother, unmeasured } from '#lib/format/volume.ts';
 	import { interfaceHref } from '#lib/links.ts';
 	import { volumesQuery } from '#lib/query/reads-sections.ts';
 	import { pageState } from '#lib/state/page-state.ts';
@@ -64,14 +64,16 @@ Example: `<BandsVolume circuits={[{ id: '…', name: 'Example ISP' }]} collector
 	 */
 	function lines(views: readonly VolumeView[] | null) {
 		return circuits.map(({ id, name, whole }) => {
-			const p = views?.find((v) => v.interface_id === id)?.positions[0];
-			const [into, out] = [p?.inbound.octets ?? null, p?.outbound.octets ?? null];
-			const missing = Math.max(
-				p?.inbound.unmeasured_minutes ?? 0,
-				p?.outbound.unmeasured_minutes ?? 0
+			const parts = oneAfterAnother(views?.find((v) => v.interface_id === id)?.positions ?? []);
+			const sumOf = (side: 'inbound' | 'outbound') =>
+				parts.reduce<number | null>((n, p) => plus(n, p[side].octets), null);
+			const [into, out] = [sumOf('inbound'), sumOf('outbound')];
+			const missing = parts.reduce(
+				(n, p) => n + Math.max(p.inbound.unmeasured_minutes, p.outbound.unmeasured_minutes),
+				0
 			);
 			return { id, name, title: whole, into, out, both: into === null || out === null ? null : into + out, whole: into !== null && out !== null,
-				missing: p ? unmeasured(missing) : views ? 'all of it' : '—' }; // prettier-ignore
+				missing: parts.length > 0 ? unmeasured(missing) : views ? 'all of it' : '—' }; // prettier-ignore
 		});
 	}
 

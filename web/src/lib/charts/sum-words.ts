@@ -15,7 +15,7 @@
 import type uPlot from 'uplot';
 import type { Series } from '#lib/api/types.ts';
 import { withAlpha, type Palette } from './palette.ts';
-import { backgroundOf } from './picture-menu.ts';
+import { backgroundOf, BEHIND_WORDS } from './picture-menu.ts';
 import type { SummedSeries, Whole } from './sums.ts';
 
 /** A stretch in which a sum lacks an interface, in Unix seconds, with its words. */
@@ -29,8 +29,6 @@ export interface Hatched {
 const [APART, WIDE, WORDS] = [7, 1, 11];
 /** Opacity of the hatch: lighter than any line of a graph. */
 const LIGHT = 0.4;
-/** Opacity of the page's colour behind the words. */
-const BEHIND_WORDS = 0.8;
 
 /**
  * What a series rests on, where it is a sum.

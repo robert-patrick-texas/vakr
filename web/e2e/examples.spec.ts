@@ -7,6 +7,7 @@
  */
 import type { Page } from '@playwright/test';
 import { circuitsOf, example } from './examples-support.ts';
+import { keepNumbers, numbersOn } from './group-support.ts';
 import { setUp, shown, unique } from './kiosk-support.ts';
 import { makePage, section, sectionOf } from './pages-support.ts';
 import { expect, settled, test } from './support.ts';
@@ -135,7 +136,7 @@ test('four east routers from the list, then beside four west routers on one page
 	await expect(sectionOf(page, 'Internet').locator('[data-graph="traffic"] canvas')).toBeVisible();
 });
 
-test('UI-011, UI-013, E.79 #6: on a wall display nothing in the key of eight routers is cut', async ({
+test('UI-011, UI-013, E.79 #6, #13: on a wall display nothing in the key of eight routers is cut, and each line has its number', async ({
 	page,
 	groups
 }) => {
@@ -147,6 +148,7 @@ test('UI-011, UI-013, E.79 #6: on a wall display nothing in the key of eight rou
 		headers: made.csrf
 	});
 	const { token } = (await answer.json()) as { token: string };
+	await keepNumbers(page);
 	await page.context().clearCookies();
 	await setUp(page, token, url);
 	const key = sectionOf(page, 'All routers').locator('.u-legend .u-series:not(.u-quiet)');
@@ -158,5 +160,11 @@ test('UI-011, UI-013, E.79 #6: on a wall display nothing in the key of eight rou
 		await expect(key.filter({ hasText: 'west-rtr-03' })).toHaveText(/no answer since/);
 		const cut = await key.evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent)); // prettier-ignore
 		expect(cut, `${width}`).toEqual([]);
+		// Nobody can point at a name here, so the number tells the lines apart, in the letters of the key.
+		await expect(key.locator('.line-number')).toHaveText([...'12345678']);
+		const on = Object.values(await numbersOn(page, 'All routers'));
+		expect(on).toHaveLength(8);
+		const letters = await key.first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+		for (const { size } of on) expect(Math.abs(size - letters)).toBeLessThan(1);
 	}
 });

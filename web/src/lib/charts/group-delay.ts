@@ -20,6 +20,7 @@ import type { PositionLatency, Series, Unit, WindowView } from '#lib/api/types.t
 import { pointedLine } from './key-point.ts';
 import { sampleHook } from './key-samples.ts';
 import { delayTimes, hasReading, latencyData } from './latency.ts';
+import { numberHook } from './line-numbers.ts';
 import { newestText } from './newest.ts';
 import { atNewest, nearestSample, OWN_LINE, pageGraph } from './page-graph.ts';
 import { BAND_COLOURS, themeColor, type Palette } from './palette.ts';
@@ -221,7 +222,8 @@ function groupSeries(input: GroupInput): uPlot.Series[] {
 }
 
 /**
- * Put the whole name of each device on its entry in the key, which may write it cut.
+ * Put the whole name of each device on its entry in the key, which may write it cut. The number before it is a
+ * part of it: a person who speaks to the page says what they see (WCAG 2.5.3).
  *
  * @param lines - The lines, in the order of the key.
  * @returns An `init` hook.
@@ -231,7 +233,7 @@ function titleHook(lines: readonly GroupLine[]): (u: uPlot) => void {
 		const rows = u.root.querySelectorAll<HTMLElement>('.u-legend .u-series');
 		lines.forEach((line, k) => {
 			const row = rows[k + 1];
-			if (row) row.title = line.whole;
+			if (row) row.title = lines.length > 1 ? `${line.place + 1} ${line.whole}` : line.whole;
 		});
 	};
 }
@@ -245,9 +247,11 @@ function titleHook(lines: readonly GroupLine[]): (u: uPlot) => void {
 export function groupOptions(input: GroupInput): ChartOptions {
 	const { group, palette, zone, height, top } = input;
 	const common = pageGraph(input.span, input.right);
-	const samples = group.lines.map((line, k) => ({
+	const numbers = group.lines.map((line, k) => ({ series: k + 1, number: line.place + 1 }));
+	const samples = group.lines.map(({ place }, k) => ({
+		...(numbers.length > 1 ? numbers[k] : {}),
 		series: k + 1,
-		...lineStyle(line.place, palette),
+		...lineStyle(place, palette),
 		peak: null
 	}));
 	return {
@@ -262,6 +266,9 @@ export function groupOptions(input: GroupInput): ChartOptions {
 			{ stroke: palette.muted, grid: { stroke: palette.grid, width: 1 }, size: PLOT_LEFT }
 		],
 		series: groupSeries(input),
-		hooks: { init: [sampleHook(samples), titleHook(group.lines), pointedLine] }
+		hooks: {
+			init: [sampleHook(samples), titleHook(group.lines), pointedLine],
+			draw: [numberHook(numbers, palette)]
+		}
 	};
 }

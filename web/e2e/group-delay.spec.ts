@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 import AxeBuilder from '@axe-core/playwright';
-import { inkOf, keyOf, named, REACHABILITY, spread, type Pings } from './group-support.ts';
+import { inkOf, keepNumbers, keyOf, named, numbersOn, REACHABILITY, spread, type Pings } from './group-support.ts'; // prettier-ignore
 import { makePage, section, sectionOf, watchGraphs, type Body } from './pages-support.ts';
 import { realName, realNames } from './real-names.ts';
 import { expect, rewrite, settled, test } from './support.ts';
@@ -147,6 +147,35 @@ test('E.79: Same scale puts the groups side by side on one scale, and is off at 
 	await expect(same).toHaveCount(0);
 });
 
+test('UI-011, E.79 #13: each line has the number that stands before its name in the key', async ({
+	page,
+	campus
+}) => {
+	await keepNumbers(page);
+	await spread(page, { 'hou-rtr-01': 10, 'hou-core-01': 20, 'hou-core-02': 30 });
+	const made = await makePage(page, campus.url, [
+		section('group_delay', 'Group', named('hou-rtr-01', 'hou-core-01', 'hou-core-02')),
+		section('group_delay', 'One', named('hou-rtr-01'))
+	]);
+	await page.goto(`${campus.url}/dashboards/${made.id}?range=1h`);
+	const key = keyOf(page, 'Group');
+	await expect(key.locator('.line-number')).toHaveText(['1', '2', '3']);
+	await settled(page);
+	const on = await numbersOn(page, 'Group');
+	expect(Object.keys(on)).toEqual(['1', '2', '3']);
+	// Each stands on its own line: the slower the device, the higher its number. None covers another.
+	const names = await key.allInnerTexts();
+	const factor = (n: number) => ['hou-rtr-01', 'hou-core-01', 'hou-core-02'].findIndex((name) => names[n]?.includes(name)); // prettier-ignore
+	const byDelay = [0, 1, 2].sort((a, b) => factor(a) - factor(b)).map((n) => on[n + 1]);
+	expect(byDelay.map((w) => w?.y)).toEqual(byDelay.map((w) => w?.y).toSorted((a, b) => (b ?? 0) - (a ?? 0))); // prettier-ignore
+	expect((on['2']?.x ?? 0) - (on['1']?.x ?? 0)).toBeGreaterThan(100);
+	// The number is a part of the button's name, as a person sees it. One line needs no number.
+	await expect(page.getByRole('button', { name: /^\d hou-core-01$/ })).toBeVisible();
+	await expect(keyOf(page, 'One')).toHaveCount(1);
+	await expect(keyOf(page, 'One').locator('.line-number')).toHaveCount(0);
+	expect(await numbersOn(page, 'One')).toEqual({});
+});
+
 test('WEB-T09, UI-011, E.79: a name in the key shows its line, for the pointer and the keyboard', async ({
 	page,
 	campus
@@ -169,7 +198,7 @@ test('WEB-T09, UI-011, E.79: a name in the key shows its line, for the pointer a
 	expect(await page.locator('[data-graph="group-delay"] .u-over').boundingBox()).toEqual(plot);
 	await page.mouse.move(0, 0);
 	await expect.poll(() => inkOf(page, 0)).toBe(first);
-	const button = page.getByRole('button', { name: 'hou-core-01', exact: true });
+	const button = page.getByRole('button', { name: /^\d hou-core-01$/ });
 	await page.getByRole('slider', { name: 'Read values point by point' }).focus();
 	for (let n = 0; n < 6 && !(await button.evaluate((e) => e === document.activeElement)); n += 1)
 		await page.keyboard.press('Tab');
@@ -221,7 +250,8 @@ test('UI-011, E.62 #14, E.79: names of real length are told apart in the key and
 		expect(new Set(strips).size, title).toBe(strips.length);
 	}
 	const whole = realName('access10');
-	const entry = sectionOf(page, 'Wide').getByRole('button', { name: whole, exact: true });
+	// The whole name, and nothing but the number of its line before it.
+	const entry = sectionOf(page, 'Wide').getByRole('button', { name: new RegExp(`^\\d ${whole}$`) });
 	await expect(entry).toHaveCount(1);
 	await expect(page.getByRole('slider', { name: 'Read values point by point' })).toHaveAttribute(
 		'aria-valuetext',

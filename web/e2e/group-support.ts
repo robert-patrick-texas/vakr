@@ -59,6 +59,45 @@ export async function spread(page: Page, factors: Record<string, number>): Promi
 export const keyOf = (page: Page, title: string) =>
 	sectionOf(page, title).locator('.u-legend .u-series:not(.u-quiet)');
 
+/** A number on a line: its place on the canvas and the size of its letters, in CSS pixels. */
+export interface Written {
+	x: number;
+	y: number;
+	size: number;
+}
+
+/**
+ * Keep the numbers that the page writes on the lines of its graphs, for `numbersOn`.
+ *
+ * @param page - The page, before it opens.
+ */
+export async function keepNumbers(page: Page): Promise<void> {
+	await page.addInitScript(() => {
+		const write = CanvasRenderingContext2D.prototype.fillText;
+		CanvasRenderingContext2D.prototype.fillText = function (text, x, y) {
+			// The axes write numbers too, and no bold ones.
+			const size = /^600 ([\d.]+)px/.exec(this.font)?.[1];
+			const { dataset } = this.canvas;
+			const known = JSON.parse(dataset['numbers'] ?? '{}') as Record<string, Written>;
+			const [left, top, letters] = [x, y, Number(size)].map((v) => v / devicePixelRatio);
+			if (size) dataset['numbers'] = JSON.stringify({ ...known, [text]: { x: left, y: top, size: letters } }); // prettier-ignore
+			write.call(this, text, x, y);
+		};
+	});
+}
+
+/**
+ * The numbers on the lines of a group.
+ *
+ * @param page - The page, after `keepNumbers`.
+ * @param title - The section's title.
+ * @returns Each number with its place.
+ */
+export async function numbersOn(page: Page, title: string): Promise<Record<string, Written>> {
+	const canvas = sectionOf(page, title).locator('[data-graph="group-delay"] canvas');
+	return JSON.parse((await canvas.getAttribute('data-numbers')) ?? '{}') as Record<string, Written>;
+}
+
 /**
  * Count the pixels of a graph that have the pure colour of a line.
  *

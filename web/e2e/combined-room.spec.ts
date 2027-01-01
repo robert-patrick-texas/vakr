@@ -7,7 +7,18 @@ import type { Page } from '@playwright/test';
 import { circuitsOf } from './examples-support.ts';
 import { CIRCUITS, combinedPage, knownTraffic } from './combined-support.ts';
 import { holding, makePage, section, sectionOf } from './pages-support.ts';
-import { expect, settled, test } from './support.ts';
+import { expect, rewrite, settled, test } from './support.ts';
+
+/** What a test changes in the traffic of several interfaces. */
+interface Traffic {
+	graphs: {
+		subject_id: string;
+		series: {
+			points: { t: string; value: number | null }[];
+			partial_steps: { t: string; measured: number }[] | null;
+		}[];
+	}[];
+}
 
 /**
  * Watch the place of the table under the graphs, with every answer held back.
@@ -121,6 +132,20 @@ test('UI-011, E.78 #7: nothing under a stack moves when the words of its key com
 	page,
 	groups
 }) => {
+	const down = circuitsOf(groups)[2];
+	// The outage of the seed ends inside a step of the graph or between two, by the minute of the test. Only
+	// inside one the key has words long enough for a second line, so here it always does. The traffic goes
+	// with the hour, and so would the width of its numbers.
+	await rewrite(page, /\/interfaces\/history\/traffic$/, (json: Traffic) => {
+		for (const { subject_id, series } of json.graphs)
+			for (const s of series) {
+				s.points.forEach((p) => (p.value = p.value === null ? null : 100e6));
+				const back = s.points.findLast(
+					(p, i) => p.value !== null && s.points[i - 1]?.value === null
+				);
+				if (subject_id === down && back) s.partial_steps = [{ t: back.t, measured: 0.5 }];
+			}
+	});
 	const made = await makePage(page, groups.url, [
 		section('bands', 'Internet', { look: 'inbound', interfaces: circuitsOf(groups) })
 	]);
@@ -129,7 +154,7 @@ test('UI-011, E.78 #7: nothing under a stack moves when the words of its key com
 	const top = async () => (await page.getByTestId('volume').boundingBox())?.y ?? NaN;
 	const lines = async () => Math.round((await key.boundingBox())?.height ?? NaN);
 	let changed = 0;
-	for (const width of [1450, 1500, 1550]) {
+	for (const width of [1440, 1465, 1490]) {
 		await page.setViewportSize({ width, height: 1000 });
 		await page.goto(`${groups.url}/dashboards/${made.id}?range=6h`);
 		await expect(bands.getByTestId('whose-gaps')).toContainText('was down');

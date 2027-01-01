@@ -2,7 +2,7 @@
 
 A small, portable report of everything a project pins (toolchain, locked dependencies, CI actions, vendored assets) next to the latest stable upstream release, with a link to the release notes.
 
-check-updates answers one question before a release: *what is out of date, and where do I read about the new version?* With `--gate` it is also the release gate: it fails until every item is current, or is held back by a recorded exception because its newest release failed the project's tests. It compares:
+check-updates answers one question before a release: *what is out of date, and where do I read about the new version?* With `--gate` it is also the release gate: it fails until every item is current, or is held back by a recorded exception because its newest release failed the project's tests. With `--since` it judges the moment of the release commit, which is what the project's tests ran on. It compares:
 
 | What | Current version from | Latest stable from |
 |---|---|---|
@@ -39,6 +39,9 @@ uv run tools/check-updates/check_updates.py --fail-on-outdated
 # Release gate: also exit 1 for an unknown row or a stale exception
 uv run tools/check-updates/check_updates.py --gate
 
+# Release gate for a commit: what came out after it passes, and is named for the next release
+uv run tools/check-updates/check_updates.py --gate --since "$(git log -1 --format=%cI)"
+
 # Another repository, another config
 uv run tools/check-updates/check_updates.py --root ../other --config ../other/check-updates.toml
 ```
@@ -50,6 +53,7 @@ uv run tools/check-updates/check_updates.py --root ../other --config ../other/ch
 | `--json` | Print `{"summary": {...}, "items": [...], "problems": [...]}` instead of the table. `problems` lists exceptions that no longer match the report. |
 | `--fail-on-outdated` | Exit 1 if any item has an update available. |
 | `--gate` | Exit 1 if any item has an update available or is `unknown`, or if any exception has a problem. `held` and `reference` rows pass. The table ends with a line that names what blocks. |
+| `--since TIME` | Look back to a moment: an ISO 8601 time with its UTC offset. An update passes as `published later` when every release newer than the pin came out after it (see [What came out later](#what-came-out-later)). With `--gate`, the last line names each one for the next release. |
 | `--timeout SECONDS` | Limit for each request or command. Overrides `settings.timeout_seconds`. |
 
 Exit status: `0` for a completed report, `1` with `--fail-on-outdated` when an update is available or with `--gate` when anything blocks, and `2` for a configuration error, including an invalid exceptions file. An item that cannot be checked, for example because an API is unreachable or a tool is not installed, is reported as `unknown` with the reason. It never stops the run and never fails `--fail-on-outdated`, so an outage cannot block everyday work. It does fail `--gate`, because a release must not claim a check that never happened: re-run it.
@@ -60,9 +64,30 @@ Exit status: `0` for a completed report, `1` with `--fail-on-outdated` when an u
 |---|---|
 | `current` | The pin is the latest release, at the precision it is written with. |
 | `update available` | A newer release exists. Under an exception, the detail says the newer release must be tested. |
+| `published later` | With `--since` only: nothing newer than the pin was out at that moment. It passes `--gate` and `--fail-on-outdated`. |
 | `held` | An exception holds the item: its latest release failed testing, and nothing newer has been published yet. |
 | `reference` | The repository pins nothing for this item; the row shows the latest release for information. |
 | `unknown` | The tool could not decide; the line under the table says why. |
+
+## What came out later
+
+A release is tested at one commit. An update that came out after that commit was in none of the tests, so a project may let it wait for the next release instead of testing everything again. `--since` with the commit's time does that. It gives every doubt to the stop:
+
+- **Every release newer than the pin counts,** not only the newest one. When 1.1 came out before the moment and 1.2 after it, a pin on 1.0 was behind already and stays `update available`.
+- **A release with no known time counts as out before.** So does everything when the time cannot be fetched; the detail says why.
+- **Where a source gives only a day, the day of the moment counts as before it** (in UTC).
+- **A hold is judged as it stood then.** A newer release of a held item that came out later is `published later`.
+
+| Source | Publish time |
+|---|---|
+| python.org | `release_date` |
+| PyPI | the upload of the release's first file |
+| npm | `time` in the package's whole document, 2 to 40 MB, fetched only for a pending update |
+| GitHub releases | `published_at`. Only the newest releases are listed, ten of them unless `per_page` says otherwise. A list that lost the pin may have lost a missed release too, so the update then stays `update available`. A pin on `v5` needs `v5.0.0` in the list |
+| nodejs.org | `date`, a day |
+| go.dev | none; the time of the commit that the tag in `golang/go` names stands in, which is never later than the release |
+| The whole lockfile | the lockfile command runs again with the moment as its `--exclude-newer`: what the resolver would not have changed then came out later. It knows better than a publish time, because an old package may be pulled in only by a new one |
+| Go modules | none: an update of a module's requirement stays `update available` |
 
 ## Output
 

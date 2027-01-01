@@ -26,12 +26,13 @@ Example:
 """
 
 import re
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from typing import Any
 
 from updates_fetch import FetchError
-from updates_versions import Version, latest_stable
+from updates_since import Timing
+from updates_versions import Version, latest_stable, parse_version
 
 SOURCES = ("pypi", "github", "npm")
 _CPYTHON_NAME = re.compile(r"^Python (\d+\.\d+\.\d+\S*)$")
@@ -48,10 +49,34 @@ class Latest:
     Attributes:
         version: Parsed version, keeping the upstream spelling in ``text``.
         notes_url: Where to read what changed in that release.
+        times: Publish time of each stable release in the same document, as
+            the source writes it; empty when the document has none.
+        timing: With ``--since``, asks what was out at that moment.
+        cut: The source lists only its newest releases by date, so ``times``
+            may lack an older one.
     """
 
     version: Version
     notes_url: str
+    times: Mapping[str, str] = field(default_factory=dict)
+    timing: Callable[[], Timing] | None = None
+    cut: bool = False
+
+    def reaches_back(self, pin: str) -> bool:
+        """Say whether ``times`` has every release that came out after a pin.
+
+        Args:
+            pin: The version in use; ``v5`` stands for ``v5.0.0``.
+
+        Returns:
+            bool: True for a full list, and for a cut one that has the pin.
+
+        Raises:
+            None
+        """
+        listed = (v.sort_key() for v in map(parse_version, self.times) if v is not None)
+        pinned = parse_version(pin)
+        return not self.cut or (pinned is not None and pinned.sort_key() in listed)
 
 
 def _require(version: Version | None, what: str) -> Version:
@@ -88,12 +113,14 @@ def python_latest(data: Any) -> Latest:
         FetchError: If the list has no stable CPython release.
     """
     notes: dict[str, str] = {}
+    times: dict[str, str] = {}
     for entry in data:
         match = _CPYTHON_NAME.match(entry.get("name", ""))
         if match and not entry.get("pre_release") and entry.get("is_published", True):
             notes[match[1]] = entry.get("release_notes_url") or "https://www.python.org/downloads/"
+            times[match[1]] = entry.get("release_date") or ""
     best = _require(latest_stable(notes), "python.org")
-    return Latest(best, notes[best.text])
+    return Latest(best, notes[best.text], times)
 
 
 def go_latest(data: Any) -> Latest:
@@ -158,7 +185,9 @@ def pypi_latest(data: Any, name: str) -> Latest:
     # is the fallback if the deprecated per-release listing ever disappears.
     best = latest_stable(usable) or latest_stable([data["info"]["version"]])
     best = _require(best, f"PyPI {name}")
-    return Latest(best, pypi_notes_url(data["info"], name, best.text))
+    # A release is out with its first file. "" sorts first: a file with no time makes it unknown.
+    times = {v: min(f.get("upload_time_iso_8601") or "" for f in releases[v]) for v in usable}
+    return Latest(best, pypi_notes_url(data["info"], name, best.text), times)
 
 
 def github_latest(data: Any, repo: str) -> Latest:
@@ -177,14 +206,11 @@ def github_latest(data: Any, repo: str) -> Latest:
     Raises:
         FetchError: If no stable release is listed.
     """
-    pages = {
-        r["tag_name"]: r.get("html_url")
-        or f"https://github.com/{repo}/releases/tag/{r['tag_name']}"
-        for r in data
-        if not r.get("draft") and not r.get("prerelease")
-    }
-    best = _require(latest_stable(pages), f"GitHub {repo}")
-    return Latest(best, pages[best.text])
+    final = {r["tag_name"]: r for r in data if not r.get("draft") and not r.get("prerelease")}
+    best = _require(latest_stable(final), f"GitHub {repo}")
+    page = f"https://github.com/{repo}/releases/tag/{best.text}"
+    times = {tag: r.get("published_at") or "" for tag, r in final.items()}
+    return Latest(best, final[best.text].get("html_url") or page, times, cut=True)
 
 
 def npm_notes_url(manifest: Mapping[str, Any], name: str, version: str) -> str:

@@ -1,0 +1,301 @@
+# vakr's long tests and the map of areas, read by tools/longtests (Appendix E.93). Every
+# value that is specific to vakr is in this file, so another project reuses the tool by
+# writing its own (section 29). Paths are relative to the repository root.
+
+# The package under test and the logs go here; git ignores dist/.
+work = "dist/longtests"
+# One JSON line for each run, in git's common folder, which every worktree shares.
+record = "longtests.jsonl"
+# What to type when a test is due; the last line of `due` and the release show it.
+run_with = "make long-run"
+# Smallest first. A pass counts for its own size and for the smaller ones.
+sizes = ["quick", "release", "night"]
+size = "release"
+# Variables that no build and no test inherits. Each of them makes a test smaller or runs
+# another package, and the record would then call it a whole run. The first three carry
+# the settings of `make long-run` itself into the make of a test.
+unset = ["MAKEFLAGS", "MFLAGS", "MAKEOVERRIDES", "DEB", "VERSION_OVERRIDE", "MPOS_*", "RESIL_*", "HIRDIR_*"]
+# Builds the package under test from the commit, and what it leaves. Once VERSION is
+# released, the script gives the package the next patch version: see there for the reason.
+build = ["tests/system/build-candidate.sh", "{work}/package"]
+package = "{work}/package/vakr_*_amd64.deb"
+
+# --- The long tests -------------------------------------------------------------------
+# {package} is the package under test, {size} the size, and any other name a [needs] table.
+# A test with no sizes has one, `size` above, and runs it whatever size is asked for. A
+# pass counts only while its command, the build and `unset` stay as they were when it ran.
+
+# Two collectors: partitions, promotion, a check from both, adding and retiring one.
+[tests.two-positions]
+command = ["make", "mpos-test", "DEB={package}", "MPOS_SIZE={size}", "MPOS_FEATURES=roles,replication,promote"]
+sizes = ["quick", "release", "night"]
+
+# The update of a pair from the release before, in both orders.
+[tests.pair-update]
+command = ["make", "mpos-test", "DEB={package}", "MPOS_OLD_DEB={MPOS_OLD_DEB}", "MPOS_UPDATE_FIRST=both", "MPOS_SIZE=quick", "MPOS_FEATURES=roles,replication"]
+
+# A self-update, a restart, a reboot, a full store and a power loss, with every poll accounted for.
+[tests.resilience]
+command = ["make", "resilience-test", "DEB={package}"]
+
+# A pair of nodes that takes its inventory from the real hirdir.
+[tests.hirdir]
+command = ["make", "hirdir-test", "DEB={package}", "HIRDIR_DEB={HIRDIR_DEB}"]
+
+# A file that a test takes beside the package: `fetch` gets it and leaves `file`, or, with
+# no `fetch`, the environment variable of that name says where it is.
+[needs.HIRDIR_DEB]
+what = "hirdir's package"
+
+[needs.MPOS_OLD_DEB]
+what = "the package of the release before"
+fetch = ["tests/system/previous-release.sh", "{package}", "{work}/previous"]
+file = "{work}/previous/from/vakr_*_amd64.deb"
+
+# --- The map (the owner, 2027-01-01) --------------------------------------------------
+# The first area that holds a path decides, so an exception stands above its folder. A
+# path that no area holds belongs to every long test: domain/, logic/, config/, ports/
+# and the rest of the shared code are not listed for that reason. A wrong line here must
+# cost time and never hide a fault.
+
+[[areas]]
+name = "code of the pages that a collector, the copy, the pull or the health check runs"
+# tests/unit/test_long_tests_map.py follows the imports, and names a module that is
+# missing here. Take one out only when that test still passes.
+tests = "every"
+paths = [
+    "src/vakr/api/settings.py", "src/vakr/query/acceptance_limits.py",
+    "src/vakr/query/catalog_index.py", "src/vakr/query/detail_views.py",
+    "src/vakr/query/evidence.py", "src/vakr/query/from_json.py",
+    "src/vakr/query/from_json_leaves.py", "src/vakr/query/hardware_identity_views.py",
+    "src/vakr/query/hardware_model.py", "src/vakr/query/hardware_views.py",
+    "src/vakr/query/health_graphs.py", "src/vakr/query/health_perf.py",
+    "src/vakr/query/history_context.py", "src/vakr/query/history_limits.py",
+    "src/vakr/query/history_parts.py", "src/vakr/query/history_views.py",
+    "src/vakr/query/interface_capacity.py", "src/vakr/query/interface_drops.py",
+    "src/vakr/query/interface_links.py", "src/vakr/query/interface_order.py",
+    "src/vakr/query/interface_rows.py", "src/vakr/query/interface_status.py",
+    "src/vakr/query/jsonable.py", "src/vakr/query/labels.py", "src/vakr/query/listing.py",
+    "src/vakr/query/positions.py", "src/vakr/query/read_by.py", "src/vakr/query/reads_from.py",
+    "src/vakr/query/seen.py", "src/vakr/query/settings.py", "src/vakr/query/snapshot.py",
+    "src/vakr/query/source.py", "src/vakr/query/storage_status.py", "src/vakr/query/text.py",
+    "src/vakr/query/views.py", "src/vakr/query/zone.py",
+    # The report to hirdir reads it, and the two-position test is about it.
+    "src/vakr/api/schemas_collectors.py",
+]
+
+[[areas]]
+name = "code of the pages that the report to hirdir reads"
+# The same test names a module that is missing here.
+tests = ["hirdir"]
+paths = [
+    "src/vakr/query/detail.py", "src/vakr/query/device_order.py", "src/vakr/query/device_places.py",
+    "src/vakr/query/device_rows.py", "src/vakr/query/hardware_memory.py",
+    "src/vakr/query/hardware_rows.py", "src/vakr/query/header_health.py",
+    "src/vakr/query/interface_page.py", "src/vakr/query/port_samples.py",
+    "src/vakr/query/reach_sources.py", "src/vakr/query/service.py",
+    "src/vakr/query/status_since.py", "src/vakr/query/system_facts.py",
+]
+
+[[areas]]
+name = "the package test, which each push runs"
+# No long test reads these, and none is in the package.
+tests = []
+paths = [
+    "packaging/README.md",
+    "packaging/container/github-update-inner.sh",
+    "packaging/container/install-test.sh",
+    "packaging/container/systemd-*.sh",
+    "packaging/github-update-test.sh",
+    "packaging/package-test.sh",
+    "packaging/tests/**",
+]
+
+[[areas]]
+name = "the interpreter and the builder of the package"
+# A newer Python or uv in the package is like a package that ships: the short run is enough.
+tests = ["resilience", "two-positions"]
+size = "quick"
+paths = ["packaging/Dockerfile"]
+
+[[areas]]
+name = "what every long test starts with, and how the package is put together"
+tests = "every"
+paths = [
+    "packaging/build-deb.sh",
+    "packaging/container/*.sh",
+    "packaging/container/Dockerfile.systemd",
+    "packaging/container/no-kernel-keys.json",
+    "tests/system/mpos/simdata.py",
+]
+
+[[areas]]
+name = "the two-position test"
+# hirdir's test takes its nodes, its probe and its promotion from here.
+tests = ["two-positions", "pair-update", "hirdir"]
+paths = ["tests/system/mpos/**"]
+
+[[areas]]
+name = "the collector and its schedule"
+# Resilience too: the faults it found were in how the collector stops and stores (E.36).
+tests = ["two-positions", "resilience"]
+paths = ["src/vakr/app/collector/**", "src/vakr/scheduler/**"]
+
+[[areas]]
+name = "what two releases say to each other"
+# The pull refuses another schema, and each side reads what the other one wrote.
+tests = ["two-positions", "pair-update"]
+paths = [
+    "src/vakr/replication/attachments.py",
+    "src/vakr/replication/metadata_pull.py",
+    "src/vakr/replication/observation_*.py",
+    "src/vakr/replication/older_form.py",
+    "src/vakr/replication/serving.py",
+    "src/vakr/api/routes_replication*.py",
+]
+
+[[areas]]
+name = "two positions: copying, roles, discovery, the check on demand"
+tests = ["two-positions"]
+paths = [
+    "src/vakr/replication/**", "src/vakr/collectors/**", "src/vakr/discovery/**",
+    "src/vakr/operations/**", "src/vakr/api/operation_calls.py", "src/vakr/api/replication_auth.py",
+    "src/vakr/api/routes_checks.py", "src/vakr/api/routes_collectors.py",
+    "src/vakr/api/routes_operations.py", "src/vakr/api/schemas_operations.py",
+    "src/vakr/app/api/replication_feed.py",
+    "src/vakr/auth/collector_tokens.py", "src/vakr/auth/replication_tokens.py",
+    "src/vakr/cli/cmd_collector*.py", "src/vakr/cli/cmd_device_check.py",
+    "src/vakr/cli/cmd_device_collector.py", "src/vakr/cli/cmd_device_rediscover.py",
+    "src/vakr/cli/cmd_node.py", "src/vakr/cli/cmd_replication.py", "src/vakr/cli/node_*.py",
+    "src/vakr/cli/operation_*.py", "src/vakr/cli/replication_support.py",
+    "src/vakr/health/observation_check.py", "src/vakr/health/replication_check.py",
+    "src/vakr/health/retired_check.py", "src/vakr/inventory/collector_list.py",
+    "src/vakr/inventory/collectors.py", "src/vakr/inventory/edits/collector*.py",
+    "src/vakr/inventory/retired_watch.py",
+]
+
+[[areas]]
+name = "the telemetry that a partner copies, and its schema"
+tests = ["two-positions", "pair-update", "resilience"]
+paths = [
+    "src/vakr/adapters/sqlite/telemetry/replication_*.py",
+    "src/vakr/adapters/sqlite/telemetry/sql/**",
+]
+
+[[areas]]
+name = "the unit that pulls from hirdir"
+tests = ["hirdir", "resilience"]
+paths = ["packaging/systemd/vakr-inventory.*"]
+
+[[areas]]
+name = "spool, storage, services, packaging and self-update"
+tests = ["resilience"]
+paths = [
+    "packaging/**",
+    "src/vakr/adapters/sqlite/telemetry/**",
+    "src/vakr/cli/acceptance_*.py",
+    "src/vakr/cli/cmd_acceptance.py",
+    "src/vakr/cli/cmd_selfupdate.py",
+    "src/vakr/cli/selfupdate_extras.py",
+    "src/vakr/health/service_check.py",
+    "src/vakr/health/spool_check.py",
+    "src/vakr/ingest/**",
+    "src/vakr/lifecycle/update/**",
+    # The gaps report, which judges the whole run.
+    "src/vakr/query/acceptance*.py",
+    "src/vakr/service/**",
+    "tests/system/resilience/**",
+    # Both are in the package.
+    "tools/fieldkit/**",
+    "tools/sbom/**",
+]
+
+[[areas]]
+name = "the inventory from hirdir"
+tests = ["hirdir"]
+paths = [
+    "contract/netops/**",
+    "src/vakr/cli/inventory_match.py",
+    "src/vakr/cli/inventory_pull.py",
+    "src/vakr/cli/inventory_report.py",
+    "src/vakr/cli/inventory_source.py",
+    "src/vakr/cli/inventory_sync.py",
+    "src/vakr/health/source_check.py",
+    "src/vakr/inventory/source/**",
+    "tests/system/hirdir/**",
+]
+
+[[areas]]
+name = "pages, lists and graphs"
+# make check and the browser tests cover them. A module of api/ that is not here, such as
+# who may ask or how an error looks, belongs to every long test.
+tests = []
+paths = [
+    "src/vakr/dashboards/**", "src/vakr/query/**", "src/vakr/tui/**",
+    "src/vakr/api/export_rankings.py", "src/vakr/api/interface_detail.py",
+    "src/vakr/api/params*.py", "src/vakr/api/routes_annotations.py",
+    "src/vakr/api/routes_catalog.py", "src/vakr/api/routes_dashboards.py",
+    "src/vakr/api/routes_delay.py", "src/vakr/api/routes_devices*.py",
+    "src/vakr/api/routes_display.py", "src/vakr/api/routes_export.py",
+    "src/vakr/api/routes_hardware.py", "src/vakr/api/routes_history_sets.py",
+    "src/vakr/api/routes_identity.py", "src/vakr/api/routes_interface*.py",
+    "src/vakr/api/routes_inventory.py", "src/vakr/api/routes_keywords.py",
+    "src/vakr/api/routes_kiosk.py", "src/vakr/api/routes_pages.py",
+    "src/vakr/api/routes_regions.py", "src/vakr/api/routes_site*.py",
+    "src/vakr/api/routes_trouble.py", "src/vakr/api/routes_views.py", "src/vakr/api/schemas*.py",
+    "src/vakr/api/web*.py",
+    "web/**",
+]
+
+[[areas]]
+name = "documents, the version, and the tests and tools of each push"
+tests = []
+paths = [
+    "*.md",
+    "VERSION",
+    "docs/**",
+    ".github/**",
+    "tests/*",
+    "tests/contract/**",
+    "tests/e2e/**",
+    "tests/integration/**",
+    "tests/performance/**",
+    "tests/simulators/**/test_*.py",
+    "tests/unit/**",
+    # Tools that are neither in the package nor in a long test.
+    "tools/check-*/**",
+    "tools/longtests/**",
+    "tools/md2html/**",
+    "tools/release/**",
+    "tools/snmpsim/**",
+    "tools/testrun/**",
+]
+
+# --- The lock file and the project file -----------------------------------------------
+# A package that the .deb ships needs the short two-position run. One of the tests, the
+# lint or the build needs none: each push runs those. A change that the tool cannot read
+# belongs to every long test.
+[packages]
+name = "a Python package that the .deb ships"
+tests = ["two-positions"]
+size = "quick"
+lock = "uv.lock"
+project = "pyproject.toml"
+export = ["uv", "export", "--no-emit-project", "--no-header", "--no-annotate", "--format", "requirements.txt"]
+# The one place that says what ships, as `make licenses` reads it.
+flags_file = "packaging/container/build.sh"
+flags_regex = '^SHIPPED=\((.*)\)$'
+# Keys that change neither the package nor a long test. What dependencies and the groups
+# come to is in the lock file, which the export reads.
+quiet_keys = [
+    "dependency-groups.dev",
+    "dependency-groups.tools",
+    "project.dependencies",
+    "tool.check-coverage",
+    "tool.check-docstrings",
+    "tool.coverage",
+    "tool.pytest",
+    "tool.ruff",
+    "tool.testrun",
+    "tool.ty",
+]

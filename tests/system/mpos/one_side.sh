@@ -1,6 +1,6 @@
 # MPOS-T07 of tests/system/mpos/run.sh: a device that only west reaches (MPOS-009, MPOS-010,
-# ADR-042, Appendix E.84). Sourced after lib.sh and phases.sh. Needs MPOS_FEATURES naming
-# roles and replication. The simulator answers at ONE_SIDE_IP too, beside the fleet.
+# ADR-042, Appendix E.84), the first of the group side. Sourced after lib.sh and phases.sh.
+# The simulator answers at ONE_SIDE_IP too, beside the fleet.
 #
 #  1. East can't hear the device. An admin adds it on east, the primary. It reads
 #     "Reachable from west only", and has no interfaces: east can't discover it.
@@ -8,7 +8,7 @@
 #     interfaces, and a page of east shows its traffic, with west's name.
 #  3. East sends nothing to it any more, and the state names no side as unreachable.
 # shellcheck shell=bash
-# shellcheck disable=SC2154  # names, window: from run.sh
+# shellcheck disable=SC2154  # names, quiet: from run.sh
 
 ONE_SIDE=one-side
 
@@ -43,10 +43,6 @@ traffic_from_west() {
 
 mpos_t07() {
     section "MPOS-T07: a device that only west reaches, from the choice to its traffic on east"
-    if ! { has_feature roles && has_feature replication; }; then
-        skip "west discovers what east does not read, and east shows it" "needs MPOS_FEATURES=roles,replication"
-        return
-    fi
     local began
     check "replies of $ONE_SIDE_IP never reach east" cut_east_from_it
     check "an admin adds the device on east" on east vakr device add "$ONE_SIDE" "$ONE_SIDE_IP" \
@@ -55,12 +51,16 @@ mpos_t07() {
     check "east sends to it, and knows no interface of it" eval "sent_some && has_no_port"
     check "the admin turns east off for it" on east vakr device collector east off "$ONE_SIDE"
     began=$SECONDS
+    # East hears of the choice within 5 s, and what it had under way gives up within 10.
+    hold 15 "what east had under way"
+    check "east's count of packets to it starts again" on east nft reset counter inet mpos_one_side sent
     check "east has its interfaces, which west discovered" wait_until 480 discovered "$ONE_SIDE"
     echo "      from the choice to the interfaces: $((SECONDS - began)) s"
     check "its page on east shows west's traffic" wait_until 300 traffic_from_west
     echo "      from the choice to the traffic: $((SECONDS - began)) s"
-    check "east's count of packets to it starts again" on east nft reset counter inet mpos_one_side sent
-    hold "$window" "what east sends to it now"
+    # Must not happen, so a fixed time, two polls. The count has run since 15 s after the choice; what
+    # east did when it got west's interfaces has to show too, so the time starts again here.
+    hold "$quiet" "what east sends to it now"
     check "east sent it nothing" sent_none
     check "it is active on east, and no side is named as the only one" reads_well_on_east
     check "the admin retires it, and east hears it again" eval \

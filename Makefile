@@ -113,7 +113,7 @@ snmp-load:
 # Generated web output (builds and test reports) is never published, nor is the copy of
 # another project in contract/netops. Each page's footer names the release in VERSION
 # (VER-001). .github/workflows/pages.yml runs `make docs-check`, so it builds the same site.
-DOCS_EXCLUDE := --exclude .claude --exclude web/build --exclude web/.svelte-kit \
+DOCS_EXCLUDE := --exclude .claude --exclude web/build --exclude web/build-e2e --exclude web/.svelte-kit \
 	--exclude web/test-results --exclude web/playwright-report --exclude contract/netops
 DOCS_ARGS = . $(SITE) --title vakr --repo-url https://github.com/robert-patrick-texas/vakr \
 	--branch main --release "$$(cat VERSION)" $(DOCS_EXCLUDE)
@@ -151,9 +151,26 @@ web-build: $(WEB_STAMP)
 # on this host cannot break them. VAKR_E2E_CONTAINER=0 runs them on the host,
 # as CI does: install the browser once with `cd web && npx playwright install
 # chromium`. E2E_ARGS goes to `playwright test`, for example a spec file.
+#
+# The servers serve web/build-e2e, a copy of web/build: `make check` builds web/build
+# again, and a page then answered 404 while the tests read it (Appendix E.94). So only
+# web-e2e-build must not run beside `make check`; web-e2e-run may.
 VAKR_E2E_CONTAINER ?= 1
 E2E_ARGS ?=
-web-e2e: web-build
+.PHONY: web-e2e-build web-e2e-run
+web-e2e: web-e2e-build
+	@$(MAKE) --no-print-directory web-e2e-run
+
+web-e2e-build: web-build
+	rm -rf web/build-e2e
+	cp -R web/build web/build-e2e
+
+# This builds nothing, and an old copy would test old pages and pass: so it refuses one.
+web-e2e-run:
+	@[ -d web/build-e2e ] && [ -z "$$(find web/src web/static web/scripts web/vite.config.ts \
+		web/package-lock.json -newer web/build-e2e -print -quit)" ] || { \
+		echo "web-e2e-run: web/build-e2e is missing or older than its source; run make web-e2e" >&2; \
+		exit 1; }
 ifeq ($(VAKR_E2E_CONTAINER),0)
 	cd web && npx playwright test $(E2E_ARGS)
 else
@@ -239,6 +256,16 @@ deb:
 package-test:
 	packaging/package-test.sh
 
+# The checks before a push (Appendix E.94): every gate, the browser tests, and the package
+# with its tests, side by side; one line for each, with its time. package-test builds the
+# package itself, with lintian, under dist/package-test, so the release copies in dist/ stay.
+# The web UI is built first, once for the browser tests: a build beside `make check`'s own
+# would break both. `exec`: a stop of make then reaches the script, and not only the shell
+# before it. See docs/development/testing.md.
+.PHONY: push-check
+push-check: web-e2e-build
+	@export MAKE='$(MAKE)'; exec tests/push-check.sh check web-e2e-run package-test
+
 # Every release step except tag, push, and publish; signs with a throwaway key
 # when the release key is absent.
 release-dry-run:
@@ -250,31 +277,48 @@ release-dry-run:
 github-update-test:
 	FROM=$(FROM) TO=$(TO) packaging/github-update-test.sh
 
-# Opt-in two-position system tests, MPOS-T01..T04 (blueprint 27.5): two systemd
-# nodes and a simulated fleet in privileged containers, with partitions and netem.
-# MPOS_QUICK=1 takes about 7 minutes with DEB given; the full run holds a 30-minute partition.
+# Opt-in two-position system tests, MPOS-T01..T08, T11, T12 (blueprint 27.5, Appendix E.91):
+# pairs of systemd nodes and simulated fleets in privileged containers, with partitions and
+# netem, in groups side by side. About 11 minutes with DEB given; MPOS_QUICK=1 takes 9.
 # See docs/development/two-position-tests.md. Not part of `make check`.
 .PHONY: mpos-test
 mpos-test:
-	DEB=$(DEB) MPOS_QUICK=$(MPOS_QUICK) MPOS_FEATURES=$(MPOS_FEATURES) MPOS_DEVICES=$(MPOS_DEVICES) \
-	MPOS_PARTITION_SECONDS=$(MPOS_PARTITION_SECONDS) MPOS_HOLD_SECONDS=$(MPOS_HOLD_SECONDS) \
+	DEB=$(DEB) MPOS_SIZE=$(MPOS_SIZE) MPOS_QUICK=$(MPOS_QUICK) MPOS_GROUPS=$(MPOS_GROUPS) \
+	MPOS_FEATURES=$(MPOS_FEATURES) MPOS_DEVICES=$(MPOS_DEVICES) \
+	MPOS_PARTITION_SECONDS=$(MPOS_PARTITION_SECONDS) \
 	MPOS_OLD_DEB=$(MPOS_OLD_DEB) MPOS_UPDATE_FIRST=$(MPOS_UPDATE_FIRST) \
-	MPOS_KEEP=$(MPOS_KEEP) tests/system/mpos/run.sh
+	MPOS_KEEP=$(MPOS_KEEP) exec tests/system/mpos/groups.sh
 
 # Opt-in resilience system tests, MVP-ACC-06 and MVP-ACC-07 (blueprint 27.6, Appendix
-# E.36): one systemd node and a simulated fleet survive a self-update from the previous
-# release while collecting, a service restart, a host reboot, the telemetry store
-# unavailable, and an abrupt power loss, with every expected poll stored or explained.
-# About 14 minutes with DEB given.
+# E.36 and E.92): two systemd nodes side by side, each with a simulated fleet. One survives
+# a self-update from the previous release while collecting, a service restart, and a host
+# reboot; the other the telemetry store unavailable, and an abrupt power loss. Every
+# expected poll is stored or explained. About 10 minutes with DEB given.
 # See docs/development/resilience-tests.md. Not part of `make check`.
 .PHONY: resilience-test
 resilience-test:
 	DEB=$(DEB) RESIL_DEVICES=$(RESIL_DEVICES) RESIL_OUTAGE=$(RESIL_OUTAGE) RESIL_FROM=$(RESIL_FROM) \
-	RESIL_SCENARIOS=$(RESIL_SCENARIOS) RESIL_KEEP=$(RESIL_KEEP) tests/system/resilience/run.sh
+	RESIL_SCENARIOS="$(RESIL_SCENARIOS)" RESIL_KEEP=$(RESIL_KEEP) exec tests/system/resilience/run.sh
 
 # Opt-in system test with the real hirdir, CFG-025 (Appendix E.43): a pair of nodes takes
-# its inventory from hirdir's own package and reports to it. About 14 minutes with DEB given.
+# its inventory from hirdir's own package and reports to it. About 17 minutes with DEB given.
 # HIRDIR_DEB names hirdir's package. See docs/development/hirdir-tests.md. Not part of `make check`.
 .PHONY: hirdir-test
 hirdir-test:
-	DEB=$(DEB) HIRDIR_DEB=$(HIRDIR_DEB) HIRDIR_KEEP=$(HIRDIR_KEEP) tests/system/hirdir/run.sh
+	DEB=$(DEB) HIRDIR_DEB=$(HIRDIR_DEB) HIRDIR_KEEP=$(HIRDIR_KEEP) exec tests/system/hirdir/run.sh
+
+# The long tests by their record (QG-016, Appendix E.93). long-due says which of them must run
+# again for HEAD and why, and fails when one must; the release asks the same. long-run
+# builds the package from HEAD, runs those side by side and writes the record: the tree must
+# be clean and stay so. LONG_ALL=1 runs every one, LONG_SIZE=night takes the night's sizes,
+# and HIRDIR_DEB names hirdir's package. See docs/development/long-tests.md.
+LONG_SIZE ?=
+LONG_ALL ?=
+LONGTESTS := uv run tools/longtests/longtests.py
+TY_PATHS += --extra-search-path tools/longtests
+.PHONY: long-due long-run
+long-due:
+	@$(LONGTESTS) due $(if $(LONG_SIZE),--size $(LONG_SIZE))
+
+long-run:
+	@$(LONGTESTS) run $(if $(LONG_SIZE),--size $(LONG_SIZE)) $(if $(LONG_ALL),--all)

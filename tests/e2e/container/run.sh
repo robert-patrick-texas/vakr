@@ -3,7 +3,7 @@
 #
 #     tests/e2e/container/run.sh [arguments for `playwright test`]
 #
-# `make web-e2e` runs this after it builds web/build. On a shared host, each
+# `make web-e2e` runs this after it builds web/build-e2e. On a shared host, each
 # container that starts or stops on a Docker bridge network changes the host's
 # network, and the host's Chromium then fails the requests it has in flight
 # (net::ERR_NETWORK_CHANGED). A container with --network=none has only its own

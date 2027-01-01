@@ -12,6 +12,9 @@ import { makePage, section, type Body } from './pages-support.ts';
 import type { Server } from './servers.ts';
 import { expect, settled, test } from './support.ts';
 
+// Each test makes its own pages, so the three spread over the workers (E.94).
+test.describe.configure({ mode: 'parallel' });
+
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const THEMES = [
 	...(['light', 'dark', 'lightcb', 'darkcb'] as const),

@@ -5,7 +5,7 @@ vakr builds and ships with the newest release of every tool and dependency: the 
 | Command | What it does | Requirement |
 |---|---|---|
 | `make updates` | Lists every pinned toolchain (Python, Go, Node), PyPI and npm dependency, action, builder-image pin, and tool version next to the latest stable release, with release-notes links. | TOOLS-001 |
-| `make updates UPDATES_FLAGS=--gate` | The release gate: exits 1 unless every item is current or held by a recorded exception. `tools/release` runs it in preflight. | TOOLS-005 |
+| `make updates UPDATES_FLAGS=--gate` | The release gate: exits 1 unless every item is current or held by a recorded exception. `tools/release` runs it in preflight, and lets pass what came out after the release commit (`--since`). | TOOLS-005 |
 | `make audit` | Fails if any locked runtime or development dependency has a known vulnerability. `make check` runs it too. | QG-008 |
 | `make licenses` | Fails if a Python package the `.deb` ships has a licence off the allow list, or `packaging/copyright` does not name it ([licences](release.md#licences-and-the-sbom)). `make check` runs it too. | QG-008 |
 | Dependabot | Opens weekly pull requests for GitHub Actions, `uv`, and npm dependencies, with no waiting period. | TOOLS-002 (supplement only) |
@@ -17,6 +17,7 @@ make updates                                     # table; always exits 0
 make updates UPDATES_FLAGS=--json                # JSON for scripts
 make updates UPDATES_FLAGS=--fail-on-outdated    # exit 1 if anything is behind
 make updates UPDATES_FLAGS=--gate                # the release gate (TOOLS-005)
+make updates UPDATES_FLAGS="--gate --since $(git log -1 --format=%cI)"   # as the release runs it
 ```
 
 `make updates` runs [`tools/check-updates`](../../tools/check-updates/README.md), a portable tool that is configured only by [`tools/check-updates/check-updates.toml`](../../tools/check-updates/check-updates.toml) and reads the exceptions in [`tools/check-updates/update-exceptions.toml`](../../tools/check-updates/update-exceptions.toml). It needs network access to python.org, go.dev, nodejs.org, PyPI, the npm registry, and GitHub. Standard `HTTPS_PROXY` and `NO_PROXY` settings are honoured. If the GitHub CLI is installed and logged in (`gh auth status`), GitHub lookups use it, which avoids the 60-requests-an-hour limit for anonymous API calls. The check reads files and runs `uv lock --upgrade --dry-run` and `node --version`; it never changes the repository and never runs npm.
@@ -30,10 +31,10 @@ Each row has five columns:
 | ITEM | What was checked. Workflow pins are shown as `owner/repo@ref`, with a commit SHA shortened to seven characters. Exceptions name items exactly as printed here. |
 | CURRENT | The version this repository pins or the installed binary reports. `-` when nothing is pinned. For a `held` row, this is the last-known-good version. |
 | LATEST | The newest stable upstream release, however recently it was published. Pre-releases, drafts, and yanked releases are never shown here. |
-| STATUS | `current`, `update available`, `held`, `reference`, or `unknown`. |
+| STATUS | `current`, `update available`, `published later` (with `--since` only), `held`, `reference`, or `unknown`. |
 | RELEASE NOTES | Where to read what changed in LATEST. |
 
-Below the table, each `unknown` row, each `held` row, and each `update available` row that has extra detail gets one line of explanation, followed by any problem with a recorded exception. The last line counts the rows by status; with `--gate`, one more line says whether the gate passed and names what blocks it.
+Below the table, each `unknown` row, each `held` row, and each `update available` row that has extra detail gets one line of explanation, followed by any problem with a recorded exception. The last line counts the rows by status; with `--gate`, one more line says whether the gate passed and names what blocks it, and with `--since` what the next release takes.
 
 How to read the statuses:
 
@@ -42,6 +43,7 @@ How to read the statuses:
 - **npm** rows compare the version locked in `web/package-lock.json` with the registry's `latest` release, for every package `web/package.json` lists. The detail says whether it is *bundled* into the shipped web UI (`dependencies`) or a *development* tool (`devDependencies`). `@types/node` is the one exception: it describes the Node release the build runs, so it is compared with the newest release on the major line of `web/.node-version` (`[npm] lines`).
 - **Builder-image pins** in `packaging/Dockerfile` have their own rows: *uv (packaging/Dockerfile)*, *Go (packaging/Dockerfile)*, and *nfpm (packaging/Dockerfile)*. The builder's uv also decides which CPython patch release the package bundles, so it moves together with the developer uv. The Node image is kept equal to `web/.node-version` by a packaging test.
 - **update available**: apply the update (see the release policy below).
+- **published later**: an update that came out after the time that `--since` gives. Nothing newer than the pin was out then, so the release did not miss it. It passes the gate, and the next release takes it.
 - **held**: a recorded exception holds the item, because its latest release failed vakr's tests and nothing newer has been published. The detail names the failed release, the date, and what failed. Nothing to do until the row turns `update available`.
 - **reference**: vakr pins nothing for this item, and the row shows the latest release for information: `python-build-standalone`, which the uv version chooses.
 - **unknown**: the tool could not decide, and the line under the table says why. Typical reasons:
@@ -60,7 +62,17 @@ Some items appear twice on purpose:
 
 ## Release-time policy (TOOLS-002)
 
-vakr stays on the newest release of everything, and the release gate enforces it twice: when the release is prepared, and again when `tools/release` starts (TOOLS-005), because a dependency may publish in between.
+vakr stays on the newest release of everything, and the release gate enforces it twice: when the release is prepared, and again when `tools/release` starts (TOOLS-005).
+
+**What came out after the release commit goes into the next release** (the owner, 2027-01-01; [ADR-036](../adr/ADR-036-dependency-currency.md) decision 7). The second check looks back to the time of the release commit, because the tests ran on that commit:
+
+| The newer release came out | The release | What to do |
+|---|---|---|
+| before the commit | stops | Apply it or hold it, commit, and wait for CI again |
+| after the commit, and nothing else newer was out before | goes on, and its last line names the item | Apply it first thing for the next release |
+| at a time that nobody can tell | stops | Run again after a failed request; else apply it |
+
+python.org, PyPI, npm and GitHub give the time. nodejs.org gives a day, and the day of the commit counts as before it. For Go, the time of the tagged commit stands in. A Go module has no time here, so its update stops. For the lockfile as a whole, `uv` is asked what it would have changed at the time of the commit.
 
 1. Run `make updates` and `make audit` on an up-to-date `main`.
 2. Apply every `update available` row (see [Applying updates](#applying-updates)), in the release branch or on `main`, then run `make check`, and `make package-test` when anything in the package or its builder moved. How new the release is does not matter. A release published the same morning is applied like any other.
@@ -78,7 +90,7 @@ vakr stays on the newest release of everything, and the release gate enforces it
 4. Revisit every exception when the dependency publishes its next release. check-updates shows the row as `update available` again as soon as one appears, and the gate fails until it is dealt with. Test the new release. If it passes, apply it and delete the exception and any constraint. If it fails, move the exception's `version` to the new release and update the reason. A test failure caused by another package (TypeScript 7 waiting for SvelteKit) is still revisited when the held package publishes, and also whenever the package that blocked it moves.
 5. Resolve every `unknown` row. Re-run after a network failure; fix the config when a pin moved.
 6. `make audit` must pass. A vulnerability is either fixed by upgrading, or recorded with a justification in the ignore list (see below).
-7. `make updates UPDATES_FLAGS=--gate` must end with `check-updates: gate passed`. A release cannot start otherwise: its preflight runs the same gate.
+7. `make updates UPDATES_FLAGS=--gate` must end with `check-updates: gate passed`. A release cannot start otherwise: its preflight runs the same gate for the time of the release commit.
 
 Recorded exceptions that no longer match the report also fail the gate: one whose item has no update pending (remove it), one that names a release newer than the latest (correct it), and one whose item is not in the report (fix the name).
 

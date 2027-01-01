@@ -14,7 +14,8 @@ Dependencies:
     in the node, with vakr's bundled Python).
 
 Example:
-    $ uv run python tests/system/mpos/tlsproxy.py gen dist/mpos-test/tls 172.29.70.20
+    $ work=dist/mpos-test/<run>/work/<group>
+    $ uv run python tests/system/mpos/tlsproxy.py gen "$work/tls" 172.29.100.20
 """
 
 import asyncio

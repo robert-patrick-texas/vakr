@@ -12,23 +12,21 @@
 # SPDX-License-Identifier: Apache-2.0
 """Build, checksum, sign, verify, tag, and publish a release (blueprint 28.7, ADR-026).
 
-Releases travel from the development host to production sites that trust
-nothing but the signed ``SHA256SUMS`` (UPD-001). This tool is the only path
-to a release: it checks that the tree is clean, on the release branch, not
-yet tagged, and green in CI, and that the host has the configured build
-tools (Node and npm, ADR-035); runs the configured clean-container build;
-checksums and SSH-signs the artifacts; verifies that signature against the
-signers file the package ships and the last release's; checks that every asset is there and the
-package holds what it must (QG-011); and only then tags, pushes, and creates the
-GitHub release with notes from the changelog, checked against the
-configured layout and followed by generated lines-of-code and versions
-tables (VER-005..007). Everything project-specific comes from
-``release.toml`` (section 29).
+Releases travel from the development host to production sites that trust nothing but the
+signed ``SHA256SUMS`` (UPD-001). This tool is the only path to a release: it checks that the
+tree is clean, on the release branch, not yet tagged, green in CI, and has no long test due
+(QG-016), and that the host has the configured build tools (Node and npm, ADR-035); runs the
+configured clean-container build; checksums and SSH-signs the artifacts; verifies that
+signature against the signers file the package ships and the last release's; checks that every
+asset is there and the package holds what it must (QG-011); and only then tags, pushes, and
+creates the GitHub release with notes from the changelog, checked against the configured
+layout and followed by generated lines-of-code and versions tables (VER-005..007). Everything
+project-specific comes from ``release.toml`` (section 29).
 
 Dependencies:
-    release_config, release_checks, release_artifacts, release_contents,
-    release_publish, release_notes, release_version, release_proc: Sibling
-        modules; standard library only.
+    release_config, release_checks, release_currency, release_artifacts, release_contents,
+    release_publish, release_notes, release_version, release_proc: Sibling modules;
+        standard library only.
     External: git, gh (authenticated), ssh-keygen, the build command, cloc
         when ``[notes]`` is configured, and the ``build_tools`` it names.
 
@@ -109,6 +107,7 @@ def preflight(
         ),
         *([release_notes.layout_outcome(cfg, notes)] if cfg.notes else []),
         *checks.toolchain(runner, cfg.build_tools, cfg.node_version_file),
+        *([currency.long_tests_done(runner, cfg.long_tests_check)] if cfg.long_tests_check else []),
         *([currency.updates_current(runner, cfg.update_check)] if cfg.update_check else []),
     ]
 

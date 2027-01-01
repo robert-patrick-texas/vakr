@@ -65,14 +65,15 @@ epoch=$(git log -1 --format=%ct)
 
 stage=$(mktemp -d)
 cleanup() {
+    trap '' INT TERM # a second signal must not cut this short
     docker rm --force "$container" >/dev/null 2>&1 || true
     docker image rm "$run_tag" >/dev/null 2>&1 || true
     rm -rf "${stage:?}"
 }
 trap cleanup EXIT
 # Ctrl-C or a stop from package-test removes the build container too.
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap 'trap "" INT TERM; exit 130' INT
+trap 'trap "" INT TERM; exit 143' TERM
 git ls-files -z --cached --others --exclude-standard |
     while IFS= read -r -d '' path; do
         # Tracked files deleted in the work tree are simply not built.

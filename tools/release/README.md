@@ -26,7 +26,7 @@ Exit status: 0 on success (or a dry run that a real release would pass), 1 when 
 
 ## What a release does
 
-1. **Preflight.** `VERSION_OVERRIDE` must be unset. The working tree must be clean, `HEAD` must be on `branch`, and the tag must exist neither locally nor on `remote`. Every GitHub check run for `HEAD` must have passed (`gh api repos/<repo>/commits/<sha>/check-runs`), except those named in `ci_ignore_checks`. The changelog needs a `## <version>` section, and `allowed_signers` must list at least one key. Each program in `build_tools` must answer `--version`, and when `node_version_file` is set, `node --version` must match it at the precision it is written with (`24` admits any 24.x). With a `[notes]` table, the changelog section must follow its layout (see [Release notes](#release-notes)). Last, `update_check` runs and must exit 0, so dependency currency is judged when the release starts, not when it was prepared; a dependency published an hour ago counts.
+1. **Preflight.** `VERSION_OVERRIDE` must be unset. The working tree must be clean, `HEAD` must be on `branch`, and the tag must exist neither locally nor on `remote`. Every GitHub check run for `HEAD` must have passed (`gh api repos/<repo>/commits/<sha>/check-runs`), except those named in `ci_ignore_checks`. The changelog needs a `## <version>` section, and `allowed_signers` must list at least one key. Each program in `build_tools` must answer `--version`, and when `node_version_file` is set, `node --version` must match it at the precision it is written with (`24` admits any 24.x). With a `[notes]` table, the changelog section must follow its layout (see [Release notes](#release-notes)). Last, `update_check` runs and must exit 0. It gets `--since` and the committer time of `HEAD`, so dependency currency is judged for the commit that the tests ran on: what was out before the commit stops the release, and what came out later is for the next one.
 2. **Build** with `build_command`, with `VERSION_OVERRIDE` removed from its environment.
 3. **Stage** the files matching `artifacts` (required) and `optional_artifacts` into `output_dir`, and write `SHA256SUMS` in `sha256sum` format.
 4. **Sign** with `ssh-keygen -Y sign -f <signing_key> -n <namespace> SHA256SUMS`.
@@ -35,11 +35,13 @@ Exit status: 0 on success (or a dry run that a real release would pass), 1 when 
 6. **Notes:** write `release-notes.txt` into `output_dir`: the changelog section, and with a `[notes]` table, the lines-of-code and versions tables after it.
 7. **Publish:** `git tag --annotate`, `git push <remote> refs/tags/<tag>`, then `gh release create <tag> --verify-tag` with those notes and `--prerelease` according to the `prerelease` rule.
 
+Preflight also runs `long_tests_check`, when it is set: no test that is too long for every push may be due for `HEAD`. The release only asks. It never starts such a test.
+
 A real release stops at the first failed preflight check, before building. A dry run reports every failure and carries on, so one run shows everything to fix.
 
 ## Configuration
 
-`release.toml` keys, all required except `build_tools`, `node_version_file`, `ci_ignore_checks`, `update_check`, and the `[notes]` and `[contents]` tables. Relative paths are relative to the repository root; `~` expands to the home directory of the user running the tool.
+`release.toml` keys, all required except `build_tools`, `node_version_file`, `ci_ignore_checks`, `long_tests_check`, `update_check`, and the `[notes]` and `[contents]` tables. Relative paths are relative to the repository root; `~` expands to the home directory of the user running the tool.
 
 | Key | Example | Meaning |
 |---|---|---|
@@ -57,8 +59,9 @@ A real release stops at the first failed preflight check, before building. A dry
 | `prerelease` | `never` | `rc-or-major-zero`, `rc`, `always`, or `never` |
 | `build_tools` (optional) | `["node", "npm"]` | Programs the release host must have; each is run with `--version` in preflight. Absent or empty: no check |
 | `node_version_file` (optional) | `web/.node-version` | The installed `node` must be on the version this file names. Absent or empty: no check |
+| `long_tests_check` (optional) | `["uv", "run", "tools/longtests/longtests.py", "due"]` | Argument list run in preflight; the release stops unless it exits 0. The preflight line shows the command's last output line, which for [longtests](../longtests/README.md) names the long tests that are due. Absent or empty: no check |
 | `ci_ignore_checks` (optional) | `["Dependabot"]` | Check-run names the CI check disregards, such as Dependabot's update jobs on a commit that changes `.github/dependabot.yml`. Absent or empty: every check run counts |
-| `update_check` (optional) | `["uv", "run", "tools/check-updates/check_updates.py", "--gate"]` | Argument list run in preflight; the release stops unless it exits 0. The preflight line shows the command's last output line. Absent or empty: no check |
+| `update_check` (optional) | `["uv", "run", "tools/check-updates/check_updates.py", "--gate"]` | Argument list run in preflight; the release stops unless it exits 0. The tool adds two arguments, `--since` and the committer time of `HEAD` in ISO 8601, so the command must take them. The preflight line shows the command's last output line. Absent or empty: no check |
 
 Unknown or mistyped keys are errors.
 

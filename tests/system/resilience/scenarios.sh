@@ -1,4 +1,4 @@
-# The MVP-ACC-06 scenarios of tests/system/resilience/run.sh (blueprint 27.6,
+# The MVP-ACC-06 scenarios of tests/system/resilience/group.sh (blueprint 27.6,
 # Appendix E.36). Sourced after lib.sh, with DEVICE_COUNT set. Each scenario
 # logs the collector's runs to the run log (record_end, record_start) so the
 # final accounting can tell where it was running, and checks what
@@ -6,6 +6,7 @@
 # shellcheck shell=bash
 
 INTERVAL_S=30
+SETTLE_S=45 # records of the newest slots may still be in flight or in the spool
 DBLOCK=acc06-dblock
 UNIT_STOPPING=de5b426a63be47a7b6ac3eaac82e2f6f # systemd's catalog id for "Stopping ..." (journal.py)
 
@@ -267,8 +268,8 @@ accounting() {
     local end start report
     # Let two intervals pass after the last recovery, so the window covers it, and leave
     # out the newest slots, which may still be in flight or in the spool.
-    hold "$((2 * INTERVAL_S + 45))" "slots after the last recovery"
-    end=$(awk -v n="$(now_us)" 'BEGIN { printf "%d", n - 45000000 }')
+    hold "$((2 * INTERVAL_S + SETTLE_S))" "slots after the last recovery"
+    end=$(($(now_us) - SETTLE_S * 1000000))
     event window_end "$end" "accounting"
     start=$(awk -F'\t' '$1 == "window_start" { print $2 }' "$EVENTS" | head -1)
     sleep 15
@@ -290,16 +291,17 @@ accounting() {
 gaps_report() {
     # gaps_report: vakr's own gap report must explain every gap of the run (MVP-ACC-10,
     # E.44 #23). The accounting above keeps its own count from the harness's stop times;
-    # this asks the product. The report's window ends five minutes ago (E.35 settle
-    # time), so wait until it covers the accounting's window, then judge whole hours
-    # back to before the warm-up.
+    # this asks the product. The report's window ends five minutes before now, so that late
+    # records settle (E.35). early_gaps.py makes that SETTLE_S in its own process, the same
+    # margin as the accounting's, so the report covers the accounting's window at once. It
+    # judges whole hours back to before the warm-up.
     section "gaps: vakr acceptance gaps explains every gap (MVP-ACC-10, E.44)"
     local end start hours report rc
     end=$(awk -F'\t' '$1 == "window_end" { t = $2 } END { print t }' "$EVENTS")
-    sleep_until_us "$(awk -v t="$end" 'BEGIN { printf "%d", t + 305000000 }')"
+    sleep_until_us "$((end + (SETTLE_S + 5) * 1000000))"
     start=$(awk -F'\t' '$1 == "window_start" { print $2 }' "$EVENTS" | head -1)
     hours=$(awk -v s="$start" -v n="$(now_us)" 'BEGIN { printf "%d", int((n - s) / 3.6e9) + 1 }')
-    report=$(on vakr acceptance gaps --window "${hours}h" 2>&1)
+    report=$(on "$PY" /acc06/early_gaps.py "$SETTLE_S" acceptance gaps --window "${hours}h" 2>&1)
     rc=$?
     indent <<<"$report"
     check "vakr acceptance gaps finds no unexplained gap" test "$rc" -eq 0

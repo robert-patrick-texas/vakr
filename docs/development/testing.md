@@ -1,19 +1,21 @@
 # Running the tests
 
-`make check` runs every gate, the full Python test suite included, and is the gate before every push and release. Between releases, `make test-changed` runs fewer tests when you changed only a tool, a document, or a test file. Both spread the tests over parallel workers when the host has CPUs and memory free.
+`make check` runs every gate, the full Python test suite included. `make push-check` runs it with the browser tests and the package tests, side by side, and is the check before a push. Between releases, `make test-changed` runs fewer tests when you changed only a tool, a document, or a test file. Both spread the tests over parallel workers when the host has CPUs and memory free.
 
 | Command | What it runs | Requirement |
 |---|---|---|
 | `make check` | Every gate, side by side: lint, types, the full test suite with coverage, line counts, the version source, docstrings, documentation links, the web gates, both dependency audits (`make audit` and `make web-audit`), the licence check of the Python packages (`make licenses`), and shellcheck on every tracked shell script (`make shellcheck`). CI runs it on every push and pull request. | Blueprint 17.8, QG-008, QG-015 |
+| `make push-check` | The checks before a push, side by side: `make check`, the browser tests, and the package with its tests ([below](#the-checks-before-a-push)). | Appendix E.94 |
 | `make test` | The full test suite on parallel workers, with the 90% coverage gate and the 95% branch gate on each critical module. | QG-006, QG-013 |
 | `make test-changed` | The test files that cover the files changed since `origin/main`, or every test, on parallel workers, without coverage. Not a gate. | QG-014 |
 | `uv run pytest PATH` | The given tests in one process, in file order. Use it to debug one test. | |
 | `make web-e2e` | The web UI's browser tests, in a container with no network. Run it when the web UI or the API changes, and in each update round. | WEB-T01 to WEB-T12 |
 | `make package-test` | The package builds, installs, upgrades, and removes cleanly. Run it when packaging changes, and in each update round. | PKG-002 to PKG-005 |
-| `make mpos-test MPOS_QUICK=1 MPOS_FEATURES=roles,replication,promote` | The two-position tests with a 120 s partition, about 13 minutes. Run it between releases when a change touches replication, node roles, promotion, or the scheduler. | MPOS-T01 to MPOS-T05 |
-| `make mpos-test MPOS_QUICK=1 MPOS_FEATURES=roles,replication MPOS_OLD_DEB=<the last release's package>` | Updates a pair one node at a time, about 8 minutes. Run it twice, the second time with `MPOS_UPDATE_FIRST=peer`, when a release has a metadata migration. | MPOS-T06 |
-| `make mpos-test` and `make resilience-test` | The full two-position run with every feature on (100 devices, a 10-minute partition) and the resilience scenarios: about 35 minutes side by side. Only at a release ([release step 4](release.md#cutting-a-release)). | MPOS-T01 to MPOS-T05, MVP-ACC-06, MVP-ACC-07 |
-| `make hirdir-test HIRDIR_DEB=<hirdir's package>` | vakr with the real hirdir, about 14 minutes ([what it checks](hirdir-tests.md)). Run it when a change touches the inventory source, and when hirdir has a new release. | CFG-025 |
+| `make long-due` and `make long-run` | [The long tests](long-tests.md) below whose area changed since they last passed: which ones and why, and then those, side by side, about 20 minutes with all four. Run both before a release ([release step 2](release.md#cutting-a-release)). Only `make long-run` keeps a record: the four commands below, run by hand, are for looking at a fault. | QG-016 |
+| `make mpos-test` | The [two-position tests](two-position-tests.md), in groups side by side, about 11 minutes. Between releases, `MPOS_QUICK=1` has a small fleet and a short cut, and `MPOS_GROUPS` picks the groups that a change touches. | MPOS-T01 to MPOS-T05, MPOS-T07, MPOS-T08, MPOS-T11, MPOS-T12 |
+| `make mpos-test MPOS_OLD_DEB=<the last release's package> MPOS_UPDATE_FIRST=both` | Updates a pair one node at a time, in both orders side by side. Run it when a release has a metadata migration. | MPOS-T06 |
+| `make resilience-test` | An update, a restart and a reboot on one node, and a storage outage and power loss on another, side by side, about 10 minutes ([what it checks](resilience-tests.md)). | MVP-ACC-06, MVP-ACC-07 |
+| `make hirdir-test HIRDIR_DEB=<hirdir's package>` | vakr with the real hirdir, about 17 minutes ([what it checks](hirdir-tests.md)). Run it when a change touches the inventory source, and when hirdir has a new release. | CFG-025 |
 | `uv run pytest --count 20 -n 16 TEST` | 20 copies of each given test, at the same time. Use it to check a changed test for flakes. | QG-013 |
 
 ## Parallel workers (QG-013)
@@ -61,6 +63,30 @@ uv run pytest --count 20 -n 16 tests/integration/collector/test_manual_device_e2
 ```
 
 The 20 copies run at the same time on 16 workers, so they also load the host, as a busy CI runner does. One command takes about as long as a few single runs: on 2026-12-11, 20 copies of the manual-device end-to-end test took 12 s, against about 100 s one at a time. Don't run a test 20 times in a shell loop: each run starts a new pytest process.
+
+## The checks before a push
+
+```sh
+make push-check
+```
+
+It builds the web UI once. Then it runs three targets side by side: `check`, `web-e2e-run` (the browser tests) and `package-test`. It prints one line for each as it ends, with its time:
+
+```text
+push-check: passed: check in 75 s
+push-check: FAILED: web-e2e-run in 184 s (exit 2); from dist/push-check/web-e2e-run.log:
+...
+push-check: passed: package-test in 371 s
+push-check: FAILED in 371 s: web-e2e-run
+```
+
+- Every target runs to its end, so no failure hides another. Any failure makes the command fail.
+- Each target writes its whole output to `dist/push-check/<target>.log`. For a failed one, the lines that name what failed follow its line, 20 at most, then the last 40 lines of the log.
+- Ctrl-C, a TERM or a lost terminal (a dropped SSH session) stops all three, and the tests remove their containers before the command ends.
+- `make package-test` builds the package itself, with lintian, so no `make deb` runs before it. The package is in `dist/package-test/n/`. The release copies in `dist/` stay as they are.
+- `E2E_ARGS` and `TEST_WORKERS` work as in the targets themselves.
+
+The browser tests can run beside `make check` because they serve a copy of the build, `web/build-e2e`. `make check` builds `web/build` again, and while it did that, a page of the tests answered 404. Two builds in one checkout still break each other. So don't start `make web-e2e`, which builds, while `make check` runs; `make push-check` keeps the order.
 
 ## Coverage gates (QG-006)
 
@@ -132,10 +158,12 @@ A tool's code reached only through a subprocess or a string built at run time, a
 
 `make web-e2e` runs the web UI's Playwright suite (WEB-T01 to WEB-T12). It is not part of `make check`. It runs on one Playwright worker for each CPU, at most 16, and gives each spec file fresh servers on ports the operating system picks (blueprint Appendix E.40 decision 5). So a spec file never depends on another file's changes, and runs from two checkouts can go side by side.
 
+The tests of a spec file run in order, on one worker. Two long files are the exception: `laptop.spec.ts` (90 tests) and `pages-a11y.spec.ts` set `mode: 'parallel'`, so their tests spread over the workers. In order, `laptop.spec.ts` alone took longer than a fifth of the suite. Set the mode only in a file whose tests need nothing of each other: each worker then has servers of its own for the file.
+
 It runs in a container with no network, so it can run beside `make package-test` and other work that starts containers: on the host, each such start or stop makes Chromium fail the requests it has in flight. `VAKR_E2E_CONTAINER=0` runs it on the host, as CI does. [Developing the web UI](web.md#end-to-end-tests) has the details.
 
-Measured on 2026-12-11 in the container: 78 tests in 31 s on 16 workers on a shared 32-CPU host, against 167 s on one worker before. With a 4-CPU quota, as on CI's runner, 4 workers took 85 s.
+Measured on 2026-12-11 in the container: 78 tests in 31 s on 16 workers on a shared 32-CPU host, against 167 s on one worker before. With a 4-CPU quota, as on CI's runner, 4 workers took 85 s. On 2027-01-01 the suite had 611 tests: 184 s on 16 workers, beside `make check` and the package tests. In CI's five shards, each with 4 CPUs, the longest took 253 s.
 
 ## In CI
 
-CI's `gates` job runs `make check` on every push to `main` and on every pull request: both run the full suite with coverage. The `web-e2e` job runs the browser tests on the runner itself. A pull request gets the full suite, not a changed-area run, because CI is the gate and a changed-area run can miss a test (see above). Most pull requests are dependency updates, and a new dependency release can break any test.
+CI's `gates` job runs `make check` on every push to `main` and on every pull request: both run the full suite with coverage. Five `web-e2e` jobs run the browser tests on the runners themselves, side by side, a shard each (`playwright test --shard`). Playwright deals out the tests, so each test runs in exactly one shard. A failed shard stops no other one, and keeps its HTML report for 7 days as `playwright-report-<commit>-<shard>`. `make web-e2e E2E_ARGS=--shard=4/5` runs the same shard here. The *Package* workflow runs `make package-test` with the check that two builds are identical. A pull request gets the full suite, not a changed-area run, because CI is the gate and a changed-area run can miss a test (see above). Most pull requests are dependency updates, and a new dependency release can break any test.

@@ -13,7 +13,8 @@ block everyday work; their reasons are listed under the table.
 ``--gate`` is the release gate (TOOLS-005): it also fails on "unknown" and
 on a recorded exception that no longer matches the report, because a
 release must not claim a check that never happened. "held" rows (TOOLS-004)
-and "reference" rows pass it.
+and "reference" rows pass it. So do "published later" rows, which only
+``--since`` makes: its verdict names them for the next release.
 
 Dependencies:
     json, dataclasses: Standard library only.
@@ -33,10 +34,10 @@ import json
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 
-from updates_versions import CURRENT, HELD, REFERENCE, UNKNOWN, UPDATE
+from updates_versions import CURRENT, HELD, LATER, REFERENCE, UNKNOWN, UPDATE
 
-STATUSES = (CURRENT, UPDATE, HELD, REFERENCE, UNKNOWN)
-_ALWAYS_COUNTED = (CURRENT, UPDATE, UNKNOWN)  # held and reference are shown when present
+STATUSES = (CURRENT, UPDATE, LATER, HELD, REFERENCE, UNKNOWN)
+_ALWAYS_COUNTED = (CURRENT, UPDATE, UNKNOWN)  # the others are shown when present
 _HEADERS = ("ITEM", "CURRENT", "LATEST", "STATUS", "RELEASE NOTES")
 _NAMED = 8  # items named in the gate line; the rest are counted
 
@@ -53,8 +54,10 @@ class Result:
         latest: Latest stable upstream version; empty when unavailable.
         status: One of ``STATUSES``.
         notes: Release-notes URL for ``latest``.
-        detail: Where the pin lives, why the status is unknown, or the
-            exception that holds the item.
+        detail: Where the pin lives, why the status is unknown, the
+            exception that holds the item, or what ``--since`` found.
+        out_at_since: With ``--since``, for a pending update: the newest
+            stable release that was out at that moment; empty when unknown.
     """
 
     item: str
@@ -64,6 +67,7 @@ class Result:
     status: str
     notes: str = ""
     detail: str = ""
+    out_at_since: str = ""
 
 
 def summarize(results: Sequence[Result]) -> dict[str, int]:
@@ -79,6 +83,22 @@ def summarize(results: Sequence[Result]) -> dict[str, int]:
         None
     """
     return {name: sum(1 for r in results if r.status == name) for name in STATUSES}
+
+
+def _named(items: Sequence[str]) -> str:
+    """Name the first items and count the rest, so a line stays readable.
+
+    Args:
+        items: What to name.
+
+    Returns:
+        str: Such as ``ruff, ty and 3 more``.
+
+    Raises:
+        None
+    """
+    more = f" and {len(items) - _NAMED} more" if len(items) > _NAMED else ""
+    return ", ".join(items[:_NAMED]) + more
 
 
 def gate_blockers(results: Sequence[Result], problems: Sequence[str]) -> list[str]:
@@ -99,9 +119,7 @@ def gate_blockers(results: Sequence[Result], problems: Sequence[str]) -> list[st
     for name in (UPDATE, UNKNOWN):
         items = [r.item for r in results if r.status == name]
         if items:
-            named = ", ".join(items[:_NAMED])
-            more = f" and {len(items) - _NAMED} more" if len(items) > _NAMED else ""
-            blockers.append(f"{len(items)} {name} ({named}{more})")
+            blockers.append(f"{len(items)} {name} ({_named(items)})")
     if problems:
         blockers.append(f"{len(problems)} exception problem(s)")
     return blockers
@@ -118,8 +136,9 @@ def render_table(
         gate: Add the release gate's verdict as the last line.
 
     Returns:
-        str: Table, then one line per unknown, held, or explained update,
-        then exception problems, then a one-line summary (and the verdict).
+        str: Table, then one line per unknown, held, later, or explained
+        update, then exception problems, then a one-line summary (and the
+        verdict, which also names each later update for the next release).
 
     Raises:
         None
@@ -149,6 +168,8 @@ def render_table(
     if gate:
         blockers = gate_blockers(results, problems)
         verdict = "gate failed: " + "; ".join(blockers) if blockers else "gate passed"
+        if later := [f"{r.item} {r.latest}".strip() for r in results if r.status == LATER]:
+            verdict += f"; for the next release: {_named(later)}"
         lines.append(f"check-updates: {verdict}")
     return "\n".join(lines)
 

@@ -152,6 +152,8 @@ test('E.77 #4, E.63 #8: another device or another page closes the box, also one 
 	const next = page.getByRole('link', { name: 'Next device, hou-acc-11' });
 	await page.goto(`${at[0]}${query}`);
 	await next.click();
+	// The first device's page is settled too: without this the way back could leave it.
+	await expect(page.locator('.device-header h3')).toHaveText('hou-acc-11');
 	await settled(page);
 	await page.goBack(); // both devices are read now
 	await open();

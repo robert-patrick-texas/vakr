@@ -176,7 +176,10 @@ def test_json_report_covers_every_source(
     rows = {row["item"]: row for row in report["items"]}
     assert {item: row["status"] for item, row in rows.items()} == EXPECTED_STATUS
     assert list(rows) == list(EXPECTED_STATUS)  # planned order survives concurrency
-    assert report["summary"] == {**dict.fromkeys(("held", "reference"), 0), **SUMMARY}
+    assert report["summary"] == {
+        **dict.fromkeys(("published later", "held", "reference"), 0),
+        **SUMMARY,
+    }
     assert rows["uv"]["detail"].endswith("timed out")
     assert rows["uv"]["current"] == "0.13.3"
     assert rows["actions/checkout@v7"]["detail"] == (

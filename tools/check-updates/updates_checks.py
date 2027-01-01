@@ -25,6 +25,7 @@ Example:
     'unknown'
 """
 
+import dataclasses
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -35,7 +36,7 @@ from updates_fetch import Fetcher, FetchError
 from updates_report import Result
 from updates_sources import SOURCES, Latest
 from updates_upstream import Upstream
-from updates_versions import REFERENCE, UNKNOWN, parse_version, status
+from updates_versions import CURRENT, LATER, REFERENCE, UNKNOWN, UPDATE, parse_version, status
 
 Outcome = tuple[str, str]  # (value, error); at most one is non-empty
 Found = tuple[Latest | None, str]
@@ -165,7 +166,43 @@ def make_row(
     state = status(parse_version(version), found.version, precision)
     if state == UNKNOWN and not detail:
         detail = f"cannot parse version {version!r}"
-    return Result(item, category, version, found.version.text, state, found.notes_url, detail)
+    row = Result(item, category, version, found.version.text, state, found.notes_url, detail)
+    return judge_timing(row, found, precision) if state == UPDATE and found.timing else row
+
+
+def judge_timing(row: Result, found: Latest, precision: int | None) -> Result:
+    """Let a pending update pass when nothing newer than the pin was out at ``--since``.
+
+    Args:
+        row: An "update available" row.
+        found: Its latest release, with ``timing`` set.
+        precision: Release components to compare, as for the row's status.
+
+    Returns:
+        Result: The row as "published later", or unchanged with the reason in
+        its detail; a source that cannot answer leaves it pending.
+
+    Raises:
+        None
+    """
+    assert found.timing is not None  # noqa: S101 - make_row asks only then
+    try:
+        timing = found.timing()
+    except FetchError as exc:
+        why = f"no publish time, so it counts as out before --since: {exc}"
+        return dataclasses.replace(row, detail="; ".join(filter(None, (row.detail, why))))
+    reaches = found.reaches_back(row.current)  # else a missed release may be off the list
+    if status(parse_version(row.current), parse_version(timing.out), precision) != CURRENT:
+        state, why = UPDATE, f"{timing.out} was out before --since"
+        if timing.out == row.latest and not timing.published:
+            why = "no publish time, so it counts as out before --since"
+    elif not reaches:
+        state, why = UPDATE, f"the listed releases do not reach back to {row.current}"
+    else:
+        state, why = LATER, f"{row.latest} came out at {timing.published}, later than --since"
+    detail = "; ".join(filter(None, (row.detail, why)))
+    known = timing.out if reaches else ""
+    return dataclasses.replace(row, status=state, detail=detail, out_at_since=known)
 
 
 def command_version(ctx: Context, argv: list[str], regex: str | None = None) -> str | None:

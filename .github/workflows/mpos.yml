@@ -1,14 +1,19 @@
-# The two-position system tests, MPOS-T01..T05 (blueprint 27.5), in quick mode:
-# two systemd nodes and a simulated fleet in privileged containers, with
-# partitions and netem. Manual only: it takes 10 to 20 minutes and is not a
-# gate on pushes. See docs/development/two-position-tests.md.
+# The two-position system tests (blueprint 27.5), in quick mode: groups of tests side by
+# side, each with two systemd nodes and a simulated fleet of its own in privileged
+# containers, with partitions and netem. Manual only, and not a gate on pushes: a push is
+# checked by `make push-check`, and a release asks which long tests are due. See
+# docs/development/two-position-tests.md.
 name: Two positions
 
 on:
   workflow_dispatch:
     inputs:
+      groups:
+        description: "MPOS_GROUPS: comma list of groups (empty: every group)"
+        required: false
+        default: ""
       features:
-        description: "MPOS_FEATURES: comma list of roles, replication, promote (empty: single-node checks only)"
+        description: "MPOS_FEATURES: comma list of roles, replication, promote (empty: all of them)"
         required: false
         default: ""
 
@@ -31,12 +36,16 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Two positions, quick mode
         env:
+          MPOS_GROUPS: ${{ inputs.groups }}
           MPOS_FEATURES: ${{ inputs.features }}
-        run: make mpos-test MPOS_QUICK=1 MPOS_FEATURES="$MPOS_FEATURES"
+        run: make mpos-test MPOS_QUICK=1 MPOS_GROUPS="$MPOS_GROUPS" MPOS_FEATURES="$MPOS_FEATURES"
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: mpos-logs-${{ github.sha }}
-          path: dist/mpos-test/logs
+          # Each run has a folder of its own: a log for each group, and a work folder.
+          path: |
+            dist/mpos-test
+            !dist/mpos-test/*/work
           if-no-files-found: ignore
           retention-days: 14

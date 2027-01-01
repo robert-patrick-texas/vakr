@@ -50,11 +50,14 @@ _STRINGS = (
     "prerelease",
 )
 _LISTS = ("build_command", "artifacts", "optional_artifacts")
-_OPTIONAL = ("build_tools", "node_version_file", "ci_ignore_checks", "update_check")
+_OPTIONAL = (
+    *("build_tools", "node_version_file", "ci_ignore_checks"),
+    *("long_tests_check", "update_check"),
+)
 _TABLES = ("notes", "contents")
 """Keys that may be absent: build-host tools, a Node pin, check runs that never block, the
-dependency currency command, the release-note layout and tables (VER-005..007), and the
-package's required members (QG-011)."""
+long-test and dependency currency commands, the release-note layout and tables (VER-005..007),
+and the package's required members (QG-011)."""
 
 EXAMPLE: dict[str, Any] = {
     **{key: key for key in _STRINGS},
@@ -95,8 +98,10 @@ class ReleaseConfig:
         node_version_file: File whose version (a major such as ``24``)
             the installed ``node`` must match; ``None`` skips the check.
         ci_ignore_checks: Check-run names the CI check disregards.
+        long_tests_check: Command run in preflight that must exit 0, so no
+            long test is due for the commit (QG-016); empty skips the check.
         update_check: Command run in preflight that must exit 0, so every
-            dependency is current at release time or held by a recorded
+            dependency is current at the release commit or held by a recorded
             exception (TOOLS-005); empty skips the check.
         notes: Release-note layout and generated tables; ``None`` publishes
             the changelog section unchecked and unchanged.
@@ -122,6 +127,7 @@ class ReleaseConfig:
     build_tools: tuple[str, ...] = ()
     node_version_file: Path | None = None
     ci_ignore_checks: tuple[str, ...] = ()
+    long_tests_check: tuple[str, ...] = ()
     update_check: tuple[str, ...] = ()
     notes: NotesConfig | None = None
     contents: ContentsConfig | None = None
@@ -155,6 +161,7 @@ class ReleaseConfig:
         tools = string_list(data, "build_tools") if "build_tools" in data else ()
         ignore = string_list(data, "ci_ignore_checks") if "ci_ignore_checks" in data else ()
         pin = string_value(data, "node_version_file") if data.get("node_version_file") else None
+        long_tests = string_list(data, "long_tests_check") if data.get("long_tests_check") else ()
         updates = string_list(data, "update_check") if data.get("update_check") else ()
         try:
             notes = parse_notes(data["notes"], root) if "notes" in data else None
@@ -181,6 +188,7 @@ class ReleaseConfig:
             build_tools=tools,
             node_version_file=resolve(root, pin) if pin else None,
             ci_ignore_checks=ignore,
+            long_tests_check=long_tests,
             update_check=updates,
             notes=notes,
             contents=contents,

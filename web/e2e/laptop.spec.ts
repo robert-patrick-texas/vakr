@@ -30,6 +30,10 @@ import {
 import { expect, fixtures, settled, signIn, test } from './support.ts';
 import { LONG, WORDS, listWidgets, longNames } from './wide-rows.ts';
 
+// Each test opens its own page and changes nothing that another one reads, so the 90 tests spread
+// over the workers. In order, on one worker, this file alone set the length of a run (E.94).
+test.describe.configure({ mode: 'parallel' });
+
 interface LaptopPage {
 	name: string;
 	path: () => string;

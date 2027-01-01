@@ -8,7 +8,9 @@
  * file in a new temporary folder, which is read once and deleted. Each spec file gets new
  * servers, so a file never sees what another file changed, whatever the order and the
  * worker. Runs from two checkouts can go side by side, since no port is fixed; two runs
- * from one checkout would share its report folders. The passwords reach the servers
+ * from one checkout would share its report folders. The servers serve `web/build-e2e`, which
+ * `make web-e2e` copies from `web/build`: `make check` can then build again while the tests
+ * run. The passwords reach the servers
  * through the environment only. `VAKR_E2E_SERVER_LOG=1` shows the servers' logs; a
  * server that fails to start puts its last log lines in the error.
  *
@@ -109,7 +111,7 @@ async function start(scenario: Scenario): Promise<Running> {
 	try {
 		const child = spawn(
 			'uv',
-			['run', 'python', '-m', 'tests.e2e.serve', '--port', '0', '--web-dir', 'web/build',
+			['run', 'python', '-m', 'tests.e2e.serve', '--port', '0', '--web-dir', 'web/build-e2e',
 				'--fixtures-out', out, '--scenario', scenario], // prettier-ignore
 			{ cwd: '..', stdio: ['ignore', 'pipe', 'pipe'] }
 		);

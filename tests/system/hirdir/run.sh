@@ -24,24 +24,32 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../../.." || exit 2
 # shellcheck source=tests/system/hirdir/lib.sh
 . tests/system/hirdir/lib.sh
 
-work=dist/hirdir-test
-image=vakr-systemd-test:run-$$  # a tag of its own, as the two-position harness has
+run=$$
+work=dist/hirdir-test/$run/work
+logs=dist/hirdir-test/$run
+image=vakr-systemd-test:run-$run  # a tag of its own, as the two-position harness has
 exec 3>&1
 
 cleanup() {
+    local status=$?
+    trap '' INT TERM # a second signal must not cut this short
     if [ "$failures" -gt 0 ]; then collect_logs; fi
     if [ "${HIRDIR_KEEP:-0}" = 1 ]; then
-        echo "hirdir-test: containers and image $image kept (HIRDIR_KEEP=1)"
+        echo "hirdir-test: kept (HIRDIR_KEEP=1): the containers and networks vakr-hirdir-$run-*," \
+            "the image $image, and $work"
     else
-        remove_all
-        docker image rm "$image" >/dev/null 2>&1 || true
+        remove_for_good "$status"
+        docker image rm "vakr-systemd-test:run-${run:?}" >/dev/null 2>&1 || true
+        rm -rf "dist/hirdir-test/${run:?}/work"
     fi
 }
 
 section "setup: packages, fleet, containers"
 [ -f "${HIRDIR_DEB:-}" ] || { echo "hirdir-test: HIRDIR_DEB names no package of hirdir"; exit 2; }
-remove_all
-mkdir -p "$work"
+mkdir -p "$work/wheels"
+trap cleanup EXIT
+trap 'trap "" INT TERM; exit 130' INT
+trap 'trap "" INT TERM; exit 143' TERM
 deb=${DEB:-}
 if [ -z "$deb" ]; then
     packaging/build-deb.sh "$work" || exit 2
@@ -49,24 +57,24 @@ if [ -z "$deb" ]; then
 fi
 [ -f "$deb" ] || { echo "hirdir-test: no package at '${deb}'"; exit 2; }
 cp "$deb" "$work/vakr.deb" && cp "$HIRDIR_DEB" "$work/hirdir.deb" || exit 2
-rm -rf dist/hirdir-test/fleet dist/hirdir-test/wheels
+inter=$(free_network "vakr-hirdir-$run-inter" 172.29 74 85) || exit 2
+dev=$(free_network "vakr-hirdir-$run-dev" 172.29 74 85) || exit 2
+set_addresses "$inter" "$dev"
+HIRDIR_IP=${INTER_PREFIX}10
 uv run --quiet python -m tests.system.hirdir.fleet "$work/fleet" "$DEV_PREFIX" || exit 2
-mkdir -p "$work/wheels"
 while read -r url digest; do
     wheel=$work/wheels/${url##*/}
     curl -fsSL -o "$wheel" "$url" && echo "$digest  $wheel" | sha256sum --check --quiet || exit 2
 done <"$work/fleet/wheels.txt"
 mapfile -t ips <"$work/fleet/addresses.txt"
 
-trap cleanup EXIT
-docker build --quiet --tag vakr-systemd-test --tag "$image" - <packaging/container/Dockerfile.systemd >/dev/null
-docker network create --subnet "${INTER_PREFIX}0/24" vakr-hirdir-inter >/dev/null
-docker network create --subnet "${DEV_PREFIX}0/24" vakr-hirdir-dev >/dev/null
+docker build --quiet --tag vakr-systemd-test --tag "$image" - \
+    <packaging/container/Dockerfile.systemd >/dev/null || exit 2
 mounts=(--volume "$PWD/$work:/work:ro" --volume "$PWD/tests/system/mpos:/mpos:ro"
     --volume "$PWD/tests/system/hirdir:/lab:ro")
 
-docker run --detach --name vakr-hirdir-sim --privileged --network vakr-hirdir-dev --ip "$SIM_DEV" \
-    "${mounts[@]}" ubuntu:26.04 sleep infinity >/dev/null
+docker run --detach --name "$(container_of sim)" --privileged \
+    --network "vakr-hirdir-$run-dev" --ip "$SIM_DEV" "${mounts[@]}" ubuntu:26.04 sleep infinity >/dev/null
 endpoints=$(printf -- '--agent-udpv4-endpoint=%s:161 ' "${ips[@]}")
 on_sh sim "export DEBIAN_FRONTEND=noninteractive; $APT_UPDATE && \
     apt-get -qq install -y --no-install-recommends iproute2 >/dev/null && \
@@ -76,7 +84,7 @@ on_sh sim "export DEBIAN_FRONTEND=noninteractive; $APT_UPDATE && \
     chown -R nobody:nogroup /sim" ||
     { fail "the simulator container is set up"; exit 1; }
 # The plain SNMPv2c responder looks for the file of an address; the other one knows communities alone.
-docker exec --detach vakr-hirdir-sim bash -c "cd /sim && PYTHONPATH=/sim/lib \
+docker exec --detach "$(container_of sim)" bash -c "cd /sim && PYTHONPATH=/sim/lib \
     /opt/vakr/venv/bin/python -c 'import sys; from snmpsim.commands.responder_lite import main; sys.exit(main())' \
     --data-dir=/sim/data --cache-dir=/sim/cache $endpoints \
     --process-user=nobody --process-group=nogroup --log-level=error >/sim/snmpsim.log 2>&1"
@@ -88,8 +96,9 @@ boot() {
     local name
     name=$(container_of "$1")
     docker run --detach --name "$name" --hostname "$1" --privileged --cgroupns=private \
-        "${ICMP_RANGE_OPT[@]}" --tmpfs /run --tmpfs /run/lock --network vakr-hirdir-inter --ip "$2" \
-        --add-host "$HIRDIR_NAME:$HIRDIR_IP" "${mounts[@]}" "$image" >/dev/null &&
+        "${ICMP_RANGE_OPT[@]}" "${NO_KEYS_OPT[@]}" --tmpfs /run --tmpfs /run/lock \
+        --network "vakr-hirdir-$run-inter" --ip "$2" --add-host "$HIRDIR_NAME:$HIRDIR_IP" \
+        "${mounts[@]}" "$image" >/dev/null &&
         wait_systemd "$1" &&
         on_sh "$1" "export DEBIAN_FRONTEND=noninteractive; $APT_UPDATE && \
             cp /work/vakr.deb /work/hirdir.deb /tmp/ && chmod 0644 /tmp/*.deb && \
@@ -97,7 +106,7 @@ boot() {
 }
 start_node() {
     boot "$1" "$2" "nftables iproute2 /tmp/vakr.deb" &&
-        docker network connect --ip "$3" vakr-hirdir-dev "$(container_of "$1")" &&
+        docker network connect --ip "$3" "vakr-hirdir-$run-dev" "$(container_of "$1")" &&
         on_in "$1" install -D -m 0644 /dev/stdin /etc/vakr/conf.d/40-lab.toml \
             <<<$'config_version = 5\n[polling]\ndefault_interval = "30s"' &&
         on "$1" install -m 0640 -o root -g vakr /work/fleet/credentials.toml \

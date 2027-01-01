@@ -287,7 +287,7 @@ hirdir_stops() {
 losing_the_primary() {
     section "the primary is lost, and comes back (ADR-024, #7, #14, #19)"
     check "west has the same inventory" wait_until 120 converged
-    docker stop --time 5 vakr-hirdir-east >/dev/null
+    docker stop --time 5 "$(container_of east)" >/dev/null
     check "west is promoted" promote_west
     check "west's unit applies nothing before a person did" fails sync_once west
     check "and says so" unit_said west "nobody has applied a plan on this node yet"
@@ -295,7 +295,7 @@ losing_the_primary() {
     on west install -m 0644 /work/fleet/after.toml /etc/vakr/inventory.toml
     check "a person applies the plan on west" on west vakr inventory apply
     check "then west's unit works alone" sync_once west
-    docker start vakr-hirdir-east >/dev/null
+    docker start "$(container_of east)" >/dev/null
     check "east comes back, still as a primary" wait_systemd east
     check "east: HTTPS in front of it again" tls_terminator east "$EAST_INTER"
     check "east finds that west took over" wait_until 180 health_says east "two primaries"

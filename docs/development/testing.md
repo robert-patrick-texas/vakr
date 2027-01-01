@@ -11,11 +11,11 @@
 | `uv run pytest PATH` | The given tests in one process, in file order. Use it to debug one test. | |
 | `make web-e2e` | The web UI's browser tests, in a container with no network. Run it when the web UI or the API changes, and in each update round. | WEB-T01 to WEB-T12 |
 | `make package-test` | The package builds, installs, upgrades, and removes cleanly. Run it when packaging changes, and in each update round. | PKG-002 to PKG-005 |
-| `make long-due` and `make long-run` | The long tests below whose area changed since they last passed: which ones and why, and then those, side by side. Run both before a release ([release step 4](release.md#cutting-a-release)). | QG-016 |
-| `make mpos-test` | The [two-position tests](two-position-tests.md), in groups side by side. Between releases, `MPOS_QUICK=1` has a small fleet and a short cut, and `MPOS_GROUPS` picks the groups that a change touches. | MPOS-T01 to MPOS-T05, MPOS-T07, MPOS-T08, MPOS-T11, MPOS-T12 |
+| `make long-due` and `make long-run` | [The long tests](long-tests.md) below whose area changed since they last passed: which ones and why, and then those, side by side, about 20 minutes with all four. Run both before a release ([release step 2](release.md#cutting-a-release)). Only `make long-run` keeps a record: the four commands below, run by hand, are for looking at a fault. | QG-016 |
+| `make mpos-test` | The [two-position tests](two-position-tests.md), in groups side by side, about 11 minutes. Between releases, `MPOS_QUICK=1` has a small fleet and a short cut, and `MPOS_GROUPS` picks the groups that a change touches. | MPOS-T01 to MPOS-T05, MPOS-T07, MPOS-T08, MPOS-T11, MPOS-T12 |
 | `make mpos-test MPOS_OLD_DEB=<the last release's package> MPOS_UPDATE_FIRST=both` | Updates a pair one node at a time, in both orders side by side. Run it when a release has a metadata migration. | MPOS-T06 |
-| `make resilience-test` | One node through an update, a restart, a reboot, a storage outage and power loss ([what it checks](resilience-tests.md)). | MVP-ACC-06, MVP-ACC-07 |
-| `make hirdir-test HIRDIR_DEB=<hirdir's package>` | vakr with the real hirdir ([what it checks](hirdir-tests.md)). Run it when a change touches the inventory source, and when hirdir has a new release. | CFG-025 |
+| `make resilience-test` | An update, a restart and a reboot on one node, and a storage outage and power loss on another, side by side, about 10 minutes ([what it checks](resilience-tests.md)). | MVP-ACC-06, MVP-ACC-07 |
+| `make hirdir-test HIRDIR_DEB=<hirdir's package>` | vakr with the real hirdir, about 17 minutes ([what it checks](hirdir-tests.md)). Run it when a change touches the inventory source, and when hirdir has a new release. | CFG-025 |
 | `uv run pytest --count 20 -n 16 TEST` | 20 copies of each given test, at the same time. Use it to check a changed test for flakes. | QG-013 |
 
 ## Parallel workers (QG-013)

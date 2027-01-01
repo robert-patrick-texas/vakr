@@ -4,6 +4,28 @@ All notable changes to vakr are recorded here. Versions follow Semantic Versioni
 
 Each release's section becomes its GitHub release notes. From 0.6.4 on, a section opens with a summary of one to three sentences, followed by the topics New, Changed, Fixed, and Additional Notes, in that order, leaving out any with nothing in it (VER-005). The release tool appends a lines-of-code table and a versions table to the published notes (VER-006, VER-007); they are not written here. See [Release notes](docs/development/release.md#release-notes).
 
+## Unreleased
+
+This is work for developers: the long system tests take about a third of their time, and a release runs only those whose area changed. Nothing changes in what vakr does.
+
+### New
+
+- Developers: `make long-due` says which long test must run again for your commit, and why. `make long-run` builds the package, runs those side by side and keeps the record ([guide](docs/development/long-tests.md)). `tools/release` stops while one is due (QG-016, Appendix E.93).
+- Developers: `make push-check` runs `make check`, the browser tests and the package test side by side, in about 6 minutes (Appendix E.94).
+
+### Changed
+
+- Developers: `make mpos-test` runs its tests in groups side by side, each on two nodes of its own: 11 minutes, not 55 (MPOS-T01 to MPOS-T12, Appendix E.91). A release's run cuts the nodes for 330 s with a poll each 30 s; `MPOS_SIZE=night` has the cut of 10 minutes. `MPOS_GROUPS` picks groups, `MPOS_UPDATE_FIRST=both` runs both orders of an update, and `MPOS_FEATURES` is every feature now. `MPOS_HOLD_SECONDS` is gone.
+- Developers: `make resilience-test` uses two nodes side by side, 10 minutes, not 17, and `make package-test` two, 4 minutes, not 5.5 (MVP-ACC-06, MVP-ACC-07, PKG-002 to PKG-005, Appendix E.92). `RESIL_NET_BASE` replaces `RESIL_NET_PREFIX`.
+- Developers: two runs of any system test can go on one host, `make hirdir-test` included, and a run that is stopped removes its containers, networks and image (Appendix E.91).
+- Developers: a dependency that comes out after the release commit no longer stops the release. The release names it, and the next one takes it (TOOLS-002, TOOLS-005, ADR-036, Appendix E.94).
+- Developers: CI runs the browser tests in five jobs (WEB-T01 to WEB-T12, Appendix E.94).
+
+### Fixed
+
+- Developers: a name with a mistake in `RESIL_SCENARIOS` stops `make resilience-test`. Before, the run tested the steady state alone and passed (MVP-ACC-06, Appendix E.92).
+- Developers: the nodes of the system tests take no kernel keys. Enough of them used up the keys of the host, and then Docker started no container of any project (Appendix E.91).
+
 ## 0.26.0 - 2027-01-01
 
 With two collectors, a person now says for each device what each collector does: On, Ping only or Off, and a device that only one of them can reach has complete lists, graphs and sums on both nodes. A check on demand shows what each collector gets from a device before you turn it on. An admin adds the second collector with the mode that each device starts with, and retires one that is gone for good.

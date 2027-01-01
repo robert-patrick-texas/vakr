@@ -14,20 +14,20 @@ $ make hirdir-test HIRDIR_DEB=... DEB=dist/vakr_<version>_amd64.deb    # about 1
 | Variable | Default | Meaning |
 |---|---|---|
 | `HIRDIR_DEB` | none; required | hirdir's package: its newest release |
-| `DEB` | build one into `dist/hirdir-test` | The package of vakr to test |
-| `HIRDIR_KEEP` | 0 | 1 keeps the containers afterwards, to look inside with `docker exec`, and the run's image tag `vakr-systemd-test:run-<pid>`. Remove both by name when done |
+| `DEB` | build one | The package of vakr to test |
+| `HIRDIR_KEEP` | 0 | 1 keeps the containers, networks and work folder afterwards, to look inside with `docker exec`, and the run's image tag `vakr-systemd-test:run-<run>`. Remove them by name when done |
 
-Run it when a change touches `[inventory.source]`, when hirdir has a new release, and before a release of vakr that changed either. Use hirdir's newest release. Test an older one only when someone asks for it. Each check prints `PASS` or `FAIL`, and each section the time that it took. A check that looks for a text shows what the command said instead. Any `FAIL` makes the run exit 1, and puts the logs of every container in `dist/hirdir-test/logs/`.
+Run it when a change touches `[inventory.source]`, when hirdir has a new release, and before a release of vakr that changed either. Use hirdir's newest release. Test an older one only when someone asks for it. Each check prints `PASS` or `FAIL`, and each section the time that it took. A check that looks for a text shows what the command said instead. Any `FAIL` makes the run exit 1, and puts the logs of every container in `dist/hirdir-test/<run>/`.
 
 ## What it builds
 
 | Container | What runs |
 |---|---|
-| `vakr-hirdir-hirdir` | hirdir's package behind nginx, at `https://hirdir.example.net/inventory`, as hirdir's install guide says |
-| `vakr-hirdir-east`, `vakr-hirdir-west` | vakr's package on a primary and its peer, booted with systemd, as in the [two-position tests](two-position-tests.md) |
-| `vakr-hirdir-sim` | snmpsim, for seven IOS XE devices. All have one community, so each can be a new device with the default credential. `lab-stk-01` is a Catalyst 9300 stack of three, and `lab-rtr-01` a router with ENTITY-MIB; the others have no ENTITY-MIB |
+| `vakr-hirdir-<run>-hirdir` | hirdir's package behind nginx, at `https://hirdir.example.net/inventory`, as hirdir's install guide says |
+| `vakr-hirdir-<run>-east`, `-west` | vakr's package on a primary and its peer, booted with systemd, as in the [two-position tests](two-position-tests.md) |
+| `vakr-hirdir-<run>-sim` | snmpsim, for seven IOS XE devices. All have one community, so each can be a new device with the default credential. `lab-stk-01` is a Catalyst 9300 stack of three, and `lab-rtr-01` a router with ENTITY-MIB; the others have no ENTITY-MIB |
 
-The networks are `172.29.74.0/24` between the nodes and `172.29.75.0/24` to the devices. The test CA, the HTTPS in front of `vakr-api` and the node helpers come from the two-position harness.
+The networks are `vakr-hirdir-<run>-inter`, between the nodes, and `-dev`, to the devices. Each takes the first free `/24` from `172.29.74.0` to `172.29.85.0`, so two runs can go on one host. The test CA, the HTTPS in front of `vakr-api` and the node helpers come from the two-position harness.
 
 `tests/system/hirdir/inv.py` runs in hirdir's container and does there what people do: it ticks a box, renames a device, replaces one. The two tokens go from hirdir into each node's `credentials.toml`, and are never printed.
 

@@ -226,10 +226,10 @@ Decided by the Architect (2026-12-11):
 Decided with the groups (2027-01-01, [Appendix E.91](../../tool-blueprint.md#e91-the-two-position-test-in-groups)):
 
 15. **Names and networks of the run.** Two runs, and the groups of one run, go on one host. Nothing looks for a free network first and takes it later: Docker refuses one that overlaps, and the next is tried.
-16. **The release's cut is 330 s, with polls each 30 s** (the Architect). That is 11 polls of each device, where 10 minutes with 60 s polls are 10, so the backlog is as large. What it gives up is time: about 11 pulls fail in place of 20. The night keeps the 10 minutes.
+16. **The release's cut is 330 s, with polls each 30 s** (the owner). That is 11 polls of each device, where 10 minutes with 60 s polls are 10, so the backlog is as large. What it gives up is time: about 11 pulls fail in place of 20. The night keeps the 10 minutes.
 17. **Small fleets beside the large one.** MPOS-T05, T07, T08, T11 and T12 check roles, choices and messages, which 8 devices show as well as 100. What that gives up: lists of more than one page in these tests. The group `cut` copies and polls 100 devices.
 18. **One simulator is enough.** Measured on 2027-01-01: 100 devices each 30 s from two nodes, for 270 s. No poll was missed or late, no SNMP request was sent twice, and the simulator took a fifth of one CPU.
-19. **The nodes ask for no kernel keys.** systemd takes two keys of the kernel for each service that it starts. The kernel gives one user 200 by default, and with none left Docker starts no container, of any project. Where Docker runs in an unprivileged container, root there has this limit too. Eight booted nodes reached it. So the nodes run with `no-kernel-keys.json`, a seccomp profile that refuses the three calls. systemd goes on without them, and vakr uses none.
+19. **The nodes ask for no kernel keys.** systemd takes two keys of the kernel for each service that it starts. The kernel gives one user 200 by default, and with none left Docker starts no container, of any project. Where Docker runs in an unprivileged container, root there has this limit too. Eight booted nodes reached it. So the nodes of every system test run with `packaging/container/no-kernel-keys.json`, a seccomp profile that refuses the three calls. systemd goes on without them, and vakr uses none.
 
 ## When it fails
 

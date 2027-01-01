@@ -1,6 +1,6 @@
 # Two-position system tests
 
-`make mpos-test` runs MPOS-T01 to MPOS-T05 and MPOS-T07 (blueprint 27.5), or MPOS-T06, against the packaged product: two complete vakr nodes, `east` and `west`, and a simulated IOS XE fleet, in containers, with traffic cut and delayed between them. It is opt-in and never part of `make check`. The design it tests is ADR-024, "two positions" (blueprint Appendix C and 27.5; M5 part A records it in `docs/adr/`).
+`make mpos-test` runs MPOS-T01 to MPOS-T05, MPOS-T07 and MPOS-T08 (blueprint 27.5), or MPOS-T06, against the packaged product: two complete vakr nodes, `east` and `west`, and a simulated IOS XE fleet, in containers, with traffic cut and delayed between them. It is opt-in and never part of `make check`. The design it tests is ADR-024, "two positions" (blueprint Appendix C and 27.5; M5 part A records it in `docs/adr/`).
 
 Contents:
 

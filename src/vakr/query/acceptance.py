@@ -41,7 +41,7 @@ from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry import TelemetryBackend
 from vakr.ports.telemetry.acceptance import AcceptanceBackend
 from vakr.query.acceptance_coverage_scan import CoverageScan
-from vakr.query.acceptance_evidence import unasked
+from vakr.query.acceptance_evidence import SpoolEvidence, unasked
 from vakr.query.acceptance_gaps import GapScan
 from vakr.query.acceptance_inventory import AcceptanceInventory, interface_name, read_inventory
 from vakr.query.acceptance_limits import (
@@ -51,7 +51,7 @@ from vakr.query.acceptance_limits import (
 )
 from vakr.query.acceptance_request import (
     AcceptanceRequest,
-    LossReader,
+    SpoolReader,
     evidence_of,
     notes_of,
 )
@@ -66,7 +66,7 @@ class AcceptanceQueries:
 
     def __init__(
         self, uow_factory: MetadataUnitOfWorkFactory, telemetry: Callable[[], TelemetryBackend],
-        *, losses: LossReader | None = None, local_collector: str | None = None,
+        *, spool: SpoolReader | None = None, local_collector: str | None = None,
         strategy: ReachabilityStrategy = ReachabilityStrategy.ICMP_GATED,
         clock: Callable[[], datetime] | None = None,
     ) -> None:  # fmt: skip
@@ -75,7 +75,7 @@ class AcceptanceQueries:
         Args:
             uow_factory: Opens metadata units of work.
             telemetry: Opens a telemetry backend that offers ``acceptance``.
-            losses: Reads a collector's telemetry-loss incidents; none when ``None``.
+            spool: Reads what a collector's spool folder says; nothing when ``None``.
             local_collector: This node's collector name (a peer's silence may be lag).
             strategy: The configured default reachability strategy.
             clock: Returns now (UTC); the system clock when ``None``.
@@ -87,7 +87,7 @@ class AcceptanceQueries:
             None
         """
         self._uow, self._telemetry = uow_factory, telemetry
-        self._losses = losses or (lambda _c: ())
+        self._spool = spool or (lambda _c: SpoolEvidence())
         self._local, self._strategy = local_collector, strategy
         self._clock = clock or (lambda: datetime.now(UTC))
 
@@ -211,7 +211,7 @@ class AcceptanceQueries:
                     backend,
                     collector,
                     (start, end),
-                    self._losses(collector.id),
+                    self._spool(collector.id),
                     local=collector.name == self._local,
                 ),
                 (start, end),

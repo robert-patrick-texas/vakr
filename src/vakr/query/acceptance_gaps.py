@@ -7,7 +7,8 @@ interfaces had no data too, so those subjects list only the slots where
 the poll ran and still left them without a sample
 (``acceptance_subjects``), classified by ``acceptance_causes``. Interface
 gaps of one device with the same stretch and cause share one row. The
-collector passes only when no gap is unexplained and nothing was cut short.
+collector passes only when no gap is unexplained, nothing was cut short, and
+no poll waits in the spool: until the store takes it, nobody can say what it holds (E.95).
 
 Dependencies:
     vakr.domain, vakr.ports.telemetry: IDs, observations, the acceptance port.
@@ -47,6 +48,7 @@ from vakr.query.acceptance_slots import (
     DEVICE_GAP_KINDS,
     GapCause,
     Slot,
+    SlotKind,
     device_cause,
     device_slots,
 )
@@ -98,6 +100,7 @@ class GapScan:
         devices: Devices judged.
         interfaces: Interfaces judged.
         truncated: Reads cut short by a bound.
+        waiting: Slots whose record can still wait in the spool.
     """
 
     backend: AcceptanceBackend
@@ -110,6 +113,7 @@ class GapScan:
     devices: int = 0
     interfaces: int = 0
     truncated: int = 0
+    waiting: int = 0
 
     def device(self, d: DeviceInput) -> None:
         """Judge one device, its ICMP target, and its interfaces.
@@ -133,8 +137,12 @@ class GapScan:
         self.truncated += marks.truncated
         slots = device_slots(marks.items, self.window)
         gaps = [i for i, s in enumerate(slots) if s.kind in DEVICE_GAP_KINDS]
-        found = runs(gaps, lambda i: device_cause(slots[i], self.evidence, d.evidence, quiet))
-        for run in found:
+        causes = {i: device_cause(slots[i], self.evidence, d.evidence, quiet) for i in gaps}
+        self.waiting += sum(
+            cause is GapCause.STORAGE and slots[i].kind is SlotKind.NO_RECORD
+            for i, cause in causes.items() if self.evidence.local
+        )  # fmt: skip
+        for run in runs(gaps, causes.__getitem__):
             self._row("device", d, (), slots, run)
         expected = expected_per_bucket(slots)
         if d.icmp:
@@ -274,9 +282,12 @@ class GapScan:
             Verdict.PASS if not unexplained else Verdict.FAIL,
             f"{unexplained} of {len(self.rows)} gap rows have no explanation; 0 allowed",
         )
-        judged = self.devices > 0 and not self.truncated
+        judged = self.devices > 0 and not self.truncated and not self.waiting
         detail = (f"{counted(self.devices, 'device')} and {counted(self.interfaces, 'interface')} "
                   f"judged; {counted(self.truncated, 'read')} cut short by a bound")  # fmt: skip
+        if self.waiting:
+            detail += (f"; {counted(self.waiting, 'poll')} may still wait in the spool; run "
+                       "the report again once the database has taken them")  # fmt: skip
         evidence = Check("evidence", Verdict.PASS if judged else Verdict.INCOMPLETE, detail)
         checks = (gaps, evidence)
         return CollectorGaps(name, self.devices, self.interfaces, tuple(ordered[:limit]),

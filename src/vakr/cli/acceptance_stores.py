@@ -3,7 +3,8 @@
 This is the only place the acceptance reports touch an adapter. It opens
 ``metadata.db`` and ``telemetry.db`` in ``/var/lib/vakr`` without creating
 either (as ``vakr status --local`` does), reads each collector's
-telemetry-loss incidents from its spool directory, and names this node's
+telemetry-loss incidents, and what still waits for the store (E.95), from its spool
+directory, and names this node's
 collector, so a peer's silence at the end of the window can be told apart
 as replication lag. Run as root, it first becomes the ``vakr`` service
 user. The SQLite stores have no read-only mode yet; the reports issue only
@@ -38,10 +39,11 @@ from vakr.cli.status_stores import NoDataYetError, load_config
 from vakr.domain.errors import StorageError, ValidationError
 from vakr.domain.ids import CollectorId
 from vakr.ingest.incidents import LossIncident, read_incidents
+from vakr.ingest.inspect import waiting_us
 from vakr.ingest.settings import SpoolSettings
 from vakr.paths import InstallPaths
 from vakr.query.acceptance import AcceptanceQueries
-from vakr.query.acceptance_evidence import LossRange
+from vakr.query.acceptance_evidence import LossRange, SpoolEvidence
 from vakr.query.settings import settings_from_config
 from vakr.service.user import drop_to_service_user
 
@@ -75,34 +77,41 @@ def loss_ranges(incidents: Sequence[LossIncident]) -> tuple[LossRange, ...]:
                  for i in incidents)  # fmt: skip
 
 
-def _loss_reader(spool_root: Path | None) -> Callable[[CollectorId], tuple[LossRange, ...]]:
-    """Return a reader of one collector's loss incidents from ``<spool root>/<UUID>``.
+def _spool_reader(spool_root: Path | None) -> Callable[[CollectorId], SpoolEvidence]:
+    """Return a reader of what one collector's folder ``<spool root>/<UUID>`` says.
 
     Args:
         spool_root: The spool root, or ``None`` when the configuration names none usable.
 
     Returns:
-        Callable: Collector UUID to its incidents; none when the log is unreadable.
+        Callable: Collector UUID to its incidents and what waits; no incidents when the log is
+        unreadable, and nothing waits where this node has no such folder.
 
     Raises:
         None
     """
 
-    def read(collector: CollectorId) -> tuple[LossRange, ...]:
-        """Read one collector's incidents.
+    def read(collector: CollectorId) -> SpoolEvidence:
+        """Read one collector's folder.
 
         Args:
             collector: The collector.
 
         Returns:
-            tuple[LossRange, ...]: Its incidents, oldest first.
+            SpoolEvidence: What it says.
 
         Raises:
-            None
+            StorageError: If the folder is there and cannot be read.
         """
         if spool_root is None:
-            return ()
-        return loss_ranges(read_incidents(spool_root / str(collector)))
+            return SpoolEvidence()
+        folder = spool_root / str(collector)
+        try:
+            waiting = waiting_us(folder)
+        except OSError as exc:
+            why = f"cannot read the spool {folder}: {type(exc).__name__}"
+            raise StorageError(why, retryable=False) from exc
+        return SpoolEvidence(loss_ranges(read_incidents(folder)), waiting)
 
     return read
 
@@ -158,7 +167,7 @@ def open_acceptance(paths: InstallPaths, command: str) -> AcceptanceStores:
 
     queries = AcceptanceQueries(
         sqlite_uow_factory(meta), sqlite_telemetry_factory(tele),
-        losses=_loss_reader(spool_root), local_collector=settings.local_collector or None,
+        spool=_spool_reader(spool_root), local_collector=settings.local_collector or None,
         strategy=settings.strategy,
     )  # fmt: skip
     return AcceptanceStores(queries, close)

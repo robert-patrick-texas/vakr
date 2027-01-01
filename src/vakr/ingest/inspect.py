@@ -22,6 +22,7 @@ Example:
 """
 
 import os
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -29,6 +30,7 @@ from vakr.ingest.capacity import CapacityState, capacity_state
 from vakr.ingest.framing import (
     FRAME_HEADER_BYTES,
     SEGMENT_HEADER_BYTES,
+    FrameHeader,
     decode_frame_header,
     plausible_length,
 )
@@ -133,6 +135,54 @@ def oldest_unacked_us(directory: Path, acked: int) -> int | None:
     return None
 
 
+def waiting_us(directory: Path) -> tuple[int, int] | None:
+    """Find the append times of the oldest and the newest record that the store has not taken.
+
+    Args:
+        directory: The collector's spool directory.
+
+    Returns:
+        tuple[int, int] | None: Epoch microseconds; ``None`` when nothing waits.
+
+    Raises:
+        OSError: If the directory exists but cannot be read.
+    """
+    offset = load_offset(directory)
+    oldest = oldest_unacked_us(directory, 0 if offset is None else offset.seq)
+    if oldest is None:
+        return None
+    for ref in reversed(list_segments(directory)):
+        try:
+            newest = max((h.append_us for h in _headers(ref.path)), default=None)
+        except OSError:
+            continue  # deleted by the ingester while we looked
+        if newest is not None:
+            return oldest, max(oldest, newest)
+    return oldest, oldest
+
+
+def _headers(path: Path) -> Iterator[FrameHeader]:
+    """Walk one segment's frame headers.
+
+    Args:
+        path: The segment.
+
+    Yields:
+        FrameHeader: Each header, until the end or the first damaged one.
+
+    Raises:
+        OSError: If the file cannot be read.
+    """
+    with path.open("rb") as f:
+        f.seek(SEGMENT_HEADER_BYTES)
+        while len(head := f.read(FRAME_HEADER_BYTES)) == FRAME_HEADER_BYTES:
+            header = decode_frame_header(head)
+            if not plausible_length(header.length):
+                return
+            yield header
+            f.seek(header.length, os.SEEK_CUR)
+
+
 def _first_after(path: Path, acked: int) -> int | None:
     """Walk one segment's frame headers to the first record after ``acked``.
 
@@ -146,16 +196,7 @@ def _first_after(path: Path, acked: int) -> int | None:
     Raises:
         OSError: If the file cannot be read.
     """
-    with path.open("rb") as f:
-        f.seek(SEGMENT_HEADER_BYTES)
-        while len(head := f.read(FRAME_HEADER_BYTES)) == FRAME_HEADER_BYTES:
-            header = decode_frame_header(head)
-            if not plausible_length(header.length):
-                return None
-            if header.seq > acked:
-                return header.append_us
-            f.seek(header.length, os.SEEK_CUR)
-    return None
+    return next((h.append_us for h in _headers(path) if h.seq > acked), None)
 
 
 def _free_bytes(directory: Path) -> int | None:

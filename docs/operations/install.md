@@ -146,12 +146,24 @@ VAKR CRITICAL - services: vakr-collector.service failed (start-limit-hit); see `
 | systemd says | Result |
 |---|---|
 | `failed`: systemd gave up on the service | CRITICAL, with the reason and the commands to run next. For exit code 78, a failed startup check, it names the cause: a saved file, the API's address, port or socket (`sudo vakr config validate` shows each), or, when the files pass, maybe a database schema (`sudo vakr db status`) ([Appendix E.50](../../tool-blueprint.md#e50-the-traceability-record-smaller-fixes-and-test-races) decision 4). |
-| `inactive`: a person stopped it | No alarm |
+| `inactive`: a person stopped it, or nothing started it | No alarm from this check. For the collector, the `collector` check warns (below) |
 | `activating` or `deactivating`: it starts, stops, or waits for its next try | No alarm. A service that can't start becomes `failed` after five starts in ten minutes. |
-| `failed`, but the service is disabled or masked | No alarm |
+| `failed`, but the service is disabled or masked | No alarm from this check; the same holds for the collector |
 | No answer within 2 seconds, or no systemd, as in a container | No alarm, and the line says so |
 
-`systemctl stop` doesn't clear a failure. Correct the cause and restart the service. If you don't want the service to run, disable it.
+`systemctl stop` doesn't clear a failure. Correct the cause and restart the service. If you don't want the API to run, disable it.
+
+**The `collector` check** warns when a collector that has reported before does not run any more. It doesn't matter who stopped it, or whether the stop was clean: nobody polls the devices of this node then.
+
+```text
+VAKR WARNING - collector: vakr-collector.service does not run, so no device is polled; the last report of the collector is 12 min old; run `sudo systemctl start vakr-collector.service`; ...
+```
+
+- The warning begins 3 minutes after the last report, so a restart or an update raises none. It ends when the service starts.
+- The line names the command for a service that is stopped, disabled or masked.
+- On a host where systemd gives no answer, the line gives the age of the last report alone.
+- A node whose collector never ran raises no alarm. Neither does one that is waiting for systemd's next try.
+- To take a collector out of use for good, [retire it](two-positions.md#retiring-a-collector).
 
 **The `time_sync` check** asks `timedatectl` whether this host's clock is synchronized. vakr stamps each poll with this clock, so a clock out of step moves the poll times and the graphs. The question stays on the host: the check sends no packet (SVC-007).
 

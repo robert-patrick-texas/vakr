@@ -1,12 +1,16 @@
-"""Self-health check of the collector's own state, with its reasons (OPS-001, OBS-002, E.44).
+"""Self-health check of the collector's own state, with its reasons (OPS-001, OBS-002, E.44, E.95).
 
 The collector writes ``trouble.json`` beside its spool at every health tick:
 its state, why it is not healthy, and its recent problems. This check reads
 it, so ``vakr check health`` says what the Health page says:
 
 - OK: not an installed node, no report yet, a healthy collector, one that
-  stopped cleanly, or a report older than ``STALE_S`` (the spool check
-  warns about a collector that stopped without a clean stop);
+  stopped cleanly less than ``STALE_S`` ago, or one that systemd runs or starts
+  and that has not reported since (the spool check warns when it stays silent);
+- WARNING: a collector that reported once and does not run any more, whoever stopped it
+  (E.95): nothing polls the devices, and no other check says so. It names the command
+  that starts it. Only one that systemd gave up on is left to the ``services`` check,
+  which is CRITICAL then, and a retired one to ``retired_check``;
 - WARNING: a degraded or overloaded collector, with its reasons; a retired
   collector that still runs; and one that was added and never reported
   (``vakr.health.retired_check``, MPOS-012, MPOS-013);
@@ -18,6 +22,7 @@ Dependencies:
     vakr.app.collector.problems: The ``trouble.json`` reader.
     vakr.ingest.settings, vakr.config.loader, vakr.paths: Where the spools are.
     vakr.domain.polls: ``TROUBLED``, the states that warn.
+    vakr.health.service_check: What systemd says of the collector.
 
 Safety:
     Read-only. Reasons hold counts and kind codes; no addresses or secrets.
@@ -36,10 +41,13 @@ from vakr.domain.polls import TROUBLED
 from vakr.domain.timestamps import to_epoch_us
 from vakr.health.access import unread
 from vakr.health.model import CheckResult, Status
-from vakr.health.retired_check import late_trouble, retired_trouble
+from vakr.health.retired_check import late_trouble, own_is_retired, retired_trouble
+from vakr.health.service_check import ask_systemd, wanted
 from vakr.ingest.settings import SpoolSettings
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
+from vakr.query.text import age_text
+from vakr.service.units import COLLECTOR
 
 NAME = "collector"
 STALE_S = 180.0
@@ -134,6 +142,30 @@ def check_collector() -> CheckResult:
                        "; ".join(t.summary for t in (*first, *found)))  # fmt: skip
 
 
+def _not_running(age_s: float) -> str | None:
+    """Say that the collector does not run, and how to start it (E.95).
+
+    Args:
+        age_s: Seconds since its last report.
+
+    Returns:
+        str | None: The sentence; ``None`` when systemd runs or starts it, or gave up on it.
+
+    Raises:
+        None
+    """
+    last = f"the last report of the collector is {age_text(age_s)} old"
+    unit = (ask_systemd((COLLECTOR,)) or {}).get(COLLECTOR)
+    if unit is None or not unit.enabled:  # no systemd, no answer from it, or no such unit
+        return f"{last}; if it does not run, no device is polled"
+    if unit.state in ("active", "reloading", "activating") or (unit.failed and wanted(unit)):
+        return None
+    start = f"`sudo systemctl {'start' if wanted(unit) else 'enable --now'} {COLLECTOR}`"
+    if unit.enabled.startswith("masked"):
+        start = f"`sudo systemctl unmask {COLLECTOR}`, then {start}"
+    return f"{COLLECTOR} does not run, so no device is polled; {last}; run {start}"
+
+
 def _own(paths: InstallPaths) -> CheckResult:
     """Judge the collectors that run on this node by their own reports.
 
@@ -150,6 +182,9 @@ def _own(paths: InstallPaths) -> CheckResult:
     if not reports:
         return CheckResult(NAME, Status.OK, "no report yet")
     now_us = to_epoch_us(SystemClock().now_utc())
+    age_s = (now_us - max(r.taken_us for r in reports)) / 1e6  # a folder of an old ID stays
+    if age_s > STALE_S and (trouble := _not_running(age_s)) and not own_is_retired(paths):
+        return CheckResult(NAME, Status.WARNING, trouble)
     results = [(r, judge(r, now_us)) for r in reports]
     report, result = max(results, key=lambda rr: rr[1].status is Status.WARNING)
     if len(results) == 1:

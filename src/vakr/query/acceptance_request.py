@@ -3,7 +3,7 @@
 ``AcceptanceRequest`` carries a report's window and row limit and refuses
 anything outside the E.35 bounds. ``evidence_of`` reads one collector's
 health reports (its activity and spool fill level) and combines them with
-its telemetry-loss incidents; ``notes_of`` states the limits of the
+what its spool folder says; ``notes_of`` states the limits of the
 evidence that apply to a whole report. A note names a time in the
 request's zone: the master time zone for text, UTC ISO 8601 for ``--json``
 (ADR-039, TIME-004).
@@ -34,7 +34,7 @@ from vakr.domain.series import TimeWindow
 from vakr.domain.timestamps import to_epoch_us
 from vakr.ports.telemetry.acceptance import AcceptanceBackend
 from vakr.query.acceptance_collector import CollectorEvidence
-from vakr.query.acceptance_evidence import LossRange
+from vakr.query.acceptance_evidence import SpoolEvidence
 from vakr.query.acceptance_limits import (
     DEFAULT_ROWS,
     MAX_HEALTH_REPORTS,
@@ -49,8 +49,8 @@ from vakr.query.acceptance_subjects import as_time
 from vakr.query.snapshot import pages
 from vakr.query.text import shown
 
-type LossReader = Callable[[CollectorId], Sequence[LossRange]]
-"""Returns one collector's telemetry-loss incidents (the CLI reads its spool's log)."""
+type SpoolReader = Callable[[CollectorId], SpoolEvidence]
+"""Returns what one collector's spool folder on this node says (the CLI reads it)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,15 +91,15 @@ class AcceptanceRequest:
 
 def evidence_of(
     backend: AcceptanceBackend, collector: Collector, window: tuple[int, int],
-    losses: Sequence[LossRange], *, local: bool,
+    spool: SpoolEvidence, *, local: bool,
 ) -> CollectorEvidence:  # fmt: skip
-    """Read one collector's health reports, with their workers and boots, and loss incidents.
+    """Read one collector's health reports, with their workers and boots, and its spool.
 
     Args:
         backend: The telemetry backend.
         collector: The collector.
         window: ``(start_us, end_us)``.
-        losses: The collector's telemetry-loss incidents.
+        spool: What its spool folder says.
         local: Whether the collector is this node's.
 
     Returns:
@@ -119,10 +119,10 @@ def evidence_of(
         for r in health
         if r.spool_used_pct is not None and r.spool_used_pct >= SPOOL_FULL_PCT
     ]
-    kept = list(losses)[-MAX_LOSS_INCIDENTS:]
+    kept = spool.losses[-MAX_LOSS_INCIDENTS:]
     workers, boots = [r.worker_id for r in health], [r.boot_id for r in health]
     return CollectorEvidence.build(times, full, kept, window=window, local=local, workers=workers,
-                                   boots=boots)  # fmt: skip
+                                   boots=boots, waiting=spool.waiting)  # fmt: skip
 
 
 def notes_of(truncated: Sequence[str], frontier: datetime | None, end_us: int,

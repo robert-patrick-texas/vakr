@@ -79,6 +79,25 @@ def retired_trouble(name: str, paths: InstallPaths) -> CheckResult | None:
     return None
 
 
+def own_is_retired(paths: InstallPaths) -> bool:
+    """Say whether this node's own collector is retired, so that nobody wants it to run.
+
+    Args:
+        paths: The install layout.
+
+    Returns:
+        bool: ``False`` also when the database can't be read.
+
+    Raises:
+        None
+    """
+    try:
+        own = load_identity(identity_path(paths.state_dir))
+        return any(c.id == own and c.retired_at is not None for c in _collectors(paths))
+    except MigrationError, StorageError, OSError, ValueError:
+        return False
+
+
 def late_trouble(name: str, paths: InstallPaths) -> CheckResult | None:
     """Warn on the primary of a collector that was added and never reported.
 

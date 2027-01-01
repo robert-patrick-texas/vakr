@@ -6,7 +6,7 @@ Each release's section becomes its GitHub release notes. From 0.6.4 on, a sectio
 
 ## Unreleased
 
-This is work for developers, and nothing changes in what vakr does. The long system tests run side by side in about 21 minutes; one after the other they took 110. A release runs only those whose area changed.
+`vakr check health` and `vakr acceptance gaps` no longer call a collector healthy, or stopped, when it is not. The rest is work for developers: the long system tests run side by side in about 21 minutes; one after the other they took 110. A release runs only those whose area changed.
 
 ### New
 
@@ -23,6 +23,8 @@ This is work for developers, and nothing changes in what vakr does. The long sys
 
 ### Fixed
 
+- `vakr check health` warns when a collector that has reported before does not run any more, from 3 minutes after its last report: stopped by a person, disabled, or masked and not started by a reboot. It names the command that starts it. Before, it said OK (OPS-001, Appendix E.95).
+- `vakr acceptance gaps` no longer calls a running collector stopped. While the database takes no results, the gaps are `storage` and the report is incomplete, with exit status 3. A poll that was lost while the collector ran is `unexplained`, and the report fails (MVP-ACC-10, Appendix E.95).
 - Developers: a name with a mistake in `RESIL_SCENARIOS` stops `make resilience-test`. Before, the run tested the steady state alone and passed (MVP-ACC-06, Appendix E.92).
 - Developers: the nodes of the system tests take no kernel keys. Enough of them used up the keys of the host, and then Docker started no container of any project (Appendix E.91).
 

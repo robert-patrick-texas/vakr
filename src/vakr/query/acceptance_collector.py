@@ -1,4 +1,4 @@
-"""One collector's activity over a gaps report's window (MVP-ACC-10, E.44 #22, E.45 #40).
+"""One collector's activity over a gaps report's window (MVP-ACC-10, E.44 #22, E.45 #40, E.95).
 
 A period without data is explained only by something vakr recorded
 (E.35): the collector's own health reports (every 60 s while it runs, so
@@ -9,6 +9,10 @@ its spool fill level (a full spool refuses new polls, E.24). Two reports
 in a row from different kernel boots mean the host restarted between them
 (E.45 #40); reports stored before telemetry schema 5 carry no boot ID, so
 their stops read as a collector stop, as before.
+
+A collector that runs while its results are not stored is silent too, and it did not stop
+(E.95). One worker on both sides of a silence ran all the while: a poll with no record there
+was lost. And what waits in the spool of this node was polled, and is not lost.
 
 Dependencies:
     bisect, itertools: Time lookups and pairs.
@@ -26,6 +30,10 @@ Example:
     ...                              local=True, workers=["a", "a", "b"], boots=["x", "x", "y"])
     >>> ev.silent(30 * m), ev.silent(90 * m), ev.rebooted(90 * m, 60 * m)
     (False, True, True)
+    >>> ev = CollectorEvidence.build([0, 400 * m], [], [], window=(0, 400 * m), local=True,
+    ...                              workers=["a", "a"])
+    >>> ev.silent(200 * m)
+    False
 """
 
 from bisect import bisect_left, bisect_right
@@ -70,6 +78,8 @@ class CollectorEvidence:
         local: Whether this is the node's own collector (a peer's silence may be replication lag).
         reboots: Stretches between two reports of different kernel boots (a host
             restart, E.45 #40), sorted; a subset of ``silences``.
+        waiting: When the oldest and the newest record in the spool that the store has not
+            taken were written; ``None`` when nothing waits.
     """
 
     silences: tuple[tuple[int, int], ...]
@@ -78,18 +88,21 @@ class CollectorEvidence:
     window_end_us: int
     local: bool
     reboots: tuple[tuple[int, int], ...] = ()
+    waiting: tuple[int, int] | None = None
 
     @classmethod
     def build(
         cls, reports: Sequence[int], full: Sequence[int], losses: Sequence[LossRange], *,
         window: tuple[int, int], local: bool, workers: Sequence[object | None] = (),
-        boots: Sequence[object | None] = (),
+        boots: Sequence[object | None] = (), waiting: tuple[int, int] | None = None,
     ) -> CollectorEvidence:  # fmt: skip
         """Derive the silences from the health report times and the workers that wrote them.
 
         Each start of the collector makes a new worker, so a change of worker
         between two reports is a restart, however short. Reports stored
         before this rule carry their worker too, so it explains them as well.
+        One worker on both sides of a silence is no stop: a stalled one records
+        each slot that it missed (SCHED-017), so a slot with no record was lost.
 
         Args:
             reports: Health report times, sorted.
@@ -100,6 +113,7 @@ class CollectorEvidence:
             workers: The worker of each report, in the same order; empty when unknown.
             boots: The kernel boot of each report, in the same order; empty when
                 unknown. Reports stored before telemetry schema 5 have none.
+            waiting: The stretch of the records that wait in the spool, if any.
 
         Returns:
             CollectorEvidence: The evidence.
@@ -108,13 +122,14 @@ class CollectorEvidence:
             None
         """
         edges = [window[0], *reports, window[1]]
+        who = [None, *(workers or [None] * len(reports)), None]
         silent = {
-            (a, b) for a, b in pairwise(edges)
-            if b - a > HEALTH_SILENCE_US or (not reports and b > a)
+            (a, b) for (a, x), (b, y) in pairwise(zip(edges, who, strict=True))
+            if (b - a > HEALTH_SILENCE_US or (not reports and b > a)) and (x is None or x != y)
         }  # fmt: skip
         restarts, reboots = _changes(reports, workers), _changes(reports, boots)
         return cls(tuple(sorted(silent | restarts)), tuple(full), tuple(losses), window[1], local,
-                   tuple(sorted(reboots)))  # fmt: skip
+                   tuple(sorted(reboots)), waiting)  # fmt: skip
 
     def _silence(self, at_us: int) -> tuple[int, int] | None:
         """Return the silence containing an instant, if any.
@@ -214,6 +229,23 @@ class CollectorEvidence:
             return span
         i = bisect_left(self.silences, (at_us, 0))
         return next((s for s in self.silences[i : i + 1] if s[0] - at_us <= 2 * period_us), None)
+
+    def waits(self, at_us: int, period_us: int) -> bool:
+        """Tell whether the record of a slot can be one that still waits in the spool (E.95).
+
+        Args:
+            at_us: The slot's time.
+            period_us: The slot's poll interval: a poll writes its record within it.
+
+        Returns:
+            bool: The collector wrote records then that the store has not taken.
+
+        Raises:
+            None
+        """
+        if self.waiting is None:
+            return False
+        return self.waiting[0] - period_us <= at_us <= self.waiting[1]
 
     def spool_full(self, at_us: int, within_us: int) -> bool:
         """Tell whether a health report within ``within_us`` of an instant showed a full spool.

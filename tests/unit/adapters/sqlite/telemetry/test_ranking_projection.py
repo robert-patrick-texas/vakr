@@ -20,6 +20,7 @@ import sqlite3
 from contextlib import closing
 from datetime import timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -114,7 +115,13 @@ def test_e28_any_mix_of_projected_and_native_spans_is_exact(tmp_path: Path) -> N
         window = TimeWindow(s.T0 + start * s.MINUTE,
                             s.T0 + rng.randrange(start + 1, HOURS * 60 + 1) * s.MINUTE)  # fmt: skip
         for col in cols:
-            assert window_summaries(store, col, window) == expected(rows, col, window)
+            whole = window_summaries(store, col, window)
+            assert whole == expected(rows, col, window)
+            some = {x.interface_id for x in whole.items[::2]}
+            for few in (500, 0):  # named in the query, or read and dropped (E.87 #3)
+                with patch.object(ranking_parts, "FEW", few):
+                    part = window_summaries(store, col, window, only=some)
+                assert part.items == whole.items[::2]
     store.close()
 
 

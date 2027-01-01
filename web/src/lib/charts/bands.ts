@@ -10,7 +10,8 @@
  * @packageDocumentation
  */
 import { oldTime } from './newest.ts';
-import { oneCollector, type Part } from './sum-steps.ts';
+import { oneEach } from './one-each.ts';
+import type { Part } from './sum-steps.ts';
 import { totalOf, type SummedSeries } from './sums.ts';
 
 /** Which traffic a stack counts. */
@@ -61,7 +62,7 @@ export interface Stack {
  * @returns The stack; circuits without any reading are left out.
  */
 export function stackOf(circuits: readonly Circuit[], flow: Flow): Stack {
-	const same = oneCollector(circuits);
+	const same = oneEach(circuits);
 	const total = totalOf(same, METRICS[flow]);
 	if (!total) return { xs: [], circuits: [], own: [], tops: [], highest: 0, total: null };
 	const { steps, series } = total;

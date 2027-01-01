@@ -73,6 +73,7 @@ Example: `<SiteGraphs {view} number={0} />`
 			<SiteGraph
 				{site}
 				who={choice.who}
+				collector={choice.collector}
 				pings={pings[g] ?? []}
 				circuits={circuits[g] ?? []}
 				{wan}

@@ -9,6 +9,7 @@ Example:
 
 from collections.abc import Callable
 from datetime import timedelta
+from typing import Any
 
 import pytest
 
@@ -16,7 +17,13 @@ from tests.contract import contract_samples as s
 from tests.contract.contract_metadata_operations import RESULT, operation
 from tests.contract.contract_samples import T0
 from vakr.domain.check_answers import CheckAnswer, PingAnswer, SnmpAnswer
-from vakr.domain.collector_choice import CollectorChoice, CollectorMode, chosen, strategy_at
+from vakr.domain.collector_choice import (
+    MODES_BEFORE,
+    CollectorChoice,
+    CollectorMode,
+    chosen,
+    strategy_at,
+)
 from vakr.domain.collector_finder import find_collector
 from vakr.domain.enums import AdminState, ReachabilityStrategy
 from vakr.domain.errors import ValidationError
@@ -83,8 +90,40 @@ def test_mpos009_a_choice_keeps_its_time_until_it_changes() -> None:
     assert set(both) == {*off, CollectorChoice(EAST, CollectorMode.PING, LATER)}
     assert both == chosen(chosen((), EAST, CollectorMode.PING, LATER), WEST, CollectorMode.OFF, T0)
     on = chosen(off, WEST, CollectorMode.ON, LATER)
-    assert on == (CollectorChoice(WEST, CollectorMode.ON, LATER),)
+    assert on == (CollectorChoice(WEST, CollectorMode.ON, LATER, ((CollectorMode.OFF, T0),)),)
     assert chosen(on, WEST, CollectorMode.ON, LATER + timedelta(hours=1)) is on
+
+
+def test_mpos009_a_choice_tells_the_mode_at_each_time_of_its_past() -> None:
+    """E.83 #2, E.87 #4: the ten modes before this one are known, and only older ones a guess.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    on, ping, off = CollectorMode.ON, CollectorMode.PING, CollectorMode.OFF
+    held: tuple[CollectorChoice, ...] = ()
+    for hour, mode in enumerate((ping, off, on)):
+        held = chosen(held, WEST, mode, T0 + timedelta(hours=hour))
+    (choice,) = held
+    assert [choice.mode_then(T0 + timedelta(hours=h)) for h in (-1, 0, 0.5, 1, 1.5, 2, 9)] == [
+        on, ping, ping, off, off, on, on]  # fmt: skip
+    for n in range(3, 20):
+        held = chosen(held, WEST, (ping, off, on)[n % 3], T0 + timedelta(hours=n))
+    (choice,) = held
+    assert len(choice.before) == MODES_BEFORE
+    assert choice.modes[-1] == (ping, T0 + timedelta(hours=9))
+    assert choice.mode_then(T0 + timedelta(hours=8)) is on  # before what is kept: a guess
+    words: Any = (("off", T0),)
+    with pytest.raises(ValidationError, match="before"):
+        CollectorChoice(WEST, on, T0, (*choice.before, (off, T0)))
+    with pytest.raises(ValidationError, match="mode"):
+        CollectorChoice(WEST, on, T0, words)
 
 
 def test_mpos009_a_device_refuses_two_choices_for_one_collector() -> None:

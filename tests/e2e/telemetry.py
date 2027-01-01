@@ -203,7 +203,7 @@ def _poll(
     """Yield one poll of a device by each healthy collector that is not Off for it.
 
     The traffic is that of the first one that reads SNMP: ``east``, but for a device that a
-    person took from it.
+    person took from it (``DeviceSpec.choices``).
 
     Args:
         seeded: The stored fleet.
@@ -223,7 +223,8 @@ def _poll(
     rtts = tuple(None if r is None else r + spec.delay_us for r in probes)
     planned = name == "dist1" and offset in MAINTENANCE_MINUTES
     marks = Quality.MAINTENANCE if planned else Quality.NONE
-    modes = {p: dict(spec.choices).get(p, CollectorMode.ON) for p in seeded.healthy}
+    chosen = {p: seeded.devices[name].choice_at(seeded.collectors[p].id) for p in seeded.healthy}
+    modes = {p: c.mode_then(at) if c else CollectorMode.ON for p, c in chosen.items()}
     reads = next((p for p, mode in modes.items() if mode is CollectorMode.ON), None)
     for position, mode in modes.items():
         if mode is CollectorMode.OFF:

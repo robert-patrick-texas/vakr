@@ -7,7 +7,8 @@
  *
  * @packageDocumentation
  */
-import { oneCollector, type Part } from './sum-steps.ts';
+import { oneEach } from './one-each.ts';
+import type { Part } from './sum-steps.ts';
 import { totalOf, type SummedGraph, type SummedSeries } from './sums.ts';
 import { asUse, capacityOf } from './use-graph.ts';
 
@@ -20,7 +21,7 @@ export interface SummedUse extends SummedGraph {
 /**
  * The use of one direction.
  *
- * @param parts - The interfaces, of one collector.
+ * @param parts - The interfaces, each with one series of a metric.
  * @param metric - Such as `in_bps`.
  * @returns The series; null when none has a capacity.
  */
@@ -53,7 +54,7 @@ function useOf(parts: readonly Part[], metric: string): SummedSeries | null {
  */
 export function useOfSum(parts: readonly Part[], traffic: SummedGraph | null): SummedUse | null {
 	if (!traffic) return null;
-	const same = oneCollector(parts);
+	const same = oneEach(parts);
 	const metrics = traffic.series.map((s) => s.metric);
 	const never = new Set(traffic.series.flatMap((s) => s.sum.never));
 	const noCapacity = same

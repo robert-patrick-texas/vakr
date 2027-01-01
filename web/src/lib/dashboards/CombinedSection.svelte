@@ -4,7 +4,7 @@ The section "Combined interfaces": what two to twelve interfaces carry, added up
 RATE-008; Appendix E.80).
 
 The browser adds the graphs up (`sums.ts`), so a tick that is taken off, and another drawing of the traffic,
-ask for nothing. Each collector counts the same traffic, so the section shows one at a time (MPOS-008). A wall
+ask for nothing. Each interface counts once, from the collector that reads it (MPOS-008, E.87). A wall
 display has no ticks and no switch: it shows every interface, as one total.
 
 Example: `<CombinedSection {view} number={0} />`
@@ -61,14 +61,14 @@ Example: `<CombinedSection {view} number={0} />`
 	const drawing = remembered<(typeof DRAWINGS)[number][0]>('drawing', 'total');
 	const has = (look: string) => view.look === 'all' || view.look === look;
 	const rated = $derived(has('traffic') || has('use'));
+	const collector = $derived(choice.collector);
 	const rows = $derived(view.interfaces);
 	const ids = $derived(rows.map((r) => r.ref.interface_id));
 	noteNames(() => rows.map((r) => r.ref.device));
-	const names = $derived(sumNames(rows));
+	const names = $derived(sumNames(rows, collector === null));
 	const inSum = $derived(names.filter((n) => !off.value.includes(n.id)));
 	const height = $derived(GRAPH_HEIGHT[view.height]);
 	const points = $derived(POINTS[view.width]);
-	const collector = $derived(choice.who[0] ?? null);
 	const wanted = () => ({ ids, points, collector });
 	const traffic = new SumRead(() => ({ ...wanted(), kind: 'traffic', drawn: rated }));
 	const packets = new SumRead(() => ({ ...wanted(), kind: 'packets', drawn: has('packets') }));
@@ -188,6 +188,7 @@ Example: `<CombinedSection {view} number={0} />`
 				<SumNotes
 					sums={lacking.told}
 					interfaces={inSum}
+					{collector}
 					noCapacity={has('use') ? use?.noCapacity : []}
 				/>
 			{/if}

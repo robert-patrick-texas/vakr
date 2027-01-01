@@ -104,7 +104,7 @@ def segments(
     return tuple(out)
 
 
-def _joined(parts: Iterable[Sequence[StateSegment]]) -> tuple[StateSegment, ...]:
+def joined(parts: Iterable[Sequence[StateSegment]]) -> tuple[StateSegment, ...]:
     """Join the parts of a window; a state that goes on from one to the next is one segment.
 
     Args:
@@ -158,7 +158,7 @@ def _explained(
         if port:
             found = with_records(backend, found, port.id, device, collector.id, part, seconds)
         parts.append(found)
-    return _joined(parts)
+    return joined(parts)
 
 
 def read_timeline(

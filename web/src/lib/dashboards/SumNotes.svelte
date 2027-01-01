@@ -8,7 +8,7 @@ hatch and the grey mean, and whose they are. The reason is the state of the port
 missing stretch are asked for it. The timeline holds 7 days, so a longer window says "not measured". The last
 line says when a point is the average of several polls.
 
-Example: `<SumNotes sums={graph.series} interfaces={[{ id: '…', name: 'ACME-7001' }]} />`
+Example: `<SumNotes sums={graph.series} interfaces={[{ id: '…', name: 'ACME-7001' }]} collector={null} />`
 -->
 <script lang="ts">
 	import { createQueries } from '@tanstack/svelte-query';
@@ -30,9 +30,11 @@ Example: `<SumNotes sums={graph.series} interfaces={[{ id: '…', name: 'ACME-70
 		interfaces: { id: string; name: string }[];
 		/** Those that have no capacity, where the use is drawn (`SummedUse`). */
 		noCapacity?: string[];
+		/** The one collector that somebody chose; null where each interface has the one that reads it. */
+		collector: string | null;
 	}
 
-	const { sums, interfaces, noCapacity = [] }: Props = $props();
+	const { sums, interfaces, noCapacity = [], collector }: Props = $props();
 	const page = frameOf();
 	const named = (ids: readonly string[]) =>
 		interfaces
@@ -52,7 +54,6 @@ Example: `<SumNotes sums={graph.series} interfaces={[{ id: '…', name: 'ACME-70
 			...(sums.some((s) => s.markers.length > 0) ? ['Grey: none was measured.'] : [])
 		].join(' ')
 	);
-	const collector = $derived(sums[0]?.collector_id ?? null);
 	/**
 	 * The ports to ask for, as one text: the answer of another graph changes it only where it names another port.
 	 * A new list of queries drops the requests that still run, and then asks for them again.

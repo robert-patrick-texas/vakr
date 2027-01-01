@@ -179,13 +179,13 @@ class StateSegment:
 
 @dataclass(frozen=True, slots=True)
 class TimelineView:
-    """An interface's status timeline from one collector (12.5).
+    """An interface's status timeline (12.5), from two collectors over the time of a change.
 
     Attributes:
         interface_id: The interface.
         subject: Display text, such as ``core1 Gi0/0/1``.
         window: Window and zone (at most the last 7 days of the request).
-        collector_id: The collector whose samples are shown, if any.
+        collector_id: The collector whose samples are shown, if any; of two the newer one.
         position: Its position label.
         segments: Segments in time order.
         truncated: True when more samples existed than one timeline reads.

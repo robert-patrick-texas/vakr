@@ -40,6 +40,7 @@ from vakr.query.ranking_views import (
     RankingRequest,
     UtilizationRow,
 )
+from vakr.query.read_by import ReadBy
 from vakr.query.settings import QuerySettings
 
 type Excluded = tuple[tuple[ExcludedRow, ...], int]
@@ -138,18 +139,18 @@ def utilization_rows(
     request: RankingRequest,
     window: TimeWindow,
     settings: QuerySettings,
-    position: str,
+    by: ReadBy,
     candidates: Sequence[Interface],
 ) -> tuple[tuple[UtilizationRow, ...], Excluded, int]:
     """Rank by the higher directional p95 utilization; ties report inbound.
 
     Args:
         index: The inventory.
-        scan: Per-interface summaries from one collector.
+        scan: Per-interface summaries, each from one collector.
         request: The ``RankingRequest``, for its limit.
         window: The aligned ``TimeWindow``.
         settings: Defaults.
-        position: The collector's position, for exclusion words.
+        by: The collector of each device, for the words and the mark of a row.
         candidates: The interfaces in the scope of the request.
 
     Returns:
@@ -168,7 +169,7 @@ def utilization_rows(
     for iface in candidates:
         cap, s = capacity_of(iface), by_id.get(iface.id)
         if cap is None or s is None or (s.in_p95_bps is None and s.out_p95_bps is None):
-            excluded.append((iface, _why_not(iface, cap is None, s, position)))
+            excluded.append((iface, _why_not(iface, cap is None, s, by)))
             continue
         p_in = None if s.in_p95_bps is None else 100.0 * s.in_p95_bps / cap.inbound.bps
         p_out = None if s.out_p95_bps is None else 100.0 * s.out_p95_bps / cap.outbound.bps
@@ -188,18 +189,19 @@ def utilization_rows(
             p_out, s.in_p95_bps, s.out_p95_bps, cap.inbound.bps, cap.inbound.label,
             cap.outbound.bps, cap.outbound.label,
             CoverageView(valid, _expected(index, iface, window_s, settings)),
+            *by.mark(iface.device_id),
         ))  # fmt: skip
     return tuple(rows), _left_out(index, excluded), len(candidates)
 
 
-def _why_not(iface: Interface, no_cap: bool, s: WindowSummary | None, position: str) -> str:
+def _why_not(iface: Interface, no_cap: bool, s: WindowSummary | None, by: ReadBy) -> str:
     """Say why an interface cannot rank by utilization (DASH-005, E.17 #15).
 
     Args:
         iface: The interface.
         no_cap: It has no utilization denominator.
         s: Its summary, if it had samples.
-        position: The collector's position.
+        by: The collector of each device.
 
     Returns:
         str: Operator words.
@@ -209,9 +211,7 @@ def _why_not(iface: Interface, no_cap: bool, s: WindowSummary | None, position: 
     """
     if no_cap:
         return no_capacity_reason(iface)
-    if s is None:
-        return f"no samples from {position} in the window"
-    return NO_BASELINE
+    return by.lacking(iface.device_id) if s is None else NO_BASELINE
 
 
 def error_rows(
@@ -220,18 +220,18 @@ def error_rows(
     request: RankingRequest,
     window: TimeWindow,
     settings: QuerySettings,
-    position: str,
+    by: ReadBy,
     candidates: Sequence[Interface],
 ) -> tuple[tuple[ErrorRow, ...], Excluded, int]:
     """Rank by valid error deltas; zero-error interfaces rank at the bottom.
 
     Args:
         index: The inventory.
-        scan: Per-interface summaries from one collector.
+        scan: Per-interface summaries, each from one collector.
         request: The ``RankingRequest``, for its limit.
         window: The aligned ``TimeWindow``.
         settings: Defaults.
-        position: The collector's position, for exclusion words.
+        by: The collector of each device, for the words and the mark of a row.
         candidates: The interfaces in the scope of the request.
 
     Returns:
@@ -248,8 +248,7 @@ def error_rows(
     for iface in candidates:
         s = by_id.get(iface.id)
         if s is None or s.error_samples == 0:
-            reason = NO_BASELINE if s else f"no samples from {position} in the window"
-            excluded.append((iface, reason))
+            excluded.append((iface, NO_BASELINE if s else by.lacking(iface.device_id)))
             continue
         errors = s.in_errors + s.out_errors
         share = per_million(errors, s.packets)
@@ -261,7 +260,8 @@ def error_rows(
         errors = s.in_errors + s.out_errors
         coverage = CoverageView(s.error_samples, _expected(index, iface, window_s, settings))
         rows.append(ErrorRow(rank, interface_ref(index, iface), errors, s.in_errors, s.out_errors,
-                             per_million(errors, s.packets), coverage))  # fmt: skip
+                             per_million(errors, s.packets), coverage, None, None, None,
+                             *by.mark(iface.device_id)))  # fmt: skip
     return tuple(rows), _left_out(index, excluded), len(candidates)
 
 

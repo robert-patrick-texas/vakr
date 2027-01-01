@@ -7,8 +7,9 @@ device selections from the devices that the answer judged once (E.61 #13),
 and rankings through ``RankingQueries`` (``vakr.query.page_widgets``).
 Every part is bounded by its widget (Appendix E.31):
 50 pinned interfaces, 100 selection rows, and two rankings of at most 25
-rows; and by the page as a whole (E.61). All rows show one position
-(MPOS-008): the one asked for, else the local collector, else the first.
+rows; and by the page as a whole (E.61). All rows show the collector that was
+asked for. Where nobody asked, they show the local collector, else the first, and the
+rows of a device that this one does not read name the one that does (E.87).
 The kinds that came with custom pages are worked out in
 ``vakr.query.page_sections``. A page for any device is opened for one
 device, and the answer names the device before it and the one after it.
@@ -208,8 +209,9 @@ class DashboardQueries:
         device = None if device_id is None else catalog.inventory().devices.get(device_id)
         if device_id is not None and device is None:
             raise NotFoundError("device", device_id)
-        probe = catalog.pinned((), collector_id)  # the position every widget shows
-        return PageBasis(self._overview, device, probe.collector_id, board.about), probe.position
+        probe = catalog.pinned((), collector_id)  # the collector of the page
+        return (PageBasis(self._overview, device, probe.collector_id, board.about,
+                          asked=collector_id), probe.position)  # fmt: skip
 
     def _section(self, widget: Widget, basis: PageBasis) -> tuple[WidgetView, Reading]:
         """Resolve one section, of any kind, with its width and height.

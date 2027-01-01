@@ -39,7 +39,7 @@ from tests.e2e.fleet import (
 )
 from vakr.adapters.sqlite.metadata import METADATA_FILE, SqliteMetadataStore, sqlite_uow_factory
 from vakr.domain.catalog import Collector
-from vakr.domain.collector_choice import CollectorChoice
+from vakr.domain.collector_choice import CollectorChoice, chosen
 from vakr.domain.enums import AdminState, DeviceForm, InterfaceLifecycle
 from vakr.domain.hardware import DeclaredHardware
 from vakr.domain.interfaces import Interface, InterfaceAnnotation
@@ -107,8 +107,6 @@ class Seeded:
         }
 
 
-CHOSEN_AGO = timedelta(hours=3)
-"""When a person chose who polls a device: before every seeded poll of one with a choice."""
 HIRDIR_DEVICE = "dist1"
 """The device with a key in hirdir, as it stands before a person confirms the match (E.43)."""
 IN_HIRDIR: dict[str, Any] = {
@@ -252,6 +250,26 @@ def _source(spec: DeviceSpec) -> dict[str, Any]:
     return {"from_source": FromSource(hardware=DeclaredHardware(type=spec.kind))}
 
 
+def _choices(seeded: Seeded, spec: DeviceSpec, now: datetime) -> tuple[CollectorChoice, ...]:
+    """Return what a person chose for the collectors, one change after the other (MPOS-009).
+
+    Args:
+        seeded: The records, with the collectors.
+        spec: The device.
+        now: The seed's "now" (UTC).
+
+    Returns:
+        tuple[CollectorChoice, ...]: Empty where nobody chose.
+
+    Raises:
+        None
+    """
+    held: tuple[CollectorChoice, ...] = ()
+    for position, mode, ago in spec.choices:
+        held = chosen(held, seeded.collectors[position].id, mode, now - timedelta(minutes=ago))
+    return held
+
+
 def _devices(uow: Any, seeded: Seeded, labels: dict[str, dict[str, Any]],
              planned: tuple[DeviceSpec, ...], now: datetime) -> None:  # fmt: skip
     """Store every planned device and its interfaces.
@@ -277,9 +295,8 @@ def _devices(uow: Any, seeded: Seeded, labels: dict[str, dict[str, Any]],
             tags=frozenset(labels["tags"][t].id for t in spec.tags),
             groups=frozenset(labels["groups"][g].id for g in spec.groups),
             comment=f"e2e fixture: {spec.behavior}",
-            collector_choices=tuple(CollectorChoice(seeded.collectors[p].id, mode, now - CHOSEN_AGO)
-                                    for p, mode in spec.choices),
             managed_by=FILE_OWNER if spec.name in FILE_MANAGED else API_MANAGED,
+            collector_choices=_choices(seeded, spec, now),
             **_source(spec),
         ))  # fmt: skip
         seeded.devices[spec.name] = device

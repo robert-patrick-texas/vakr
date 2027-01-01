@@ -6,7 +6,7 @@ one width and one time (Appendix E.61 #11, E.63 #22; ICMP-009, MPOS-008, UI-010)
 The head says how many of the chosen devices of the site need attention and names the worst one, so
 that a device that answers never hides one that is down.
 
-Example: `<SiteGraph {site} who={['…']} pings={ids} circuits={groups} wan … />`
+Example: `<SiteGraph {site} who={['…']} collector={null} pings={ids} circuits={groups} wan … />`
 -->
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
@@ -29,6 +29,8 @@ Example: `<SiteGraph {site} who={['…']} pings={ids} circuits={groups} wan … 
 		site: SiteGraphView;
 		/** The collectors to draw, each in a graph of its own. */
 		who: string[];
+		/** The one collector of the traffic that somebody chose; null where each circuit has its own. */
+		collector: string | null;
 		/** The devices whose pings are read with this one. */
 		pings: readonly string[];
 		/** The groups in which the circuits of the section are read. */
@@ -38,7 +40,7 @@ Example: `<SiteGraph {site} who={['…']} pings={ids} circuits={groups} wan … 
 		height: number;
 	}
 
-	const { site, who, pings, circuits, wan, points, height }: Props = $props();
+	const { site, who, collector, pings, circuits, wan, points, height }: Props = $props();
 	const page = frameOf();
 	const id = $derived(site.device.device_id);
 	const query = createQuery(() => ({
@@ -51,8 +53,6 @@ Example: `<SiteGraph {site} who={['…']} pings={ids} circuits={groups} wan … 
 			partial: (d) => (d ? completenessNotes(d, 'graph') : [])
 		})
 	);
-	/** Traffic is counted by each collector: the one that is drawn, or the page's own. */
-	const counter = $derived(who.length === 1 ? (who[0] ?? null) : page().collector);
 	/**
 	 * Name a circuit by its carrier.
 	 *
@@ -129,7 +129,7 @@ Example: `<SiteGraph {site} who={['…']} pings={ids} circuits={groups} wan … 
 				name="Use"
 				subject={circuitName(r)}
 				use
-				collector={counter}
+				{collector}
 				{points}
 				{height}
 			/>

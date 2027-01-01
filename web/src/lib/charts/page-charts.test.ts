@@ -171,12 +171,14 @@ describe('the circuits of a stack, and its newest sum', () => {
 		const seldom = circuit('s', traffic([7], [7]));
 		expect(stackOf([a, seldom], 'in').xs).toEqual([T(0)]);
 	});
-	it('never adds up two collectors (MPOS-008)', () => {
-		const { series } = b.view;
-		const west = series.map((s) => ({ ...s, collector_id: 'w' }));
-		const { circuits, highest } = stackOf([a, { ...b, view: { ...b.view, series: west } }], 'in');
-		expect(circuits.map((one) => one.id)).toEqual(['a']);
-		expect(highest).toBe(30);
+	it('counts each circuit once, from the collector that reads it (MPOS-008, MPOS-T10)', () => {
+		const from = (who: string) =>
+			b.view.series.map((s) => ({ ...s, collector_id: who, position: who }));
+		const only = { ...b, view: { ...b.view, series: from('west') } };
+		const both = { ...b, view: { ...b.view, series: [...from('west'), ...from('east')] } };
+		const whole = stackOf([a, b], 'in').highest;
+		expect(stackOf([a, only], 'in').circuits.map((one) => one.id)).toEqual(['a', 'b']);
+		expect([only, both].map((one) => stackOf([a, one], 'in').highest)).toEqual([whole, whole]);
 	});
 
 	it('is current while a circuit is, and has the time of the newest sum after that (E.58 #19)', () => {

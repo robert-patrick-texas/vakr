@@ -60,7 +60,7 @@ def widget_view(
     Raises:
         StorageError: If the metadata store cannot be read.
     """
-    catalog, index, collector_id = basis.catalog, basis.index, basis.collector_id
+    catalog, index, collector_id = basis.catalog, basis.index, basis.asked
     match widget:
         case PinnedInterfaces():
             rows = catalog.pinned(widget.interfaces, collector_id)
@@ -98,7 +98,7 @@ def _ranking(
         rankings: The rankings page's service.
         widget: The widget.
         index: The inventory, for filter names.
-        collector_id: The position.
+        collector_id: The collector that a person asked for, if any.
 
     Returns:
         RankingWidgetView: The view.

@@ -12,7 +12,7 @@ import type { Server } from './servers.ts';
  * Open the page of a router.
  *
  * @param page - The page.
- * @param server - The server `chosen`.
+ * @param server - The server `choice`.
  * @param name - The router.
  */
 async function open(page: Page, server: Server, name: string): Promise<void> {
@@ -23,9 +23,9 @@ async function open(page: Page, server: Server, name: string): Promise<void> {
 
 test('E.86 #1, #4: a device that West alone polls is not "Reachable from", and the page says who polls it', async ({
 	page,
-	chosen
+	choice
 }) => {
-	await open(page, chosen, 'remote-rtr');
+	await open(page, choice, 'remote-rtr');
 	const head = page.locator('.device-header');
 	await expect(head.locator('[data-status="green"]')).toHaveText(/OK/);
 	await expect(page.getByTestId('polled-by')).toHaveText('Polled by west');
@@ -39,24 +39,24 @@ test('E.86 #1, #4: a device that West alone polls is not "Reachable from", and t
 
 test('E.86 #3, #5: Ping only gives no figures beside a collector that reads SNMP, and alone it says Ping', async ({
 	page,
-	chosen
+	choice
 }) => {
-	await open(page, chosen, 'pinged-rtr');
+	await open(page, choice, 'pinged-rtr');
 	await expect(page.getByLabel('Newest figures')).toContainText('from east');
 	await expect(page.getByTestId('polled-by')).toHaveCount(0);
 	await page.getByText('All facts').click();
 	await expect(page.getByTestId('device-facts')).toContainText(/west:\s*Ping only,.*OK/);
-	await open(page, chosen, 'dmz-rtr');
+	await open(page, choice, 'dmz-rtr');
 	await expect(page.locator('.device-header [data-status="green"]')).toHaveText(/Ping: OK/);
 	await expect(page.getByTestId('polled-by')).toHaveText('Polled by west');
 });
 
 test('E.86 #4: the list names what is Off and what only pings, and nothing more where nobody chose', async ({
 	page,
-	chosen
+	choice
 }) => {
-	await signIn(page, undefined, chosen.url);
-	await page.goto(`${chosen.url}/devices`);
+	await signIn(page, undefined, choice.url);
+	await page.goto(`${choice.url}/devices`);
 	await settled(page);
 	const row = (name: string) => page.locator('table tbody tr').filter({ hasText: name });
 	await expect(row('remote-rtr').locator('.positions span')).toHaveText([

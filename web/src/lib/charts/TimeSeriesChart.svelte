@@ -20,7 +20,7 @@ line over the average, and its key and its slider say both (E.72). A card and a 
 alone.
 
 A sum of several interfaces (`sums.ts`) goes on without one that was not measured. That stretch is hatched, and
-the key and the slider say "at least" (E.78).
+the key and the slider say "at least" (E.78). Two series of one name are one line with a break (`one-line.ts`).
 
 Example: `<TimeSeriesChart view={graph} height={260} />`
 -->
@@ -43,6 +43,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	} from './peak.ts';
 	import { crowdHook, peakBands, peakStyle, peakToggle } from './peak-lines.ts';
 	import { levelLines } from './percentile.ts';
+	import { breaksOf, linesOf } from './one-line.ts';
 	import { atNewest, nearestSample, pageGraph } from './page-graph.ts';
 	import { PLOT_LEFT, timeSpan } from './plot-area.ts';
 	import { plotRoom } from './plot-room.ts';
@@ -104,18 +105,20 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	let at = $state<number | null>(null);
 	const palette = $derived(readPalette());
 	const zone = $derived(knownZone(view.window.timezone) ? view.window.timezone : 'UTC');
-	const aligned = $derived(alignSeries(view.series, view.unit, axis));
-	const positions = $derived([...new Set(view.series.map((s) => s.position))]);
-	const units = $derived([...new Set(view.series.map((s) => unitOf(s, view.unit).display))]);
+	const lines = $derived(linesOf(view.series));
+	const aligned = $derived(alignSeries(lines, view.unit, axis));
+	const positions = $derived([...new Set(lines.map((s) => s.position))]);
+	const breaks = $derived(breaksOf(positions));
+	const units = $derived([...new Set(lines.map((s) => unitOf(s, view.unit).display))]);
 	/** Says the time of old values once: the heading has the unit, so the key keeps its width. */
 	const once = $derived(
-		onPage && units.length === 1 ? sharedTime(view.series, view.generated_at, zone) : ''
+		onPage && units.length === 1 ? sharedTime(lines, view.generated_at, zone) : ''
 	);
 	const refs = $derived(levelLines(view, { capacity: showReferences, percentile: showPercentile }));
-	const peaks = $derived(!compact && !spark && view.series.some(hasPeaks));
+	const peaks = $derived(!compact && !spark && lines.some(hasPeaks));
 	/** The peaks of each series. They come first in the chart, so each average is drawn over them. */
 	const tops = $derived(
-		peaks ? view.series.map((s) => peakColumn(s, unitOf(s, view.unit).divisor, aligned.xs)) : []
+		peaks ? lines.map((s) => peakColumn(s, unitOf(s, view.unit).divisor, aligned.xs)) : []
 	);
 
 	/**
@@ -140,11 +143,11 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 			if (v == null || !atNewest(u)) return say(v, idx, display);
 			return once ? say(v, idx, '') : `${say(v, idx, display)}${old}`;
 		};
-		return { ...seriesStyle(s, i, positions, palette, peaks), value };
+		return { ...seriesStyle(s, i, positions, palette, peaks), ...breaks, value };
 	}
 	/** What the key shows of each line. */
 	const samples = $derived(
-		view.series.map((s, i) => {
+		lines.map((s, i) => {
 			const { stroke, dash = [] } = seriesStyle(s, i, positions, palette, peaks);
 			const line = { series: tops.length + i + 1, stroke: String(stroke), dash };
 			return { ...line, peak: peaks ? line.stroke : null };
@@ -204,13 +207,13 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 							value: (u) => (atNewest(u) && once ? `${peaks ? 'at ' : ''}${once}` : '')
 						}
 					: { value: (_u, v) => (v == null ? '—' : formatInstant(new Date(v * 1000), zone)) },
-				...(peaks ? view.series.map((s, i) => peakStyle(s, i, palette)) : []),
-				...view.series.map(keyed)
+				...(peaks ? lines.map((s, i) => ({ ...peakStyle(s, i, palette), ...breaks })) : []),
+				...lines.map(keyed)
 			],
-			...(peaks ? { bands: peakBands(view.series, palette) } : {}),
+			...(peaks ? { bands: peakBands(lines, palette) } : {}),
 			hooks: {
 				init: [sampleHook(samples)],
-				setSeries: peaks ? [peakToggle(view.series.length)] : [],
+				setSeries: peaks ? [peakToggle(lines.length)] : [],
 				drawClear: [
 					crowdHook(tops.length),
 					bandHook(shadedBands(view.series), palette, !spark),
@@ -225,7 +228,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 
 	/** The newest measured value of every series, in words. */
 	const newest = $derived(
-		view.series
+		lines
 			.map((s) => {
 				const unit = unitOf(s, view.unit);
 				const both = peaks ? newestBoth(s, unit) : null;
@@ -244,7 +247,7 @@ Example: `<TimeSeriesChart view={graph} height={260} />`
 	 * @returns A sentence for the live readout.
 	 */
 	function readout(i: number): string {
-		const values = view.series.map((s, k) => {
+		const values = lines.map((s, k) => {
 			const at = onPage ? nearestSample({ data }, tops.length + k + 1, i) : i;
 			const v = aligned.ys[k]?.[at];
 			if (v == null) return `${s.label} ${v === undefined ? 'no sample' : 'no data (gap)'}`;

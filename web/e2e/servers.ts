@@ -38,10 +38,10 @@ export interface Fixtures {
  * `normal` is the fleet; `no-telemetry` has no telemetry database (UI-014); in `hirdir` a part of the
  * fleet comes from hirdir (META-020); `campus` adds a site of 47 devices, a second collector that
  * gives data, and three days of ping rollups, so the usual delay is known (E.60); `groups` adds four
- * east and four west routers, and four internet circuits, one of which was down (E.82); `chosen` adds
- * three routers for which a person chose who polls them (E.86).
+ * east and four west routers, and four internet circuits, one of which was down (E.82); `choice` adds
+ * the routers for which a person chose who polls them (E.86, E.87).
  */
-export type Scenario = 'normal' | 'no-telemetry' | 'hirdir' | 'campus' | 'groups' | 'chosen';
+export type Scenario = 'normal' | 'no-telemetry' | 'hirdir' | 'campus' | 'groups' | 'choice';
 
 /** A running server: its origin and its seeded fixtures. */
 export interface Server {

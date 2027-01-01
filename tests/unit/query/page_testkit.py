@@ -81,7 +81,7 @@ class PageFleet:
             section: The definition.
             device: The device that the page is open for.
             about: What the page is about.
-            position: The position whose values the page shows.
+            position: The collector of the page; another one than east is asked for.
 
         Returns:
             SectionView: The view.
@@ -90,7 +90,8 @@ class PageFleet:
             None
         """
         one = self.devices[device] if device else None
-        basis = PageBasis(self.overview(), one, self.collector(position), about)
+        asked = None if position == "east" else self.collector(position)
+        basis = PageBasis(self.overview(), one, self.collector(position), about, asked=asked)
         return section_view(basis, section)[0]
 
     def collector(self, position: str) -> CollectorId:

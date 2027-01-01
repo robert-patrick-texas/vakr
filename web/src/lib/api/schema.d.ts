@@ -4052,8 +4052,12 @@ export interface components {
          *         out_discards: Packets dropped outbound.
          *         discards_reason: Why a count is missing: ``not supported`` when the device has no
          *             such counter, else ``not measured``; ``None`` when both are there.
+         *         position: As for ``UtilizationRow``.
+         *         collector_id: Likewise.
          */
         ErrorRow: {
+            /** Collector Id */
+            collector_id?: string | null;
             coverage: components["schemas"]["CoverageView"];
             /** Discards Reason */
             discards_reason?: string | null;
@@ -4070,6 +4074,8 @@ export interface components {
             out_errors: number;
             /** Per Million */
             per_million: number | null;
+            /** Position */
+            position?: string | null;
             /** Rank */
             rank: number;
         };
@@ -4960,7 +4966,7 @@ export interface components {
          *     Attributes:
          *         interface: Identity and metadata.
          *         current: The list row with current values, or ``None`` when not found in the index.
-         *         position: Position whose values are shown.
+         *         position: Position whose values are shown; empty when nobody reads the device by SNMP.
          *         telemetry: ``ok``, or why current values are unavailable.
          *         generated_at: When the answer was computed.
          *         links_lost: How often the port lost its link in the last 24 hours, seen from any
@@ -5081,11 +5087,13 @@ export interface components {
          *
          *     Attributes:
          *         ref: The interface.
-         *         current: Current values from the shown position (rates, utilization, age).
+         *         current: Current values (rates, utilization, age) from ``position``, else the view's.
          *         addresses: IP interface addresses.
          *         if_index: The ``ifIndex`` from the last discovery, for display only: it can
          *             change after a device restarts and is never identity (invariant 6, E.45 #22).
          *         display_rank: A person's number, which orders it inside its tier (E.49).
+         *         position: The collector that reads the device, where that is not the one of the view
+         *             (E.87); else ``None``.
          */
         InterfaceListRow: {
             /** Addresses */
@@ -5095,6 +5103,8 @@ export interface components {
             display_rank?: number | null;
             /** If Index */
             if_index?: number | null;
+            /** Position */
+            position?: string | null;
             ref: components["schemas"]["InterfaceRef"];
         };
         /**
@@ -5108,7 +5118,8 @@ export interface components {
          *         limit: Page size used.
          *         next_offset: Offset of the next page, or ``None`` on the last page.
          *         truncated: True when the inventory was larger than one index reads (E.29).
-         *         collector_id: Position whose current values are shown, if any.
+         *         collector_id: Position whose current values are shown, if any; a row with a
+         *             ``position`` of its own has that one's.
          *         position: Its label.
          *         telemetry: ``ok``, or why current values are unavailable.
          *         generated_at: When the view was computed (UTC).
@@ -6868,13 +6879,14 @@ export interface components {
         };
         /**
          * RankingView
-         * @description A ranking over one window from one collector.
+         * @description A ranking over one window, each interface from one collector.
          *
          *     Attributes:
          *         kind: ``utilization`` or ``errors``.
          *         window: Window (aligned to the E.28 step) and zone.
          *         window_name: The ranking window, such as ``15m``.
-         *         collector_id: The collector whose samples were ranked.
+         *         collector_id: The collector whose samples were ranked; a row with a ``position`` of
+         *             its own has that one's.
          *         position: Its label.
          *         rows: Ranked rows, at most the requested limit.
          *         candidates: Interfaces that matched the filters.
@@ -6926,13 +6938,14 @@ export interface components {
         };
         /**
          * RankingView
-         * @description A ranking over one window from one collector.
+         * @description A ranking over one window, each interface from one collector.
          *
          *     Attributes:
          *         kind: ``utilization`` or ``errors``.
          *         window: Window (aligned to the E.28 step) and zone.
          *         window_name: The ranking window, such as ``15m``.
-         *         collector_id: The collector whose samples were ranked.
+         *         collector_id: The collector whose samples were ranked; a row with a ``position`` of
+         *             its own has that one's.
          *         position: Its label.
          *         rows: Ranked rows, at most the requested limit.
          *         candidates: Interfaces that matched the filters.
@@ -7554,6 +7567,8 @@ export interface components {
          *         height: ``low``, ``middle`` or ``high``.
          *         collectors: The collectors whose values to draw, each one apart; empty for a kind
          *             without that choice.
+         *         collector_id: The one collector that each interface is read from, where somebody chose
+         *             it; ``None`` where each has the one that reads its device (E.87 #6).
          *         notes: What a person should know, such as a chosen collector that gives no data, or
          *             why the section is empty.
          *         selection: Which devices it covers, for a kind with ``devices``.
@@ -7571,6 +7586,8 @@ export interface components {
          *         text: The text of a note.
          */
         SectionView: {
+            /** Collector Id */
+            collector_id?: string | null;
             /**
              * Collectors
              * @default []
@@ -8619,13 +8636,13 @@ export interface components {
         };
         /**
          * TimelineView
-         * @description An interface's status timeline from one collector (12.5).
+         * @description An interface's status timeline (12.5), from two collectors over the time of a change.
          *
          *     Attributes:
          *         interface_id: The interface.
          *         subject: Display text, such as ``core1 Gi0/0/1``.
          *         window: Window and zone (at most the last 7 days of the request).
-         *         collector_id: The collector whose samples are shown, if any.
+         *         collector_id: The collector whose samples are shown, if any; of two the newer one.
          *         position: Its position label.
          *         segments: Segments in time order.
          *         truncated: True when more samples existed than one timeline reads.
@@ -8746,8 +8763,13 @@ export interface components {
          *         out_capacity_bps: What outbound traffic is measured against.
          *         out_capacity_source: Where that came from, such as ``ifHighSpeed``.
          *         coverage: Samples behind the scoring direction.
+         *         position: The collector that reads the device, where that is not the one of the view
+         *             (E.87); else ``None``.
+         *         collector_id: Its ID, likewise.
          */
         UtilizationRow: {
+            /** Collector Id */
+            collector_id?: string | null;
             coverage: components["schemas"]["CoverageView"];
             /** Direction */
             direction: string;
@@ -8768,6 +8790,8 @@ export interface components {
             out_p95_bps: number | null;
             /** Out P95 Pct */
             out_p95_pct: number | null;
+            /** Position */
+            position?: string | null;
             /** Rank */
             rank: number;
             /** Score Pct */
@@ -8847,6 +8871,9 @@ export interface components {
          *         outbound: Octets out.
          *         exact_from: From here on the octets are the counters' own; an older part of the
          *             window comes from 15-minute summaries. ``None``: no part is exact.
+         *         start: Start of the time in which this collector counted: the window's, or that of a
+         *             change to this collector (E.87 #5).
+         *         end: End of that time.
          */
         VolumePosition: {
             /**
@@ -8854,12 +8881,22 @@ export interface components {
              * Format: uuid
              */
             collector_id: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
             /** Exact From */
             exact_from: string | null;
             inbound: components["schemas"]["VolumeSide"];
             outbound: components["schemas"]["VolumeSide"];
             /** Position */
             position: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
         };
         /**
          * VolumeSide
@@ -8885,7 +8922,8 @@ export interface components {
          *     Attributes:
          *         interface_id: The interface.
          *         subject: Display text, such as ``core1 Gi0/0/1``.
-         *         positions: One entry for each collector shown; never added together.
+         *         positions: One entry for each collector shown, the newest first. Two whose times do not
+         *             overlap add up; any others counted the same octets, and never do.
          */
         VolumeView: {
             /**

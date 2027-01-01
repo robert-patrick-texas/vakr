@@ -28,7 +28,7 @@ for (const width of [1400, 1265, 1100, 1024, 900]) {
 			await clickAt(page, plot, 0.05);
 			await still('open');
 			await pointAt(page, plot, 0.95);
-			await expect(words(page)).toHaveText(/ to \d\d-\d\d \d\d:\d\d, 6 d( \d+ h)?$/);
+			await expect(words(page)).toHaveText(/ to (\d{4}-)?\d\d-\d\d \d\d:\d\d, 6 d( \d+ h)?$/);
 			await still('wide');
 			await page.keyboard.press('Escape');
 			await still('closed');

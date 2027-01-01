@@ -36,6 +36,8 @@ from vakr.replication.token_file import TokenFileError
 PATH = "operations"
 _CODE = "unusable"
 _UNUSABLE = "the other node sent an answer that vakr can't read"
+_ODD = (KeyError, TypeError, ValueError, AttributeError)
+"""What reading an answer raises where it is not as agreed; ``UUID(5)`` the last one."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,11 +49,13 @@ class PartnerReply:
         result: What it found in a discovery.
         error: Why there is neither. It is about the other node, unless a discovery ran and
             says itself what was wrong.
+        said: Whether ``error`` is in the other node's own words, which don't name that node.
     """
 
     answer: CheckAnswer | None = None
     result: OperationResult | None = None
     error: str | None = None
+    said: bool = False
 
 
 class Partner(Protocol):
@@ -113,10 +117,11 @@ def start(
         "collector": None if collector is None else str(collector),
     })  # fmt: skip
     try:
-        refused = {DeviceId(UUID(r["device"])): PartnerReply(error=clip(str(r["reason"])))
+        refused = {DeviceId(UUID(r["device"])): PartnerReply(error=clip(str(r["reason"])),
+                                                             said=True)
                    for r in found["refused"]}  # fmt: skip
         return {str(o["id"]): DeviceId(UUID(o["device_id"])) for o in found["operations"]}, refused
-    except (KeyError, TypeError, ValueError) as exc:
+    except _ODD as exc:
         raise PartnerError(200, _CODE, _UNUSABLE) from exc
 
 
@@ -137,7 +142,7 @@ def progress(partner: Partner, ids: Iterable[str]) -> dict[str, PartnerReply]:
     try:
         return {str(o["id"]): _reply(o) for o in found["operations"]
                 if o["state"] not in ACTIVE_STATES}  # fmt: skip
-    except (KeyError, TypeError) as exc:
+    except _ODD as exc:
         raise PartnerError(200, _CODE, _UNUSABLE) from exc
 
 
@@ -151,7 +156,7 @@ def _reply(op: Mapping[str, Any]) -> PartnerReply:
         PartnerReply: Its answer, its result or its error.
 
     Raises:
-        KeyError, TypeError: If it is no operation.
+        None
     """
     try:
         if op["answer"]:
@@ -159,9 +164,11 @@ def _reply(op: Mapping[str, Any]) -> PartnerReply:
             return PartnerReply(answer=answer_from(found, _utc(found["asked_at"])))
         if op["result"]:
             return PartnerReply(result=OperationResult(**op["result"]))
-    except KeyError, TypeError, ValueError:  # of one operation: the others stay good
-        return PartnerReply(error=_UNUSABLE)
-    return PartnerReply(error=clip(str(op["error"] or _UNUSABLE)))
+        if op["error"]:
+            return PartnerReply(error=clip(str(op["error"])), said=True)
+    except _ODD:  # of one operation: the others stay good
+        pass
+    return PartnerReply(error=_UNUSABLE)
 
 
 def _utc(text: str) -> datetime:

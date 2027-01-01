@@ -24214,6 +24214,23 @@
             }
           },
           {
+            "description": "Repeatable: these operations alone. The other parameters then do not count.",
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Repeatable: these operations alone. The other parameters then do not count.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "maxItems": 100,
+              "title": "Id",
+              "type": "array"
+            }
+          },
+          {
             "description": "Page size, 1 to 500.",
             "in": "query",
             "name": "limit",

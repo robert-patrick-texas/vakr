@@ -6,7 +6,7 @@ at once and applies it by its own rules of identity (ADR-024), instead of at
 the next pull. ``take_walk`` does that part.
 
 Dependencies:
-    vakr.app.collector.partner_work: The talk with the other node.
+    vakr.app.collector.partner_work: The talk with the other node, which ``CheckRunner`` stops.
     vakr.query.reads_from: Which collector reads a device (E.83 #4).
 
 Safety:
@@ -21,9 +21,10 @@ Example:
 import asyncio
 from collections.abc import Awaitable, Callable, Sequence
 
+from vakr.app.collector.background import Background
 from vakr.app.collector.partner_work import PartnerWork
 from vakr.domain.ids import CollectorId, DeviceId
-from vakr.domain.operations import Operation, OperationResult
+from vakr.domain.operations import Operation, OperationResult, clip
 from vakr.ports.metadata import MetadataUnitOfWorkFactory
 from vakr.query.catalog_index import read_collectors
 from vakr.query.reads_from import reads_from
@@ -61,10 +62,13 @@ class WalkElsewhere:
             None
         """
         self._factory, self._own, self._partner = uow_factory, own, partner
-        self._tasks: set[asyncio.Task[None]] = set()
+        self._waits = Background()
 
     def takes(self, op: Operation) -> bool:
-        """Tell whether the other node shall walk a device that this collector does not (blocking).
+        """Tell whether the other node shall walk a device, and not this collector (blocking).
+
+        The record decides, and not the plan: for up to one pass after a person turned this
+        collector off, its plan still has the device.
 
         Args:
             op: The queued rediscovery.
@@ -98,9 +102,7 @@ class WalkElsewhere:
         """
         replies = self._partner.ask(ops)
         for op in ops:
-            task = asyncio.create_task(self._finish(op, replies[op.id], record))
-            self._tasks.add(task)
-            task.add_done_callback(self._tasks.discard)
+            self._waits.start(self._finish(op, replies[op.id], record))
 
     async def stop(self) -> None:
         """Stop waiting; the operations stay ``running`` for restart recovery.
@@ -114,11 +116,7 @@ class WalkElsewhere:
         Raises:
             None
         """
-        tasks = tuple(self._tasks)
-        for task in tasks:
-            task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
-        await self._partner.stop()
+        await self._waits.stop()
 
     async def _finish(
         self, op: Operation, reply: asyncio.Future[PartnerReply], record: Record
@@ -138,6 +136,8 @@ class WalkElsewhere:
         """
         there = await reply
         result, error = there.result, there.error or _NOT_TAKEN
+        if there.said:  # its words are of its own collector, and this operation is of this one
+            error = clip(f"the other node says: {error}")
         if result is not None and self.take_walk is not None:
             try:
                 result = await self.take_walk(op.device_id)

@@ -22,6 +22,7 @@ from collections.abc import Mapping
 from vakr.domain.ids import CollectorId
 from vakr.domain.operations import CheckAnswer, Operation, OperationResult
 from vakr.domain.plurals import counted
+from vakr.inventory.source.render import plain
 from vakr.query.text import milliseconds, uptime_text
 
 _MAX_SHOWN = 80
@@ -58,7 +59,7 @@ def answer_words(answer: CheckAnswer) -> str:
         answer: The answer.
 
     Returns:
-        str: Such as ``ping 0.9 ms; SNMP 12 ms: edge1, up 14 d 6 h``, with the reason where
+        str: Such as ``ping 0.90 ms; SNMP 12.0 ms: edge1, up 14 d 6 h``, with the reason where
         there is no answer. What a device says of itself is on one line, and a character that
         could drive a terminal is a question mark.
 
@@ -92,8 +93,8 @@ def _shown(text: str) -> str:
     Raises:
         None
     """
-    plain = "".join(c if c.isprintable() else "?" for c in " ".join(text.split()))
-    return plain if len(plain) <= _MAX_SHOWN else f"{plain[: _MAX_SHOWN - 1]}…"
+    line = plain(" ".join(text.split()))
+    return line if len(line) <= _MAX_SHOWN else f"{line[: _MAX_SHOWN - 1]}…"
 
 
 def check_lines(op: Operation, positions: Mapping[CollectorId, str]) -> list[str]:

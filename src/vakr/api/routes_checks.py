@@ -34,13 +34,18 @@ from fastapi.responses import JSONResponse
 
 from vakr.api.context import ApiContext, call, get_context
 from vakr.api.errors import ApiError, ErrorEnvelope, Responses, request_id_of
-from vakr.api.operation_calls import described, request_batch, service_of
+from vakr.api.operation_calls import request_batch, service_of
 from vakr.api.principals import Operator
 from vakr.api.replication_auth import ObservationReader
 from vakr.api.responses import view_response
-from vakr.api.schemas_operations import CheckRequest, OperationBatch, PartnerRequest
+from vakr.api.schemas_operations import (
+    CheckRequest,
+    OperationBatch,
+    OperationOut,
+    PartnerRequest,
+)
 from vakr.domain.ids import CollectorId, DeviceId, OperationId
-from vakr.domain.operations import Operation, OperationKind
+from vakr.domain.operations import MAX_ACTOR_LENGTH, Operation, OperationKind
 from vakr.operations import Batch, BatchRefusedError, OperationService, Refused, RefusedError
 from vakr.operations.limits import MAX_CHECK_BATCH
 from vakr.operations.rules import Ask
@@ -132,13 +137,15 @@ async def ask(
                        "node built again?")  # fmt: skip
     if body.kind is OperationKind.REDISCOVERY and not context.node.is_peer:
         raise ApiError(409, "refused", "only a peer discovers a device for the other node")
-    what = Ask(body.kind, f"{body.requested_by} ({partner.label})", request_id_of(request), own)
+    who = f" ({partner.label})"  # never cut: it tells the other node's people from this one's
+    actor = f"{body.requested_by[: MAX_ACTOR_LENGTH - len(who)]}{who}"
+    what = Ask(body.kind, actor, request_id_of(request), own)
     devices = [DeviceId(d) for d in body.devices]
     try:
         done, refused = await call(_queue, service_of(context), devices, what)
     except RefusedError as exc:
         raise ApiError(409, "refused", str(exc)) from None
-    ops = await call(described, context, [op for op, _ in (*done.queued, *done.waiting)])
+    ops = [OperationOut.of(op, name) for op, name in (*done.queued, *done.waiting)]
     return view_response({"operations": ops, "refused": [
         {"device": str(r.device_id), "reason": r.reason} for r in refused]}, 202)  # fmt: skip
 
@@ -192,8 +199,9 @@ async def follow(
         id: The operations.
 
     Returns:
-        JSONResponse: ``{operations: [...]}``; an operation that is gone, or that is not for
-        this node's own collector alone, is left out.
+        JSONResponse: ``{operations: [...]}``, without the names of the devices, which the
+        other node has; an operation that is gone, or that is not for this node's own
+        collector alone, is left out.
 
     Raises:
         ApiError: 503 without a collector.
@@ -201,5 +209,5 @@ async def follow(
     own = await _own(context)
     found: dict[OperationId, Operation] = await call(service_of(context).get_many,
                                                      [OperationId(i) for i in id])  # fmt: skip
-    ops = [op for op in found.values() if op.target_id == own]
-    return view_response({"operations": await call(described, context, ops)})
+    return view_response({"operations": [
+        OperationOut.of(op, None) for op in found.values() if op.target_id == own]})  # fmt: skip

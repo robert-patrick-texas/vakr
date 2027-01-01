@@ -28,6 +28,7 @@ from collections.abc import Callable, Sequence
 from itertools import batched
 from typing import Any
 
+from vakr.app.collector.background import Background
 from vakr.domain.catalog import Collector
 from vakr.domain.ids import CollectorId, DeviceId, OperationId
 from vakr.domain.operations import Operation, OperationKind
@@ -110,7 +111,7 @@ class PartnerWork:
         """
         self._connect, self._clock, self._configured = connect, clock, configured
         self._slots = asyncio.Semaphore(CALLS_AT_ONCE)
-        self._tasks: set[asyncio.Task[None]] = set()
+        self._talks = Background()
 
     @property
     def configured(self) -> bool:
@@ -148,9 +149,7 @@ class PartnerWork:
         for what, group in groups.items():
             for part in batched(group, MAX_CHECK_BATCH, strict=False):
                 replies: Replies = {op.device_id: loop.create_future() for op in part}
-                task = loop.create_task(self._talk(what, replies))
-                self._tasks.add(task)
-                task.add_done_callback(self._tasks.discard)
+                self._talks.start(self._talk(what, replies))
                 out |= {op.id: replies[op.device_id] for op in part}
         return out
 
@@ -166,10 +165,7 @@ class PartnerWork:
         Raises:
             None
         """
-        tasks = tuple(self._tasks)
-        for task in tasks:
-            task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+        await self._talks.stop()
 
     async def _talk(self, what: _Ask, replies: Replies) -> None:
         """Ask once, then follow until every device has its reply.

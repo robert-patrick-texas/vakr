@@ -243,8 +243,13 @@ class ScriptedRunner:
 
 
 class Node:
-    """One node: its stores, its API, its watcher, and its way to the other one."""
+    """One node: its stores, its API, its watcher, and its way to the other one.
 
+    Attributes:
+        addressed: Whether its configuration has the address of the other node.
+    """
+
+    addressed = True
     kit: ApiKit
     own: ScriptedCheck
     runner: ScriptedRunner
@@ -284,7 +289,7 @@ class Node:
         """
         uow, clock = self.kit.fleet.uow, self.kit.fleet.clock
         self.partner = ApiPartner(other.kit, label)
-        work = PartnerWork(lambda: self.partner, SystemClock(), lambda: True)
+        work = PartnerWork(lambda: self.partner, SystemClock(), lambda: self.addressed)
 
         def known() -> CollectorId | None:
             """Return the other node's collector as this node knows it.

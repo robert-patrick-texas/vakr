@@ -12,7 +12,8 @@ alone: this node's own for a request of the other node, or of a person.
 
 Dependencies:
     vakr.app.collector.own_check, partner_work: The two parts.
-    vakr.operations: The claims and the records.
+    vakr.app.collector.background, recorder: The tasks, and the records.
+    vakr.operations: The claims.
 
 Safety:
     Writes the operation and nothing else: no state, no history, no discovery
@@ -27,8 +28,10 @@ import asyncio
 import logging
 from collections.abc import Callable, Sequence
 
+from vakr.app.collector.background import Background
 from vakr.app.collector.own_check import OwnCheck
 from vakr.app.collector.partner_work import PartnerWork
+from vakr.app.collector.recorder import Recorder
 from vakr.domain.check_answers import CheckAnswer
 from vakr.domain.errors import StorageError
 from vakr.domain.ids import CollectorId
@@ -70,7 +73,7 @@ class CheckRunner:
         self._factory, self._clock, self._own = uow_factory, clock, own
         self._partner, self._other, self._me = partner, other, own.collector_id
         self._ops = CollectorOperations(uow_factory, clock, self._me)
-        self._tasks: set[asyncio.Task[None]] = set()
+        self._recorder, self._running = Recorder(self._ops), Background()
 
     async def start(self, waiting: Sequence[Operation]) -> int:
         """Claim the checks and answer them in the background.
@@ -87,15 +90,13 @@ class CheckRunner:
         if not waiting:
             return 0
         # Read first: once a check is claimed, nothing may fail before it is answered.
-        other = await asyncio.to_thread(self._other) if self._partner.configured else None
+        other = await asyncio.to_thread(self._other)
         found = await asyncio.to_thread(self._claim, waiting)
         asked = [op for op, device in found
                  if device is not None and op.target_id != self._me]  # fmt: skip
         theirs = self._partner.ask(asked) if self._partner.configured else {}
         for op, device in found:
-            task = asyncio.create_task(self._run(op, device, theirs.get(op.id), other))
-            self._tasks.add(task)
-            task.add_done_callback(self._tasks.discard)
+            self._running.start(self._run(op, device, theirs.get(op.id), other))
         return len(found)
 
     async def stop(self) -> None:
@@ -110,10 +111,7 @@ class CheckRunner:
         Raises:
             None
         """
-        tasks = tuple(self._tasks)
-        for task in tasks:
-            task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+        await self._running.stop()
         await self._partner.stop()
 
     def _claim(self, waiting: Sequence[Operation]) -> list[tuple[Operation, Device | None]]:
@@ -168,14 +166,9 @@ class CheckRunner:
                 found = await self._answers(op, device, theirs, other)
             except Exception as exc:  # noqa: BLE001 - one check must not take the others with it
                 why = f"an error inside the collector ({type(exc).__name__})"
-        try:
-            await asyncio.to_thread(self._ops.finish, op, found or None, why or NO_PARTNER)
-        except Exception as exc:  # noqa: BLE001 - restart recovery settles it
-            _LOG.warning("cannot record the check %s (%s)", op.id, type(exc).__name__,
-                         extra={"event_id": "operations.unrecorded"})  # fmt: skip
-            return
-        _LOG.info("check of device %s finished (operation %s)", op.device_id, op.id,
-                  extra={"event_id": "operations.finished"})  # fmt: skip
+        if await self._recorder.record(op, found or None, why or NO_PARTNER):
+            _LOG.info("check of device %s finished (operation %s)", op.device_id, op.id,
+                      extra={"event_id": "operations.finished"})  # fmt: skip
 
     async def _answers(
         self, op: Operation, device: Device, theirs: asyncio.Future[PartnerReply] | None,
@@ -199,7 +192,9 @@ class CheckRunner:
         asked_at, out = self._clock.now_utc(), []
         if op.target_id in (None, self._me):
             out.append(await self._own.check(device))  # the other node works meanwhile
-        if theirs is None:
+        if theirs is None:  # nobody was asked: a check of every collector says whom it lacks
+            if op.target_id is None and other is not None:
+                out.append(CheckAnswer(other, asked_at, error=NO_PARTNER))
             return tuple(out)
         reply = await theirs
         answer, who = reply.answer, op.target_id or other

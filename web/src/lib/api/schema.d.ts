@@ -14439,6 +14439,8 @@ export interface operations {
                 state?: components["schemas"]["OperationState"][];
                 /** @description Only this kind. */
                 kind?: components["schemas"]["OperationKind"] | null;
+                /** @description Repeatable: these operations alone. The other parameters then do not count. */
+                id?: string[];
                 /** @description Page size, 1 to 500. */
                 limit?: number;
                 /** @description `page.next_cursor` of the previous page. */

@@ -41,6 +41,11 @@ from vakr.domain.operations import Operation, OperationKind
 from vakr.domain.paging import Page, PageRequest
 from vakr.ports.metadata.operations import OperationFilter
 
+_KIND_TOO = "+kind = ?"
+"""The kind beside a device or a state, which name far fewer rows. SQLite has no statistics here and
+would take the index by kind, so each read would go through every operation of that kind: the +
+keeps it from that index."""
+
 
 class SqliteOperationRepository:
     """Admin operations in one unit of work."""
@@ -119,7 +124,7 @@ class SqliteOperationRepository:
         Raises:
             StorageError: If the row cannot be read or decoded.
         """
-        where = "device_id = ? AND kind = ? AND target_id IS ? AND state IN (?, ?)"
+        where = f"device_id = ? AND {_KIND_TOO} AND target_id IS ? AND state IN (?, ?)"
         values = (device_id.bytes, kind.value, optional_blob(target_id), *ACTIVE)
         rows = self._tx.query(f"{SELECT} WHERE {where}", values)
         return decode(rows[0]) if rows else None
@@ -236,7 +241,7 @@ class SqliteOperationRepository:
             values = tuple(sorted(s.value for s in w.states))
             parts.append(Clause(f"state IN ({', '.join('?' for _ in values)})", values))
         if w.kind is not None:
-            parts.append(Clause("kind = ?", (w.kind.value,)))
+            parts.append(Clause(_KIND_TOO if parts else "kind = ?", (w.kind.value,)))
         rows, cursor, total = fetch_page(self._tx, LISTING, every(parts), page)
         return Page(tuple(decode(r) for r in rows), cursor, total)
 

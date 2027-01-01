@@ -18,15 +18,16 @@ import pytest
 
 from tests.contract import contract_samples as s
 from tests.unit.app.collector.two_nodes import Pair
-from vakr.app.collector import partner_work
+from vakr.app.collector import partner_work, recorder
 from vakr.app.collector.discovery_attempt import OK, Attempt
 from vakr.discovery.model import DiscoveryResult, SystemFacts
 from vakr.domain.collector_choice import CollectorChoice, CollectorMode
+from vakr.domain.errors import StorageError
 from vakr.domain.ids import DeviceId
 from vakr.domain.inventory import Device
 from vakr.domain.operations import Operation, OperationKind, OperationResult, OperationState
 from vakr.inventory.discovery_report import DiscoveryReport
-from vakr.operations import OperationService, RefusedError, limits
+from vakr.operations import CollectorOperations, OperationService, RefusedError, limits
 from vakr.ports.snmp import SnmpStats
 from vakr.replication.client import PartnerError
 
@@ -39,7 +40,7 @@ def quick(monkeypatch: pytest.MonkeyPatch) -> None:
     """Follow the other node every 10 ms.
 
     Args:
-        monkeypatch: Replaces the two tables.
+        monkeypatch: Replaces the two tables, and the pause before a record is tried again.
 
     Returns:
         None
@@ -49,6 +50,7 @@ def quick(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     monkeypatch.setattr(partner_work, "PACE", dict.fromkeys(OperationKind, 0.01))
     monkeypatch.setattr(partner_work, "PATIENCE", dict.fromkeys(OperationKind, 5.0))
+    monkeypatch.setattr(recorder, "PAUSE_S", 0.01)
 
 
 def read_by_west(mode: CollectorMode = CollectorMode.OFF) -> tuple[Pair, Device]:
@@ -175,7 +177,7 @@ def test_mpos010_each_way_to_fail_ends_the_operation_with_the_reason() -> None:
     """
 
     async def scenario() -> None:
-        """Ask East three times.
+        """Ask East once for each way.
 
         Args:
             None
@@ -188,7 +190,12 @@ def test_mpos010_each_way_to_fail_ends_the_operation_with_the_reason() -> None:
         """
         pair, edge = read_by_west()
         silent = await pair.until_ended(pair.east, asked(pair, edge).id)
-        assert (silent.state, silent.error) == (OperationState.FAILED, "the agent did not answer")
+        assert silent.state is OperationState.FAILED
+        assert silent.error == "the other node says: the agent did not answer"
+        pair.west.runner.mine = set()  # West was turned on a moment ago and has not copied it yet
+        early = await pair.until_ended(pair.east, asked(pair, edge).id)
+        assert early.error == f"the other node says: {limits.NOT_HERE_REASON}"
+        pair.west.runner.mine = {edge.id}
 
         async def nothing(_device: DeviceId) -> OperationResult | None:
             """Find no walk.
@@ -214,6 +221,107 @@ def test_mpos010_each_way_to_fail_ends_the_operation_with_the_reason() -> None:
         pair.east.partner.down = PartnerError(503, "unavailable", "starting")
         down = await pair.until_ended(pair.east, asked(pair, edge).id)
         assert down.error == "the other node refused: starting"
+
+    asyncio.run(scenario())
+
+
+def test_mpos010_the_record_decides_and_not_a_plan_that_is_old() -> None:
+    """MPOS-009, MPOS-010: East was turned off a moment ago, so its plan still has the device.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+
+    async def scenario() -> None:
+        """Ask East while its plan is one pass old.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        pair, edge = read_by_west()
+        pair.east.runner.mine = {edge.id}
+        pair.west.runner.outcome = walked(None)
+        done = await pair.until_ended(pair.east, asked(pair, edge).id)
+        assert done.state is OperationState.SUCCEEDED
+        assert pair.west.runner.walked == [edge.id]
+        assert pair.east.runner.walked == []
+
+    asyncio.run(scenario())
+
+
+def test_mpos010_a_store_that_fails_on_the_way_loses_no_claimed_discovery(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """E.85: what was claimed for the other node goes there, also when the next claim fails.
+
+    Args:
+        monkeypatch: Breaks the second claim.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    claim = CollectorOperations.claim
+
+    async def scenario() -> None:
+        """Ask East for two devices, and let the claim of the second one fail once.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        pair, edge = read_by_west()
+        pair.west.runner.outcome = walked(None)
+        other = s.device("edge2", poll_address="192.0.2.77", credential_ref="lab",
+                         collector_choices=edge.collector_choices)  # fmt: skip
+        for node in (pair.east, pair.west):
+            node.kit.fleet.add("devices", other)
+        pair.west.runner.mine.add(other.id)
+        first, second = asked(pair, edge), asked(pair, other)
+
+        def broken(self: CollectorOperations, op: Operation) -> Operation | None:
+            """Fail for the second operation.
+
+            Args:
+                self: The claims.
+                op: The queued operation.
+
+            Returns:
+                Operation | None: The claimed one.
+
+            Raises:
+                StorageError: For the second operation.
+            """
+            if op.id == second.id:
+                raise StorageError("database is locked", retryable=True)
+            return claim(self, op)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(CollectorOperations, "claim", broken)
+            with pytest.raises(StorageError):
+                await pair.east.watcher.pass_once()
+        for op in (first, second):
+            done = await pair.until_ended(pair.east, op.id)
+            assert done.state is OperationState.SUCCEEDED
 
     asyncio.run(scenario())
 
@@ -275,6 +383,12 @@ def test_e85_only_a_peer_walks_for_the_other_node_and_only_its_own_collector_ans
     with pytest.raises(PartnerError, match="only a peer") as refused:
         pair.west.partner.post_json("operations", body)
     assert refused.value.status == 409
+    long = body | {"kind": "check", "requested_by": "o" * 128}
+    (op,) = pair.west.partner.post_json("operations", long)["operations"]
+    assert op["requested_by"] == f"{'o' * 121} (west)"  # the name is cut, and never the node
+    assert op["device_name"] == "edge1"
+    (stands,) = pair.west.partner.get_json("operations", {"id": [op["id"]]})["operations"]
+    assert (stands["state"], stands["device_name"]) == ("queued", None)  # no device is read for it
     other = body | {"kind": "check", "collector": str(pair.west.me)}
     with pytest.raises(PartnerError, match="not this node's"):
         pair.west.partner.post_json("operations", other)

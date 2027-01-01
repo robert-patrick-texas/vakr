@@ -158,6 +158,45 @@ def test_mpos011_up_to_three_pings_and_each_reason(
     assert found.snmp.error is None  # the ping says nothing of SNMP
 
 
+def test_mpos011_the_snmp_time_is_that_of_the_answer_and_not_of_a_lost_packet() -> None:
+    """MPOS-011, SNMP-018: the wait for a request that got no answer is no time of the device.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+
+    async def scenario() -> CheckAnswer:
+        """Let the agent drop the first request.
+
+        Args:
+            None
+
+        Returns:
+            CheckAnswer: The answer.
+
+        Raises:
+            None
+        """
+        async with lab([SPEC]) as sim:
+            (agent,) = sim.devices.values()
+            agent.faults.drop_next = 1
+            device = make_device(1, poll_address="127.0.0.1", credential_ref=SPEC.name)
+            found = await own_check(sim, ScriptedProber([850])).check(device)
+            assert agent.requests == 2
+            return found
+
+    found = asyncio.run(scenario())
+    assert found.snmp is not None
+    assert found.snmp.rtt_us is not None
+    assert 0 < found.snmp.rtt_us < FAST.timeout_s * 1_000_000
+
+
 def test_mpos011_an_address_that_vakr_may_not_poll_gets_no_ping() -> None:
     """SEC-015: the guardrails hold for a check as for every poll.
 

@@ -226,7 +226,7 @@ Sign-ins, failed sign-ins, and sign-outs are audited with the client address and
 | **`POST /api/v1/devices/{device_uuid}/interfaces/tier`** · **Role:** admin<br>`{"interfaces": [...], "tier": "ignored"}`: one tier (`high`, `primary`, `secondary` or `ignored`) on 1 to 1,000 interfaces of the device, all or nothing; `"tier": null` takes Ignore away, back to the tier a description's keyword gives, then a policy rule's, else Other. An interface that `inventory.toml` governs is refused with 409 `managed_by_file`, and one with a circuit that the change would ignore with 422, each by `interfaces[n]`. Answers `changed` and `unchanged` (E.45) |
 | **`POST /api/v1/devices/{device_uuid}/rediscovery`** · **Role:** operator<br>A manual rediscovery (below): 202 with the queued operation and `Location`, or 200 with the one already queued or running; 409 `refused` with the reason |
 | **`POST /api/v1/devices/rediscovery`** · **Role:** operator<br>**Discover now** for 1 to 500 devices, all or none (below): 202 with the new operations and those already waiting, 200 when every device already waited; 422 naming each refused device |
-| **`GET /api/v1/operations`** · **Role:** viewer<br>Admin operations newest first; `device`, `state` (repeatable); paged |
+| **`GET /api/v1/operations`** · **Role:** viewer<br>Admin operations newest first; `device`, `state` (repeatable), `kind`; paged. With `id` (repeatable, at most 100): these operations alone, in that order on one page; the other parameters then do not count |
 | **`GET /api/v1/operations/{operation_uuid}`** · **Role:** viewer<br>One operation: state, requester, times, collector, and the result or the reason |
 | **`POST /api/v1/devices/check`** · **Role:** operator<br>**Check now** for 1 to 100 devices, all or none (below): one ping and one SNMP read from every collector, or from the one that `collector` (a UUID) names; 202, 200 and 422 as for `/devices/rediscovery`. A peer takes it too |
 | **`POST /api/v1/operations/{operation_uuid}/cancel`** · **Role:** operator<br>Cancels a rediscovery that is still queued (below): 200 with it, now `cancelled`; 409 naming its state when it runs or has ended |
@@ -309,7 +309,7 @@ $ curl -s --unix-socket /run/vakr/api.sock -X POST http://localhost/api/v1/devic
 - `snmp`: `rtt_us` with `name`, `description`, `uptime_ticks` and `object_id`, or `error`;
 - `error`, in place of both, where the collector itself gave no answer, such as "the other node can't be reached". That says nothing of the device.
 
-With both collectors it takes about 5 to 15 s. A check that no collector takes within 2 minutes ends `expired`. `GET /api/v1/operations?kind=check` lists checks alone. `vakr device check` does the same on the node ([inventory](inventory.md#checking-a-device-now)).
+With both collectors it takes about 5 to 15 s. A check that no collector takes within 2 minutes ends `expired`. `GET /api/v1/operations?kind=check` lists checks alone. To follow the checks of one request, name them: `GET /api/v1/operations?id=...&id=...`. Among the newest ones they can be missing, because other people and the other node ask for checks too. `vakr device check` does the same on the node ([inventory](inventory.md#checking-a-device-now)).
 
 ### Adding many devices at once
 

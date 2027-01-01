@@ -91,6 +91,8 @@ test('MPOS-011, E.37: the ticked rows are checked together, and stay ticked', as
 	await expect(rows.nth(3)).toContainText(
 		"No answer of this collector: the other node can't be reached"
 	);
+	// The reads name these two checks, so those of other people hide none, and the button works again.
+	await expect(panel.getByRole('button', { name: 'Check now 2' })).toBeEnabled();
 	// A person goes on with the same devices: to set what a collector asks of them.
 	await expect(page.getByTestId('bulk-devices-status')).toContainText('2 selected.');
 });

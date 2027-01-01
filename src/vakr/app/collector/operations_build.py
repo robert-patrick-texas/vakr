@@ -6,7 +6,8 @@ replaces, and the token and the address of the other node.
 
 Dependencies:
     vakr.app.collector: The watcher and its parts.
-    vakr.replication: The client and the record of the newest pull.
+    vakr.cli.node_support: The client of the other node.
+    vakr.replication: The record of the newest pull.
 
 Safety:
     Opens nothing and sends nothing until a person asks for something.
@@ -28,7 +29,6 @@ from vakr.domain.ids import CollectorId
 from vakr.query.catalog_index import read_collectors
 from vakr.replication import observation_status
 from vakr.replication.client import PartnerClient
-from vakr.replication.token_file import read_token, token_path
 
 
 def operation_watcher(service: Any) -> OperationWatcher:
@@ -58,12 +58,10 @@ def operation_watcher(service: Any) -> OperationWatcher:
         Raises:
             TokenFileError, OSError, ValueError, EgressError: If a file or a setting is wrong.
         """
-        from vakr.cli.cmd_tls import build_egress_settings
+        from vakr.cli.node_support import partner_clients
 
-        url = node_settings(parts.config).partner_url
-        token = read_token(token_path(parts.paths.secrets_dir))
-        settings = build_egress_settings(parts.paths, parts.config)
-        return PartnerClient(url, token, settings, REQUEST_TIMEOUT_S)
+        build = partner_clients(parts.paths, parts.config, REQUEST_TIMEOUT_S)
+        return build(node_settings(parts.config).partner_url)
 
     def other() -> CollectorId | None:
         """Read which collector the other node has (blocking).

@@ -21,7 +21,7 @@ from typing import Any
 import pytest
 
 from tests.contract import contract_samples as s
-from tests.contract.contract_metadata_operations import operation
+from tests.contract.contract_metadata_operations import RESULT, operation
 from tests.contract.contract_samples import T0
 from vakr.adapters.memory import memory_uow_factory
 from vakr.config.loader import EffectiveConfig
@@ -77,6 +77,28 @@ def test_e32_records_fit_their_state_and_move_one_way() -> None:
     assert (done.version, done.active) == (3, False)
     assert clip("  two\nlines  ") == "two lines"
     assert clip("") == "failed"
+
+
+def test_e32_a_clock_that_was_set_back_stops_no_operation() -> None:
+    """E.32, E.85: each step is at least as late as the one before, so its record stays valid.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    queued, early = operation(s.device().id), T0 - timedelta(hours=1)
+    running = queued.claimed(new_id(CollectorId), T0 - timedelta(seconds=1))
+    assert running.started_at == queued.requested_at
+    later = queued.claimed(new_id(CollectorId), T0 + timedelta(seconds=9))
+    ends = (later.failed(T0, "no"), later.succeeded(T0, RESULT))
+    assert {op.finished_at for op in ends} == {T0 + timedelta(seconds=9)}
+    given_up = (queued.expired(early, "late"), queued.cancelled(early, "alice"))
+    assert {op.finished_at for op in given_up} == {queued.requested_at}
 
 
 def test_disc003_refusal_and_requester_names() -> None:

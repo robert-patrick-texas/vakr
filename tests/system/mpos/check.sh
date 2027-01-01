@@ -74,16 +74,16 @@ mpos_t08() {
     check "east's device paths healed" nft_clear east mpos_check
 
     check "east and west cut from each other" cut_nodes
-    began=$SECONDS
     for node in east west; do
         local other=west
         [ "$node" = west ] && other=east
+        began=$SECONDS
         found=$(answers_of "$node" "$device")
+        check "$node: the check ended within a minute" test $((SECONDS - began)) -le 60
         indent <<<"$found"
         check "$node still answers for itself" answered "$found" "$node" 0 90
         check "$node says that the other node can't be reached" says "$found" "$other" 4 "can't be reached"
     done
-    check "each of these checks ended within a minute" test $((SECONDS - began)) -le 120
     check "east-west healed" heal_nodes
     check "the checks changed nothing of the device" test "$(record_version "$device")" = "$version"
 }

@@ -2,8 +2,9 @@
  * One request for a check of some devices, followed until each check has ended (MPOS-011, E.85).
  *
  * It asks vakr-api when it is made and gets the operations back at once. One read every 2 s then
- * follows all of them, for one device as for a hundred. The request carries the CSRF token and is
- * never retried.
+ * follows all of them by their IDs, for one device as for a hundred: among the newest checks they
+ * can be missing, because other people and the other node ask too. The request carries the CSRF
+ * token and is never retried.
  *
  * Make it while a component initialises: it makes a query and an effect.
  *
@@ -21,12 +22,9 @@ import { api, unwrap } from '#lib/api/client.ts';
 import type { OperationOut } from '#lib/api/types.ts';
 import { some } from '#lib/format/counts.ts';
 import { REFRESH } from '#lib/query/policy.ts';
-import { operationsQuery } from '#lib/query/reads-operations.ts';
+import { theseOperationsQuery } from '#lib/query/reads-operations.ts';
 import { explain } from './refusal.ts';
 import { isActive } from './words.ts';
-
-/** The longest list page: the requests of the other node stand in the same list. */
-const MOST_ROWS = 500;
 
 /** One request and its checks. */
 export class Checks {
@@ -47,9 +45,8 @@ export class Checks {
 	 */
 	constructor(devices: readonly string[], collector: string | null, ended: () => void) {
 		this.#ended = ended;
-		const only = devices.length === 1 ? (devices[0] ?? null) : null;
 		this.#rows = createQuery(() => ({
-			...operationsQuery(only, Math.min(MOST_ROWS, devices.length * 2 + 10), 'check'),
+			...theseOperationsQuery(this.ops.map((op) => op.id)),
 			enabled: this.ops.some(isActive),
 			refetchInterval: REFRESH.operation,
 			staleTime: 0
@@ -85,7 +82,7 @@ export class Checks {
 	/**
 	 * Take the newest state of each check, and say it when the last one has ended.
 	 *
-	 * @param rows - The newest checks, whoever asked for them.
+	 * @param rows - The checks as they were read last.
 	 */
 	#take(rows: readonly OperationOut[] | undefined): void {
 		if (!rows || !this.ops.some(isActive)) return;

@@ -15,12 +15,15 @@ Example:
 
 import asyncio
 from dataclasses import replace
+from datetime import timedelta
+from typing import Any
 
 import pytest
 
 from tests.contract import contract_samples as s
 from tests.unit.app.collector.two_nodes import Node, Pair
-from vakr.app.collector import partner_work
+from vakr.app.collector import partner_work, recorder
+from vakr.app.collector.checks import NO_PARTNER
 from vakr.app.collector.partner_work import partner_collector
 from vakr.domain.check_answers import CheckAnswer
 from vakr.domain.enums import AdminState
@@ -33,6 +36,7 @@ from vakr.lifecycle.egress.errors import EgressError
 from vakr.operations import CollectorOperations, OperationService, limits
 from vakr.replication.client import PartnerError
 from vakr.replication.observation_status import ObservationPullStatus, SourceStatus
+from vakr.replication.partner_operations import progress, start
 
 
 @pytest.fixture(autouse=True)
@@ -40,7 +44,7 @@ def quick(monkeypatch: pytest.MonkeyPatch) -> None:
     """Follow the other node every 10 ms, and give up after 0.3 s without news.
 
     Args:
-        monkeypatch: Replaces the two tables.
+        monkeypatch: Replaces the two tables, and the pause before a record is tried again.
 
     Returns:
         None
@@ -50,6 +54,7 @@ def quick(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     monkeypatch.setattr(partner_work, "PACE", dict.fromkeys(OperationKind, 0.01))
     monkeypatch.setattr(partner_work, "PATIENCE", dict.fromkeys(OperationKind, 0.3))
+    monkeypatch.setattr(recorder, "PAUSE_S", 0.01)
 
 
 def ask(node: Node, *devices: Device, target: CollectorId | None = None) -> OperationId:
@@ -451,6 +456,190 @@ def test_e85_an_unexpected_failure_ends_the_check_and_a_store_that_fails_leaves_
         assert done.state is OperationState.SUCCEEDED
 
     asyncio.run(scenario())
+
+
+def test_e85_a_check_ends_though_the_store_fails_once_or_the_clock_goes_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """E.85, E.32: neither leaves a check running, which would keep its device from the next one.
+
+    Args:
+        monkeypatch: Breaks the first record.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    finish, tried = CollectorOperations.finish, list[OperationId]()
+
+    def once(self: CollectorOperations, op: Operation, *found: Any) -> None:
+        """Fail the first time, as a locked database does.
+
+        Args:
+            self: The records.
+            op: The running check.
+            *found: How it ended.
+
+        Returns:
+            None
+
+        Raises:
+            StorageError: The first time.
+        """
+        tried.append(op.id)
+        if len(tried) == 1:
+            raise StorageError("database is locked", retryable=True)
+        finish(self, op, *found)
+
+    async def scenario() -> None:
+        """Fail one record, then set the clock back between two requests.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        edge, late = s.device("edge1"), s.device("edge2", poll_address="192.0.2.77")
+        pair = Pair(edge, late)
+        with monkeypatch.context() as patch:
+            patch.setattr(CollectorOperations, "finish", once)
+            done = await pair.until_ended(pair.east, ask(pair.east, edge, target=pair.east.me))
+        assert done.state is OperationState.SUCCEEDED
+        assert tried == [done.id, done.id]
+        clock = pair.east.kit.fleet.clock
+        first = ask(pair.east, edge, target=pair.east.me)
+        clock.advance(timedelta(seconds=1))
+        second = ask(pair.east, late, target=pair.east.me)
+        clock.set_utc(clock.now_utc() - timedelta(seconds=3))
+        for op_id in (first, second):
+            done = await pair.until_ended(pair.east, op_id)
+            assert done.state is OperationState.SUCCEEDED
+            assert done.started_at == done.finished_at == done.requested_at
+
+    asyncio.run(scenario())
+
+
+def test_e85_a_check_of_every_collector_names_the_one_that_nobody_can_ask() -> None:
+    """MPOS-006, MPOS-011: with no address of the other node, its collector has a row all the same.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+
+    async def scenario() -> None:
+        """Ask a node that knows the other collector and has no address for it.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        edge = s.device("edge1")
+        pair = Pair(edge)
+        pair.east.addressed = False
+        done = await pair.until_ended(pair.east, ask(pair.east, edge))
+        assert done.state is OperationState.SUCCEEDED
+        assert times(done) == {pair.east.me: 900, pair.west.me: None}
+        assert [a.error for a in done.answer] == [None, NO_PARTNER]
+        own = await pair.until_ended(pair.east, ask(pair.east, edge, target=pair.east.me))
+        assert times(own) == {pair.east.me: 900}
+        assert pair.east.partner.calls == []
+
+    asyncio.run(scenario())
+
+
+class OddPartner:
+    """Another node that answers each request with one fixed value."""
+
+    def __init__(self, answer: object) -> None:
+        """Keep the answer.
+
+        Args:
+            answer: The parsed answer.
+
+        Returns:
+            None
+
+        Raises:
+            None
+        """
+        self._answer = answer
+
+    def get_json(self, path: str, query: object = None) -> Any:  # noqa: ARG002 - contract
+        """Answer a read.
+
+        Args:
+            path: The route.
+            query: Its parameters.
+
+        Returns:
+            Any: The fixed answer.
+
+        Raises:
+            None
+        """
+        return self._answer
+
+    def post_json(self, path: str, body: object) -> Any:  # noqa: ARG002 - contract
+        """Answer a request.
+
+        Args:
+            path: The route.
+            body: What is asked.
+
+        Returns:
+            Any: The fixed answer.
+
+        Raises:
+            None
+        """
+        return self._answer
+
+
+def test_e85_an_odd_answer_spoils_its_own_operation_alone() -> None:
+    """E.85 #5: a value of the wrong type is that node's trouble, and the others keep their reply.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    west = s.collector("west")
+    good = {"collector_id": str(west.id), "asked_at": s.T0.isoformat(), "ping": None, "snmp": None,
+            "error": "no answer"}  # fmt: skip
+    ended = {"state": "succeeded", "result": None, "error": None}
+    partner = OddPartner({"operations": [
+        {"id": "a", "answer": [good | {"collector_id": 5}], **ended},
+        {"id": "b", "answer": [good], **ended},
+    ]})  # fmt: skip
+    found = progress(partner, ["a", "b"])
+    assert found["a"].error == "the other node sent an answer that vakr can't read"
+    assert found["b"].answer is not None
+    assert found["b"].answer.collector_id == west.id
+    edge = s.device("edge1")
+    for odd in ({"operations": [{"id": "a", "device_id": 5}], "refused": []}, None, []):
+        with pytest.raises(PartnerError, match="can't read"):
+            start(OddPartner(odd), OperationKind.CHECK, [edge.id], "olivia", None)
 
 
 def test_e85_the_other_nodes_collector_is_the_one_heard_from_last() -> None:

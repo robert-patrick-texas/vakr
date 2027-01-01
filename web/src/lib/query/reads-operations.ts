@@ -39,6 +39,19 @@ export function operationQuery(id: string) {
 }
 
 /**
+ * The operations with these IDs, in one read, whatever other people ask for meanwhile.
+ *
+ * @param ids - Operation UUIDs, 1 to 100.
+ * @returns Query options.
+ */
+export function theseOperationsQuery(ids: readonly string[]) {
+	return {
+		queryKey: ['operations', ids] as const,
+		queryFn: () => unwrap(api.GET('/api/v1/operations', { params: { query: { id: [...ids] } } }))
+	};
+}
+
+/**
  * The newest operations, of one device or of all.
  *
  * @param device - Device UUID, or `null` for every device.

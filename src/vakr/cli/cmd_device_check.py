@@ -30,7 +30,7 @@ Example:
     queued check of edge1.example.net (operation 0190...)
     edge1.example.net: queued
     edge1.example.net: succeeded:
-      west: ping 61 ms; SNMP 64 ms: edge1, up 14 d 6 h, ...
+      west: ping 61.0 ms; SNMP 64.0 ms: edge1, up 14 d 6 h, ...
 """
 
 import argparse

@@ -12,6 +12,7 @@ Example:
 """
 
 import uuid
+from datetime import timedelta
 from typing import Any
 
 from fastapi.testclient import TestClient
@@ -89,6 +90,51 @@ def test_mpos011_a_check_answers_at_once_and_ends_with_each_collectors_answer() 
     assert kinds == {"check": 1, "rediscovery": 0}
     feeds = {f["kind"]: f for f in client.get("/api/v1/overview").json()["events"]}
     assert feeds["rediscovery"]["rows"] == []
+
+
+def test_mpos011_checks_are_followed_by_their_ids_behind_many_newer_ones() -> None:
+    """MPOS-011, E.85: what other people ask for since hides no check from the one who follows it.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    kit = ApiKit.create()
+    devices = [str(kit.fleet.device(f"edge{n}", poll_address=f"192.0.2.{n + 1}").id)
+               for n in range(22)]  # fmt: skip
+    client, csrf = operator(kit)
+
+    def asked(ids: list[str]) -> list[str]:
+        """Ask for a check, a second after the last one.
+
+        Args:
+            ids: The devices.
+
+        Returns:
+            list[str]: The operations.
+
+        Raises:
+            None
+        """
+        kit.fleet.clock.advance(timedelta(seconds=1))
+        made = client.post(CHECK, json={"devices": ids}, headers=csrf).json()["queued"]
+        return [op["id"] for op in made]
+
+    mine = asked(devices[:2])
+    asked(devices[2:])
+    newest = client.get("/api/v1/operations", params={"kind": "check", "limit": 14}).json()
+    assert not {op["id"] for op in newest["rows"]} & set(mine)
+    found = client.get("/api/v1/operations", params={"id": [*reversed(mine), str(uuid.uuid4())]})
+    assert [op["id"] for op in found.json()["rows"]] == [*reversed(mine)]
+    assert found.json()["rows"][0]["device_name"] == "edge1"
+    assert found.json()["page"] == {"limit": 100, "total": 2, "next_cursor": None}
+    many = [str(uuid.uuid4()) for _ in range(101)]
+    assert client.get("/api/v1/operations", params={"id": many}).status_code == 422
 
 
 def test_mpos011_a_refusal_names_each_device_and_an_unknown_collector() -> None:

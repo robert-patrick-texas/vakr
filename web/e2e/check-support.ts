@@ -100,10 +100,12 @@ export async function checkPanel(page: Page): Promise<Locator> {
 }
 
 /**
- * Answer the request for a check, then each read of the operations with the next state.
+ * Answer the request for a check, then each read of its operations with the next state. As the API
+ * does, a read has the operations that it names, and one that names none has other people's.
  *
  * @param page - The page.
- * @param names - The devices, in the order of the request.
+ * @param names - The devices, in the order of the request. The first one has a new check, and each
+ *   other one joins a check that somebody else asked for.
  * @returns The states that were served.
  */
 export async function answerChecks(page: Page, names: string[]): Promise<string[]> {
@@ -111,14 +113,18 @@ export async function answerChecks(page: Page, names: string[]): Promise<string[
 	const states = ['queued', 'running', 'succeeded'];
 	const every = (state: string) => names.map((name, n) => check(name, n + 1, state));
 	await page.route('**/api/v1/devices/check', (route) =>
-		route.fulfill({ status: 202, json: { queued: every('queued'), waiting: [] } })
+		route.fulfill({
+			status: 202,
+			json: { queued: every('queued').slice(0, 1), waiting: every('queued').slice(1) }
+		})
 	);
-	await page.route('**/api/v1/operations?*kind=check*', (route) => {
+	await page.route(/\/api\/v1\/operations\?.*(kind=check|id=)/, (route) => {
 		const state = states[Math.min(served.length, states.length - 1)] ?? 'succeeded';
 		served.push(state);
-		const rows = every(state).reverse();
+		const named = new URL(route.request().url()).searchParams.getAll('id');
+		const rows = every(state).filter((op) => named.includes(String(op['id'])));
 		return route.fulfill({
-			json: { rows, page: { limit: 14, total: rows.length, next_cursor: null } }
+			json: { rows, page: { limit: 100, total: rows.length, next_cursor: null } }
 		});
 	});
 	return served;

@@ -43,7 +43,7 @@ from vakr.domain.targets import target_problem
 from vakr.operations.limits import CHECK_DEADLINE_S, CHECKS_AT_ONCE
 from vakr.ports.clock import Clock
 from vakr.ports.icmp import OBSERVED, IcmpProber, ProbeOutcome, ProbeRequest
-from vakr.ports.snmp import SnmpSessionError, SnmpSessionFactory
+from vakr.ports.snmp import SnmpSessionError, SnmpSessionFactory, SnmpStats
 
 _LOG = logging.getLogger(__name__)
 READ = ("sysName", "sysDescr", "sysUpTime", "sysObjectID")
@@ -149,7 +149,7 @@ class OwnCheck:
                 target = await snmp_target(device, config, self._credentials)
                 async with self._factory.open(target, config.settings) as session:
                     facts, read = await read_system(session, READ)
-                    took_us = round(session.stats.elapsed_s * 1_000_000)
+                    took_us = _answer_us(session.stats, config.settings.timeout_s)
             if read.status is SubtableStatus.FAILED and read.error is not None:
                 return SnmpAnswer(error=clip(read.error.message))
             return SnmpAnswer(
@@ -162,6 +162,24 @@ class OwnCheck:
             return SnmpAnswer(error=f"no answer within {CHECK_DEADLINE_S:g} s")
         except Exception as exc:  # noqa: BLE001 - one half must not take the other with it
             return SnmpAnswer(error=_inside(device, exc))
+
+
+def _answer_us(spent: SnmpStats, timeout_s: float) -> int:
+    """Return the time of the answer, without the waits for requests that got none.
+
+    With them, a device that answers in 2 ms would look slow after one lost packet.
+
+    Args:
+        spent: The effort of the session.
+        timeout_s: How long it waited for each request that got no answer.
+
+    Returns:
+        int: Microseconds.
+
+    Raises:
+        None
+    """
+    return round(max(spent.elapsed_s - spent.timeouts * timeout_s, 0.0) * 1_000_000)
 
 
 def _kept(text: str | None) -> str | None:

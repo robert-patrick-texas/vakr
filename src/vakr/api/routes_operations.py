@@ -25,7 +25,7 @@
 - ``GET /api/v1/operations/{operation_uuid}`` (operator): one operation, its
   progress and result.
 - ``GET /api/v1/operations?device=&state=&kind=`` (operator): operations newest
-  first, paged (API-005).
+  first, paged (API-005). With ``id``, those that it names and no others.
 
 ``routes_checks`` asks for a check, which these routes then follow (E.85).
 
@@ -60,6 +60,7 @@ from vakr.domain.ids import DeviceId, OperationId
 from vakr.domain.operations import OperationKind, OperationState
 from vakr.domain.paging import PageRequest
 from vakr.operations import RefusedError, Requested
+from vakr.operations.limits import MAX_CHECK_BATCH
 from vakr.ports.metadata import OperationFilter
 
 router = APIRouter(tags=["operations"])
@@ -80,6 +81,9 @@ _CANCEL: Responses = {**_ONE, 409: {"model": ErrorEnvelope,
 States = Annotated[
     list[OperationState], Query(max_length=len(OperationState), description="Repeatable.")
 ]
+
+Ids = Annotated[list[UUID], Query(max_length=MAX_CHECK_BATCH, description=(
+    "Repeatable: these operations alone. The other parameters then do not count."))]  # fmt: skip
 
 
 @router.post(
@@ -212,6 +216,7 @@ async def operations(
     device: Annotated[UUID | None, Query(description="Only this device's.")] = None,
     state: States = [],  # noqa: B006 - FastAPI copies it
     kind: Annotated[OperationKind | None, Query(description="Only this kind.")] = None,
+    id: Ids = [],  # noqa: A002, B006 - its name; FastAPI copies it
     limit: Limit = DEFAULT_LIMIT,
     cursor: Cursor = None,
 ) -> JSONResponse:
@@ -223,6 +228,8 @@ async def operations(
         device: Only this device's, if given.
         state: Only these states, if given.
         kind: Only rediscoveries or only checks, if given.
+        id: These operations alone, on one page in this order; nothing else then counts. A
+            person's own checks can be far behind the newest ones.
         limit: Page size.
         cursor: ``page.next_cursor`` of the previous page.
 
@@ -232,6 +239,10 @@ async def operations(
     Raises:
         ValidationError: If the cursor is invalid (422).
     """
+    if id:
+        named = await call(service_of(context).get_many, [OperationId(i) for i in id])
+        rows = await call(described, context, named.values())
+        return view_response(OperationPage(rows, PageInfo(MAX_CHECK_BATCH, len(rows), None)))
     where = OperationFilter(None if device is None else DeviceId(device), frozenset(state), kind)
     found = await call(service_of(context).page, PageRequest(limit, cursor), where)
     rows = await call(described, context, found.items)

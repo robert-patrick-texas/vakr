@@ -18,6 +18,7 @@ WEST_INTER=${INTER_PREFIX}30
 EAST_DEV=${DEV_PREFIX}20
 WEST_DEV=${DEV_PREFIX}30
 SIM_DEV=${DEV_PREFIX}2
+ONE_SIDE_IP=${DEV_PREFIX}39 # below the fleet, whose first device is at .40
 PROBE=(/opt/vakr/venv/bin/python /mpos/probe.py)
 
 skip() { printf 'SKIP  %s (%s)\n' "$1" "$2"; }

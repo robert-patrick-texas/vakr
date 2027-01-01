@@ -2,9 +2,9 @@
 
 ``SetReadingService`` adds two methods to ``InventoryService`` for the
 read of object sets at discovery (DISC-002): ``set_context`` gives what the
-choice of sets needs, and ``record_sets`` stores the reads. The collector
-builds it on the primary only: a peer's ``PeerInventory`` offers neither
-method, so a peer never reads or writes a set (ADR-024).
+choice of sets needs, and ``record_sets`` stores the reads. On a peer,
+``PeerInventory`` stands before it: nothing that the peer reads reaches
+``record_sets`` there (ADR-024). The primary stores it instead (MPOS-010).
 
 Dependencies:
     vakr.inventory.service, vakr.inventory.planning: The service and the device's facts.
@@ -59,6 +59,20 @@ class SetContext:
 
 class SetReadingService(InventoryService):
     """``InventoryService`` that also reads and stores object sets."""
+
+    def reads_sets(self, device_id: DeviceId) -> bool:  # noqa: ARG002 - contract
+        """Tell whether a discovery reads a device's object sets: on a primary, always.
+
+        Args:
+            device_id: The device.
+
+        Returns:
+            bool: True.
+
+        Raises:
+            None
+        """
+        return True
 
     def set_context(self, device_id: DeviceId) -> SetContext:
         """Return what the choice and the read of a device's sets need.

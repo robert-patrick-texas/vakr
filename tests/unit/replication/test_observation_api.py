@@ -26,15 +26,17 @@ from tests.unit.api.api_testkit import shared_app
 from tests.unit.auth.auth_testkit import cheap_hasher
 from tests.unit.replication import obs_testkit as k
 from tests.unit.replication.repl_testkit import open_store, seed
+from tests.unit.replication.walk_testkit import UP, TwoNodes
 from vakr.app.api.build import ApiParts, build_parts
 from vakr.app.collector.identity import identity_path
 from vakr.auth import Passwords
 from vakr.domain.codec_fields import DISCARD_KEYS
 from vakr.domain.envelope import envelope_from_dict, open_envelope
-from vakr.domain.ids import BatchId, CollectorId, new_id
+from vakr.domain.ids import BatchId, CollectorId, DeviceId, new_id
 from vakr.paths import InstallPaths
 from vakr.ports.clock import ManualClock
 from vakr.replication import observation_status as rec
+from vakr.replication.walks import listed_walks, walk_from_json
 
 
 @pytest.fixture
@@ -135,6 +137,39 @@ def test_mpos004_a_partner_reads_the_state_and_pages_with_its_token(
         )
         assert refused.status_code == 401
         assert state.headers["cache-control"] == "no-store"
+
+
+def test_mpos010_a_partner_reads_the_walks_with_its_token(
+    node: tuple[ApiParts, UUID], tmp_path: Path
+) -> None:
+    """MPOS-010, MPOS-006: the state lists the walks, and the partner's token reads each of them.
+
+    Args:
+        node: The API parts and the local collector.
+        tmp_path: The install root.
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    parts, _east = node
+    token = parts.context.auth.replication.create("west", actor="test").token.reveal()
+    bearer, prefix = {"Authorization": f"Bearer {token}"}, "/api/v1/replication/"
+    with TestClient(shared_app(parts.context), base_url="http://127.0.0.1") as client:
+        state = client.get(f"{prefix}observations/state", headers=bearer).json()
+        assert state["walks"] == []
+        nodes = TwoNodes(InstallPaths.under(tmp_path).state_dir)
+        found, path = nodes.walk(Gi1=UP), f"{prefix}walks/{nodes.device.id}"
+        state = client.get(f"{prefix}observations/state", headers=bearer).json()
+        assert listed_walks(state) == {nodes.device.id: found.started_at}
+        answer = client.get(path, headers=bearer)
+        assert walk_from_json(answer.json()).found == found
+        assert answer.headers["cache-control"] == "no-store"
+        other = client.get(f"{prefix}walks/{new_id(DeviceId)}", headers=bearer)
+        assert other.status_code == 404
+        assert client.get(path).status_code == 401
 
 
 def test_mpos006_the_health_line_names_replication_on_a_node_with_a_partner(

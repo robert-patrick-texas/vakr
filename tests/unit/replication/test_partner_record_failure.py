@@ -100,12 +100,13 @@ def test_mpos006_the_observation_loop_survives_an_os_error(
     service = SimpleNamespace(parts=parts, loops_stop=asyncio.Event())
     calls: list[int] = []
 
-    def one_pass(_service: Any, _pacer: Any) -> int:
+    def one_pass(_service: Any, _pacer: Any, _handover: Any) -> int:
         """Fail like a full disk once, then stop the loop.
 
         Args:
             _service: The service.
             _pacer: The pacing state.
+            _handover: What takes walks; none here.
 
         Returns:
             int: Nothing stored.
@@ -120,6 +121,7 @@ def test_mpos006_the_observation_loop_survives_an_os_error(
         return 0
 
     monkeypatch.setattr(observation_loop, "_pull", one_pass)
+    monkeypatch.setattr(observation_loop, "_handover", lambda _service: None)
     monkeypatch.setattr(observation_loop, "PULL_INTERVAL_S", 0.01)
     asyncio.run(asyncio.wait_for(observation_loop.observation_pull_loop(service), 5))
     assert len(calls) == 2

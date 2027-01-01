@@ -1,9 +1,11 @@
 """Serve this node's own observations to the other position (MPOS-004, MPOS-005, ADR-024).
 
-``ObservationSource`` answers the two replication endpoints a partner pulls:
+``ObservationSource`` answers the replication endpoints a partner pulls:
 
 - ``state()``: this node's role and position, and each of its own
   collectors with the oldest and newest seq its replication log holds;
+- ``walks()`` and ``walk(device)``: this node's discoveries of the devices
+  that the primary does not read (MPOS-010, ``vakr.replication.walks``);
 - ``page(collector, after, limit)``: the observations logged after
   ``after``, oldest first, as checksummed envelopes (6.3), within
   ``MAX_FEED_LIMIT`` observations and ``BYTE_BUDGET`` bytes, so an answer
@@ -34,10 +36,11 @@ from typing import Any
 
 from vakr.domain.envelope import envelope_to_dict, seal
 from vakr.domain.errors import NotFoundError, StorageError, ValidationError
-from vakr.domain.ids import BatchId, CollectorId, new_id
+from vakr.domain.ids import BatchId, CollectorId, DeviceId, new_id
 from vakr.ports.metadata.unit_of_work import MetadataUnitOfWorkFactory
 from vakr.ports.telemetry.replication import FeedPage, ObservationFeed
 from vakr.replication.older_form import without_drops
+from vakr.replication.walk_store import WalkStore
 
 MAX_FEED_LIMIT = 10_000
 """Most observations one page holds (E.13)."""
@@ -53,6 +56,7 @@ class ObservationSource:
         local_ids: Callable[[], tuple[CollectorId, ...]],
         feed: Callable[[], ObservationFeed | None],
         uow_factory: MetadataUnitOfWorkFactory,
+        walks: WalkStore | None = None,
     ) -> None:
         """Bind the source.
 
@@ -60,6 +64,7 @@ class ObservationSource:
             local_ids: This node's own collector UUIDs (its identity file).
             feed: Opens the telemetry store's feed; ``None`` without telemetry.
             uow_factory: Metadata units of work, for collector names and positions.
+            walks: The walks that this node keeps for the primary, if any.
 
         Returns:
             None
@@ -68,6 +73,7 @@ class ObservationSource:
             None
         """
         self._local_ids, self._feed, self._uow = local_ids, feed, uow_factory
+        self._walks = walks
 
     def state(self) -> list[dict[str, Any]]:
         """Describe each of this node's own collectors and its log bounds.
@@ -89,6 +95,46 @@ class ObservationSource:
                 found.append({"id": str(cid), "name": record.name if record else None,
                               "position": record.position if record else None,
                               "oldest_seq": oldest, "newest_seq": newest})  # fmt: skip
+        return found
+
+    def walks(self) -> list[list[str]]:
+        """List the walks that this node keeps for the primary.
+
+        Args:
+            None
+
+        Returns:
+            list[list[str]]: The device and when its walk began, for each.
+
+        Raises:
+            StorageError: If the folder cannot be read.
+        """
+        try:
+            newest = {} if self._walks is None else self._walks.newest()
+        except OSError as exc:
+            raise StorageError(f"cannot read the walks: {exc.strerror}", retryable=True) from None
+        return [[str(device_id), at.isoformat()] for device_id, at in newest.items()]
+
+    def walk(self, device_id: DeviceId) -> dict[str, Any]:
+        """Return the newest walk of one device, with its checksum.
+
+        Args:
+            device_id: The device.
+
+        Returns:
+            dict[str, Any]: The walk in its JSON form.
+
+        Raises:
+            NotFoundError: If this node keeps no walk of it.
+            StorageError: If the file cannot be read.
+        """
+        try:
+            found = None if self._walks is None else self._walks.read(device_id)
+        except (OSError, ValueError) as exc:
+            raise StorageError(f"cannot read the walk ({type(exc).__name__})",
+                               retryable=True) from None  # fmt: skip
+        if found is None:
+            raise NotFoundError("walk of device", device_id)
         return found
 
     def page(

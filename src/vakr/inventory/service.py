@@ -4,9 +4,10 @@ A collector asks four things of inventory (it calls them through
 ``asyncio.to_thread``, because each one is a blocking metadata read or
 write):
 
-- ``devices()``: what to poll. Every position polls every enabled,
-  maintenance or Ping device in the MVP (27.5); disabled and retired ones
-  are never polled (7.5, E.44).
+- ``devices()``: what may be polled: every enabled, maintenance or Ping
+  device (27.5); disabled and retired ones are never polled (7.5, E.44).
+  One that a person turned off for this collector is among them: the
+  scheduler leaves it out, and its rules' tiers still count (E.84 #2).
 - ``change_counter()``: whether anything that affects polling changed, so a
   collector reloads plans only when needed (6.2). It is read from the
   metadata store, so a ``vakr inventory apply`` in another process is seen.
@@ -86,8 +87,8 @@ class InventoryService:
 
         Args:
             uow_factory: Opens units of work on the metadata store.
-            collector_id: The collector this service serves. Every position
-                polls every device in the MVP; kept for assignment (SCHED-014).
+            collector_id: The collector this service serves. The scheduler, not this
+                service, obeys what a person chose for it (MPOS-009).
             policy: Collection rules, from ``policies.toml``.
             clock: Time source for audit records.
             keywords: Effective description keywords (``keywords_from_config``);
@@ -115,13 +116,14 @@ class InventoryService:
         self._catalog = CatalogWatch()
 
     def devices(self) -> tuple[Device, ...]:
-        """Return the devices this collector polls, ordered by ``(name, id)``.
+        """Return the devices that may be polled, ordered by ``(name, id)``.
 
         Args:
             None
 
         Returns:
-            tuple[Device, ...]: Enabled, maintenance and Ping devices.
+            tuple[Device, ...]: Enabled, maintenance and Ping devices, those among them that
+            are Off for this collector too.
 
         Raises:
             StorageError: If the store cannot be read.

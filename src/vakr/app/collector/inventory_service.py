@@ -125,7 +125,7 @@ def reload_service(inventory: InventorySource, config: EffectiveConfig, config_d
     Raises:
         PolicyError: If the reloaded rules are invalid; the caller keeps the old ones.
     """
-    from vakr.app.collector.replication_loop import PeerInventory
+    from vakr.app.collector.peer_inventory import PeerInventory
 
     if isinstance(inventory, (InventoryService, PeerInventory)):
         policy, digest = read_policy(config_dir)

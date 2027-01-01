@@ -25,7 +25,7 @@ import pytest
 
 from tests.contract import contract_samples as s
 from tests.unit.query.acceptance_testkit import OK, T0, Fleet, SlotPlan
-from vakr.app.collector.replication_loop import PeerInventory
+from vakr.app.collector.peer_inventory import PeerInventory
 from vakr.app.collector.status_tracker import StatusTracker, lifecycle_loop
 from vakr.collectors.snmp.plan import InterfacePlan, PollPlan
 from vakr.collectors.snmp.stage1 import InterfaceStatus, Stage1Result

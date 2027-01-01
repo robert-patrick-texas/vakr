@@ -20,7 +20,7 @@ import pytest
 
 from tests.simulators.snmp.iosxe_dataset import router
 from tests.simulators.snmp.simlab import lab
-from tests.unit.app.collector.col_fakes import make_device, make_target, poll_ctx
+from tests.unit.app.collector.col_fakes import CID, make_device, make_target, poll_ctx
 from tests.unit.app.collector.test_col_steps import NAME, _plan, snmp_step
 from vakr.app.collector.plans import PlanBook
 from vakr.app.collector.tally import FaultTally
@@ -215,11 +215,11 @@ def test_meta025_a_ping_device_adds_no_snmp_problem_and_disabled_no_poll() -> No
 
     device = make_device(3, own_admin_state=AdminState.PING,
                          reachability=ReachabilityStrategy.SNMP_ONLY)  # fmt: skip
-    target = target_for(device, PollDefaults())
+    target = target_for(device, PollDefaults(), CID)
     assert target is not None
     steps = PollSteps(Steps(), Steps(), tally.step_error)
     asyncio.run(run_poll(poll_ctx(target), steps, PollProgress(), lambda: 0))
     assert tally.take_period().total == 0
     assert tally.problems.latest(7) == []
     stopped = replace(device, own_admin_state=AdminState.DISABLED)
-    assert target_for(stopped, PollDefaults()) is None  # no poll, so nothing to list
+    assert target_for(stopped, PollDefaults(), CID) is None  # no poll, so nothing to list

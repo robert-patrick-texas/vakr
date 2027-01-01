@@ -1,6 +1,6 @@
 # Two-position system tests
 
-`make mpos-test` runs MPOS-T01 to MPOS-T05 (blueprint 27.5), or MPOS-T06, against the packaged product: two complete vakr nodes, `east` and `west`, and a simulated IOS XE fleet, in containers, with traffic cut and delayed between them. It is opt-in and never part of `make check`. The design it tests is ADR-024, "two positions" (blueprint Appendix C and 27.5; M5 part A records it in `docs/adr/`).
+`make mpos-test` runs MPOS-T01 to MPOS-T05 and MPOS-T07 (blueprint 27.5), or MPOS-T06, against the packaged product: two complete vakr nodes, `east` and `west`, and a simulated IOS XE fleet, in containers, with traffic cut and delayed between them. It is opt-in and never part of `make check`. The design it tests is ADR-024, "two positions" (blueprint Appendix C and 27.5; M5 part A records it in `docs/adr/`).
 
 Contents:
 
@@ -43,7 +43,7 @@ Each check prints `PASS`, `FAIL`, or `SKIP` with the reason, as the package test
 
 | Container | Networks and addresses | What runs |
 |---|---|---|
-| `vakr-mpos-sim` | device network, `172.29.71.2` and one address per device from `172.29.71.40` | snmpsim, from the `uv.lock` wheel with its hash checked, answering every device's SNMP on its own address; the kernel answers ICMP |
+| `vakr-mpos-sim` | device network, `172.29.71.2` and one address per device from `172.29.71.40`, and `172.29.71.39` for MPOS-T07's device | snmpsim, from the `uv.lock` wheel with its hash checked, answering every device's SNMP on its own address; the kernel answers ICMP |
 | `vakr-mpos-east` | inter-position `172.29.70.20`, device `172.29.71.20` | the package, booted with systemd: `vakr-collector`, `vakr-api` |
 | `vakr-mpos-west` | inter-position `172.29.70.30`, device `172.29.71.30` | the same |
 
@@ -71,6 +71,14 @@ The tests run in this order after a warm-up in which both nodes must show every 
 | MPOS-T01 | Cut east from west, and west from half the devices, for `MPOS_PARTITION_SECONDS`. | East still shows every device Active. West shows the cut devices down from west, and the others Active. Both nodes kept polling. Each group of devices is one check, which names any device that fails. | Before the heal, each node's `vakr check health` is WARNING, with the replication lag past E.13's 5 minutes and short of its 30 (only for a cut of 300 to 1,500 s). After east-west heals (west's device cut kept for one window), west's composite for the cut devices reads "Reachable from east only". |
 | MPOS-T02 | Heal everything. | Neither node holds a duplicate observation UUID. | Each node holds at least every observation the other's collector had made when the backfill window began, family by family. Each node's observation pull record shows no error, no gap, and every partner collector within 300 s. Oldest-first order is the source log's seq order, asserted by `test_e13_budget_paces_a_backfill_oldest_first`: a packaged node's 50,000-observation pass drains a quick-mode backfill at once, so the harness checks the end state. |
 | MPOS-T03 | Cut east (the primary) from west (the peer) for `MPOS_HOLD_SECONDS`. | West kept polling with its last-known inventory. | West refuses an inventory edit with a message naming the primary. |
+
+MPOS-T07, a device that only west reaches (MPOS-009, MPOS-010, E.84), runs after MPOS-T03 with `MPOS_FEATURES=roles,replication`. Otherwise it prints one `SKIP` (`tests/system/mpos/one_side.sh`). It takes 5 to 12 minutes:
+
+| Step | Check |
+|---|---|
+| Drop on east what the device answers, and add the device on east | East reads "Reachable from west only". East sends to it, and knows no interface of it |
+| `vakr device collector east off` on east | East has its interfaces, which west discovered. The device's page on east shows west's traffic (`probe.py figures`). The run prints how long both took |
+| Wait one window (`MPOS_HOLD_SECONDS`) | East sent no packet to the device. It is active on east, and its state has no "Reachable from" |
 
 MPOS-T05, losing the primary (ADR-024 decisions 23 to 30, E.39), runs last, and only with `MPOS_FEATURES=roles,replication,promote`. Otherwise it prints one `SKIP` (`tests/system/mpos/promote.sh`):
 

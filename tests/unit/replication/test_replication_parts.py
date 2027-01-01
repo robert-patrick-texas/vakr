@@ -18,7 +18,7 @@ from typing import Any, cast
 import pytest
 
 from tests.unit.lifecycle.helpers import HttpsServer, Pki, Route
-from vakr.app.collector.replication_loop import PeerInventory
+from vakr.app.collector.peer_inventory import PeerInventory
 from vakr.config.loader import EffectiveConfig
 from vakr.config.node import node_problems, node_settings
 from vakr.credentials.policy import FilePolicy

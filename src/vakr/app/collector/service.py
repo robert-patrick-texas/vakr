@@ -130,6 +130,7 @@ class CollectorService:
                                    self.baselines, parts.uow_factory, clock,
                                    self.timings.poll_interval_override_s)  # fmt: skip
         self.replanner.defaults = parts.scheduler.defaults
+        self.replanner.status = self.snmp_step.status
         self.discovery.on_plan = self.replanner.refresh_capacity
         self.discovery.device_fault = self.tally.device_fault
         self.operations = OperationWatcher(self.discovery, parts.uow_factory,

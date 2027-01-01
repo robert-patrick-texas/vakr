@@ -1,4 +1,7 @@
-"""Read a device's object sets during its discovery, on the primary (ADR-038, DISC-002, DISC-009).
+"""Read a device's object sets during its discovery (ADR-038, DISC-002, DISC-009).
+
+The primary reads them for every device, and the peer for those that the primary
+does not read (``reads_sets``, MPOS-010).
 
 ``read_sets`` runs inside discovery's SNMP session, after the walk of
 interfaces. It stores the system group from discovery's own read as the set
@@ -33,6 +36,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Protocol, runtime_checkable
 
+from vakr.app.collector.inventory import InventorySource
 from vakr.discovery.model import DiscoveryResult, SubtableStatus
 from vakr.discovery.set_read import SetReading, read_set
 from vakr.domain.ids import DeviceId
@@ -48,8 +52,22 @@ from vakr.ports.snmp import SnmpSession
 
 
 @runtime_checkable
-class SetReadingInventory(Protocol):
-    """An inventory source that reads and stores object sets (the primary's)."""
+class SetReadingInventory(InventorySource, Protocol):
+    """An inventory source that takes object sets: a primary's, or a peer's for its walks."""
+
+    def reads_sets(self, device_id: DeviceId) -> bool:
+        """Tell whether a discovery on this node reads a device's object sets.
+
+        Args:
+            device_id: The device.
+
+        Returns:
+            bool: Always true on a primary; on a peer, where the primary does not read the device.
+
+        Raises:
+            None
+        """
+        ...
 
     def set_context(self, device_id: DeviceId) -> SetContext:
         """Return what the choice and the read of a device's sets need.
@@ -167,7 +185,7 @@ async def read_sets(
     """Read and store the sets a device takes, inside its discovery's session.
 
     Args:
-        inventory: The primary's inventory.
+        inventory: The inventory, which reads this device's sets.
         session: The open session.
         clock: UTC time for each read.
         reprobe: ``snmp.capability_reprobe_interval``.

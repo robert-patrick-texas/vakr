@@ -41,7 +41,7 @@ from vakr.app.collector.icmp_step import CollectorIcmpStep
 from vakr.app.collector.identity import COLLECTOR_OWNER, identity_path, load_identity
 from vakr.app.collector.inventory import InventoryContext, open_inventory
 from vakr.app.collector.plans import PlanBook
-from vakr.app.collector.replan import build_targets
+from vakr.app.collector.replan_reads import build_targets
 from vakr.app.collector.snmp_step import CollectorSnmpStep
 from vakr.app.collector.tally import FaultTally
 from vakr.collectors.icmp.cycle import IcmpCollector
@@ -53,6 +53,7 @@ from vakr.credentials import FileCredentialProvider
 from vakr.domain.errors import NotFoundError
 from vakr.domain.ids import CollectorId, PollId, new_id
 from vakr.domain.inventory import Collector, Device
+from vakr.domain.source import POLLED
 from vakr.paths import InstallPaths
 from vakr.policy.errors import PolicyError
 from vakr.ports.clock import Clock, SystemClock
@@ -143,13 +144,16 @@ class _Loaded:
     deadline_s: float
 
 
-def _pick(devices: Sequence[Device], query: str, defaults: PollDefaults) -> PollTarget:
+def _pick(
+    devices: Sequence[Device], query: str, defaults: PollDefaults, collector: Collector
+) -> PollTarget:
     """Resolve the requested device into a poll target.
 
     Args:
         devices: The inventory.
         query: Name or UUID.
         defaults: ``[polling]`` defaults.
+        collector: The collector to poll as; a person may have turned it off for the device.
 
     Returns:
         PollTarget: The device with its resolved interval and strategy.
@@ -160,12 +164,14 @@ def _pick(devices: Sequence[Device], query: str, defaults: PollDefaults) -> Poll
     device = find_device(devices, query)
     if device is None:
         raise preflight.PreflightError("device", f"no device {query!r} in this inventory")
-    targets = build_targets([device], defaults, None)
-    if not targets:
-        raise preflight.PreflightError(
-            "device", f"{device.name} is {device.admin_state.value}, so it is not polled"
-        )
-    return targets[0]
+    targets = build_targets([device], defaults, collector.id, None)
+    if targets:
+        return targets[0]
+    why = f"{device.name} is {device.admin_state.value}, so it is not polled"
+    if device.admin_state in POLLED:
+        why = (f"{device.name} is Off for the collector {collector.name}, so it is not polled from "
+               f"here; `vakr device check {device.name}` checks it once")  # fmt: skip
+    raise preflight.PreflightError("device", why)
 
 
 async def _load(paths: InstallPaths, query: str, clock: Clock) -> _Loaded:
@@ -199,7 +205,8 @@ async def _load(paths: InstallPaths, query: str, clock: Clock) -> _Loaded:
             inventory = await asyncio.to_thread(open_inventory, context)
         except PolicyError as exc:
             raise preflight.PreflightError("policies", f"invalid collection rules: {exc}") from None
-        target = _pick(await asyncio.to_thread(inventory.devices), query, sched.defaults)
+        target = _pick(await asyncio.to_thread(inventory.devices), query, sched.defaults,
+                       collector)  # fmt: skip
         try:
             plan = await asyncio.to_thread(inventory.poll_plan, target.device_id)
         except NotFoundError:

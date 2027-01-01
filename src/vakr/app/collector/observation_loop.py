@@ -12,6 +12,9 @@ records, a pass stores at most half of what local ingestion stored since
 the previous pass, so backfill never takes more than half the writer from
 local ingestion and stops while local ingestion makes no progress.
 
+A primary also takes the partner's discoveries, and the up and down of the
+ports, for the devices that it does not read itself (``Handover``, MPOS-010).
+
 On a primary, a partner collector is recorded in metadata the first time
 its observations are pulled, so the views can name its position; a peer
 receives the primary's collector with the metadata it pulls.
@@ -35,10 +38,13 @@ import logging
 from functools import partial
 from typing import Any
 
+from vakr.app.collector.handover import Handover
 from vakr.config.node import node_settings
 from vakr.domain.catalog import Collector
 from vakr.domain.enums import ManagedByKind
 from vakr.domain.errors import ValidationError
+from vakr.domain.ids import DeviceId
+from vakr.domain.operations import OperationResult
 from vakr.domain.ownership import ManagedBy
 from vakr.domain.plurals import counted
 from vakr.ports.metadata.unit_of_work import MetadataUnitOfWorkFactory
@@ -117,12 +123,92 @@ class _Pacer:
         return PASS_BUDGET if backlog <= BACKLOG_RECORDS else min(progress // 2, PASS_BUDGET)
 
 
-def _pull(service: Any, pacer: _Pacer) -> int:
+def _handover(service: Any) -> Handover | None:
+    """Return what takes the partner's walks and port status: on a primary alone.
+
+    Args:
+        service: The running collector service.
+
+    Returns:
+        Handover | None: ``None`` on a peer, which copies both with its metadata.
+
+    Raises:
+        None
+    """
+    parts = service.parts
+    if node_settings(parts.config).is_peer:
+        return None
+    return Handover(parts.inventory, parts.uow_factory, parts.telemetry.acceptance,
+                    parts.collector.id, service.clock)  # fmt: skip
+
+
+def _client(service: Any) -> PartnerClient:
+    """Build the client of the partner from the files as they are now (blocking).
+
+    Args:
+        service: The running collector service.
+
+    Returns:
+        PartnerClient: The client.
+
+    Raises:
+        TokenFileError, OSError, ValueError: If the token, the trust files or the URL are unusable.
+    """
+    from vakr.cli.cmd_tls import build_egress_settings
+
+    parts = service.parts
+    token = read_token(token_path(parts.paths.secrets_dir))
+    return PartnerClient(node_settings(parts.config).partner_url, token,
+                         build_egress_settings(parts.paths, parts.config))  # fmt: skip
+
+
+async def take_walk(service: Any, device_id: DeviceId) -> OperationResult | None:
+    """Take the partner's newest walk of one device now, and not at the next pull (MPOS-010).
+
+    Discover now asks for it, once the partner has walked the device. It uses a ``Handover`` of its
+    own, because the pull may be at work in another thread.
+
+    Args:
+        service: The running collector service.
+        device_id: The device.
+
+    Returns:
+        OperationResult | None: The counts of what the walk changed here. ``None`` on a peer, and
+        for a walk of another address than the device has now.
+
+    Raises:
+        Exception: As ``Handover.take`` and the partner's client: the caller says why.
+    """
+
+    def take() -> OperationResult | None:
+        """Take the walk, and apply the newer status of its ports (blocking).
+
+        Args:
+            None
+
+        Returns:
+            OperationResult | None: As ``take_walk``.
+
+        Raises:
+            Exception: As ``take_walk``.
+        """
+        handover = _handover(service)
+        if handover is None:
+            return None
+        result = handover.take(_client(service), device_id)
+        handover.flush()
+        return result
+
+    return await asyncio.to_thread(take)
+
+
+def _pull(service: Any, pacer: _Pacer, handover: Handover | None = None) -> int:
     """Build the puller from current files and pull once (blocking).
 
     Args:
         service: The running collector service.
         pacer: The pacing state.
+        handover: Takes walks and port status on a primary; ``None`` on a peer.
 
     Returns:
         int: Observations stored for the first time.
@@ -130,18 +216,13 @@ def _pull(service: Any, pacer: _Pacer) -> int:
     Raises:
         ObservationPullError: When the pull failed (recorded).
     """
-    from vakr.cli.cmd_tls import build_egress_settings
-
     parts = service.parts
     node, record = node_settings(parts.config), parts.paths.state_dir / rec.FILE
     writer = parts.telemetry.writer
     problem = None if hasattr(writer, "write_replicated") else "this telemetry backend cannot " \
         "store replicated observations"  # fmt: skip
     try:
-        token = read_token(token_path(parts.paths.secrets_dir))
-        client = PartnerClient(
-            node.partner_url, token, build_egress_settings(parts.paths, parts.config)
-        )
+        client = _client(service)
     except (TokenFileError, OSError, ValueError) as exc:
         problem = problem or str(exc)
     if problem is not None:
@@ -150,8 +231,12 @@ def _pull(service: Any, pacer: _Pacer) -> int:
         raise ObservationPullError(rec.record_failure(record, status, problem))
     register = None if node.is_peer else partial(register_partner, parts.uow_factory)
     puller = ObservationPuller(client, writer, record, service.clock, parts.collector.id,
-                               register)  # fmt: skip
-    return puller.pull_once(pacer.budget(service))
+                               register, handover)  # fmt: skip
+    try:
+        return puller.pull_once(pacer.budget(service))
+    finally:  # what a pull stored before it failed counts too
+        if handover is not None:
+            handover.flush()
 
 
 async def observation_pull_loop(service: Any) -> None:
@@ -170,10 +255,10 @@ async def observation_pull_loop(service: Any) -> None:
     if not node_settings(service.parts.config).partner_url:
         await stop.wait()
         return
-    pacer = _Pacer()
+    pacer, handover = _Pacer(), _handover(service)
     while not stop.is_set():
         try:
-            stored = await asyncio.to_thread(_pull, service, pacer)
+            stored = await asyncio.to_thread(_pull, service, pacer, handover)
             if stored:
                 _LOG.info("stored %s from the other position", counted(stored, "observation"),
                           extra={"event_id": "replication.observations"})  # fmt: skip

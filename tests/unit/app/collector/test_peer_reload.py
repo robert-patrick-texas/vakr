@@ -15,7 +15,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from vakr.app.collector.inventory_service import reload_service
-from vakr.app.collector.replication_loop import PeerInventory
+from vakr.app.collector.peer_inventory import PeerInventory
 from vakr.config.loader import EffectiveConfig
 
 

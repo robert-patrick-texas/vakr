@@ -22,7 +22,7 @@ from tests.contract import contract_samples as s
 from vakr.adapters.memory import memory_uow_factory
 from vakr.adapters.sqlite.telemetry import TELEMETRY_FILE, SqliteTelemetry, SqliteTelemetryStore
 from vakr.adapters.sqlite.telemetry.replication_feed import SqliteObservationFeed
-from vakr.domain.ids import CollectorId, InterfaceId, new_id
+from vakr.domain.ids import CollectorId, DeviceId, InterfaceId, new_id
 from vakr.domain.observations import Observation
 from vakr.replication.client import PartnerError
 from vakr.replication.serving import ObservationSource
@@ -137,12 +137,14 @@ class FakePartner:
             raise PartnerError(422, "unknown_parameter", "discards")
         if path == "observations/state":
             answer: Any = {"role": "primary", "position": "east", "collectors": self.source.state()}
-            answer |= {} if self.older else {"discards": True}
+            answer |= {} if self.older else {"discards": True, "walks": self.source.walks()}
         elif path == "observations" and query is not None:
             answer = self.source.page(
                 CollectorId(UUID(query["collector"])), int(query["after"]), int(query["limit"]),
                 drops == "true",
             )  # fmt: skip
+        elif path.startswith("walks/"):
+            answer = self.source.walk(DeviceId(UUID(path.removeprefix("walks/"))))
         else:
             raise KeyError(path)
         return json.loads(json.dumps(answer))

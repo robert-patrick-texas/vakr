@@ -1,25 +1,55 @@
-# Helpers for tests/system/resilience/run.sh, the resilience system tests
-# (MVP-ACC-06, blueprint 27.6, Appendix E.36). Sourced after
-# packaging/container/testlib.sh, whose pass/fail/check/section/finish this
-# file reuses.
+# Helpers for the resilience system tests (MVP-ACC-06, blueprint 27.6, Appendix
+# E.36). run.sh sources it for the groups and their scenarios; group.sh sources it
+# after packaging/container/testlib.sh, whose pass/fail/check/section/finish this
+# file reuses, with RUN and GROUP set.
 #
-# Every container and network is named with the prefix vakr-acc06-, so cleanup
-# never needs a variable:
-#   vakr-acc06-node   the systemd-booted vakr node (vakr-collector, vakr-api)
-#   vakr-acc06-sim    snmpsim answering for every simulated device
-#   vakr-acc06-net    the device network, 172.29.86.0/24 (mpos uses .70 and .71)
+# Every name is of the run and the group, so two runs can go on one host:
+#   vakr-acc06-<run>-<group>-node   the systemd-booted vakr node (vakr-collector, vakr-api)
+#   vakr-acc06-<run>-<group>-sim    snmpsim answering for every simulated device
+#   vakr-acc06-<run>-<group>-net    the device network, the first free /24 of
+#                                   172.29.86.0 to 172.29.95.0
+#   dist/resilience-test/run-<run>/<group>/   the group's files, mounted as /work
 # shellcheck shell=bash
 
-# shellcheck disable=SC2034  # these are run.sh's and scenarios.sh's too
-NET_PREFIX=${RESIL_NET_PREFIX:-172.29.86.}
-NODE_IP=${NET_PREFIX}20
-SIM_IP=${NET_PREFIX}2
-NODE=vakr-acc06-node
-SIM=vakr-acc06-sim
-NETWORK=vakr-acc06-net
+# shellcheck disable=SC2034  # these are group.sh's and scenarios.sh's too
+NET_BASE=${RESIL_NET_BASE:-172.29.}
+NODE=vakr-acc06-${RUN-}-${GROUP-}-node
+SIM=vakr-acc06-${RUN-}-${GROUP-}-sim
+NETWORK=vakr-acc06-${RUN-}-${GROUP-}-net
+IMAGE=vakr-systemd-test:run-${RUN-}
 PY=/opt/vakr/venv/bin/python
-WORK=dist/resilience-test
+WORK=dist/resilience-test/run-${RUN-}/${GROUP-}
 EVENTS=$WORK/events.tsv
+
+# --- the groups (Appendix E.92) ---------------------------------------------------
+
+# The scenarios of each group, in the order they run. Each group needs a node of its own:
+# after a power loss the health check warns of it for 24 hours, and the node of an update
+# starts on the release before.
+declare -A GROUP_SCENARIOS=([stops]="update restart reboot" [faults]="storage power")
+
+known_scenarios() {
+    # known_scenarios LIST: the comma list names scenarios, and nothing else. A name with a
+    # mistake must not pass as a run that tested nothing.
+    local name
+    [[ "$1" == *[a-z]* ]] || { echo "resilience: RESIL_SCENARIOS names no scenario"; return 1; }
+    for name in ${1//,/ }; do
+        [[ " ${GROUP_SCENARIOS[*]} " == *" $name "* ]] ||
+            { echo "resilience: no scenario is named '$name' (a comma goes between the names:" \
+                "${GROUP_SCENARIOS[*]})"; return 1; }
+    done
+}
+scenarios_of() {
+    # scenarios_of GROUP LIST: print the group's scenarios that the comma list names.
+    local name chosen=()
+    for name in ${GROUP_SCENARIOS[$1]}; do
+        if [[ ",$2," == *",$name,"* ]]; then chosen+=("$name"); fi
+    done
+    local IFS=,
+    echo "${chosen[*]}"
+}
+
+# --- small helpers -----------------------------------------------------------------
 
 skip() { printf 'SKIP  %s (%s)\n' "$1" "$2"; }
 note() { printf '      %s\n' "$*"; }
@@ -39,10 +69,40 @@ probe() { docker exec "$NODE" "$PY" /acc06/probe.py "$@"; }
 # The telemetry and spool reads run as vakr, so nothing they open becomes root's.
 probe_vakr() { docker exec "$NODE" runuser -u vakr -- "$PY" /acc06/probe.py "$@"; }
 
+make_network() {
+    # make_network: create the group's network on the first free /24, and set NET_PREFIX,
+    # NODE_IP and SIM_IP. Docker itself refuses a subnet that another network has, so two
+    # runs that start together never share one: nothing looks first and takes it later.
+    local third said=""
+    for third in {86..95}; do
+        NET_PREFIX=$NET_BASE$third.
+        NODE_IP=${NET_PREFIX}20 SIM_IP=${NET_PREFIX}2
+        said=$(docker network create --subnet "${NET_PREFIX}0/24" "$NETWORK" 2>&1) && return 0
+    done
+    echo "resilience: none of ${NET_BASE}86.0/24 to ${NET_BASE}95.0/24 is free: $said"
+    return 1
+}
+
 remove_all() {
-    docker rm --force "$NODE" "$SIM" >/dev/null 2>&1
-    docker network rm "$NETWORK" >/dev/null 2>&1
-    return 0
+    # remove_all: remove this group's containers and network, and nothing else. A command
+    # that was stopped can leave a container that docker still starts: the network then
+    # stays in use, so try again.
+    for _ in 1 2 3 4 5; do
+        docker rm --force "vakr-acc06-${RUN:?}-${GROUP:?}-node" "vakr-acc06-${RUN:?}-${GROUP:?}-sim" \
+            >/dev/null 2>&1
+        docker network rm "vakr-acc06-${RUN:?}-${GROUP:?}-net" >/dev/null 2>&1
+        docker network inspect "$NETWORK" >/dev/null 2>&1 || return 0
+        sleep 1
+    done
+    echo "resilience: $NETWORK is still there; remove it by name"
+}
+
+remove_packages() {
+    # remove_packages: remove the copies of packages and wheels. The logs and the evidence stay.
+    rm -rf "dist/resilience-test/run-${RUN:?}/${GROUP:?}/from" \
+        "dist/resilience-test/run-${RUN:?}/${GROUP:?}/candidate" \
+        "dist/resilience-test/run-${RUN:?}/${GROUP:?}/wheels" \
+        "dist/resilience-test/run-${RUN:?}/${GROUP:?}/vakr.deb"
 }
 
 running() { [ "$(docker inspect -f '{{.State.Running}}' "$NODE" 2>/dev/null)" = true ]; }
@@ -132,7 +192,7 @@ all_name_refusal() {
     [ -n "$lines" ] && ! awk -F'\t' '$3 !~ /refusing writes$/' <<<"$lines" | grep -q .
 }
 # Both commands exit 1 on WARNING, which is an answer, not a failure: their output is
-# captured whatever the status, because run.sh's pipefail would fail any pipe from them.
+# captured whatever the status, because group.sh's pipefail would fail any pipe from them.
 health_line() { on vakr check health 2>/dev/null || true; }
 check_part() {
     # check_part NAME: that check's line of `vakr doctor`, "[STATUS  ] name: summary". The

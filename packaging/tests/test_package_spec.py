@@ -391,5 +391,5 @@ def test_systemd_test_nodes_set_the_icmp_range() -> None:
         "packaging/github-update-test.sh",
         "tests/system/hirdir/run.sh",
         "tests/system/mpos/run.sh",
-        "tests/system/resilience/run.sh",
+        "tests/system/resilience/group.sh",
     }

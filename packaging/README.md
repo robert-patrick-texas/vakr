@@ -18,7 +18,8 @@ Sources for the vakr `.deb` (blueprint 28.6, ADR-025). The package installs ever
 | `lintian/vakr` | Lintian overrides, each with its justification (PKG-004) |
 | `copyright` | Debian copyright file covering vakr and the bundled runtime. It names every Python package and bundled npm package the `.deb` ships; `make licenses` and the web licence check fail when one is missing |
 | `licenses.json` | The one licence allow list of the Python and npm packages (QG-008): `shipped` for what the `.deb` ships, `tools` for build and test tools, `declared` for a Python package whose metadata names no licence the check can read, and `runtime` for the bundled CPython and the libraries linked into it. `tools/sbom` and `web/scripts/check-licenses.js` read it ([release guide](../docs/development/release.md#licences-and-the-sbom)) |
-| `package-test.sh`, `container/*-test.sh`, `container/Dockerfile.systemd` | Container install, upgrade, removal, and systemd tests |
+| `package-test.sh`, `container/*-test.sh`, `container/Dockerfile.systemd` | Container install, upgrade, removal, and systemd tests. `container/systemd-test.sh` (units, API, web UI, timers, self-update, removal) and `container/systemd-upgrade-test.sh` (upgrades with apt, refused files) run side by side, each on a booted node of its own |
+| `container/testlib.sh`, `container/jobs.sh` | What these tests share: the checks inside a container, and the jobs that run side by side on the host. The system tests in `tests/system/` use them too |
 | `tests/` | Fast static checks of these files, run first by `make package-test` (`uv run pytest packaging/tests`) |
 
 Rules for changes here:

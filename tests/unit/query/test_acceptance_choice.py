@@ -32,13 +32,17 @@ AT = T0 + timedelta(hours=3)
 PINGED = SlotPlan(quality=Quality.PING, snmp=None, sampled=frozenset())
 
 
-def fleet_of(mode: CollectorMode | None, since: datetime = AT, *, west: bool = False) -> Fleet:
+def fleet_of(
+    mode: CollectorMode | None, since: datetime = AT, *, west: bool = False,
+    off_before: bool = False,
+) -> Fleet:  # fmt: skip
     """Return two collectors with one device and one port, and what a person chose.
 
     Args:
         mode: The mode; ``None`` when nobody chose.
         since: When it was chosen.
         west: The choice is for West, and the reports of these tests judge East.
+        off_before: The collector was Off until then. Without it, one of Ping only was On.
 
     Returns:
         Fleet: The fleet, without a poll.
@@ -52,7 +56,8 @@ def fleet_of(mode: CollectorMode | None, since: datetime = AT, *, west: bool = F
         uow.collectors.add(other)
         uow.commit()
     who = other if west else f.collector
-    chosen = () if mode is None else (CollectorChoice(who.id, mode, since),)
+    before = ((OFF, T0 - timedelta(hours=9)),) if off_before else ()
+    chosen = () if mode is None else (CollectorChoice(who.id, mode, since, before),)
     device = f.device("sw1", created_at=T0 - timedelta(days=1), collector_choices=chosen)
     f.interface(device, "Gi1", created_at=T0 - timedelta(days=1),
                 lifecycle=InterfaceLifecycle.ACTIVE)  # fmt: skip
@@ -141,7 +146,7 @@ def test_mvp_acc_10_a_choice_says_when_polls_are_expected(
         None
     """
     for known in (True, False):
-        f = fleet_of(mode, west=not known)
+        f = fleet_of(mode, west=not known, off_before=mode is PING)
         polled(f, first, last, PINGED if mode is PING else OK)
         found = gaps(f)
         device = [r for r in found.rows if r.kind == "device"]
@@ -186,6 +191,25 @@ def test_mvp_acc_10_a_gap_well_before_the_choice_still_counts() -> None:
     polled(f, 180, 365, PINGED)
     (row,) = [r for r in gaps(f).rows if r.kind == "device"]
     assert (row.cause, row.slots) == ("unexplained", 30)
+
+
+def test_mvp_acc_10_a_fault_until_the_choice_is_no_time_of_off() -> None:
+    """MVP-ACC-10, E.86 #7: East was On until it was set to Ping only, and had stopped before that.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    f = fleet_of(PING)
+    polled(f, 0, 120)
+    polled(f, 182, 365, PINGED)
+    rows = [(r.cause, r.slots) for r in gaps(f).rows if r.kind == "device"]
+    assert sorted(rows) == [("admin_state", 2), ("unexplained", 60)]
 
 
 def test_mvp_acc_10_off_for_the_whole_window_judges_nothing() -> None:

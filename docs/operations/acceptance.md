@@ -85,9 +85,9 @@ Collector or storage trouble is never reported as the device being down, and a s
 A person may set each collector to On, Ping only or Off for a device ([ADR-042](../adr/ADR-042-which-collector-polls.md)). The reports expect polls by that choice:
 
 - **Off:** no poll from the moment of the choice on. The polls before it still count.
-- **On or Ping only:** polls from the moment of the choice on. vakr gives the collector two minutes and one poll interval to begin. The time without a poll just before the choice is `admin_state`. That is so even if the collector was On before and did not poll: vakr does not keep the earlier choice. So look at `gaps` before you change a collector that has a fault.
+- **On or Ping only:** polls from the moment of the choice on. vakr gives the collector two minutes and one poll interval to begin. Where the collector was Off until then, the time without a poll just before the choice is `admin_state`.
 
-vakr keeps only the last choice for each collector. If you change it several times inside one window, only the last change counts. The audit log explains the earlier ones on the node where you made them, and only near the time of the change. So `gaps` can list an earlier pause as `unexplained`.
+The reports use the last choice for each collector. If you change it several times inside one window, only the last change counts. The audit log explains the earlier ones on the node where you made them, and only near the time of the change. So `gaps` can list an earlier pause as `unexplained`.
 
 ### Interface status records
 

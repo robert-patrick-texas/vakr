@@ -22,6 +22,7 @@ Example:
 from bisect import bisect_left
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import timedelta
 
 from vakr.domain.collector_choice import CollectorChoice, CollectorMode
 from vakr.domain.enums import AdminState
@@ -40,8 +41,9 @@ NOTHING_UNASKED = (0, 0)
 def unasked(choice: CollectorChoice | None, marks: Sequence[PollMark]) -> tuple[int, int]:
     """Return the stretch in which a collector was not to poll a device, by what a person chose.
 
-    Only the last choice is kept, so the stretch before it follows from the records: what was On
-    or Ping only since a moment had no poll between its last record before that and then.
+    Only the last choice counts (E.86 #7). Before one of On or Ping only there is such a stretch
+    where the collector was Off until then, and it follows from the records: it begins at the last
+    one before the choice.
 
     Args:
         choice: The choice for that collector; ``None`` when nobody chose.
@@ -49,7 +51,8 @@ def unasked(choice: CollectorChoice | None, marks: Sequence[PollMark]) -> tuple[
 
     Returns:
         tuple[int, int]: Start and end, epoch microseconds. From the choice on for Off. For On
-        and Ping only it ends when the collector must have heard of it and polled once.
+        and Ping only it ends when the collector must have heard of it and polled once, and it
+        begins with the choice where the collector polled until then.
 
     Raises:
         None
@@ -59,10 +62,12 @@ def unasked(choice: CollectorChoice | None, marks: Sequence[PollMark]) -> tuple[
     since_us = to_epoch_us(choice.since)
     if choice.mode is CollectorMode.OFF:
         return since_us, NEVER_US
-    before = bisect_left(marks, since_us, key=lambda m: m.scheduled_us)
     interval_s = marks[0].interval_s if marks else DEFAULT_INTERVAL_S
-    return (marks[before - 1].scheduled_us if before else 0,
-            since_us + int(SETTLES.total_seconds() + interval_s) * US)  # fmt: skip
+    end_us = since_us + int(SETTLES.total_seconds() + interval_s) * US
+    if choice.mode_then(choice.since - timedelta(microseconds=1)) is not CollectorMode.OFF:
+        return since_us, end_us
+    before = bisect_left(marks, since_us, key=lambda m: m.scheduled_us)
+    return marks[before - 1].scheduled_us if before else 0, end_us
 
 
 @dataclass(frozen=True, slots=True)

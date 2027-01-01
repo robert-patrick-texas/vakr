@@ -17,7 +17,8 @@ changes and the refusal names the devices. A selection lasts across pages
 until it is applied or cleared, and the panel names the devices of it that the
 list does not show (E.55 #16). Retired sites are not offered. Requests carry
 the CSRF token and are never retried. Each press leaves the keyboard on what it
-brought: the question, the outcome, or the refusal (UI-011).
+brought: the question, the outcome, or the refusal (UI-011). **Check now** stands below
+(`CheckNow`, E.85): it changes nothing, so the devices stay ticked.
 
 Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onClear={clear} />`
 -->
@@ -28,7 +29,8 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onClear={clear
 	import { focusOn } from '#lib/a11y/focus.ts';
 	import { api, unwrap } from '#lib/api/client.ts';
 	import { ApiFailure } from '#lib/api/errors.ts';
-	import type { BulkOut, DeviceRow, RediscoveryBatch } from '#lib/api/types.ts';
+	import type { BulkOut, DeviceRow, OperationBatch } from '#lib/api/types.ts';
+	import CheckNow from '#lib/components/CheckNow.svelte';
 	import { batchText } from '#lib/operations/words.ts';
 	import { filterOptions } from '#lib/query/options.svelte.ts';
 	import { STATE_CHOICES, refusalOf, type SettableState } from './edit-forms.ts';
@@ -153,7 +155,7 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onClear={clear
 	const discover = createMutation(() => ({
 		mutationFn: () =>
 			unwrap(api.POST('/api/v1/devices/rediscovery', { body: { devices: selected } })),
-		onSuccess: (a: RediscoveryBatch) => {
+		onSuccess: (a: OperationBatch) => {
 			done(batchText(a));
 			void client.invalidateQueries({ queryKey: ['operations'] });
 		},
@@ -243,6 +245,7 @@ Example: `<BulkDevices rows={page.rows} {selected} {labels} admin onClear={clear
 		{sentences(`${selected.length} selected.`, outcome)}
 	</p>
 	<SelectedAway {selected} {labels} shown={rows.map((r) => r.device_id)} />
+	<CheckNow devices={selected} collectors={options.value.collectors} many />
 	{#if refused}
 		<div id="bulk-devices-refused" class="notice t-message t-error" role="alert" tabindex="-1">
 			<strong>Not changed.</strong>

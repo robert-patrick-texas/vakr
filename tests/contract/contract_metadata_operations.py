@@ -344,6 +344,10 @@ class OperationsContract:
             assert rest.next_cursor is None
             mine = uow.operations.list_page(PageRequest(), OperationFilter(device_id=one.id))
             assert [o.id for o in mine.items] == [ops[2].id, ops[0].id]
+            checks = OperationFilter(kind=OperationKind.CHECK)
+            assert uow.operations.list_page(PageRequest(), checks).items == ()  # E.85
+            walks = OperationFilter(kind=OperationKind.REDISCOVERY)
+            assert uow.operations.list_page(PageRequest(), walks).total == first.total
             failed = OperationFilter(states=frozenset({OperationState.FAILED}))
             assert [o.id for o in uow.operations.list_page(PageRequest(), failed).items] == [
                 ops[0].id

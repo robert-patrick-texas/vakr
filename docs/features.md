@@ -54,6 +54,7 @@ Guides: [SNMP](operations/snmp.md), [inventory](operations/inventory.md#interfac
 
 - **Automatic discovery** over SNMPv2c or SNMPv3 of the system group, every interface (name, description, type, speed, MAC, state), and interface IP addresses (IF-MIB and IP-MIB).
 - **Scheduled rediscovery** every 24 hours by default, spread across the day, plus rediscovery on demand from the web UI or `vakr inventory rediscover`.
+- **Check on demand.** One ping and one SNMP read of a device, from each collector or from one, show what answers before you change who polls it: **Check now** in the web UI, or `vakr device check`.
 - **Persistent interface identity.** Each interface keeps one identity across `ifIndex` renumbering and reboots. vakr matches it by name, `ifIndex`, MAC, and addresses, so its history continues.
 - **No silent merges.** When rediscovery can't match an interface with certainty, the case goes to an admin's identity review in the web UI or `vakr interface review`, and nothing is merged until it is decided.
 - **Capability memory.** vakr remembers what each device can't do, such as interfaces without 64-bit counters, and asks again every 7 days.

@@ -4652,8 +4652,8 @@ Asynchronous admin requests (API-011), of which this release has one kind: the m
 |---|---|---|
 | Active operations (queued or running), all devices | 1,000 | constant (`vakr.operations.limits.MAX_ACTIVE`); a request beyond is refused (409 `refused`, CLI exit 1) |
 | Active operations per device and kind | 1, and one for each target since E.83 #3 | a second request answers 200 with the active one; a partial unique index enforces it in SQL too |
-| Pickup | within one `change_poll_s` pass (5 s) when a discovery slot is free | the collector reads at most 100 queued rows per pass, oldest first, and claims only as many as `discovery_concurrency` (2) has free |
-| Queued without a claim | 1 h, then `expired`: "no collector picked this up within 1 h; is vakr-collector running?" | checked on every read and every collector pass; replaced by E.48 #16: the hour runs from the newest claim of any operation |
+| Pickup | within one `change_poll_s` pass (5 s) when a discovery slot is free; a check at once (E.85 #2) | the collector reads the queued rows of each pass, oldest first, at most the 1,000 that may be active (100 before E.85), and claims only as many rediscoveries as `discovery_concurrency` (2) has free |
+| Queued without a claim | 1 h, then `expired`: "no collector picked this up within 1 h; is vakr-collector running?" | checked on every read and every collector pass; replaced by E.48 #16: the hour runs from the newest claim of any operation. A check waits 2 min (E.85) |
 | Running when the collector stopped | `failed`: "the collector restarted during the rediscovery", or "during the check" for a check (E.83 #3) | at the collector's next start, 100 rows per statement |
 | Finished operations kept | 30 days, at most 10,000 rows | purged hourly by the collector, 500 rows per statement and at most 10 statements per pass, oldest first; one batch also at each request |
 | Error text / requester name | 500 / 128 characters | longer text is cut; a newline becomes a space |
@@ -7229,9 +7229,9 @@ The owner, 2026-12-31: "Performance for data collection and current page renderi
 | Limit | Value | Where it is held |
 |---|---|---|
 | Script of a page in all, gzip: overview | 129,777 bytes | `web/scripts/page-budget.js`; the build fails above it (#1) |
-| The same: list of devices | 110,398 bytes | as above |
+| The same: list of devices | 112,543 bytes (110,398 before E.88) | as above |
 | The same: list of interfaces | 114,768 bytes | as above |
-| The same: page of a device | 191,670 bytes | as above |
+| The same: page of a device | 194,143 bytes (191,670 before E.88) | as above |
 | The same: page of an interface | 155,457 bytes | as above |
 | The same: custom page, without the three sections of #1 | 243,940 bytes | as above |
 | Requests of the overview, the two lists, and the pages of a device and an interface | Each path once, as before | `web/e2e/page-costs.spec.ts` (#2) |
@@ -7282,3 +7282,31 @@ It adds metadata migration 0025 and no configuration key. A rollback restores th
 4. **One rule says whose figures count** (`vakr.query.reads_from`): the collector that the person asked for; else the node's own, where it reads the device; else the first one in the order of the positions that does. A collector that is not expected to poll (`Collector.enabled`) is passed over there, and it does not count as one that polls when Off at every collector is refused. Ping only counts for a ping, and not for SNMP. Where nobody reads the device by SNMP there is no figure, never a 0. The rule uses what a person chose and not what was seen last, because the peer hears of a choice up to 60 s late and polls on until then.
 5. **A collector is named by its name or its position.** The name is its key, so the exact name wins. Else a name or a position counts in any capitals, where one collector alone has it. So `west` and `West` never mean two collectors without a word. Else the message lists the collectors that there are, each with its position.
 6. **Each position in the API has its choice:** `mode` and `since` in `positions` of a device's row, beside that collector's own verdict. `since` is `null` where nobody chose.
+
+### E.85 The check on demand, and Discover now at the other node
+
+The owner, 2026-12-31: "yes, on-demand checks where a device can be checked from each collector which sends one ping and one SNMP read from one or both collectors, useful when a ping-only device may get moved up to SNMP polling, when a device polled from only one collector is intended to now get polled from both, etc." This section has how a check runs, and how one node asks the other (MPOS-010, MPOS-011, [ADR-042](docs/adr/ADR-042-which-collector-polls.md)). E.83 #3 has the record. It adds no configuration key and no migration.
+
+| Setting or bound | Value | Why |
+|---|---|---|
+| Devices in one request | 1 to 100, all or none | A person reads the answers. A request between the nodes has the same bound, for a discovery too |
+| Pings | 1, and up to 2 more while none is answered | E.83; each waits `icmp.timeout`, at most a third of 25 s |
+| SNMP | One request for four objects: `sysName`, `sysDescr`, `sysUpTime`, `sysObjectID` | They fit in one packet (E.74). The time limit and the retries are those of `[snmp]` |
+| The longest for the SNMP read | 25 s | `[snmp]` allows more, and a person waits |
+| Devices that one collector checks at once | 25 | 100 silent devices then take about 16 s with the defaults |
+| Wait for a collector to take a check | 2 min, then `expired` | An old check would ping for nobody. A rediscovery waits 1 h (E.48 #16) |
+| Reads of the other node's work | Each second for a check, every 5 s for a discovery | One request for all devices of a question |
+| The other node is given up | 45 s without news for a check, 10 min for a discovery | News is that a device has ended, so a long list is no reason |
+| Requests to the other node at one time | 2, with a time limit of 10 s each | A node that hangs must not take the threads that collection needs |
+| The page | Reads every 2 s while a check runs, and nothing before somebody asks | As for a rediscovery (E.32) |
+
+1. **A check asks what would answer.** It works for a device in every state but Retired, and for a collector that is On, Ping only or Off. It changes no state, no history, no graph and no plan. The target guardrails hold (SEC-015), and so do the source addresses and the rule of one SNMP request at a time for each device (SNMP-012). The answer stays with the other operations for 30 days.
+2. **A check does not wait for a walk.** The collector takes every queued check in each pass, also while all discovery slots are busy. What bounds the work is the number of devices at once, and not the claim. A check that waits for the other node holds nothing that the other node's own request needs here. Else two people who ask both nodes at once could stop each other.
+3. **The node that was asked puts the answers together.** Its collector runs its own part. For the other part it asks the other node, `POST /api/v1/replication/operations`, and reads the operations there until each has ended. The other node's collector takes them like any other, with itself as the target, so it asks nobody in turn. The record there names who asked and the label of the token, such as `alice (west)`, and both nodes have the request in their audit log.
+4. **Today's replication token is enough** (the owner, 2026-12-31). With it a node can make the other one ping and read a device that it knows, and walk one on a peer. It can name no address, and it sees no other operation. A primary refuses a discovery.
+5. **Trouble of the other node is said as such:** it can't be reached, it refused, it runs an older release, its collector is stopped, or it was built again. That is the `error` of that collector's answer, and it says nothing of the device (MPOS-006). A device that the peer has not copied yet is refused there alone, and the others go on. Where this node has several records of other collectors, the one that it heard from last is meant.
+6. **A peer takes a check.** It is no change of the metadata, and it is most useful while the two nodes can't reach each other. A peer refuses **Discover now** as before (MPOS-003).
+7. **Discover now for a device that only the other collector reads** goes the same way. The primary's collector takes the operation, asks the peer for the walk, and waits. The peer walks the device and keeps the walk (E.84). Then the primary takes the walk at once, and the operation ends with the counts of what changed on the primary. A device that no collector reads is refused with that reason before anything is queued. A device that this node reads never goes to the other one.
+8. **Who may ask:** operators and admins, as for **Discover now**. `vakr device check` always waits for the answers. It exits 0 only when every collector that was asked got a ping and an SNMP answer, so a script can ask before it turns a collector on.
+9. **The list of operations has both kinds,** with a filter `kind`. The page of a device and the overview read the rediscoveries alone, so a check never stands for one.
+10. **The script of a check loads with the first press** (E.82 #1). The button stands on the page of a device and in the panel of the ticked rows. The ticked rows stay ticked after a check, because what a person does next is for the same devices.

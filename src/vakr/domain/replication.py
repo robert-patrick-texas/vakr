@@ -27,7 +27,7 @@ from vakr.domain.sessions import KioskToken
 class Scope(StrEnum):
     """What a replication token may read (MPOS-006: least privilege)."""
 
-    REPLICATION_READ = "replication_read"  # observations (part B, MPOS-004)
+    REPLICATION_READ = "replication_read"  # observations (MPOS-004), and a check (E.85 #4)
     METADATA_READ = "metadata_read"  # the metadata snapshot a peer pulls (MPOS-003)
 
 

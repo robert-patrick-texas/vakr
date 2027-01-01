@@ -278,4 +278,4 @@ def test_e49_a_claim_between_the_read_and_the_write_refuses_the_cancel(
         cancel_module.cancel_queued(factory, clock, queued.id, "olivia", None)
     with factory() as uow:
         assert not [e for e in uow.audit.list_page(PageRequest()).items
-                    if e.action == cancel_module.ACTION]  # fmt: skip
+                    if e.action == "device.rediscover.cancel"]  # fmt: skip

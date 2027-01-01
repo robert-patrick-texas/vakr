@@ -9,7 +9,8 @@
 #     network and a device network; installs the package; applies the same
 #     inventory; starts vakr-collector and vakr-api.
 #  3. Adds 30 ms netem each way between the nodes (60 ms RTT) and 60 ms on
-#     west's path to the devices, then runs MPOS-T04, T01, T02, T03, and T05
+#     west's path to the devices, then runs MPOS-T04, T01, T02, T03, T08 (a
+#     check from both collectors; MPOS_FEATURES=roles,replication), and T05
 #     (losing the primary: promote, two primaries, demote; MPOS_FEATURES=promote).
 #     With MPOS_OLD_DEB it runs MPOS-T06 instead: updating the pair, one node at a time.
 #
@@ -160,6 +161,8 @@ done
 
 # shellcheck source=tests/system/mpos/phases.sh
 . tests/system/mpos/phases.sh
+# shellcheck source=tests/system/mpos/check.sh
+. tests/system/mpos/check.sh
 # shellcheck source=tests/system/mpos/promote.sh
 . tests/system/mpos/promote.sh
 # shellcheck source=tests/system/mpos/update.sh
@@ -173,5 +176,6 @@ mpos_t04
 mpos_t01
 mpos_t02
 mpos_t03
+mpos_t08
 mpos_t05
 finish mpos-test

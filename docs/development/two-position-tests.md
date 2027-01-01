@@ -72,6 +72,16 @@ The tests run in this order after a warm-up in which both nodes must show every 
 | MPOS-T02 | Heal everything. | Neither node holds a duplicate observation UUID. | Each node holds at least every observation the other's collector had made when the backfill window began, family by family. Each node's observation pull record shows no error, no gap, and every partner collector within 300 s. Oldest-first order is the source log's seq order, asserted by `test_e13_budget_paces_a_backfill_oldest_first`: a packaged node's 50,000-observation pass drains a quick-mode backfill at once, so the harness checks the end state. |
 | MPOS-T03 | Cut east (the primary) from west (the peer) for `MPOS_HOLD_SECONDS`. | West kept polling with its last-known inventory. | West refuses an inventory edit with a message naming the primary. |
 
+MPOS-T08, a check from both collectors (MPOS-011, E.85), runs after MPOS-T03 and needs `MPOS_FEATURES=roles,replication` (`tests/system/mpos/check.sh`):
+
+| Step | Check |
+|---|---|
+| `vakr device check` of one device, on east and then on west | Each node shows both answers with SNMP: east's ping in under 15 ms, west's in 45 to 90 ms. West, the peer, takes the command |
+| The same with `--from west` on east | Only west answers |
+| Cut east from half the devices | On each node, west still answers, and east says "no answer to 3 pings" |
+| Cut the nodes from each other | Each node answers for itself and says that the other node can't be reached, within a minute |
+| Heal | The record of the device has the version that it had: a check changes nothing |
+
 MPOS-T05, losing the primary (ADR-024 decisions 23 to 30, E.39), runs last, and only with `MPOS_FEATURES=roles,replication,promote`. Otherwise it prints one `SKIP` (`tests/system/mpos/promote.sh`):
 
 | Step | Check |

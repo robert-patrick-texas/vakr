@@ -21,8 +21,11 @@ Example:
     (True, None)
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
+from uuid import UUID
 
 from vakr.domain.checks import require_instance, require_int, require_text, require_uuid
 from vakr.domain.errors import ValidationError
@@ -199,3 +202,27 @@ class CheckAnswer:
         if (self.ping is None) != missing or (self.snmp is None) != missing:
             raise ValidationError("a collector gives a ping and an SNMP read, or an error",
                                   field="error")  # fmt: skip
+
+
+def answer_from(found: Mapping[str, Any], asked_at: datetime) -> CheckAnswer:
+    """Build an answer from its JSON fields: of the store, or of the other node.
+
+    Args:
+        found: ``collector_id``, ``ping``, ``snmp`` and ``error``; other fields are left alone.
+        asked_at: When the collector was asked: each source writes a time in its own form.
+
+    Returns:
+        CheckAnswer: The answer.
+
+    Raises:
+        KeyError, TypeError: If a field is missing, or ``ping`` or ``snmp`` has other fields.
+        ValueError: If a value breaks its rule.
+    """
+    ping, snmp = found["ping"], found["snmp"]
+    return CheckAnswer(
+        CollectorId(UUID(found["collector_id"])),
+        asked_at,
+        None if ping is None else PingAnswer(**ping),
+        None if snmp is None else SnmpAnswer(**snmp),
+        found["error"],
+    )

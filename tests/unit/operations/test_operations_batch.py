@@ -22,10 +22,10 @@ from tests.contract import contract_samples as s
 from tests.contract.contract_samples import T0
 from vakr.adapters.memory import memory_uow_factory
 from vakr.domain.enums import AdminState
-from vakr.domain.errors import ValidationError
-from vakr.domain.ids import DeviceId, new_id
+from vakr.domain.errors import NotFoundError, ValidationError
+from vakr.domain.ids import CollectorId, DeviceId, new_id
 from vakr.domain.inventory import Device
-from vakr.domain.operations import OperationState
+from vakr.domain.operations import OperationKind, OperationState
 from vakr.domain.paging import PageRequest
 from vakr.operations import BatchRefusedError, CollectorOperations, OperationService, limits
 from vakr.operations.rules import RefusedError
@@ -224,3 +224,65 @@ def test_e48_a_request_gives_up_a_stale_operation_before_it_queues() -> None:
         stale = tx.operations.get(old.id)
     assert stale is not None
     assert (stale.state, stale.error) == (OperationState.EXPIRED, limits.EXPIRED_REASON)
+
+
+def test_e85_a_check_has_its_own_batch_limit_refusal_and_expiry() -> None:
+    """MPOS-011, E.85: 100 devices at most, every state but Retired, and two minutes to be taken.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    factory, clock = memory_uow_factory(), ManualClock(T0)
+    off = s.device("off", own_admin_state=AdminState.DISABLED)
+    gone = s.device("gone", poll_address="192.0.2.8", own_admin_state=AdminState.RETIRED)
+    with factory() as uow:
+        uow.devices.add(off)
+        uow.devices.add(gone)
+        uow.commit()
+    service = OperationService(factory, clock)
+    with pytest.raises(ValidationError, match="name 1 to 100 devices"):
+        service.request_many([new_id(DeviceId) for _ in range(101)], actor="olga",
+                             kind=OperationKind.CHECK)  # fmt: skip
+    with pytest.raises(BatchRefusedError, match="gone is retired"):
+        service.request_many([off.id, gone.id], actor="olga", kind=OperationKind.CHECK)
+    (asked,) = service.request_many([off.id], actor="olga", kind=OperationKind.CHECK).queued
+    again = service.request_many([off.id], actor="olga", kind=OperationKind.CHECK)
+    assert [op.id for op, _ in again.waiting] == [asked[0].id]
+    with factory() as uow:
+        event = uow.audit.list_page(PageRequest()).items[0]
+    assert event.action == "device.check"
+    assert event.summary.startswith("check of off: ")
+    clock.advance(limits.CHECK_PICKUP_LIMIT)
+    stale = service.get(asked[0].id)
+    assert stale is not None
+    assert (stale.state, stale.error) == (OperationState.EXPIRED, limits.CHECK_EXPIRED_REASON)
+
+
+def test_e85_an_unknown_collector_is_not_asked() -> None:
+    """MPOS-011: a check from a collector that vakr does not know stores nothing.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+    """
+    factory, clock = memory_uow_factory(), ManualClock(T0)
+    edge = s.device("edge")
+    with factory() as uow:
+        uow.devices.add(edge)
+        uow.commit()
+    service = OperationService(factory, clock)
+    with pytest.raises(NotFoundError, match="collector"):
+        service.request_many([edge.id], actor="olga", kind=OperationKind.CHECK,
+                             target_id=new_id(CollectorId))  # fmt: skip
+    assert service.page(PageRequest()).total == 0

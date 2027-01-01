@@ -28,7 +28,7 @@ from vakr.adapters.sqlite.metadata import (
     metadata_migrations,
     sqlite_uow_factory,
 )
-from vakr.cli import cmd_device_rediscover
+from vakr.cli import operation_follow
 from vakr.cli.main import main
 from vakr.domain.catalog import Collector
 from vakr.domain.operations import OperationResult
@@ -140,7 +140,7 @@ def collector_stand_in(
         thread.start()
         return True
 
-    monkeypatch.setattr(cmd_device_rediscover, "collectors_reporting", reporting)
+    monkeypatch.setattr(operation_follow, "collectors_reporting", reporting)
     return thread
 
 
@@ -224,7 +224,7 @@ def test_wait_reports_failure_timeout_and_a_missing_collector(
     code, out = run(capsys, "inventory", "rediscover", "core1", "--wait")
     assert code == 3
     assert "nothing will pick this up until vakr-collector runs" in out
-    monkeypatch.setattr(cmd_device_rediscover, "collectors_reporting", lambda _command: True)
+    monkeypatch.setattr(operation_follow, "collectors_reporting", lambda _command: True)
     code, out = run(capsys, "inventory", "rediscover", "core1", "--wait", "--timeout", "1")
     assert code == 3
     assert "still queued after 1 s" in out
@@ -332,7 +332,7 @@ def test_e48_device_rediscover_is_all_or_none_and_names_each_refusal(
     code, out = run(capsys, "device", "rediscover", "core2", "core1")
     assert code == 0
     assert out.count("already queued; following") == 2
-    monkeypatch.setattr(cmd_device_rediscover, "collectors_reporting", lambda _command: True)
+    monkeypatch.setattr(operation_follow, "collectors_reporting", lambda _command: True)
     code, out = run(capsys, "device", "rediscover", "core1", "core2", "--wait", "--timeout", "1")
     assert code == 3
     assert "2 still active after 1 s" in out
@@ -360,7 +360,7 @@ def test_e49_cancel_takes_back_queued_ones_and_leaves_a_running_one(
     Raises:
         None
     """
-    monkeypatch.setattr(cmd_device_rediscover, "collectors_reporting", lambda _command: True)
+    monkeypatch.setattr(operation_follow, "collectors_reporting", lambda _command: True)
     assert run(capsys, "device", "rediscover", "nosuch", "--cancel")[0] == 1
     code, out = run(capsys, "device", "rediscover", "core1", "--cancel")
     assert (code, "core1 has no rediscovery queued" in out) == (1, True)

@@ -43,10 +43,12 @@ class OperationFilter:
     Attributes:
         device_id: Only this device's, if set.
         states: Only these states; empty means every state.
+        kind: Only this kind, if set.
     """
 
     device_id: DeviceId | None = None
     states: frozenset[OperationState] = field(default_factory=frozenset)
+    kind: OperationKind | None = None
 
 
 class OperationRepository(Protocol):

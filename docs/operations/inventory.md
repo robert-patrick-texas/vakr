@@ -627,17 +627,43 @@ queued manual rediscovery of edge1.example.net (operation 0190a3c4-...)
 queued manual rediscovery of edge2.example.net (operation 0190a3c5-...)
 ```
 
-The request answers at once; `vakr-collector` picks it up within about 5 seconds when a discovery slot is free, and runs the same discovery as a scheduled rediscovery, with the same identity rules as above. The device's next scheduled rediscovery is then a whole interval later. A second request while one is queued or running follows the first instead of queueing another.
+The request answers at once; `vakr-collector` picks it up within about 5 seconds when a discovery slot is free, and runs the same discovery as a scheduled rediscovery, with the same identity rules as above. The device's next scheduled rediscovery is then a whole interval later. A second request while one is queued or running follows the first instead of queueing another. A device that only the other collector reads is discovered there, and this node then takes what it found.
 
 | Situation | What you see |
 |---|---|
-| The device is disabled, retired or in the Ping state, has no SNMP credential, or is `icmp_only` | Refused with the reason (exit 1); nothing is queued |
+| The device is disabled, retired or in the Ping state, has no SNMP credential, is `icmp_only`, or is On at no collector | Refused with the reason (exit 1); nothing is queued |
 | No collector has reported lately | The command says so; the request waits and expires after 1 hour in which no collector claimed any request: "no collector picked this up within 1 h; is vakr-collector running?" (`--wait` exits 3 at once). Many devices wait their turn: the collector walks `discovery_concurrency` (2) at once, and nothing expires while it claims requests (Appendix E.48) |
 | The agent does not answer | `failed: the agent did not answer` (exit 1) |
 | `--timeout` (default 300 s, at most 3600 s) passes | `--wait` exits 3; the operation goes on |
 | The collector restarts during the walk | `failed: the collector restarted during the rediscovery` |
 
 `vakr inventory operations [DEVICE]` lists recent requests, newest first (`--json`, `--limit`, 1 to 500). Finished operations are kept for 30 days. Every request is audited with who asked (Appendix E.32).
+
+## Checking a device now
+
+A check shows what each collector gets from a device now: one ping, and one SNMP read of the name, the description, the uptime and the maker's number. Use it before you let a collector poll a device, or move a device from Ping to SNMP. It works for every device but a retired one, also where nothing polls it. It changes nothing.
+
+Operators and admins have **Check now** on the page of a device, and on the list of devices for the ticked rows (100 at most). With two collectors you can check from both or from one. On the node:
+
+```console
+$ sudo vakr device check edge1.example.net
+queued check of edge1.example.net (operation 0190a3c4-...)
+edge1.example.net: queued
+edge1.example.net: succeeded:
+  east: ping 0.90 ms; SNMP 12.0 ms: edge1, up 14 d 6 h, Cisco IOS Software, 1.3.6.1.4.1.9.1.2435
+  west: no ping (no answer to 3 pings); no SNMP (no answer from 192.0.2.1:161 within 2 s on any of 2 attempts)
+```
+
+`--from west` asks one collector, by its name or its position. The command waits for the answers, about 5 to 15 s. It exits 0 when every collector that was asked got a ping and an SNMP answer, 1 when any part has no answer, and 3 when no collector took the check.
+
+| What you see | What it means |
+|---|---|
+| `ping ... at ping 2` | The first ping had no answer. Routers often drop the first packet to a new neighbour |
+| `no ping (not sent: ...)` | This collector could not or may not ping the address. It says nothing of the device |
+| `no SNMP (... credential ...)` | The device has no credential, the collector's node does not have it, or the device refused it |
+| `no answer of this collector: the other node ...` | The other node could not be asked, or its collector is stopped. It says nothing of the device. Look at [two positions](two-positions.md#troubleshooting) |
+
+You can ask on either node, also on a peer, and while the nodes can't reach each other. Each request is in the audit log as `device.check`, and the answers stay for 30 days in `vakr inventory operations` (Appendix E.85).
 
 ## Bulk import and export
 

@@ -23,27 +23,11 @@ import { untrack } from 'svelte';
 import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 import { announce } from '#lib/a11y/announce.svelte.ts';
 import { api, unwrap } from '#lib/api/client.ts';
-import { ApiFailure } from '#lib/api/errors.ts';
 import type { OperationOut } from '#lib/api/types.ts';
 import { operationQuery, operationsQuery } from '#lib/query/reads-operations.ts';
 import { pageState, type PageState } from '#lib/state/page-state.ts';
+import { explain } from './refusal.ts';
 import { isActive, outcomeText } from './words.ts';
-
-/**
- * Say why the API refused a request.
- *
- * @param error - What the request threw.
- * @returns One sentence.
- */
-function explain(error: unknown): string {
-	if (!(error instanceof ApiFailure)) return 'The request failed.';
-	if (error.kind === 'forbidden')
-		return 'Permission denied: only an operator or an admin may do this.';
-	if (error.kind === 'conflict') return `Not possible: ${error.message}.`;
-	if (error.kind === 'unavailable')
-		return `vakr-api is unavailable: ${error.message}. Nothing was queued.`;
-	return `Refused: ${error.message}.`;
-}
 
 /** The newest manual rediscovery of one device, and the two requests about it. */
 export class Rediscovery {
@@ -67,7 +51,10 @@ export class Rediscovery {
 	 */
 	constructor(deviceId: () => string, allowed: () => boolean) {
 		this.#deviceId = deviceId;
-		this.#latest = createQuery(() => ({ ...operationsQuery(deviceId(), 1), enabled: allowed() }));
+		this.#latest = createQuery(() => ({
+			...operationsQuery(deviceId(), 1, 'rediscovery'),
+			enabled: allowed()
+		}));
 		this.#followed = createQuery(() => ({
 			...operationQuery(this.#followId ?? ''),
 			enabled: this.#followId !== null

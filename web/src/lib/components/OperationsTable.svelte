@@ -1,6 +1,7 @@
 <!--
 @component
-Recent admin operations on the Admin page: manual rediscoveries, newest first (API-011, E.32).
+Recent admin operations on the Admin page: manual rediscoveries and checks, newest first (API-011,
+E.32, E.85).
 
 Shows the newest 25 with when they were asked for, the device, who asked,
 and where each is or how it ended. The list refreshes every 2 s while any
@@ -13,6 +14,7 @@ Example: `<OperationsTable />`
 	import { masterZone } from '#lib/api/session.svelte.ts';
 	import { formatZoned } from '#lib/format/time.ts';
 	import { deviceHref } from '#lib/links.ts';
+	import { checkText } from '#lib/operations/check-words.ts';
 	import { outcomeText } from '#lib/operations/words.ts';
 	import { operationsQuery } from '#lib/query/reads-operations.ts';
 	import { pageState } from '#lib/state/page-state.ts';
@@ -25,7 +27,7 @@ Example: `<OperationsTable />`
 
 <section aria-labelledby="ops-h">
 	<h2 id="ops-h">Recent operations</h2>
-	<PageStatus state={shown} label="Operations" emptyText="No rediscovery has been requested yet.">
+	<PageStatus state={shown} label="Operations" emptyText="Nothing has been requested yet.">
 		{#snippet children(d)}
 			<div class="table-wrap">
 				<table class="density-compact" data-testid="operations">
@@ -44,7 +46,7 @@ Example: `<OperationsTable />`
 								<td class="mono">{formatZoned(op.requested_at, masterZone())}</td>
 								<td><a href={deviceHref(op.device_id)}>{op.device_name ?? op.device_id}</a></td>
 								<td>{op.requested_by}</td>
-								<td>{outcomeText(op)}</td>
+								<td>{op.kind === 'check' ? checkText(op) : outcomeText(op)}</td>
 							</tr>
 						{/each}
 					</tbody>

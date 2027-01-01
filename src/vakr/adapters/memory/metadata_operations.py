@@ -247,6 +247,7 @@ class MemoryOperationRepository:
             o for o in self._all()
             if (w.device_id is None or o.device_id == w.device_id)
             and (not w.states or o.state in w.states)
+            and (w.kind is None or o.kind is w.kind)
         ]  # fmt: skip
         # Negated keys give descending order through the shared ascending paginator.
         return paginate(found, lambda o: (-to_epoch_us(o.requested_at), -o.id.int), page)

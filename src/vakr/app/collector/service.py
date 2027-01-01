@@ -4,8 +4,8 @@ One process does everything ``vakr-collector.service`` owns in the Compact
 profile: the scheduler runs ICMP and SNMP polls through the collector steps,
 the spool pump makes every result durable, the ingester writes the spool
 into the SQLite telemetry store (the only telemetry writer), discovery runs
-beside polling (with manual rediscoveries an administrator queued, picked up
-by the operation watcher), and timers checkpoint rate baselines every minute, write a
+beside polling (with the rediscoveries and the checks that people ask for,
+picked up by the operation watcher), and timers checkpoint rate baselines every minute, write a
 collector-health observation every minute, and keep the telemetry store in
 shape. A watcher follows the inventory change counter; SIGHUP reloads config.
 
@@ -43,7 +43,7 @@ from vakr.app.collector.icmp_step import CollectorIcmpStep
 from vakr.app.collector.maintenance import RollupHook, TelemetryUpkeep
 from vakr.app.collector.metrics_loop import metrics_loop
 from vakr.app.collector.newest_build import NewestBuild, after
-from vakr.app.collector.operations import OperationWatcher
+from vakr.app.collector.operations_build import operation_watcher
 from vakr.app.collector.pipeline import SpoolPump
 from vakr.app.collector.plans import PlanBook
 from vakr.app.collector.ranking_projector import collector_projector
@@ -132,8 +132,7 @@ class CollectorService:
         self.replanner.defaults = parts.scheduler.defaults
         self.discovery.on_plan = self.replanner.refresh_capacity
         self.discovery.device_fault = self.tally.device_fault
-        self.operations = OperationWatcher(self.discovery, parts.uow_factory,
-                                           parts.collector.id, clock)  # fmt: skip
+        self.operations = operation_watcher(self)  # with the checks (E.85)
         job = rollups if rollups is not None else hourly_jobs(parts, clock, self.ingester)
         projector = collector_projector(parts, clock, self.ingester)
         self.upkeep = TelemetryUpkeep(parts.telemetry, clock, self.timings, job, projector)

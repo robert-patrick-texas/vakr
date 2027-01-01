@@ -27,7 +27,7 @@ Example:
     False
 """
 
-from vakr.discovery.discover import discover
+from vakr.discovery.discover import discover, read_system
 from vakr.discovery.facts import DeviceContext, discovery_facts, interface_facts, is_physical
 from vakr.discovery.model import (
     DiscoveredInterface,
@@ -48,4 +48,5 @@ __all__ = [
     "discovery_facts",
     "interface_facts",
     "is_physical",
+    "read_system",
 ]

@@ -235,6 +235,8 @@ class SqliteOperationRepository:
         if w.states:
             values = tuple(sorted(s.value for s in w.states))
             parts.append(Clause(f"state IN ({', '.join('?' for _ in values)})", values))
+        if w.kind is not None:
+            parts.append(Clause("kind = ?", (w.kind.value,)))
         rows, cursor, total = fetch_page(self._tx, LISTING, every(parts), page)
         return Page(tuple(decode(r) for r in rows), cursor, total)
 

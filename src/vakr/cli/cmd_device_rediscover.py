@@ -23,8 +23,8 @@ or was cancelled;
 
 Dependencies:
     vakr.operations: The request and read service.
-    vakr.cli.inventory_support, user_support, status_stores, operation_render,
-    collector_check: Store access, actor, configuration, output, collector freshness.
+    vakr.cli.inventory_support, user_support, status_stores: Store access, actor, configuration.
+    vakr.cli.operation_follow: The messages, and ``--wait``.
 
 Safety:
     Writes only operations and one audit record; never SNMP from this process.
@@ -38,55 +38,24 @@ Example:
 
 import argparse
 import sys
-import time
+from collections.abc import Callable
 
 from vakr.adapters.sqlite.metadata import SqliteMetadataStore, sqlite_uow_factory
-from vakr.cli.collector_check import collectors_reporting
-from vakr.cli.inventory_support import EXIT_INVALID, EXIT_OK, emit, guarded, require_store
+from vakr.cli.inventory_support import EXIT_INVALID, guarded, require_store
 from vakr.cli.node_guard import refused_on_peer
-from vakr.cli.operation_render import operation_row
+from vakr.cli.operation_follow import add_timeout, announce, follow
 from vakr.cli.rediscover_cancel import run_cancel
 from vakr.cli.status_stores import load_config
 from vakr.cli.user_support import cli_actor
-from vakr.domain.enums import ReachabilityStrategy
-from vakr.domain.ids import OperationId
 from vakr.domain.inventory import Device
-from vakr.domain.operations import Operation, OperationState
 from vakr.domain.plurals import counted
 from vakr.operations import OperationService, limits, operation_service, refusal
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
+from vakr.query.catalog_index import read_collectors
 from vakr.query.detail import find_device
-from vakr.query.operation_text import outcome_words
 
 COMMAND = "vakr device rediscover"
-EXIT_WAITED_OUT = 3
-_DONE = {OperationState.SUCCEEDED: EXIT_OK, OperationState.FAILED: EXIT_INVALID,
-         OperationState.EXPIRED: EXIT_WAITED_OUT,
-         OperationState.CANCELLED: EXIT_WAITED_OUT}  # fmt: skip
-type Named = list[tuple[Operation, str]]
-"""Operations with their devices' names, in request order."""
-
-
-def _timeout(text: str) -> float:
-    """Parse ``--timeout`` and enforce its bounds.
-
-    Args:
-        text: Seconds, as typed.
-
-    Returns:
-        float: Seconds.
-
-    Raises:
-        argparse.ArgumentTypeError: If it is not a number from 1 to ``WAIT_MAX_S``.
-    """
-    try:
-        value = float(text)
-    except ValueError:
-        raise argparse.ArgumentTypeError(f"{text!r} is not a number of seconds") from None
-    if not 1 <= value <= limits.WAIT_MAX_S:
-        raise argparse.ArgumentTypeError(f"timeout must be 1 to {limits.WAIT_MAX_S:g} seconds")
-    return value
 
 
 def add_arguments(parser: argparse.ArgumentParser, *, many: bool) -> None:
@@ -112,9 +81,7 @@ def add_arguments(parser: argparse.ArgumentParser, *, many: bool) -> None:
     if many:
         how.add_argument("--cancel", action="store_true",
                          help="cancel each device's queued rediscovery instead (E.49)")  # fmt: skip
-    parser.add_argument("--timeout", type=_timeout, default=limits.WAIT_DEFAULT_S,
-                        metavar="SECONDS", help="how long --wait follows it (default 300, "
-                        "at most 3600)")  # fmt: skip
+    add_timeout(parser, "how long --wait follows it")
     parser.add_argument("--json", action="store_true", help="print JSON instead of text")
     parser.set_defaults(func=run_rediscover, many=many)
 
@@ -135,21 +102,27 @@ def request_service(store: SqliteMetadataStore) -> OperationService:
     return operation_service(sqlite_uow_factory(store), SystemClock(), config)
 
 
-def _refused(found: list[tuple[str, Device | None]], default: ReachabilityStrategy) -> list[str]:
-    """Say why each named device may not be rediscovered (E.48).
+def print_refused(
+    found: list[tuple[str, Device | None]], why_not: Callable[[Device], str | None]
+) -> bool:
+    """Print why each named device may not have the operation, if any may not (E.48).
 
     Args:
         found: Each name as typed, with its device or ``None``.
-        default: ``polling.reachability_strategy``.
+        why_not: Gives the reason of a device that exists, or ``None``.
 
     Returns:
-        list[str]: One reason per refused device; empty when every one may be.
+        bool: True when any is refused, so nothing may be queued.
 
     Raises:
         None
     """
-    why = [f"no device {text[:64]}" if d is None else refusal(d, default) for text, d in found]
-    return list(dict.fromkeys(w for w in why if w is not None))
+    why = [f"no device {text[:64]}" if d is None else why_not(d) for text, d in found]
+    refused = list(dict.fromkeys(w for w in why if w is not None))
+    if refused:
+        print(f"vakr: nothing queued; {counted(len(refused), 'device')} refused:", file=sys.stderr)
+        print("\n".join(f"  {w}" for w in refused), file=sys.stderr)
+    return bool(refused)
 
 
 @guarded
@@ -175,117 +148,14 @@ def run_rediscover(args: argparse.Namespace) -> int:
     try:
         with sqlite_uow_factory(store)() as uow:
             found = [(text, find_device(uow, text)) for text in args.devices]
+            collectors = read_collectors(uow)
         service = request_service(store)
-        if refused := _refused(found, service.default_strategy):
-            print(
-                f"vakr: nothing queued; {counted(len(refused), 'device')} refused:", file=sys.stderr
-            )
-            print("\n".join(f"  {why}" for why in refused), file=sys.stderr)
+        default = service.default_strategy
+        if print_refused(found, lambda d: refusal(d, default, collectors)):
             return EXIT_INVALID
         ids = [d.id for _, d in found if d]
         done = service.request_many(ids, actor=cli_actor())
-        new = {op.id for op, _ in done.queued}
-        rank = {device_id: n for n, device_id in enumerate(dict.fromkeys(ids))}
-        ops = sorted([*done.queued, *done.waiting], key=lambda o: rank[o[0].device_id])
-        for op, name in ops if not args.json else ():
-            how = "queued" if op.id in new else f"already {op.state.value}; following"
-            print(f"{how} manual rediscovery of {name} (operation {op.id})")
-        return _after(args, service, ops)
+        ops = announce(args, done, ids, "manual rediscovery")
+        return follow(args, service, ops, COMMAND, wait=args.wait)
     finally:
         store.close()
-
-
-def _after(args: argparse.Namespace, service: OperationService, ops: Named) -> int:
-    """Warn when no collector reports, then show the operations or follow them.
-
-    Args:
-        args: ``many``, ``wait``, ``timeout``, and ``json``.
-        service: The request service.
-        ops: The operations, in request order.
-
-    Returns:
-        int: Exit status.
-
-    Raises:
-        StorageError: If the metadata store fails.
-    """
-    if collectors_reporting(COMMAND) is False:
-        hours = limits.PICKUP_LIMIT.total_seconds() / 3600
-        print(f"vakr: no collector has reported lately, so nothing will pick this up until "
-              f"vakr-collector runs; it expires {hours:g} h after the request "
-              "(`systemctl status vakr-collector`)", file=sys.stderr)  # fmt: skip
-        if args.wait:
-            _show(args, ops, text=True)
-            return EXIT_WAITED_OUT
-    if not args.wait:
-        _show(args, ops, text=False)
-        return EXIT_OK
-    return _follow(args, service, ops)
-
-
-def _follow(args: argparse.Namespace, service: OperationService, ops: Named) -> int:
-    """Read the operations about once a second until each ends or the timeout passes.
-
-    Args:
-        args: ``timeout``, ``many``, and ``json``.
-        service: The request service.
-        ops: The operations, in request order.
-
-    Returns:
-        int: 0 every one succeeded; 1 any failed; 3 any expired, was purged, or timed out.
-
-    Raises:
-        StorageError: If the metadata store fails.
-    """
-    deadline, codes = time.monotonic() + args.timeout, [EXIT_OK]
-    last = {op.id: (op, name) for op, name in ops}
-    shown: dict[OperationId, OperationState] = {}
-    while True:
-        pending = [i for i, (op, _) in last.items() if op.state not in _DONE]
-        now = service.get_many(pending)
-        for i in pending:
-            if i in now:
-                last[i] = (now[i], last[i][1])
-            else:  # purged meanwhile: nothing left to follow
-                codes.append(EXIT_WAITED_OUT)
-                del last[i]
-        for op, name in last.values():
-            if shown.get(op.id) is not op.state and not args.json:
-                print(f"{name}: {outcome_words(op)}", flush=True)
-            shown[op.id] = op.state
-        left = [op for op, _ in last.values() if op.state not in _DONE]
-        if not left:
-            break
-        if time.monotonic() >= deadline:
-            what = f"still {left[0].state.value}" if len(left) == 1 else f"{len(left)} still active"
-            print(f"vakr: {what} after {args.timeout:g} s; it goes on: "
-                  "`vakr inventory operations` shows how it ends", file=sys.stderr)  # fmt: skip
-            codes.append(EXIT_WAITED_OUT)
-            break
-        time.sleep(limits.WAIT_POLL_S)
-    codes += [_DONE[op.state] for op, _ in last.values() if op.state in _DONE]
-    if args.json:
-        _show(args, list(last.values()), text=False)
-    return max(codes)
-
-
-def _show(args: argparse.Namespace, ops: Named, *, text: bool) -> None:
-    """Print the operations as JSON with ``--json``; in text mode only when asked.
-
-    Args:
-        args: ``many`` and ``json``.
-        ops: The operations, in request order.
-        text: Print each one's state in text mode.
-
-    Returns:
-        None
-
-    Raises:
-        None
-    """
-    if args.json:
-        rows = [operation_row(op, name) for op, name in ops]
-        emit(args, [], {"operations": rows} if args.many else rows[0])
-    elif text:
-        for op, name in ops:
-            print(f"{name}: {outcome_words(op)}")

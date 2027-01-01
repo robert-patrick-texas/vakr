@@ -212,7 +212,7 @@ def test_qg016_the_check_sees_a_module_that_is_missing(root: str) -> None:
         ("src/vakr/app/collector/checks.py", {"two-positions", "resilience"}),
         ("src/vakr/replication/older_form.py", {"two-positions", "pair-update"}),
         ("src/vakr/replication/promotion.py", {"two-positions"}),
-        ("tests/system/mpos/update.sh", {"two-positions", "pair-update"}),
+        ("tests/system/mpos/update.sh", {"two-positions", "pair-update", "hirdir"}),
         ("src/vakr/ingest/spool.py", {"resilience"}),
         ("packaging/scripts/deb/postinst", {"resilience"}),
         ("src/vakr/inventory/source/pull.py", {"hirdir"}),

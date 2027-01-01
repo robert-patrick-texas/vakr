@@ -33,7 +33,8 @@ The map is `tools/longtests/longtests.toml`. The first area in it that holds a p
 |---|---|
 | `app/collector/`, `scheduler/` | `two-positions`, `resilience` |
 | `replication/`, `collectors/`, `discovery/`, `operations/`, and the routes and commands of roles, promotion, collectors and the check on demand | `two-positions` |
-| What two releases say to each other: the two pulls, what serves them, and `tests/system/mpos/` | `two-positions`, `pair-update` |
+| What two releases say to each other: the two pulls, and what serves them | `two-positions`, `pair-update` |
+| `tests/system/mpos/`, from which the hirdir test takes its nodes | `two-positions`, `pair-update`, `hirdir` |
 | The spool, `ingest/`, telemetry storage, services, packaging, self-update, `tests/system/resilience/` | `resilience` |
 | `inventory/source/`, `contract/netops/`, `tests/system/hirdir/` | `hirdir` |
 | A Python package that the `.deb` ships, in `uv.lock`; the interpreter of the package | `two-positions`, and its quick size is enough |

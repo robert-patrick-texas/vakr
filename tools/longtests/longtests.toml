@@ -151,9 +151,10 @@ paths = [
 ]
 
 [[areas]]
-name = "what hirdir's test takes from the two-position test"
+name = "the two-position test"
+# hirdir's test takes its nodes, its probe and its promotion from here.
 tests = ["two-positions", "pair-update", "hirdir"]
-paths = ["tests/system/mpos/lib.sh", "tests/system/mpos/promote.sh", "tests/system/mpos/probe.py"]
+paths = ["tests/system/mpos/**"]
 
 [[areas]]
 name = "the collector and its schedule"
@@ -172,7 +173,6 @@ paths = [
     "src/vakr/replication/older_form.py",
     "src/vakr/replication/serving.py",
     "src/vakr/api/routes_replication*.py",
-    "tests/system/mpos/**",
 ]
 
 [[areas]]

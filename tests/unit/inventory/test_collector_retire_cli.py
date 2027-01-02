@@ -29,9 +29,12 @@ from vakr.app.collector.problems import TROUBLE_FILE, TroubleReport, write_troub
 from vakr.domain.ids import BatchId, CollectorId, new_id
 from vakr.domain.paging import PageRequest
 from vakr.domain.timestamps import to_epoch_us
+from vakr.health import collector_running
 from vakr.health.collector_check import check_collector
 from vakr.health.model import Status
 from vakr.ingest.fileops import FileOps
+from vakr.lifecycle.update.units import Unit
+from vakr.service.units import COLLECTOR
 
 __all__ = ["root"]
 
@@ -177,13 +180,14 @@ def test_mpos003_a_peer_refuses_both(root: Path, capsys: pytest.CaptureFixture[s
 
 
 def test_mpos012_check_health_warns_of_a_retired_collector_that_runs(
-    root: Path, capsys: pytest.CaptureFixture[str]
+    root: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """MPOS-012, OPS-001: on its own node always, on the other one while its reports come.
+    """MPOS-012, OPS-001, E.95: on each node while it runs; one that was stopped is no alarm.
 
     Args:
         root: Install root.
         capsys: Captures output.
+        monkeypatch: Plays systemd for the stop.
 
     Returns:
         None
@@ -216,3 +220,11 @@ def test_mpos012_check_health_warns_of_a_retired_collector_that_runs(
     said = check_collector()
     assert (said.status, "so it polls nothing; stop vakr-collector here" in said.summary) == (
         Status.WARNING, True)  # fmt: skip
+    own = root / "var/lib/vakr/spool" / str(found["west"])  # somebody stopped it 10 minutes ago
+    own.mkdir(parents=True)
+    then = to_epoch_us(datetime.now(UTC) - timedelta(minutes=10))
+    write_trouble(own, TroubleReport(str(found["west"]), then, "unavailable"), FileOps())
+    unit = Unit("inactive", "disabled", "success", "0")
+    monkeypatch.setattr(collector_running, "ask_systemd", lambda _units: {COLLECTOR: unit})
+    said = check_collector()
+    assert (said.status, said.summary) == (Status.OK, "no report for 600 s")

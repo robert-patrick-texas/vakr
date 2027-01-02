@@ -251,6 +251,8 @@ def device_cause(
         cause = GapCause.ADMIN_STATE
     elif collector.loss(at, _POLLS) is not None:
         cause = GapCause.TELEMETRY_LOSS
+    elif collector.waits(at, slot.interval_s * US):
+        cause = GapCause.STORAGE  # it polled, and the store has not taken the result (E.95)
     elif collector.stopping(at, slot.interval_s * US):
         lagging = not collector.local and collector.silent_to_end(at)
         cause = GapCause.STORAGE if lagging else _stopped(collector, at, slot.interval_s * US)

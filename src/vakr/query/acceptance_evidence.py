@@ -1,7 +1,8 @@
 """What explains a gap: telemetry loss and inventory (MVP-ACC-10).
 
 A period without data is explained only by something vakr recorded
-(E.35): telemetry-loss incidents (STORE-007) and the inventory: when a
+(E.35): telemetry-loss incidents (STORE-007), records that still wait in
+the spool (E.95), and the inventory: when a
 device was added, its admin state, what a person chose for the collector
 (MPOS-009, E.86), and audited inventory changes.
 ``DeviceEvidence`` answers the questions the classifier asks about one
@@ -105,6 +106,20 @@ class LossRange:
             return False
         affected = not self.classes or observation_class in self.classes
         return affected and self.start_us <= at_us <= self.end_us
+
+
+@dataclass(frozen=True, slots=True)
+class SpoolEvidence:
+    """What one collector's spool folder on this node says about its gaps.
+
+    Attributes:
+        losses: Its telemetry-loss incidents, oldest first.
+        waiting: When the oldest and the newest record that the store has not taken yet were
+            written, epoch microseconds; ``None`` when nothing waits (E.95).
+    """
+
+    losses: tuple[LossRange, ...] = ()
+    waiting: tuple[int, int] | None = None
 
 
 @dataclass(frozen=True, slots=True)

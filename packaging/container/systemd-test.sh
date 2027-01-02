@@ -84,6 +84,36 @@ check "journal records a clean stop" \
     grep -q 'collector.stopped' <<<"$(journalctl -u vakr-collector.service --no-pager)"
 check "collector registered its spool" test -d /var/lib/vakr/spool
 
+section "check health says that the collector does not run any more (OPS-T03, E.95)"
+stopped_says() {
+    # stopped_says TEXT: the collector part of `vakr check health` holds TEXT. Other parts are red
+    # here, on a node without credentials, so the exit status says nothing of it.
+    local said
+    said=$(vakr check health) || true
+    grep -qF "collector: $1" <<<"$said"
+}
+check "a stop of some seconds is no alarm" stopped_says "stopped;"
+# Its last report is 10 minutes old now, without the wait.
+/opt/vakr/venv/bin/python3 - /var/lib/vakr/spool/*/trouble.json <<'PY'
+import json, sys
+from pathlib import Path
+report = Path(sys.argv[1])
+said = json.loads(report.read_text())
+report.write_text(json.dumps(said | {"taken_us": said["taken_us"] - 600_000_000}))
+PY
+gone="vakr-collector.service does not run, so no device is polled; the last report of the collector is 10 min old; run"
+check "stopped and disabled: it says so, and how to start it" \
+    stopped_says "$gone \`sudo systemctl enable --now vakr-collector.service vakr.target\`"
+systemctl enable --quiet vakr-collector.service vakr.target
+check "stopped and enabled" stopped_says "$gone \`sudo systemctl start vakr-collector.service\`"
+systemctl disable --quiet vakr-collector.service vakr.target
+systemctl mask --quiet vakr-collector.service
+check "masked" stopped_says "$gone \`sudo systemctl unmask vakr-collector.service\`, then"
+systemctl unmask --quiet vakr-collector.service
+systemctl start vakr-collector.service
+check "started again: no alarm" bash -c '! vakr check health | grep -qF "does not run"'
+systemctl stop vakr-collector.service
+
 section "operator applies an inventory as root; database files stay vakr-owned (PKG-003, META-008)"
 write_inventory
 check "vakr inventory validate" vakr inventory validate

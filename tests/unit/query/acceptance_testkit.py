@@ -34,7 +34,7 @@ from vakr.domain.quality import Quality
 from vakr.domain.rollups import ROLLUP_BUCKET_SECONDS, RollupBucket, bucket_start
 from vakr.ports.telemetry.rollup_source import ICMP_METRICS, INTERFACE_METRICS
 from vakr.query.acceptance import AcceptanceQueries
-from vakr.query.acceptance_evidence import LossRange
+from vakr.query.acceptance_evidence import LossRange, SpoolEvidence
 
 T0 = s.T0
 MINUTE = timedelta(minutes=1)
@@ -97,6 +97,7 @@ class Fleet:
         self.uow = memory_uow_factory()
         self.collector = s.collector("east")
         self.losses: list[LossRange] = []
+        self.waiting: tuple[int, int] | None = None
         self.interfaces: dict[str, list[Interface]] = defaultdict(list)
         with self.uow() as uow:
             uow.collectors.add(self.collector)
@@ -361,5 +362,6 @@ class Fleet:
         Raises:
             None
         """
-        return AcceptanceQueries(self.uow, self.telemetry, losses=lambda _c: tuple(self.losses),
+        return AcceptanceQueries(self.uow, self.telemetry, spool=lambda _c: SpoolEvidence(
+                                     tuple(self.losses), self.waiting),
                                  local_collector=local, clock=lambda: now)  # fmt: skip

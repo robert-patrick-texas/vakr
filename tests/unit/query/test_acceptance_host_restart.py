@@ -15,6 +15,7 @@ import pytest
 from tests.unit.query.acceptance_testkit import MINUTE, OK, T0, Fleet
 from vakr.domain.ids import WorkerId, new_id
 from vakr.query.acceptance_collector import CollectorEvidence
+from vakr.query.acceptance_evidence import SpoolEvidence
 from vakr.query.acceptance_request import AcceptanceRequest
 from vakr.query.acceptance_views import CollectorGaps
 
@@ -35,7 +36,7 @@ def test_mvp_acc10_a_new_boot_reads_as_a_host_restart() -> None:
         None
     """
     times = [0, 60 * M, 120 * M, 180 * M, 400 * M]
-    ev = CollectorEvidence.build(times, [], [], window=(0, 600 * M), local=True,
+    ev = CollectorEvidence.build(times, [], SpoolEvidence(), window=(0, 600 * M), local=True,
                                  workers=["a", "b", "b", "c", "d"],
                                  boots=["x", "x", "x", "x", "y"])  # fmt: skip
     assert ev.stopping(30 * M, 60 * M)
@@ -57,7 +58,7 @@ def test_mvp_acc10_reports_without_a_boot_read_as_before() -> None:
         None
     """
     times = [0, 400 * M]
-    ev = CollectorEvidence.build(times, [], [], window=(0, 600 * M), local=True,
+    ev = CollectorEvidence.build(times, [], SpoolEvidence(), window=(0, 600 * M), local=True,
                                  workers=["a", "b"], boots=[None, "y"])  # fmt: skip
     assert ev.stopping(200 * M, 60 * M)
     assert not ev.rebooted(200 * M, 60 * M)

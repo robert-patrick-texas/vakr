@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from vakr.domain.enums import InterfaceLifecycle, PollExecution, SnmpState
 from vakr.domain.observations import SnmpDeviceObservation
 from vakr.domain.quality import Quality
+from vakr.query.acceptance_collector import CollectorEvidence
 from vakr.query.acceptance_evidence import DeviceEvidence
 from vakr.query.acceptance_limits import US
 from vakr.query.acceptance_slots import GapCause, Slot, SlotKind
@@ -200,6 +201,27 @@ def interface_cause(
         degraded = snmp.quality & Quality.COLLECTOR_DEGRADED
         return GapCause.COLLECTOR_FAULT if degraded else GapCause.UNEXPLAINED
     return _sampled_cause(slot, iface, down)
+
+
+def or_waits(cause: GapCause, slot: Slot, collector: CollectorEvidence) -> GapCause:
+    """Explain an unexplained sample of a stored poll by what still waits in the spool (E.95).
+
+    The store takes the spool in batches, and a batch may end inside a poll: its record is
+    stored then, and its samples come with the next one.
+
+    Args:
+        cause: The cause found so far.
+        slot: The slot (its poll ran).
+        collector: The collector's evidence.
+
+    Returns:
+        GapCause: ``storage`` in place of ``unexplained`` while the sample can wait.
+
+    Raises:
+        None
+    """
+    waits = cause is GapCause.UNEXPLAINED and collector.waits(slot.at_us, slot.interval_s * US)
+    return GapCause.STORAGE if waits else cause
 
 
 def runs(indices: Sequence[int], cause_of: Callable[[int], GapCause]) -> list[Run]:

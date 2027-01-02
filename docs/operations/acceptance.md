@@ -34,7 +34,7 @@ The text output ends with one line to grep for: `RESULT MVP-ACC-01: PASS`, `FAIL
 | 0 | Pass |
 | 1 | Fail: at least one check failed |
 | 2 | Usage error, such as a window or limit out of range, or an unknown collector |
-| 3 | Incomplete (too little evidence to judge, or a read cut short by a bound), or the databases could not be read |
+| 3 | Incomplete (too little evidence to judge, a read cut short by a bound, or polls that may still wait in the spool), or the databases could not be read |
 
 `vakr field collect --profile vakr` runs all three with `--json`, so the field bundle brings the evidence to the development host ([field data](field-data.md)).
 
@@ -62,11 +62,11 @@ Each row carries one cause. Only `unexplained` fails the report; unexplained row
 
 | Cause | Evidence |
 |---|---|
-| `collector_stopped` | No collector health report for more than 150 s (one is written every 60 s while the collector runs); two reports in a row from different workers, which means the collector restarted between them, however quickly (each start makes a new worker); a poll cancelled by shutdown; or a poll not attempted, or with no record, just before the reports stopped. A clean stop ends new polls at once and writes its last report as it ends, so a poll due in between has no record. A stop across which the kernel boot ID changed is `host_restarted` instead |
+| `collector_stopped` | No collector health report for more than 150 s (one is written every 60 s while the collector runs), unless the same worker reports before and after it: then the collector ran all the while, and this is no stop; two reports in a row from different workers, which means the collector restarted between them, however quickly (each start makes a new worker); a poll cancelled by shutdown; or a poll not attempted, or with no record, just before the reports stopped. A clean stop ends new polls at once and writes its last report as it ends, so a poll due in between has no record. A stop across which the kernel boot ID changed is `host_restarted` instead |
 | `host_restarted` | As `collector_stopped`, but the two health reports around the stop come from different kernel boots: the host restarted (E.45 #40). Reports stored before telemetry schema 5 have no boot ID and read as `collector_stopped` |
 | `collector_busy` | The poll record says not attempted, with no sign of a full spool or a stop |
 | `collector_fault` | A failed poll, or a missing ICMP result, flagged `COLLECTOR_DEGRADED`; or an SNMP result unknown for a collector-side reason |
-| `storage` | Not attempted while a health report showed the spool at least 95% full; or, for the partner's collector, a silence that lasts to the end of the window (not replicated yet) |
+| `storage` | Not attempted while a health report showed the spool at least 95% full; or, for this node's collector, no record or no sample while the spool holds records of that time that the database has not taken; or, for the partner's collector, a silence that lasts to the end of the window (not replicated yet) |
 | `telemetry_loss` | A telemetry-loss incident in the collector's spool log covers the slot ([spool](spool.md)) |
 | `poll_overrun` | The previous poll was still running (`MISSED_OVERRUN`) |
 | `device_unreachable` | The ICMP gate skipped SNMP, or the poll failed with no evidence and no collector fault |
@@ -79,6 +79,12 @@ Each row carries one cause. Only `unexplained` fails the report; unexplained row
 | `unexplained` | None of the above |
 
 Collector or storage trouble is never reported as the device being down, and a slot without data is never a zero.
+
+**While the database takes no results,** the collector polls on and its results wait in the [spool](spool.md). The report then says `storage`, and its result is `INCOMPLETE`: until the database has the results, nobody can say whether a poll is missing. The `evidence` check counts the polls that may still wait. Run the report again once the database has taken them.
+
+**A poll that was lost while the collector ran is `unexplained`,** and the report fails. vakr knows that the collector ran when the same worker reports before and after the gap. When the collector restarted in that time, vakr can't tell, and says `collector_stopped`. A damaged segment of the spool is such a loss too: look at the [incidents of the spool](spool.md) when a gap is `unexplained`.
+
+A collector that stalls, or a container that is frozen, is another case: it records each poll that it missed as not attempted, so that reads `collector_busy`.
 
 ### Who polls a device
 
@@ -97,8 +103,9 @@ The same changes drive interface lifecycle on the primary (E.6): an interface th
 
 ### What vakr does not record
 
-Two things the report cannot see, which an operator may need to explain by hand:
+Three things the report cannot see, which an operator may need to explain by hand:
 
+- **A host that was suspended, and a clock that was set forward.** The collector's own clock stands still in a suspended host or a paused virtual machine, so it doesn't know that it missed a poll, and records none. The same worker reports before and after, so the gap is `unexplained`. The log of the host or the hypervisor has the reason.
 - **Admin-state history.** The inventory keeps a device's current admin state and when it last changed. A device disabled and re-enabled inside the window explains its gap only through the audit entries at either end (`inventory_change`).
 - **Why a poll was not attempted.** The record says not attempted, and `COLLECTOR_DEGRADED` for a capacity or storage refusal, but not which. The spool fill level in the health reports separates a full spool from a busy collector.
 

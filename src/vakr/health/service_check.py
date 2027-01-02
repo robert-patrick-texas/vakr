@@ -6,7 +6,8 @@ and a missing API socket is normal on a node without the API. So ``vakr
 check health`` asks systemd itself.
 
 - CRITICAL: the collector or the API is ``failed``: systemd gave up on it.
-- OK: everything else. A service that a person stopped, one that is
+- OK: everything else. The ``collector`` check warns when the collector does not
+  run any more, whoever stopped it (E.95). A service that a person stopped, one that is
   starting, stopping, or between two tries, and one that is disabled,
   masked, or not installed raise no alarm. Neither does a host without
   systemd, nor a systemd that does not answer; the summary says so.

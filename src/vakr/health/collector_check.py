@@ -1,12 +1,17 @@
-"""Self-health check of the collector's own state, with its reasons (OPS-001, OBS-002, E.44).
+"""Self-health check of the collector's own state, with its reasons (OPS-001, OBS-002, E.44, E.95).
 
 The collector writes ``trouble.json`` beside its spool at every health tick:
 its state, why it is not healthy, and its recent problems. This check reads
 it, so ``vakr check health`` says what the Health page says:
 
 - OK: not an installed node, no report yet, a healthy collector, one that
-  stopped cleanly, or a report older than ``STALE_S`` (the spool check
-  warns about a collector that stopped without a clean stop);
+  stopped cleanly less than ``STALE_S`` ago, one that systemd has just started or
+  starts, or a retired one that is stopped;
+- WARNING: a collector that reported once and does not run any more, whoever stopped it
+  (E.95): nothing polls the devices, and no other check says so. Also one that systemd
+  tries in vain to start, and one that runs and sends no report. ``collector_running``
+  has the words. One that systemd gave up on is left to the ``services`` check, which is
+  CRITICAL then;
 - WARNING: a degraded or overloaded collector, with its reasons; a retired
   collector that still runs; and one that was added and never reported
   (``vakr.health.retired_check``, MPOS-012, MPOS-013);
@@ -18,6 +23,7 @@ Dependencies:
     vakr.app.collector.problems: The ``trouble.json`` reader.
     vakr.ingest.settings, vakr.config.loader, vakr.paths: Where the spools are.
     vakr.domain.polls: ``TROUBLED``, the states that warn.
+    vakr.health.collector_running: What systemd says of a collector without a current report.
 
 Safety:
     Read-only. Reasons hold counts and kind codes; no addresses or secrets.
@@ -31,12 +37,14 @@ from pathlib import Path
 
 from vakr.app.collector.problems import TroubleReport, read_trouble
 from vakr.config.loader import load_effective_config
+from vakr.config.node import node_settings
 from vakr.domain.enums import CollectorState
 from vakr.domain.polls import TROUBLED
 from vakr.domain.timestamps import to_epoch_us
 from vakr.health.access import unread
+from vakr.health.collector_running import Silence, silence
 from vakr.health.model import CheckResult, Status
-from vakr.health.retired_check import late_trouble, retired_trouble
+from vakr.health.retired_check import late_trouble, own_is_retired, retired_trouble
 from vakr.ingest.settings import SpoolSettings
 from vakr.paths import InstallPaths
 from vakr.ports.clock import SystemClock
@@ -125,8 +133,11 @@ def check_collector() -> CheckResult:
         return CheckResult(NAME, Status.OK, f"no {paths.state_dir}; not an installed vakr node")
     if (closed := unread(NAME, _spools(paths))) is not None:
         return closed
-    own = _own(paths)
-    found = [t for t in (retired_trouble(NAME, paths), late_trouble(NAME, paths)) if t is not None]
+    reports = read_reports(paths)
+    silent = _silence(reports, paths)
+    own = _own(reports, None if silent is None or own_is_retired(paths) else silent.text)
+    retired = retired_trouble(NAME, paths, own_runs=silent is None or silent.runs)
+    found = [t for t in (retired, late_trouble(NAME, paths)) if t is not None]
     if not found:
         return own
     first = [] if own.status is Status.OK else [own]
@@ -134,11 +145,41 @@ def check_collector() -> CheckResult:
                        "; ".join(t.summary for t in (*first, *found)))  # fmt: skip
 
 
-def _own(paths: InstallPaths) -> CheckResult:
+def _silence(reports: list[TroubleReport], paths: InstallPaths) -> Silence | None:
+    """Say why this node's collector has no current report.
+
+    The newest report counts: the folder of an older collector ID stays on a node that was
+    built again. One from the future was written before the clock was set back, so it says
+    nothing of now.
+
+    Args:
+        reports: The report in each folder.
+        paths: The install layout.
+
+    Returns:
+        Silence | None: ``None`` when it never reported, reports, or has just started.
+
+    Raises:
+        None
+    """
+    now_us = to_epoch_us(SystemClock().now_utc())
+    ages = [(now_us - r.taken_us) / 1e6 for r in reports]
+    past = [age for age in ages if age >= -STALE_S]
+    if not ages or (past and min(past) <= STALE_S):
+        return None
+    try:
+        peer = node_settings(load_effective_config(paths.config_dir, strict=False)).is_peer
+    except OSError, ValueError:
+        peer = False
+    return silence(min(past) if past else max(ages), peer=peer)
+
+
+def _own(reports: list[TroubleReport], trouble: str | None) -> CheckResult:
     """Judge the collectors that run on this node by their own reports.
 
     Args:
-        paths: The install layout.
+        reports: The report in each folder.
+        trouble: Why there is no current report, if that is wrong.
 
     Returns:
         CheckResult: The worst one's result.
@@ -146,9 +187,10 @@ def _own(paths: InstallPaths) -> CheckResult:
     Raises:
         None
     """
-    reports = read_reports(paths)
     if not reports:
         return CheckResult(NAME, Status.OK, "no report yet")
+    if trouble is not None:
+        return CheckResult(NAME, Status.WARNING, trouble)
     now_us = to_epoch_us(SystemClock().now_utc())
     results = [(r, judge(r, now_us)) for r in reports]
     report, result = max(results, key=lambda rr: rr[1].status is Status.WARNING)
